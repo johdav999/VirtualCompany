@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtualCompany.Application.Auditing;
+using VirtualCompany.Application.Companies;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Application.Mailbox;
 using VirtualCompany.Application.Security;
@@ -18,7 +19,7 @@ public sealed class CustomerReminderDeliveryService(
     IFieldEncryptionService encryption,
     IAuditEventWriter audit,
     ILogger<CustomerReminderDeliveryService> logger,
-    CustomerCollectionsTelemetry? telemetry = null) : ICustomerReminderDeliveryDispatcher
+    CustomerCollectionsTelemetry? telemetry = null, ITestCompanyExternalActionGuard? testCompanyGuard = null) : ICustomerReminderDeliveryDispatcher
 {
     public async Task DeliverAsync(Guid companyId, Guid deliveryId, CancellationToken ct)
     {
@@ -59,6 +60,9 @@ public sealed class CustomerReminderDeliveryService(
             var context = StandardMailboxSessionCodec.Decode(StandardMailboxSessionCodec.Create(connection, encryption));
             var message = new MailboxOutboundMessage($"<reminder-{delivery.Id:N}@virtualcompany.local>", connection.EmailAddress,
                 [draft.RecipientEmail], [], [], draft.Subject, draft.Body, null, null, [], []);
+            await TestCompanyExecutionProtection.EnsureEmailAllowedAsync(testCompanyGuard, new(companyId, connection.Id,
+                connection.Provider.ToStorageValue(), message.To.Concat(message.Cc).Concat(message.Bcc).ToArray(), false,
+                message.FromAddress, TestCompanyMailboxBinding.TransportFingerprint(context)), context.Credential.Secret, ct);
             var result = await transports.Resolve("mailkit").SendAsync(context, message, ct);
             if (result.Outcome == MailboxSubmissionOutcome.Accepted)
             {
@@ -95,6 +99,16 @@ public sealed class CustomerReminderDeliveryService(
             throw new PermanentBackgroundJobException(ex.Message);
         }
         catch (PermanentBackgroundJobException) { throw; }
+        catch (TestCompanyException ex)
+        {
+            delivery.Block(ex.Code, ex.Message, DateTime.UtcNow); draft.Block(DateTime.UtcNow); await db.SaveChangesAsync(ct);
+            throw new PermanentBackgroundJobException($"{ex.Code}: {ex.Message}");
+        }
+        catch (MailboxProviderExecutionException ex) when (!ex.IsRetryable)
+        {
+            delivery.Block(ex.Code, ex.Message, DateTime.UtcNow); draft.Block(DateTime.UtcNow); await db.SaveChangesAsync(ct);
+            throw new PermanentBackgroundJobException($"{ex.Code}: {ex.Message}");
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Customer reminder delivery {DeliveryId} failed for company {CompanyId}.", deliveryId, companyId);

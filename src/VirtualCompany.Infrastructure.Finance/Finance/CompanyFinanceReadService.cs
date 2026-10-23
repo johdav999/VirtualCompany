@@ -152,7 +152,10 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                 return;
             }
 
-            throw new FinanceNotInitializedException(companyId, "Finance data has not been initialized for this company. Generate finance data before requesting finance records.");
+            var isTestCompany = await _dbContext.Companies.IgnoreQueryFilters().AnyAsync(x => x.Id == companyId && x.IsTestCompany, cancellationToken);
+            throw new FinanceNotInitializedException(companyId,
+                isTestCompany ? "Test company population has not completed. Inspect its run before requesting finance records." : "Finance data has not been initialized for this company. Generate finance data before requesting finance records.",
+                canTriggerSeed: !isTestCompany);
         }
     }
 

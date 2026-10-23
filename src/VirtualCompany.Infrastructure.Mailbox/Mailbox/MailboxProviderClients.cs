@@ -1,3 +1,4 @@
+using VirtualCompany.Application.Companies;
 using System.Net.Http.Headers;
 using System.Net;
 using System.Text;
@@ -86,15 +87,18 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IOptionsMonitor<MailboxIntegrationOptions> _options;
     private readonly ILogger<GmailMailboxProviderClient> _logger;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
     public GmailMailboxProviderClient(
         IHttpClientFactory httpClientFactory,
         IOptionsMonitor<MailboxIntegrationOptions> options,
-        ILogger<GmailMailboxProviderClient> logger)
+        ILogger<GmailMailboxProviderClient> logger,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _httpClientFactory = httpClientFactory;
         _options = options;
         _logger = logger;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public MailboxProvider Provider => MailboxProvider.Gmail;
@@ -448,6 +452,13 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
 
     public async Task<MailboxReplyExecutionResult> CreateDraftReplyAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
     {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Gmail, accessToken, true, cancellationToken);
+        return await TestCompanyExecutionProtection.ExecuteAsync(_testCompanyGuard, request.CompanyId, "CreateDraftReplyAsync:" + request.IdempotencyKey, cancellationToken => CreateDraftReplyAsyncCoreAsync(accessToken, request, cancellationToken), cancellationToken);
+    }
+
+    private async Task<MailboxReplyExecutionResult> CreateDraftReplyAsyncCoreAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
+    {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Gmail, accessToken, true, cancellationToken);
         var raw = BuildGmailRawReply(request);
         var payload = JsonSerializer.Serialize(new
         {
@@ -475,6 +486,14 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
 
     public async Task<MailboxReplyExecutionResult> SendReplyAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
     {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Gmail, accessToken, false, cancellationToken);
+        _ = BuildGmailRawReply(request); // Reject malformed headers before any submission reservation.
+        return await TestCompanyExecutionProtection.ExecuteAsync(_testCompanyGuard, request.CompanyId, "SendReplyAsync:" + request.IdempotencyKey, cancellationToken => SendReplyAsyncCoreAsync(accessToken, request, cancellationToken), cancellationToken);
+    }
+
+    private async Task<MailboxReplyExecutionResult> SendReplyAsyncCoreAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
+    {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Gmail, accessToken, false, cancellationToken);
         var payload = JsonSerializer.Serialize(new { raw = BuildGmailRawReply(request), threadId = request.ProviderThreadId });
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{Options.MessagesEndpoint}/send");
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -790,6 +809,9 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
 
     private static string BuildGmailRawReply(MailboxReplyExecutionRequest request)
     {
+        if (new[] { request.ToEmail, request.ToDisplayName, request.Subject, request.InternetMessageId }
+            .Any(value => value?.Contains('\r') == true || value?.Contains('\n') == true))
+            throw new MailboxProviderExecutionException("mailbox_invalid_header", "Email address, subject, and threading headers must be single-line values.", false);
         var subject = request.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? request.Subject : $"Re: {request.Subject}";
         var headers = new List<string>
         {
@@ -818,11 +840,14 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
     public const string ClientName = "microsoft365-mailbox";
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IOptionsMonitor<MailboxIntegrationOptions> _options;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
-    public Microsoft365MailboxProviderClient(IHttpClientFactory httpClientFactory, IOptionsMonitor<MailboxIntegrationOptions> options)
+    public Microsoft365MailboxProviderClient(IHttpClientFactory httpClientFactory, IOptionsMonitor<MailboxIntegrationOptions> options,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _httpClientFactory = httpClientFactory;
         _options = options;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public MailboxProvider Provider => MailboxProvider.Microsoft365;
@@ -974,6 +999,13 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
 
     public async Task<MailboxReplyExecutionResult> CreateDraftReplyAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
     {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Microsoft365, accessToken, true, cancellationToken);
+        return await TestCompanyExecutionProtection.ExecuteAsync(_testCompanyGuard, request.CompanyId, "CreateDraftReplyAsync:" + request.IdempotencyKey, cancellationToken => CreateDraftReplyAsyncCoreAsync(accessToken, request, cancellationToken), cancellationToken);
+    }
+
+    private async Task<MailboxReplyExecutionResult> CreateDraftReplyAsyncCoreAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
+    {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Microsoft365, accessToken, true, cancellationToken);
         using var createReply = new HttpRequestMessage(HttpMethod.Post, $"https://graph.microsoft.com/v1.0/me/messages/{Uri.EscapeDataString(request.OriginalMessageId)}/createReply");
         createReply.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         createReply.Headers.TryAddWithoutValidation("client-request-id", request.IdempotencyKey);
@@ -1005,6 +1037,13 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
 
     public async Task<MailboxReplyExecutionResult> SendReplyAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
     {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Microsoft365, accessToken, false, cancellationToken);
+        return await TestCompanyExecutionProtection.ExecuteAsync(_testCompanyGuard, request.CompanyId, "SendReplyAsync:" + request.IdempotencyKey, cancellationToken => SendReplyAsyncCoreAsync(accessToken, request, cancellationToken), cancellationToken);
+    }
+
+    private async Task<MailboxReplyExecutionResult> SendReplyAsyncCoreAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
+    {
+        await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Microsoft365, accessToken, false, cancellationToken);
         var payload = JsonSerializer.Serialize(new
         {
             comment = request.BodyText,

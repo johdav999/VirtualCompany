@@ -47,6 +47,8 @@ public partial class InvoicesPage : FinancePageBase
                 SelectedInvoice,
                 Invoices.FirstOrDefault(invoice => invoice.Id == SelectedInvoice.Id)?.PaymentContext);
     private string DashboardHref => AccessState.CompanyId is Guid companyId ? DashboardRoutes.OverviewPathFromLocation(Navigation.Uri, companyId) ?? DashboardRoutes.BuildTodayPath(companyId, "finance") : "/dashboard";
+    private bool IsTestCompany => CurrentUserContext?.Memberships.Any(x => x.CompanyId == AccessState.CompanyId && x.IsTestCompany) == true;
+    private string CreateTestInvoiceHref => FinanceRoutes.WithCompanyContext("/settings/test-company", AccessState.CompanyId) + "#test-customer-invoices";
     private bool CanChangeInvoiceApprovalStatus =>
         SelectedInvoice?.Permissions.CanChangeInvoiceApprovalStatus ?? FinanceAccess.CanApproveInvoices(AccessState.MembershipRole);
     private IReadOnlyList<string> EditableStatusOptions =>
@@ -126,7 +128,7 @@ public partial class InvoicesPage : FinancePageBase
             }
             else
             {
-                await LoadAccountingReferenceDataAsync(companyId, SelectedInvoice);
+                if (!SelectedInvoice.IsHistoricalTestSample) await LoadAccountingReferenceDataAsync(companyId, SelectedInvoice);
             }
         }
         catch (FinanceApiException ex)
@@ -404,7 +406,7 @@ public partial class InvoicesPage : FinancePageBase
             AccountingStatusTone(invoice.AccountingStatus),
             paymentSummary?.IsPartiallyPaid == true ? "Needs review" : null,
             paymentSummary?.IsPartiallyPaid == true ? "danger" : "neutral",
-            isSelected);
+            isSelected, invoice.IsHistoricalTestSample);
     }
 
     private InvoiceDetailViewModel ToDetailViewModel(
@@ -781,7 +783,7 @@ public partial class InvoicesPage : FinancePageBase
         string AccountingStatusTone,
         string? ReviewBadgeLabel,
         string ReviewBadgeTone,
-        bool IsSelected);
+        bool IsSelected, bool IsHistoricalTestSample);
 
     private sealed record InvoiceDetailViewModel(
         string DisplayInvoiceNumber,

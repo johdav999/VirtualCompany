@@ -20,7 +20,8 @@ public sealed class CustomerInvoiceDeliveryService(
     VirtualCompanyDbContext db, ICompanyOutboxEnqueuer outbox, ICompanyDocumentStorage storage,
     IMailboxTransportRegistry transports, IFieldEncryptionService encryption, IAuditEventWriter audit,
     IEnumerable<ICustomerInvoiceElectronicDeliveryProvider> electronicProviders,
-    ILogger<CustomerInvoiceDeliveryService> logger) : ICustomerInvoiceDeliveryService, ICustomerInvoiceDeliveryDispatcher
+    ILogger<CustomerInvoiceDeliveryService> logger,
+    ITestCompanyExternalActionGuard? testCompanyGuard = null) : ICustomerInvoiceDeliveryService, ICustomerInvoiceDeliveryDispatcher
 {
     private const string DefaultTemplate = "native-invoice-pdf-2026.1";
 
@@ -55,7 +56,13 @@ public sealed class CustomerInvoiceDeliveryService(
         var key = NormalizePreferredIdempotencyKey(command.IdempotencyKey);
         var providers = electronicProviders.OrderBy(x => x.ProviderKey, StringComparer.Ordinal).ToArray();
         CustomerInvoiceElectronicDeliveryResult electronic;
-        if (providers.Length == 0)
+        var externalPolicy = testCompanyGuard is null ? null : await testCompanyGuard.EvaluateDispatchAsync(command.CompanyId, TestCompanyActionKind.UnsupportedExternal, ct);
+        if (externalPolicy?.Allowed == false)
+        {
+            // Report the unsupported route without touching a provider; any requested email fallback is independently checked.
+            electronic = new(CustomerInvoiceElectronicDeliveryOutcomes.Unavailable, externalPolicy.ReasonCode, externalPolicy.Explanation, true);
+        }
+        else if (providers.Length == 0)
         {
             electronic = new(CustomerInvoiceElectronicDeliveryOutcomes.Unavailable,
                 CustomerInvoiceDeliveryReasonCodes.PeppolProviderUnavailable,
@@ -109,6 +116,7 @@ public sealed class CustomerInvoiceDeliveryService(
     public async Task<CustomerInvoiceElectronicDeliveryDto> RequestElectronicAsync(
         RequestCustomerInvoiceElectronicDeliveryCommand command, CancellationToken ct)
     {
+        await TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(testCompanyGuard, command.CompanyId, ct);
         _ = await NativeInvoiceAsync(command.CompanyId, command.InvoiceId, ct);
         var artifact = await ArtifactAsync(command.CompanyId, command.ArtifactId, ct);
         if (artifact.InvoiceId != command.InvoiceId)
@@ -198,11 +206,12 @@ public sealed class CustomerInvoiceDeliveryService(
         var existing = await db.CustomerInvoiceEmailDeliveries.SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.IdempotencyKey == command.IdempotencyKey.Trim(), ct);
         if (existing is not null)
         {
-            if (existing.InvoiceId != command.InvoiceId || existing.ArtifactId != command.ArtifactId) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.IdempotencyConflict, "This delivery key was already used for a different invoice delivery.", true);
+            if (existing.InvoiceId != command.InvoiceId || existing.ArtifactId != command.ArtifactId || existing.RecipientEmail != recipient || existing.SenderConnectionId != command.SenderConnectionId) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.IdempotencyConflict, "This delivery key was already used for a different invoice delivery.", true);
             return Map(existing);
         }
         var delivery = new CustomerInvoiceEmailDelivery(Guid.NewGuid(), command.CompanyId, command.InvoiceId, artifact.Id, artifact.ContentHash, recipient, issued.SnapshotHash, $"Invoice {ReadDocumentNumber(issued.SnapshotJson)}", command.Reason, command.IdempotencyKey, command.ActorUserId, DateTime.UtcNow, requestSource, fallbackReasonCode, fallbackProviderKey);
         db.CustomerInvoiceEmailDeliveries.Add(delivery);
+        delivery.BindSender(command.SenderConnectionId);
         QueueDelivery(delivery, command.CorrelationId);
         await audit.WriteAsync(new(command.CompanyId, AuditActorTypes.User, command.ActorUserId, "finance.customer_invoice.email_requested", "finance_invoice", command.InvoiceId.ToString("N"), AuditEventOutcomes.Succeeded, "Invoice email delivery was queued.", ["finance", "invoice", "mailbox", "outbox"], new Dictionary<string, string?> { ["deliveryId"] = delivery.Id.ToString("N"), ["artifactHash"] = artifact.ContentHash, ["requestSource"] = requestSource, ["fallbackReasonCode"] = fallbackReasonCode, ["fallbackProviderKey"] = fallbackProviderKey }, command.CorrelationId), ct);
         await db.SaveChangesAsync(ct); return Map(delivery);
@@ -212,7 +221,7 @@ public sealed class CustomerInvoiceDeliveryService(
     {
         var prior = await DeliveryAsync(command.CompanyId, command.DeliveryId, ct);
         if (prior.Status == CustomerInvoiceDeliveryStatuses.ReconciliationRequired) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.ReconciliationRequired, "Reconcile the prior mailbox outcome before resending this invoice.");
-        return await RequestEmailAsync(new(command.CompanyId, prior.InvoiceId, prior.ArtifactId, prior.RecipientEmail, command.Reason, command.IdempotencyKey, command.ActorUserId, command.CorrelationId), ct);
+        return await RequestEmailAsync(new(command.CompanyId, prior.InvoiceId, prior.ArtifactId, prior.RecipientEmail, command.Reason, command.IdempotencyKey, command.ActorUserId, command.CorrelationId, prior.SenderConnectionId), ct);
     }
 
     public async Task<CustomerInvoiceArtifactDto> GetArtifactAsync(GetCustomerInvoiceArtifactQuery query, CancellationToken ct) => Map(await ArtifactAsync(query.CompanyId, query.ArtifactId, ct));
@@ -221,6 +230,14 @@ public sealed class CustomerInvoiceDeliveryService(
     { var a = await ArtifactAsync(companyId, artifactId, ct); if (a.Status != CustomerInvoiceRenderStatuses.Rendered || a.ObjectKey is null) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.ArtifactNotReady, "The invoice PDF is not ready for download."); return (await storage.OpenReadAsync(a.ObjectKey, ct), a.FileName); }
 
     public async Task RenderAsync(Guid companyId, Guid artifactId, CancellationToken ct)
+    {
+        if (testCompanyGuard?.ExecutionBoundary is { } boundary)
+            await boundary.ExecuteAsync(new(companyId, TestCompanyExecutionContext.Current?.CompanyId == companyId ? TestCompanyExecutionContext.Current.Generation : 0,
+                Guid.Empty, "invoice-RenderAsync:" + artifactId), "workflow", token => RenderAsyncCoreAsync(companyId, artifactId, token), ct);
+        else await RenderAsyncCoreAsync(companyId, artifactId, ct);
+    }
+
+    private async Task RenderAsyncCoreAsync(Guid companyId, Guid artifactId, CancellationToken ct)
     {
         var artifact = await ArtifactAsync(companyId, artifactId, ct); if (artifact.Status == CustomerInvoiceRenderStatuses.Rendered) return;
         var issued = await db.IssuedStatutoryDocuments.IgnoreQueryFilters().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == artifact.IssuedDocumentId && x.SnapshotHash == artifact.SnapshotHash, ct) ?? throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.InvoiceNotFound, "The immutable issued invoice snapshot is unavailable.");
@@ -242,17 +259,42 @@ public sealed class CustomerInvoiceDeliveryService(
 
     public async Task DeliverAsync(Guid companyId, Guid deliveryId, CancellationToken ct)
     {
-        var delivery = await DeliveryAsync(companyId, deliveryId, ct); if (delivery.Status is CustomerInvoiceDeliveryStatuses.Accepted or CustomerInvoiceDeliveryStatuses.Delivered or CustomerInvoiceDeliveryStatuses.ReconciliationRequired) return;
+        if (testCompanyGuard?.ExecutionBoundary is { } boundary)
+            await boundary.ExecuteAsync(new(companyId, TestCompanyExecutionContext.Current?.CompanyId == companyId ? TestCompanyExecutionContext.Current.Generation : 0,
+                Guid.Empty, "invoice-DeliverAsync:" + deliveryId), "workflow", token => DeliverAsyncCoreAsync(companyId, deliveryId, token), ct);
+        else await DeliverAsyncCoreAsync(companyId, deliveryId, ct);
+    }
+
+    private async Task DeliverAsyncCoreAsync(Guid companyId, Guid deliveryId, CancellationToken ct)
+    {
+        var delivery = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () => {
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            if (db.Database.IsSqlServer()) await db.Database.ExecuteSqlInterpolatedAsync($"DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource={"invoice-email:" + companyId.ToString("N") + ":" + deliveryId.ToString("N")}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=15000; IF @r < 0 THROW 51000, 'Invoice delivery is busy.', 1;", ct);
+            var current = await DeliveryAsync(companyId, deliveryId, ct); await db.Entry(current).ReloadAsync(ct);
+            if (current.Status is CustomerInvoiceDeliveryStatuses.Accepted or CustomerInvoiceDeliveryStatuses.Delivered or CustomerInvoiceDeliveryStatuses.ReconciliationRequired) return null;
+            if (current.Status == CustomerInvoiceDeliveryStatuses.Sending) {
+                current.Reconcile("legacy_submission_interrupted", "An earlier sending attempt may have reached the provider. Reconcile it before any resend.", DateTime.UtcNow);
+                await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return null;
+            }
+            current.Start(DateTime.UtcNow);
+            current.Reconcile("submission_checkpoint", "Submission was reserved. An interrupted attempt must be reconciled before resend.", DateTime.UtcNow);
+            await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return current;
+        });
+        if (delivery is null) return;
         var artifact = await ArtifactAsync(companyId, delivery.ArtifactId, ct);
         if (artifact.Status != CustomerInvoiceRenderStatuses.Rendered || artifact.ContentHash != delivery.ArtifactHash || artifact.ObjectKey is null) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.ArtifactNotReady, "The invoice PDF changed or is unavailable.");
-        delivery.Start(DateTime.UtcNow); await db.SaveChangesAsync(ct);
         try
         {
-            var connection = await db.MailboxConnections.IgnoreQueryFilters().Where(x => x.CompanyId == companyId && x.Purpose == MailboxPurpose.Finance && x.Status == MailboxConnectionStatus.Active && x.CapabilityFlags.HasFlag(MailboxCapability.SendMessages)).OrderByDescending(x => x.UpdatedUtc).FirstOrDefaultAsync(ct) ?? throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.DeliveryAddressMissing, "Connect a finance mailbox before sending invoice email.");
+            if (await db.Companies.IgnoreQueryFilters().AnyAsync(x => x.Id == companyId && x.IsTestCompany, ct) && !await db.CompanyMemberships.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == companyId && x.UserId == delivery.RequestedByUserId && x.Status == CompanyMembershipStatus.Active && x.Role == CompanyMembershipRole.Owner, ct)) throw new CustomerInvoiceDeliveryException("test_company_invoice_owner_removed", "The initiating owner no longer has access. Invoice delivery is blocked.");
+            var connection = await db.MailboxConnections.IgnoreQueryFilters().Where(x => x.CompanyId == companyId && (delivery.SenderConnectionId == null || x.Id == delivery.SenderConnectionId) && x.Purpose == MailboxPurpose.Finance && x.Status == MailboxConnectionStatus.Active && x.CapabilityFlags.HasFlag(MailboxCapability.SendMessages)).OrderByDescending(x => x.UpdatedUtc).FirstOrDefaultAsync(ct) ?? throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.DeliveryAddressMissing, "Connect the selected finance mailbox before sending invoice email.");
             if (connection.Provider != MailboxProvider.StandardEmail) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.DeliveryAddressMissing, "The selected mailbox cannot send invoice attachments. Connect a standard SMTP finance mailbox.");
             var context = StandardMailboxSessionCodec.Decode(StandardMailboxSessionCodec.Create(connection, encryption));
             await using var pdf = await storage.OpenReadAsync(artifact.ObjectKey, ct); using var memory = new MemoryStream(); await pdf.CopyToAsync(memory, ct);
+            if (!string.Equals(Hash(memory.ToArray()), delivery.ArtifactHash, StringComparison.OrdinalIgnoreCase)) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.ArtifactNotReady, "The stored PDF does not match the approved artifact hash.");
             var message = new MailboxOutboundMessage($"<invoice-{delivery.Id:N}@virtualcompany.local>", connection.EmailAddress, [delivery.RecipientEmail], [], [], delivery.Subject, "Please find your invoice attached.", null, null, [], [new MailboxOutboundAttachment(artifact.FileName, artifact.MediaType, memory.ToArray())]);
+            await TestCompanyExecutionProtection.EnsureEmailAllowedAsync(testCompanyGuard, new(companyId, connection.Id,
+                connection.Provider.ToStorageValue(), message.To.Concat(message.Cc).Concat(message.Bcc).ToArray(), false,
+                message.FromAddress, TestCompanyMailboxBinding.TransportFingerprint(context)), context.Credential.Secret, ct);
             var result = await transports.Resolve("mailkit").SendAsync(context, message, ct);
             if (result.Outcome == MailboxSubmissionOutcome.Accepted) { delivery.Accepted(result.ProviderReference, DateTime.UtcNow); await audit.WriteAsync(new(companyId, AuditActorTypes.System, null, "finance.customer_invoice.email_accepted", "finance_invoice", delivery.InvoiceId.ToString("N"), AuditEventOutcomes.Succeeded, "The mailbox provider accepted the invoice email. Recipient delivery is not asserted.", ["finance", "mailbox", "outbox"], new Dictionary<string, string?> { ["deliveryId"] = delivery.Id.ToString("N"), ["providerReference"] = result.ProviderReference }), ct); await db.SaveChangesAsync(ct); return; }
             if (result.Outcome == MailboxSubmissionOutcome.Ambiguous) { delivery.Reconcile(result.SafeFailureCode ?? "delivery_ambiguous", "Delivery could not be confirmed. Reconcile the mailbox Sent folder before resending.", DateTime.UtcNow); await audit.WriteAsync(new(companyId, AuditActorTypes.System, null, "finance.customer_invoice.email_reconciliation_required", "finance_invoice", delivery.InvoiceId.ToString("N"), AuditEventOutcomes.Failed, "The mailbox outcome is ambiguous and requires reconciliation before resend.", ["finance", "mailbox", "outbox"], new Dictionary<string, string?> { ["deliveryId"] = delivery.Id.ToString("N"), ["failureCode"] = result.SafeFailureCode }), ct); await db.SaveChangesAsync(ct); return; }
@@ -263,6 +305,22 @@ public sealed class CustomerInvoiceDeliveryService(
         catch (CustomerInvoiceDeliveryException ex)
         {
             delivery.Fail(ex.ReasonCode, ex.Message, DateTime.UtcNow); await db.SaveChangesAsync(ct); throw new PermanentBackgroundJobException(ex.Message);
+        }
+        catch (TestCompanyException ex)
+        {
+            delivery.Fail(ex.Code, ex.Message, DateTime.UtcNow); await db.SaveChangesAsync(ct);
+            throw new PermanentBackgroundJobException($"{ex.Code}: {ex.Message}");
+        }
+        catch (MailboxProviderExecutionException ex) when (!ex.IsRetryable)
+        {
+            delivery.Fail(ex.Code, ex.Message, DateTime.UtcNow); await db.SaveChangesAsync(ct);
+            throw new PermanentBackgroundJobException($"{ex.Code}: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is not PermanentBackgroundJobException && delivery.Status == CustomerInvoiceDeliveryStatuses.ReconciliationRequired)
+        {
+            delivery.Reconcile("submission_interrupted", "The provider outcome is uncertain. Inspect the Sent folder and controlled recipient; this delivery will not retry automatically.", DateTime.UtcNow);
+            await db.SaveChangesAsync(CancellationToken.None);
+            logger.LogWarning(ex, "Invoice submission requires reconciliation for delivery {DeliveryId} in company {CompanyId}.", deliveryId, companyId);
         }
     }
 
@@ -335,7 +393,7 @@ internal static class DeterministicInvoicePdf
         var draft = r.GetProperty("draft"); lines.Add(""); lines.Add($"Net: {Get(draft, "netTotal")}   VAT: {Get(draft, "taxTotal")}   Total: {Get(draft, "grossTotal")} {Get(draft, "currency")}"); lines.Add($"Template: {templateVersion}");
         return Build(lines, title, locale);
     }
-    private static byte[] Build(IReadOnlyList<string> lines, string title, string locale)
+    internal static byte[] Build(IReadOnlyList<string> lines, string title, string locale)
     {
         var perPage = 38; var pages = lines.Chunk(perPage).ToArray(); var objects = new List<string> { "<< /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /Lang (" + Esc(locale) + ") >>", "<< /Type /Pages /Kids [" + string.Join(" ", Enumerable.Range(0, pages.Length).Select(i => $"{3 + i * 2} 0 R")) + $"] /Count {pages.Length} >>" };
         for (var p = 0; p < pages.Length; p++) { var content = new StringBuilder("BT /F1 10 Tf 48 790 Td "); foreach (var line in pages[p]) content.Append('(').Append(Esc(line)).Append(") Tj 0 -18 Td "); content.Append($"0 -18 Td (Page {p + 1} of {pages.Length}) Tj ET"); var contentText = content.ToString(); var pageId = 3 + p * 2; var contentId = pageId + 1; objects.Add($"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 {3 + pages.Length * 2} 0 R >> >> /MediaBox [0 0 595 842] /Contents {contentId} 0 R >>"); objects.Add($"<< /Length {Encoding.Latin1.GetByteCount(contentText)} >>\nstream\n{contentText}\nendstream"); }

@@ -201,14 +201,20 @@ public sealed record ManualInboxBillScanJob(
     DateTime ScanToUtc,
     Guid? AgentTaskId = null,
     Guid? AgentId = null,
-    string TriggerSource = "manual");
+    string TriggerSource = "manual") { public long ExecutionGeneration { get; init; } }
 
 public sealed record ConnectedMailboxInboxScanJob(
     Guid CompanyId,
     Guid UserId,
     Guid MailboxConnectionId,
     MailboxProvider Provider,
-    MailboxPurpose Purpose = MailboxPurpose.Finance);
+    MailboxPurpose Purpose = MailboxPurpose.Finance) { public long ExecutionGeneration { get; init; } }
+
+public static class MailboxInboxScanCorrelation
+{
+    public const string TaskType = "finance_mailbox_inbox_scan";
+    public static string ForRun(Guid companyId, Guid ingestionRunId) => $"finance-mailbox-scan:{companyId:N}:{ingestionRunId:N}";
+}
 
 public interface IMailboxConnectionService
 {

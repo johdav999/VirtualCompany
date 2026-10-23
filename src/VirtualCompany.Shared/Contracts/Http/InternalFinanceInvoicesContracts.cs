@@ -106,6 +106,7 @@ public sealed record FinanceInvoiceReviewListItemResponse(Guid Id, string Invoic
 
 public sealed record FinanceInvoiceDetailResponse(Guid Id, Guid CounterpartyId, string CounterpartyName, string InvoiceNumber, DateTime IssuedUtc, DateTime DueUtc, decimal Amount, string Currency, string Status, FinanceInvoiceWorkflowContextDto? WorkflowContext, FinanceActionPermissionsDto Permissions, FinanceLinkedDocumentAccessDto LinkedDocument, FinanceInvoiceRecommendationDetailsResponse? RecommendationDetails = null, IReadOnlyList<FinanceInvoiceWorkflowHistoryItemResponse>? WorkflowHistory = null, IReadOnlyList<NormalizedFinanceInsightDto>? AgentInsights = null, string PostingStatus = "booked", string SettlementStatus = "unpaid", string DueStatus = "not_due", string DocumentKind = "invoice", string? ProviderStatus = null, CustomerInvoiceAccountingStateDto? Accounting = null, string Source = "manual")
 {
+    public bool IsHistoricalTestSample { get; set; }
     public Guid Id { get; set; } = Id;
     public Guid CounterpartyId { get; set; } = CounterpartyId;
     public string CounterpartyName { get; set; } = CounterpartyName;

@@ -151,8 +151,20 @@ public sealed class MarketingChannelAction : ICompanyOwnedEntity
     public void RecordDispatch(string providerReference) { if (Status != "dispatching") throw new InvalidOperationException("Action has not been claimed for dispatch."); AttemptCount++; ProviderReference = Text(providerReference, nameof(providerReference), 500); FailureCode = null; Status = "dispatched"; Touch(); }
     public void RecordFailure(string code, bool retryable) { if (Status != "dispatching") throw new InvalidOperationException("Action has not been claimed for dispatch."); AttemptCount++; FailureCode = Text(code, nameof(code), 100); Status = retryable ? "retry_scheduled" : "failed"; Touch(); }
     public void RecordAmbiguous(string code) { if (Status != "dispatching") throw new InvalidOperationException("Action has not been claimed for dispatch."); AttemptCount++; FailureCode = Text(code, nameof(code), 100); Status = "ambiguous"; Touch(); }
+    public void ResumeAfterConnectionRepair()
+    {
+        if (ActionType != "publish_facebook_video" || Status != "failed" || ProviderReference is not null ||
+            FailureCode is not ("connection_unavailable" or "reauthorization_required") || !ApprovalRequestId.HasValue)
+            throw new InvalidOperationException("Only a video stopped before delivery by a connection failure can resume.");
+        Status = "queued"; FailureCode = null; Touch();
+    }
+    public void RecordVerificationPending(string code)
+    {
+        if (Status is not ("dispatched" or "ambiguous")) throw new InvalidOperationException("Only an uncertain delivery can retain verification evidence.");
+        FailureCode = Text(code, nameof(code), 100); Touch();
+    }
     public void Reconcile(bool delivered) { if (Status is not ("dispatched" or "ambiguous")) throw new InvalidOperationException("Only dispatched or ambiguous actions can reconcile."); Status = delivered ? "delivered" : "failed"; FailureCode = delivered ? null : "provider_not_found"; Touch(); }
-    public void Cancel() { if (Status is "delivered" or "cancelled") return; Status = "cancelled"; Touch(); }
+    public void Cancel() { if (Status is "delivered" or "cancelled") return; if (Status is "dispatching" or "dispatched" or "ambiguous") throw new InvalidOperationException("Verify the provider outcome before cancelling this action."); Status = "cancelled"; Touch(); }
     private void Touch() { Version++; UpdatedUtc = DateTime.UtcNow; } private static Guid Required(Guid id) => id == Guid.Empty ? throw new ArgumentException("Reference is required.") : id; private static string Text(string v, string n, int m) => SalesEntityText.NormalizeRequired(v, n, m);
 }
 

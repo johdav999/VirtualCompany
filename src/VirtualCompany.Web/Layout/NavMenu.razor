@@ -57,9 +57,11 @@
                     }
                     @foreach (var membership in ActiveMemberships)
                     {
-                        <option value="@membership.CompanyId.ToString("D")" selected="@(membership.CompanyId == currentCompanyId)">@membership.CompanyName</option>
+                        <option value="@membership.CompanyId.ToString("D")" selected="@(membership.CompanyId == currentCompanyId)">@membership.CompanyName@(membership.IsTestCompany ? " · " + CommonText["TestCompanyBadge"] : "")</option>
                     }
                 </select>
+                @if (ActiveMemberships.FirstOrDefault(x => x.CompanyId == currentCompanyId)?.IsTestCompany == true)
+                { <span class="test-company-badge" data-testid="test-company-badge">@CommonText["TestCompanyBadge"]</span> }
             </div>
         }
         <div class="nav-drawer-heading">

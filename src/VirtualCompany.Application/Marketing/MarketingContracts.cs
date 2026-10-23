@@ -111,6 +111,7 @@ public partial interface IMarketingOperationsService
     Task<MarketingPlanDto?> ActivatePlanAsync(Guid companyId, Guid planId, CancellationToken ct);
     Task<IReadOnlyList<MarketingContentBriefDto>> ListContentAsync(Guid companyId, CancellationToken ct);
     Task<MarketingContentBriefDto> CreateContentBriefAsync(Guid companyId, Guid userId, CreateMarketingContentBriefRequest request, CancellationToken ct);
+    Task<MarketingContentBriefDto?> UpdateContentBriefAsync(Guid companyId, Guid userId, Guid briefId, VirtualCompany.Shared.Contracts.Marketing.UpdateMarketingContentBriefRequest request, CancellationToken ct);
     Task<MarketingContentVariantDto?> AddContentVariantAsync(Guid companyId, Guid briefId, CreateMarketingContentVariantRequest request, CancellationToken ct);
     Task<MarketingContentVariantDto?> CreateContentVariantVersionAsync(Guid companyId, Guid variantId,
         CreateMarketingContentVariantVersionRequest request, CancellationToken ct);

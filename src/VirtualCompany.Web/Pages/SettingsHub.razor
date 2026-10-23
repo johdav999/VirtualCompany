@@ -3,6 +3,8 @@
 @inject OnboardingApiClient OnboardingApiClient
 @inject NavigationManager Navigation
 @inject IStringLocalizer<UiConsolidationResources> UiText
+@inject IStringLocalizer<TestCompanyActivityResources> ActivityText
+@inject IStringLocalizer<SupportDiscordResources> DiscordText
 
 <PageTitle>@UiText["Settings"]</PageTitle>
 
@@ -15,6 +17,10 @@
         </div>
     </header>
 
+    <section class="vc-panel"><h2>@CommonText["TestControlsTitle"]</h2><p>@CommonText["TestControlsIntro"]</p><a href="/test-companies/new">@CommonText["TestCreateTitle"]</a>
+    @if (CompanyId is Guid selected && context?.Memberships.Any(x => x.CompanyId == selected && x.IsTestCompany && x.MembershipRole == "owner" && x.Status == "active") == true)
+    { <p><a href="@($"/settings/test-company?companyId={selected:D}")">@CommonText["TestControlsTitle"]</a></p><p><a href="@($"/settings/test-company/activity?companyId={selected:D}")">@ActivityText["Title"]</a></p> }
+    </section>
     @if (CompanyId is Guid companyId)
     {
         <div class="vc-settings-grid">
@@ -38,14 +44,25 @@
 @code {
     [SupplyParameterFromQuery(Name = "companyId")] public Guid? CompanyId { get; set; }
 
+    private CurrentUserContextViewModel? context;
+    private bool IsSettingsRoute => string.Equals(new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/'),
+        "/settings", StringComparison.OrdinalIgnoreCase);
+
     protected override async Task OnParametersSetAsync()
     {
+        // Query subscriptions can notify this component while its route is being left.
+        // Never canonicalize an outgoing page over the user's next destination.
+        if (!IsSettingsRoute) return;
+        var requestedCompanyId = CompanyId;
+        var loadedContext = await OnboardingApiClient.GetCurrentUserContextAsync(requestedCompanyId);
+        if (!IsSettingsRoute || requestedCompanyId != CompanyId) return;
+        context = loadedContext;
         if (CompanyId is not null)
         {
             return;
         }
 
-        var context = await OnboardingApiClient.GetCurrentUserContextAsync(CompanyId);
+
         if (context?.ActiveCompany is { } activeCompany)
         {
             Navigation.NavigateTo($"/settings?companyId={activeCompany.CompanyId:D}", replace: true);
@@ -54,9 +71,9 @@
 
     private IReadOnlyList<SettingGroup> Groups(Guid companyId) =>
     [
-        new(UiText["CompanySetup"], UiText["CompanySetupDescription"], [new(UiText["CompanySetup"], $"/onboarding?companyId={companyId:D}"), new(CommonText["ResponsibilitySettingsNav"], DashboardRoutes.BuildResponsibilitySettingsPath(companyId))]),
+        new(UiText["CompanySetup"], UiText["CompanySetupDescription"], [new("Company logo", $"/settings/company-logo?companyId={companyId:D}"), new(UiText["CompanySetup"], $"/onboarding?companyId={companyId:D}"), new(CommonText["ResponsibilitySettingsNav"], DashboardRoutes.BuildResponsibilitySettingsPath(companyId))]),
         new(UiText["Agents"], UiText["AgentsDescription"], [new(UiText["AgentSettings"], $"/settings/agents?companyId={companyId:D}")]),
-        new(UiText["Connections"], UiText["ConnectionsDescription"], [new("Document repositories", $"/settings/document-repositories?companyId={companyId:D}"), new(UiText["TeamMailboxes"], $"/settings/agents?companyId={companyId:D}"), new("Calendar connections", $"/settings/calendar-connections?companyId={companyId:D}"), new("Bank connections", $"/finance/settings/bank-connections?companyId={companyId:D}"), new(UiText["FinanceIntegrations"], $"/finance/settings?companyId={companyId:D}")]),
+        new(UiText["Connections"], UiText["ConnectionsDescription"], [new("Document repositories", $"/settings/document-repositories?companyId={companyId:D}"), new(UiText["TeamMailboxes"], $"/settings/agents?companyId={companyId:D}"), new(DiscordText["Title"], $"/settings/support-discord?companyId={companyId:D}"), new("Calendar connections", $"/settings/calendar-connections?companyId={companyId:D}"), new("Bank connections", $"/finance/settings/bank-connections?companyId={companyId:D}"), new(UiText["FinanceIntegrations"], $"/finance/settings?companyId={companyId:D}")]),
         new(UiText["Automation"], UiText["AutomationDescription"], [new(UiText["Workflows"], $"/workflows?companyId={companyId:D}"), new(UiText["OutboundAutomation"], $"/agents/automation?companyId={companyId:D}")]),
         new(UiText["Briefings"], UiText["BriefingsDescription"], [new(UiText["BriefingDelivery"], $"/briefing-preferences?companyId={companyId:D}")]),
         new(UiText["DepartmentSettings"], UiText["DepartmentSettingsDescription"], [new(UiText["Finance"], $"/finance/settings?companyId={companyId:D}"), new(UiText["SupportSla"], $"/support/settings/sla?companyId={companyId:D}")]),

@@ -8,6 +8,7 @@ public partial class CounterpartiesPage : FinancePageBase
 {
     [Inject] private FinanceApiClient FinanceApiClient { get; set; } = default!;
 
+    [SupplyParameterFromQuery(Name = "counterpartyId")] public Guid? LinkedCounterpartyId { get; set; }
     private IReadOnlyList<FinanceCounterpartyResponse> Items { get; set; } = [];
     private FinanceCounterpartyResponse? Selected { get; set; }
     private Guid? SelectedId { get; set; }
@@ -29,7 +30,13 @@ public partial class CounterpartiesPage : FinancePageBase
             return;
         }
 
+        if (LinkedCounterpartyId is Guid target)
+        {
+            var customer = await FinanceApiClient.GetCustomerAsync(companyId, target);
+            SelectedType = customer is not null ? "customer" : "supplier";
+        }
         await LoadListAsync(companyId);
+        if (LinkedCounterpartyId is Guid selected) await HandleSelectAsync(selected);
     }
 
     private async Task ReloadAsync()

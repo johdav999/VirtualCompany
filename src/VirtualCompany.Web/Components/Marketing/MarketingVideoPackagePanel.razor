@@ -1,0 +1,101 @@
+@using VirtualCompany.Shared.Contracts.Marketing
+@using VirtualCompany.Web.Services
+@implements IAsyncDisposable
+@inject MarketingApiClient Api
+
+<section class="video-package" aria-label="Campaign video packages">
+    <header><h3>Campaign video package</h3><span class="video-package__badge">Local only</span></header>
+    <p>One brief, three adapted formats. Review each version before exporting.</p>
+    @if (enabled)
+    {
+        <div class="video-package__actions">
+            <label>Duration<select @bind="duration" disabled="@busy"><option value="6">6 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label>
+            <button class="btn btn-primary btn-sm" disabled="@busy" @onclick="Create">Create three-format package</button>
+        </div>
+    }
+    @if (error is not null) { <p role="alert">@error <button class="btn btn-outline-primary btn-sm" @onclick="Refresh">Refresh status</button></p> }
+    @foreach (var package in packages)
+    {
+        <section class="video-package__item" @key="package.Id">
+            <h4>@package.Title · brief v@(package.BriefVersion)</h4>
+            <button class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="() => Remove(package.Id)">Remove package</button>
+            <small>Archives this package and cancels unfinished renders. History is kept.</small>
+            <div class="video-package__formats">
+                @foreach (var item in package.Formats)
+                {
+                    var job = item.Video;
+                    <div class="video-package__format" @key="job.Id">
+                        <h5>@Label(item.Format)</h5>
+                        <p>Version @job.VersionNumber · @(job.IsApproved ? "Approved" : job.State == "ready" ? "Ready for review" : job.State) · @job.DurationSeconds seconds</p>
+                        @if (job.State == "ready")
+                        {
+                            <MarketingVideoVersionReview CompanyId="CompanyId" Job="job" Versions="@(package.Formats.Select(x => x.Video).ToArray())" CurrentBriefVersion="BriefVersion" LockFormat="true" LocalOnly="true" Changed="Refresh" />
+                        }
+                        else if (job.State is not ("failed" or "cancelled"))
+                        {
+                            <progress max="100" value="@job.Progress">@job.Progress%</progress>
+                            <button class="btn btn-sm btn-outline-danger" disabled="@(busy || job.State == "cancelling")" @onclick="() => Cancel(job.Id)">Cancel</button>
+                        }
+                        @if (job.FailureSummary is not null) { <p role="status">@job.FailureSummary</p> }
+                    </div>
+                }
+            </div>
+            <div class="video-package__export">
+                <h5>Approved package</h5>
+                <p>@package.Formats.Count(x => x.Video.IsApproved) of 3 formats approved. The ZIP includes only current approved versions, thumbnails, brief, post text and checksums.</p>
+                <button class="btn btn-primary btn-sm" disabled="@(busy || !package.Formats.Any(x => x.Video.IsApproved))" @onclick="() => Export(package)">Export approved formats</button>
+                <details><summary>Suggested post text</summary><p class="video-package__text">@package.PostText</p></details>
+                @foreach (var export in package.Exports)
+                {
+                    <p><a href="@MarketingApiClient.VideoPackageUrl(CompanyId, export.Id)" download>Download ZIP · @export.CreatedUtc.ToLocalTime().ToString("g")</a><small> · @((export.Bytes / 1024d).ToString("N0")) KiB · SHA-256 @export.Sha256</small></p>
+                }
+                <small>Internal creative approval. Publication and safety approval are separate. Superseded exports remain in history but cannot be downloaded.</small>
+            </div>
+        </section>
+    }
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid BriefId { get; set; }
+    [Parameter] public int BriefVersion { get; set; }
+    private IReadOnlyList<MarketingVideoPackageDto> packages = [];
+    private readonly CancellationTokenSource lifetime = new();
+    private Task? polling;
+    private Guid loadedCompany, loadedBrief;
+    private bool enabled, busy;
+    private int duration = 12;
+    private string? error;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (CompanyId == Guid.Empty || BriefId == Guid.Empty || (loadedCompany == CompanyId && loadedBrief == BriefId)) return;
+        loadedCompany = CompanyId; loadedBrief = BriefId;
+        await Refresh(); polling ??= Poll();
+    }
+    private async Task Refresh()
+    {
+        try { enabled = (await Api.GetVideoConfigurationAsync(CompanyId, lifetime.Token)).Enabled; packages = await Api.GetVideoPackagesAsync(CompanyId, BriefId, lifetime.Token); error = null; }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { error = e.Message; }
+    }
+    private async Task Run(Func<Task> action)
+    {
+        busy = true;
+        try { await action(); await Refresh(); }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { error = e.Message; }
+        finally { busy = false; }
+    }
+    private Task Create() => Run(async () => { await Api.CreateVideoPackageAsync(CompanyId, BriefId, new(BriefVersion, duration), lifetime.Token); });
+    private Task Cancel(Guid id) => Run(async () => { await Api.CancelVideoAsync(CompanyId, id, lifetime.Token); });
+    private Task Remove(Guid id) => Run(async () => { await Api.ArchiveVideoPackageAsync(CompanyId, id, lifetime.Token); });
+    private Task Export(MarketingVideoPackageDto package) => Run(async () => { await Api.ExportVideoPackageAsync(CompanyId, package.Id,
+        new(package.Formats.Where(x => x.Video.IsApproved).Select(x => new MarketingVideoExportSelection(x.Video.Id, x.Video.OutputSha256)).ToArray()), lifetime.Token); });
+    private async Task Poll()
+    {
+        try { using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3)); while (await timer.WaitForNextTickAsync(lifetime.Token))
+            if (!busy && packages.Count > 0) await InvokeAsync(async () => { await Refresh(); StateHasChanged(); }); }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
+    private static string Label(string format) => format switch { "portrait" => "Portrait 9:16", "square" => "Square 1:1", _ => "Landscape 16:9" };
+    public async ValueTask DisposeAsync() { lifetime.Cancel(); if (polling is not null) await polling; lifetime.Dispose(); }
+}

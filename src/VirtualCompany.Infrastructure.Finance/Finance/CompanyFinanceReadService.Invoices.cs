@@ -63,6 +63,7 @@ public sealed partial class CompanyFinanceReadService
             return null;
         }
 
+        var historicalSamples = await LoadHistoricalTestInvoiceIdsAsync(query.CompanyId, [row.Id], cancellationToken);
         var hasFortnoxReference = await HasFortnoxReferenceAsync(query.CompanyId, ["invoice"], row.Id, cancellationToken);
         await EnsureFinanceInitializedForRecordAsync(
             query.CompanyId,
@@ -103,7 +104,7 @@ public sealed partial class CompanyFinanceReadService
             paymentContext,
             relatedTransactions,
             null,
-            ResolveFinanceSource(row.SourceType, row.ProviderKey, hasFortnoxReference));
+            ResolveFinanceSource(row.SourceType, row.ProviderKey, hasFortnoxReference)) { IsHistoricalTestSample = historicalSamples.Contains(row.Id) };
     }
 
     private async Task<Dictionary<Guid, List<FinanceSeedAnomalyDto>>> LoadTransactionAnomalyLookupAsync(
@@ -204,6 +205,7 @@ public sealed partial class CompanyFinanceReadService
             rows.Select(x => x.Id),
             cancellationToken);
 
+        var historicalSamples = await LoadHistoricalTestInvoiceIdsAsync(query.CompanyId, rows.Select(x => x.Id).ToArray(), cancellationToken);
         var linkedDocuments = await LoadLinkedDocumentsAsync(
             query.CompanyId,
             rows.Select(x => x.DocumentId),
@@ -247,9 +249,20 @@ public sealed partial class CompanyFinanceReadService
                     paymentContext,
                     accountingStatus,
                     AccountingStatusLabel(accountingStatus),
-                    accounting?.LedgerEntryId);
+                    accounting?.LedgerEntryId) { IsHistoricalTestSample = historicalSamples.Contains(x.Id) };
             })
             .ToList();
+    }
+
+    private async Task<HashSet<Guid>> LoadHistoricalTestInvoiceIdsAsync(Guid companyId, Guid[] ids, CancellationToken ct)
+    {
+        if (ids.Length == 0 || !await _dbContext.Companies.IgnoreQueryFilters().AnyAsync(x => x.Id == companyId && x.IsTestCompany, ct)) return [];
+        var records = await _dbContext.TestCompanyRunRecords.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.RecordType == "finance_invoice" && ids.Contains(x.RecordId) &&
+                (x.Purpose == TestCompanyHistoricalInvoicePolicy.LegacyPurpose || x.Purpose == TestCompanyHistoricalInvoicePolicy.CompletedPurpose) &&
+                _dbContext.TestCompanyRuns.IgnoreQueryFilters().Any(r => r.CompanyId == companyId && r.Id == x.RunId && r.Kind == "population" && r.Status == "completed"))
+            .Select(x => x.RecordId).ToListAsync(ct);
+        return records.ToHashSet();
     }
 
     private static string AccountingStatusLabel(string status) => status switch

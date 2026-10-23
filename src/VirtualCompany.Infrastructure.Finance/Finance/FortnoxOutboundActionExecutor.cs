@@ -10,6 +10,7 @@ namespace VirtualCompany.Infrastructure.Finance;
 public sealed class FortnoxOutboundActionExecutor : IFortnoxOutboundActionExecutor
 {
     private readonly VirtualCompanyDbContext _dbContext;
+    private readonly ITestCompanyAccountingExecutionQueue? _testAccountingQueue;
     private readonly IFortnoxApiClient _fortnoxApiClient;
     private readonly IFinanceIntegrationWriteApprovalService _writeApprovalService;
     private readonly FinanceBillFortnoxRegistrationCompletionService _billCompletionService;
@@ -28,7 +29,8 @@ public sealed class FortnoxOutboundActionExecutor : IFortnoxOutboundActionExecut
         IAccountingProviderExportExecutionTracker exportTracker,
         IAccountingProviderSwitchTargetTransferExecutionTracker targetTransferTracker,
         TimeProvider timeProvider,
-        ILogger<FortnoxOutboundActionExecutor> logger)
+        ILogger<FortnoxOutboundActionExecutor> logger,
+        ITestCompanyAccountingExecutionQueue? testAccountingQueue = null)
     {
         _dbContext = dbContext;
         _fortnoxApiClient = fortnoxApiClient;
@@ -39,6 +41,7 @@ public sealed class FortnoxOutboundActionExecutor : IFortnoxOutboundActionExecut
         _targetTransferTracker = targetTransferTracker;
         _timeProvider = timeProvider;
         _logger = logger;
+        _testAccountingQueue = testAccountingQueue;
     }
 
     public async Task<FinanceIntegrationOutboundExecutionResult> ExecuteApprovedAsync(
@@ -49,6 +52,9 @@ public sealed class FortnoxOutboundActionExecutor : IFortnoxOutboundActionExecut
         var command = await _dbContext.FinanceIntegrationWriteCommands
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == writeRequestId, cancellationToken)
             ?? throw new KeyNotFoundException("Accounting-system action was not found.");
+        if (_testAccountingQueue is not null && !TestCompanyAccountingWorkerContext.IsDispatching(companyId, writeRequestId) &&
+            await _testAccountingQueue.TryQueueAsync(companyId, writeRequestId, cancellationToken))
+            return ToResult(command, "Accounting test export is queued for guarded background execution.", executed: false);
         _logger.LogInformation(
             "Fortnox outbound action loaded. CompanyId: {CompanyId}. WriteRequestId: {WriteRequestId}. Status: {Status}. ApprovalId: {ApprovalId}. Path: {Path}. PayloadHash: {PayloadHash}. AttemptCount: {AttemptCount}.",
             companyId,
@@ -204,10 +210,20 @@ public sealed class FortnoxOutboundActionExecutor : IFortnoxOutboundActionExecut
         var providerAcceptedRequest = false;
         try
         {
+            if (TestCompanyAccountingWorkerContext.IsDispatching(companyId, writeRequestId))
+            {
+                // Background execution has no interactive user. The accounting gate
+                // rechecks the retained approval, reviewer binding, authority and exact
+                // payload at HTTP submission; retain the normal command attempt here.
+                command.MarkExecutionStarted(_timeProvider.GetUtcNow().UtcDateTime);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
             await _exportTracker.MarkExecutionStartedAsync(companyId, writeRequestId, cancellationToken);
             await _targetTransferTracker.MarkExecutionStartedAsync(companyId, writeRequestId, cancellationToken);
             JsonNode? response = command.HttpMethod switch
             {
+                "POST" when TestCompanyAccountingWorkerContext.IsDispatching(companyId, writeRequestId) =>
+                    await _fortnoxApiClient.PostDirectAsync<JsonNode?, JsonNode?>(context, command.Path, payload, cancellationToken),
                 "POST" => await _fortnoxApiClient.PostAsync<JsonNode?, JsonNode?>(context, command.Path, payload, cancellationToken),
                 "PUT" => await _fortnoxApiClient.PutAsync<JsonNode?, JsonNode?>(context, command.Path, payload, cancellationToken),
                 "DELETE" => await ExecuteDeleteAsync(context, command.Path, cancellationToken),

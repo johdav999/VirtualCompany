@@ -110,6 +110,17 @@ public sealed class CompanyFinanceSeedJobRunner : IFinanceSeedJobRunner
                 .SingleAsync(x => x.Id == execution.CompanyId, cancellationToken);
 
             var triggerSource = ResolveTriggerSource(company);
+            if (company.IsTestCompany)
+            {
+                const string reason = "Legacy finance seed execution is disabled for test companies. Use the owner population run; its baseline and initialization metadata are preserved.";
+                execution.MarkFailed(BackgroundExecutionFailureCategory.PermanentPolicy,
+                    VirtualCompany.Shared.Contracts.Companies.TestCompanyPopulationReasonCodes.Baseline, reason);
+                await WriteLifecycleAuditAsync(execution, FinanceSeedFailedAction, AuditEventOutcomes.Denied,
+                    reason, triggerSource, attempt, null, execution.FailureCode, cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                handled++;
+                continue;
+            }
             var seedStateBeforeStart = company.FinanceSeedStatus;
             var backfillAttempt = await FindBackfillAttemptAsync(execution.Id, cancellationToken);
             var retryDelay = ResolveRetryDelay(backfillAttempt, attempt);

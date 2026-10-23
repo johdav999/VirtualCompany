@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.14" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VirtualCompany.Infrastructure.Finance\VirtualCompany.Infrastructure.Finance.csproj" />
+    <ProjectReference Include="..\..\src\VirtualCompany.Infrastructure.Platform\VirtualCompany.Infrastructure.Platform.csproj" />
+    <ProjectReference Include="..\..\src\VirtualCompany.Persistence\VirtualCompany.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\VirtualCompany.Persistence.Migrations.History1\VirtualCompany.Persistence.Migrations.History1.csproj" />
+    <ProjectReference Include="..\..\src\VirtualCompany.Persistence.Migrations.History2\VirtualCompany.Persistence.Migrations.History2.csproj" />
+    <ProjectReference Include="..\..\src\VirtualCompany.Persistence.Migrations.History3\VirtualCompany.Persistence.Migrations.History3.csproj" />
+    <ProjectReference Include="..\..\src\VirtualCompany.Persistence.Migrations\VirtualCompany.Persistence.Migrations.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Fixtures\Sie4B\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\BankStatements\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Fixtures/FinancialStatements/*.json" Link="Fixtures/FinancialStatements/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+

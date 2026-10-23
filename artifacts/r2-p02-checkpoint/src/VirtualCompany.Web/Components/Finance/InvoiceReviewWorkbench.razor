@@ -1,0 +1,85 @@
+<section class="invoice-review-workbench">
+    <header class="invoice-review-workbench__header">
+        <div>
+            <span class="dashboard-kicker">@FinanceText["InvoiceWorkbench"]</span>
+            <h2 class="h4 mb-1">@FinanceText["ReviewQueue"]</h2>
+            <p class="text-body-secondary mb-0">@FinanceText["ReviewQueueDescription"]</p>
+        </div>
+        <div class="invoice-review-workbench__selection-hint">
+            @if (VisibleCount > 0)
+            {
+                <span>@FinanceText[VisibleCount == 1 ? "VisibleInvoiceCountOne" : "VisibleInvoiceCountMany", VisibleCount]</span>
+            }
+        </div>
+    </header>
+
+    <InvoiceReviewFilters
+        Filters="@Filters"
+        StatusOptions="@StatusOptions"
+        RiskLevelOptions="@RiskLevelOptions"
+        OutcomeOptions="@OutcomeOptions"
+        HighRiskOnly="@HighRiskOnly"
+        NeedsApprovalOnly="@NeedsApprovalOnly"
+        LowConfidenceOnly="@LowConfidenceOnly"
+        OnApply="@OnApply"
+        OnClear="@OnClear"
+        OnToggleHighRisk="@OnToggleHighRisk"
+        OnToggleNeedsApproval="@OnToggleNeedsApproval"
+        OnToggleLowConfidence="@OnToggleLowConfidence" />
+
+    @if (IsLoading)
+    {
+        <FinanceLoadingState Title="@FinanceText["LoadingInvoiceReviews"]" Message="@FinanceText["LoadingInvoiceReviewsDescription"]" />
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <FinanceErrorState Title="@FinanceText["InvoiceReviewsUnavailable"]" Message="@(ErrorMessage!)" RetryText="@CommonText["Retry"]" OnRetry="@OnRetry" />
+    }
+    else if (Items.Count == 0)
+    {
+        <section class="wizard-card finance-state-card invoice-review-empty-state">
+            <h3 class="h5 mb-2">@FinanceText["NoReviewsMatched"]</h3>
+            <p class="text-body-secondary mb-3">@FinanceText["NoReviewsDescription"]</p>
+            @if (!string.IsNullOrWhiteSpace(EmptyStateActionHref))
+            {
+                <a class="btn btn-outline-primary" href="@EmptyStateActionHref">@FinanceText["OpenSandboxAdmin"]</a>
+            }
+        </section>
+    }
+    else
+    {
+        <InvoiceReviewTable
+            Items="@Items"
+            SelectedInvoiceId="@SelectedInvoiceId"
+            SortColumn="@SortColumn"
+            SortDescending="@SortDescending"
+            OnSelect="@OnSelect"
+            OnSort="@OnSort" />
+    }
+</section>
+
+@code {
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public InvoiceReviewFilterState Filters { get; set; } = new();
+    [Parameter] public IReadOnlyList<FinanceInvoiceReviewListItemResponse> Items { get; set; } = [];
+    [Parameter] public int VisibleCount { get; set; }
+    [Parameter] public Guid? SelectedInvoiceId { get; set; }
+    [Parameter] public string SortColumn { get; set; } = string.Empty;
+    [Parameter] public bool SortDescending { get; set; }
+    [Parameter] public bool HighRiskOnly { get; set; }
+    [Parameter] public bool NeedsApprovalOnly { get; set; }
+    [Parameter] public bool LowConfidenceOnly { get; set; }
+    [Parameter] public IReadOnlyList<string> StatusOptions { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> RiskLevelOptions { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> OutcomeOptions { get; set; } = [];
+    [Parameter] public string? EmptyStateActionHref { get; set; }
+    [Parameter] public EventCallback OnApply { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnToggleHighRisk { get; set; }
+    [Parameter] public EventCallback OnToggleNeedsApproval { get; set; }
+    [Parameter] public EventCallback OnToggleLowConfidence { get; set; }
+    [Parameter] public EventCallback<FinanceInvoiceReviewListItemResponse> OnSelect { get; set; }
+    [Parameter] public EventCallback<string> OnSort { get; set; }
+}

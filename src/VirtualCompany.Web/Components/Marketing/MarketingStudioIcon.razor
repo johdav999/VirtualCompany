@@ -1,0 +1,12 @@
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    @switch (Name)
+    {
+        case "video": <path d="M3 5h13v14H3z M16 9l5-3v12l-5-3 M3 9h13 M7 5v4 M12 5v4" /> break;
+        case "package": <path d="m12 3 9 5v9l-9 5-9-5V8z M3 8l9 5 9-5 M12 13v9 M8 5l9 5" /> break;
+        case "edit": <path d="m15 4 5 5 M4 20l5-1L21 7l-5-5L4 14z" /> break;
+        case "globe": <circle cx="12" cy="12" r="9" /><path d="M3 12h18 M12 3c-6 6-6 12 0 18 M12 3c6 6 6 12 0 18" /> break;
+        case "people": <circle cx="9" cy="7" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3 M16 4a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 4v3" /> break;
+        default: <path d="M5 3h9l5 5v13H5z M14 3v6h5 M8 13h8 M8 17h6" /> break;
+    }
+</svg>
+@code { [Parameter] public string Name { get; set; } = "brief"; }

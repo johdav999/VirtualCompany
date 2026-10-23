@@ -632,7 +632,7 @@ public sealed class CustomerInvoiceAccountingService : ICustomerInvoiceAccountin
         var raw = ParseTaxFacts(json).GetValueOrDefault("evidence");
         return string.IsNullOrWhiteSpace(raw)
             ? []
-            : JsonSerializer.Deserialize<IReadOnlyList<AccountingTaxEvidenceInput>>(raw) ?? [];
+            : JsonSerializer.Deserialize<IReadOnlyList<AccountingTaxEvidenceInput>>(raw, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
     }
     private async Task RecordBlockedTaxDecisionAsync(Guid companyId, Guid invoiceId, Guid actorUserId,
         string? correlationId, CustomerInvoiceAccountingPlan plan, CustomerInvoiceAccountingIssueDto issue,
@@ -650,8 +650,15 @@ public sealed class CustomerInvoiceAccountingService : ICustomerInvoiceAccountin
             }, correlationId, _timeProvider.GetUtcNow().UtcDateTime), cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
-    private static Dictionary<string, string> ParseTaxFacts(string json) =>
-        JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
+    private static Dictionary<string, string> ParseTaxFacts(string json)
+    {
+        // Early native draft issuance retained only its evidence array. Preserve that evidence
+        // when reading history without inventing the missing tax facts or rewriting issued data.
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.ValueKind == JsonValueKind.Array
+            ? new Dictionary<string, string> { ["evidence"] = json }
+            : JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
+    }
     private static IReadOnlyList<string> ParseList(string? value) =>
         string.IsNullOrWhiteSpace(value) || value == "none"
             ? []

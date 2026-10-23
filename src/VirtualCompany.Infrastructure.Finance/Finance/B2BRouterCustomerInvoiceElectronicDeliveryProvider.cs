@@ -29,7 +29,8 @@ public sealed class B2BRouterCustomerInvoiceElectronicDeliveryProvider(
     IAuditEventWriter audit,
     TimeProvider timeProvider,
     B2BRouterTelemetry telemetry,
-    ILogger<B2BRouterCustomerInvoiceElectronicDeliveryProvider> logger)
+    ILogger<B2BRouterCustomerInvoiceElectronicDeliveryProvider> logger,
+    ITestCompanyExternalActionGuard? testCompanyGuard = null)
     : ICustomerInvoiceElectronicDeliveryProvider
 {
     private const int MaximumSubmissionAttempts = 5;
@@ -52,6 +53,7 @@ public sealed class B2BRouterCustomerInvoiceElectronicDeliveryProvider(
     public async Task<CustomerInvoiceElectronicDeliveryResult> TryQueueAsync(
         CustomerInvoiceElectronicDeliveryCommand command, CancellationToken cancellationToken)
     {
+        await TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(testCompanyGuard, command.CompanyId, cancellationToken);
         var options = optionsMonitor.CurrentValue;
         if (!options.Enabled || !HasCredentials(options, command.CompanyId))
             return new(CustomerInvoiceElectronicDeliveryOutcomes.Unavailable,
@@ -131,6 +133,7 @@ public sealed class B2BRouterCustomerInvoiceElectronicDeliveryProvider(
 
     public async Task ProcessAsync(Guid companyId, Guid deliveryId, CancellationToken cancellationToken)
     {
+        await TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(testCompanyGuard, companyId, cancellationToken);
         var options = optionsMonitor.CurrentValue;
         var delivery = await DeliveryAsync(companyId, deliveryId, cancellationToken);
         if (delivery.Status is CustomerInvoiceElectronicDeliveryStatuses.Delivered or
@@ -252,6 +255,7 @@ public sealed class B2BRouterCustomerInvoiceElectronicDeliveryProvider(
 
     public async Task ReconcileAsync(Guid companyId, Guid deliveryId, CancellationToken cancellationToken)
     {
+        await TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(testCompanyGuard, companyId, cancellationToken);
         var options = optionsMonitor.CurrentValue;
         var delivery = await DeliveryAsync(companyId, deliveryId, cancellationToken);
         if (delivery.Status is CustomerInvoiceElectronicDeliveryStatuses.Delivered or CustomerInvoiceElectronicDeliveryStatuses.Rejected)

@@ -1,0 +1,746 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="453cdc56-54a3-400a-a8c7-0173640d143e" name="Johan@DESKTOP-388F6FT 2026-10-14 09:13:10" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T09:13:11.0034054+02:00" queuing="2026-10-14T09:13:11.0034059+02:00" start="2026-10-14T09:13:01.7098930+02:00" finish="2026-10-14T09:13:28.7501596+02:00" />
+  <TestSettings name="default" id="944b239f-58d8-48b4-928a-390c033f7433">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_09_13_10" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="c811b611-5fbd-435f-84db-8b175b665341" testId="21d28f35-46e1-fd00-8959-e1da28d44399" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Real_support_dispatcher_rechecks_approval_and_uses_approved_provider_route(approved: False)" computerName="DESKTOP-388F6FT" duration="00:00:00.9966693" startTime="2026-10-14T09:13:14.6344327+02:00" endTime="2026-10-14T09:13:14.6344328+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c811b611-5fbd-435f-84db-8b175b665341" />
+    <UnitTestResult executionId="b3a625d1-d876-4827-94a0-078df9a37851" testId="2efc9e07-a89a-394e-a8ae-1eddac4cc6cc" testName="VirtualCompany.Api.Tests.PaymentExecutionAuthorizationTests.Provider_webhook_is_public_only_at_the_signed_provider_specific_ingress" computerName="DESKTOP-388F6FT" duration="00:00:00.0001812" startTime="2026-10-14T09:13:21.8423566+02:00" endTime="2026-10-14T09:13:21.8423566+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b3a625d1-d876-4827-94a0-078df9a37851" />
+    <UnitTestResult executionId="b0913cda-394e-4578-91b4-87c0a175b7a9" testId="f572fce3-4479-4eb8-a3d8-6daf8de6bddf" testName="VirtualCompany.Api.Tests.PaymentExecutionAuthorizationTests.Execution_reads_are_company_scoped_and_money_movement_or_recovery_requires_finance_approval" computerName="DESKTOP-388F6FT" duration="00:00:00.0011484" startTime="2026-10-14T09:13:21.8421441+02:00" endTime="2026-10-14T09:13:21.8421442+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b0913cda-394e-4578-91b4-87c0a175b7a9" />
+    <UnitTestResult executionId="8730e00c-b8ea-4289-acbe-da3c94fab567" testId="7003019a-88c7-8794-4e23-9cae15732d43" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Internal_notifications_dispatch_but_queued_email_and_payments_stop_when_policy_is_revoked" computerName="DESKTOP-388F6FT" duration="00:00:00.9101498" startTime="2026-10-14T09:13:17.5776190+02:00" endTime="2026-10-14T09:13:17.5776192+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8730e00c-b8ea-4289-acbe-da3c94fab567">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "test_company_simulated_binding_denied: Co"···&#xD;
+Not found: "test_company_action_unsupported"</Message>
+          <StackTrace>   at VirtualCompany.Api.Tests.TestCompanyPolicyTests.Internal_notifications_dispatch_but_queued_email_and_payments_stop_when_policy_is_revoked() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyPolicyTests.cs:line 199&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="56fdd85e-be2b-4624-abfd-dfc52d4ac480" testId="2778d2f7-c4e6-d56b-47ac-b9da5900ca93" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Inflight_fence_prevents_business_commit_and_drain_finishes_without_deleting_history" computerName="DESKTOP-388F6FT" duration="00:00:01.2372139" startTime="2026-10-14T09:13:27.3018191+02:00" endTime="2026-10-14T09:13:27.3018196+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="56fdd85e-be2b-4624-abfd-dfc52d4ac480" />
+    <UnitTestResult executionId="ba323dca-ca64-4cde-b109-7544f415e59c" testId="32e3522d-1bc6-0566-0f39-5b2f7343ec3c" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Expired_internal_lease_can_recover_but_its_original_worker_cannot_commit" computerName="DESKTOP-388F6FT" duration="00:00:00.8306770" startTime="2026-10-14T09:13:23.4630599+02:00" endTime="2026-10-14T09:13:23.4630600+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ba323dca-ca64-4cde-b109-7544f415e59c" />
+    <UnitTestResult executionId="ae98ae79-3f46-4f48-b8c3-1f89f6acb4d2" testId="e9732639-d813-a8f9-3b89-cb279262b482" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Queued_support_rechecks_changed_binding_and_retry_rechecks_revoked_policy(retry: False)" computerName="DESKTOP-388F6FT" duration="00:00:08.5803186" startTime="2026-10-14T09:13:10.9903734+02:00" endTime="2026-10-14T09:13:10.9903820+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ae98ae79-3f46-4f48-b8c3-1f89f6acb4d2" />
+    <UnitTestResult executionId="a678e804-6f3d-4507-bca3-ae371c91e299" testId="e58a42ab-cf42-3668-205a-6e26a7f9585c" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Owner_configures_versioned_policy_and_stale_update_cannot_overwrite_it" computerName="DESKTOP-388F6FT" duration="00:00:00.8393134" startTime="2026-10-14T09:13:20.8407537+02:00" endTime="2026-10-14T09:13:20.8407537+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a678e804-6f3d-4507-bca3-ae371c91e299" />
+    <UnitTestResult executionId="9105acc2-a2c1-45f7-9c22-d0ca3caf59ac" testId="23f6f582-7ecf-c725-7bb5-ed197388fba2" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Actual_provider_checks_recipient_binding_and_credential_before_http(provider: Microsoft365)" computerName="DESKTOP-388F6FT" duration="00:00:00.8292644" startTime="2026-10-14T09:13:18.4047865+02:00" endTime="2026-10-14T09:13:18.4047868+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9105acc2-a2c1-45f7-9c22-d0ca3caf59ac" />
+    <UnitTestResult executionId="42c62b49-9db5-4207-82ac-5907783cab31" testId="75ea4715-3ca3-9744-073d-05129fe1acb3" testName="VirtualCompany.Api.Tests.PaymentBatchAuthorizationTests.Payment_batch_api_requires_company_finance_view_and_separates_edit_from_approval" computerName="DESKTOP-388F6FT" duration="00:00:00.0003942" startTime="2026-10-14T09:13:21.8436336+02:00" endTime="2026-10-14T09:13:21.8436336+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="42c62b49-9db5-4207-82ac-5907783cab31" />
+    <UnitTestResult executionId="f96be15a-b1b1-4548-8309-320f7783ed6b" testId="83913993-9bcf-d5e8-848b-77ff4cfc9899" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Legacy_job_json_remains_generation_zero_and_business_keys_preserve_legacy_identity" computerName="DESKTOP-388F6FT" duration="00:00:00.0003566" startTime="2026-10-14T09:13:25.2364560+02:00" endTime="2026-10-14T09:13:25.2364561+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f96be15a-b1b1-4548-8309-320f7783ed6b" />
+    <UnitTestResult executionId="e8be8429-928c-449d-a557-1d99f1334667" testId="774118d3-1585-2435-191c-4ae7157eefb9" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Provider_labels_do_not_enable_an_unimplemented_payment_or_accounting_adapter" computerName="DESKTOP-388F6FT" duration="00:00:00.7882781" startTime="2026-10-14T09:13:22.6321672+02:00" endTime="2026-10-14T09:13:22.6321674+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e8be8429-928c-449d-a557-1d99f1334667" />
+    <UnitTestResult executionId="e3787606-1d8b-4ed3-ab40-9060945f73ec" testId="563d76d7-2ebf-f646-a179-b0794ecbb325" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Complete_smtp_envelope_endpoint_and_secret_are_rechecked_and_revocation_takes_effect" computerName="DESKTOP-388F6FT" duration="00:00:00.9374327" startTime="2026-10-14T09:13:16.6617540+02:00" endTime="2026-10-14T09:13:16.6617541+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e3787606-1d8b-4ed3-ab40-9060945f73ec" />
+    <UnitTestResult executionId="610a4e23-40c9-4396-821b-f152a5cae64f" testId="3f06bca1-5f61-a8fc-9433-05e22c4ec135" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Stale_generation_and_foreign_owner_are_denied_and_diagnostics_are_pure" computerName="DESKTOP-388F6FT" duration="00:00:01.3468870" startTime="2026-10-14T09:13:28.6490295+02:00" endTime="2026-10-14T09:13:28.6490298+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="610a4e23-40c9-4396-821b-f152a5cae64f" />
+    <UnitTestResult executionId="8ec24339-2ecd-4f23-a4de-c4312be8cac0" testId="47b27303-c9d6-0caa-edc9-de6ce41b00af" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Actual_provider_checks_recipient_binding_and_credential_before_http(provider: Gmail)" computerName="DESKTOP-388F6FT" duration="00:00:00.8142970" startTime="2026-10-14T09:13:19.2193397+02:00" endTime="2026-10-14T09:13:19.2193398+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8ec24339-2ecd-4f23-a4de-c4312be8cac0" />
+    <UnitTestResult executionId="a4249963-b643-4c59-ba7d-a93c7c9a0cfd" testId="125f8b3f-88f7-1240-8df6-bbec66731b29" testName="VirtualCompany.Api.Tests.PaymentBatchAuthorizationTests.Prompt_6_api_exposes_readiness_but_no_bank_send_mutation" computerName="DESKTOP-388F6FT" duration="00:00:00.0007773" startTime="2026-10-14T09:13:21.8432038+02:00" endTime="2026-10-14T09:13:21.8432039+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a4249963-b643-4c59-ba7d-a93c7c9a0cfd" />
+    <UnitTestResult executionId="a423d569-b54e-4e91-8951-c547f683874a" testId="33ab971e-8e98-fba0-03d8-a55804b3ac73" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Queued_support_rechecks_changed_binding_and_retry_rechecks_revoked_policy(retry: True)" computerName="DESKTOP-388F6FT" duration="00:00:01.5524674" startTime="2026-10-14T09:13:12.5429015+02:00" endTime="2026-10-14T09:13:12.5429016+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a423d569-b54e-4e91-8951-c547f683874a" />
+    <UnitTestResult executionId="9da316ec-10cb-4e05-8054-fa31081b5860" testId="f0d9da3a-27e7-650b-4a17-c2c23e7f1ddc" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Cancellation_after_provider_entry_and_expired_reservation_require_positive_reconciliation" computerName="DESKTOP-388F6FT" duration="00:00:00.8272966" startTime="2026-10-14T09:13:26.0641505+02:00" endTime="2026-10-14T09:13:26.0641508+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9da316ec-10cb-4e05-8054-fa31081b5860" />
+    <UnitTestResult executionId="978fa805-4a04-41cd-818d-14c19003873f" testId="17add55a-4be1-d88a-30a1-70a8d6d2d0dc" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Owner_removal_and_missing_profile_fail_closed_and_ordinary_companies_keep_their_policy" computerName="DESKTOP-388F6FT" duration="00:00:01.0892911" startTime="2026-10-14T09:13:15.7239735+02:00" endTime="2026-10-14T09:13:15.7239736+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="978fa805-4a04-41cd-818d-14c19003873f" />
+    <UnitTestResult executionId="ad91be7b-a806-4920-9994-de78dd889f47" testId="cb6be8fc-5ba9-b95c-d8fb-cd7b9631305d" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Policy_rejects_foreign_connections_unsupported_categories_and_non_owner_access" computerName="DESKTOP-388F6FT" duration="00:00:00.9979178" startTime="2026-10-14T09:13:21.8389081+02:00" endTime="2026-10-14T09:13:21.8389082+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ad91be7b-a806-4920-9994-de78dd889f47" />
+    <UnitTestResult executionId="515883e9-77c0-4361-80c3-43ab7f5f68ba" testId="246891e9-1c8c-6c22-99a9-9bc79293c747" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Fence_blocks_queued_population_direct_fixture_inbox_and_provider_but_retains_owner_reads" computerName="DESKTOP-388F6FT" duration="00:00:00.9470146" startTime="2026-10-14T09:13:24.4103331+02:00" endTime="2026-10-14T09:13:24.4103333+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="515883e9-77c0-4361-80c3-43ab7f5f68ba" />
+    <UnitTestResult executionId="bdb3d42c-e58d-4ed5-a164-17f116b2ce5d" testId="4ddac64f-a45b-dff3-b30d-2a8eca7ec95a" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Real_support_dispatcher_rechecks_approval_and_uses_approved_provider_route(approved: True)" computerName="DESKTOP-388F6FT" duration="00:00:01.0938571" startTime="2026-10-14T09:13:13.6375509+02:00" endTime="2026-10-14T09:13:13.6375511+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="bdb3d42c-e58d-4ed5-a164-17f116b2ce5d" />
+    <UnitTestResult executionId="95731eea-2c81-4081-b2e8-f7b398d023be" testId="f936a304-dadb-820a-515c-bcbab56d64d0" testName="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Unsupported_direct_accounting_payment_electronic_and_calendar_paths_stop_before_provider_access" computerName="DESKTOP-388F6FT" duration="00:00:00.7813417" startTime="2026-10-14T09:13:20.0018065+02:00" endTime="2026-10-14T09:13:20.0018066+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="95731eea-2c81-4081-b2e8-f7b398d023be">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Strings differ&#xD;
+                          ↓ (pos 15)&#xD;
+Expected: "test_company_action_unsupported"&#xD;
+Actual:   "test_company_accounting_operation_unsuppo"···&#xD;
+                          ↑ (pos 15)</Message>
+          <StackTrace>   at VirtualCompany.Api.Tests.TestCompanyPolicyTests.Unsupported_direct_accounting_payment_electronic_and_calendar_paths_stop_before_provider_access() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyPolicyTests.cs:line 238&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="9ef94cc7-db88-4a7b-9425-9a599fbf5132" testId="b564d43a-be69-37c0-79c3-7cd3fd01ec57" testName="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Confirmed_submission_is_not_repeated_by_a_direct_provider_retry" computerName="DESKTOP-388F6FT" duration="00:00:00.8253437" startTime="2026-10-14T09:13:25.2359782+02:00" endTime="2026-10-14T09:13:25.2359784+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9ef94cc7-db88-4a7b-9425-9a599fbf5132" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Queued_support_rechecks_changed_binding_and_retry_rechecks_revoked_policy(retry: True)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="33ab971e-8e98-fba0-03d8-a55804b3ac73">
+      <Execution id="a423d569-b54e-4e91-8951-c547f683874a" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Queued_support_rechecks_changed_binding_and_retry_rechecks_revoked_policy" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Cancellation_after_provider_entry_and_expired_reservation_require_positive_reconciliation" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="f0d9da3a-27e7-650b-4a17-c2c23e7f1ddc">
+      <Execution id="9da316ec-10cb-4e05-8054-fa31081b5860" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Cancellation_after_provider_entry_and_expired_reservation_require_positive_reconciliation" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.PaymentBatchAuthorizationTests.Prompt_6_api_exposes_readiness_but_no_bank_send_mutation" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="125f8b3f-88f7-1240-8df6-bbec66731b29">
+      <Execution id="a4249963-b643-4c59-ba7d-a93c7c9a0cfd" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.PaymentBatchAuthorizationTests" name="Prompt_6_api_exposes_readiness_but_no_bank_send_mutation" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Real_support_dispatcher_rechecks_approval_and_uses_approved_provider_route(approved: True)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="4ddac64f-a45b-dff3-b30d-2a8eca7ec95a">
+      <Execution id="bdb3d42c-e58d-4ed5-a164-17f116b2ce5d" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Real_support_dispatcher_rechecks_approval_and_uses_approved_provider_route" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Internal_notifications_dispatch_but_queued_email_and_payments_stop_when_policy_is_revoked" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="7003019a-88c7-8794-4e23-9cae15732d43">
+      <Execution id="8730e00c-b8ea-4289-acbe-da3c94fab567" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Internal_notifications_dispatch_but_queued_email_and_payments_stop_when_policy_is_revoked" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Actual_provider_checks_recipient_binding_and_credential_before_http(provider: Gmail)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="47b27303-c9d6-0caa-edc9-de6ce41b00af">
+      <Execution id="8ec24339-2ecd-4f23-a4de-c4312be8cac0" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Actual_provider_checks_recipient_binding_and_credential_before_http" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Confirmed_submission_is_not_repeated_by_a_direct_provider_retry" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="b564d43a-be69-37c0-79c3-7cd3fd01ec57">
+      <Execution id="9ef94cc7-db88-4a7b-9425-9a599fbf5132" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Confirmed_submission_is_not_repeated_by_a_direct_provider_retry" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Owner_configures_versioned_policy_and_stale_update_cannot_overwrite_it" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="e58a42ab-cf42-3668-205a-6e26a7f9585c">
+      <Execution id="a678e804-6f3d-4507-bca3-ae371c91e299" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Owner_configures_versioned_policy_and_stale_update_cannot_overwrite_it" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Complete_smtp_envelope_endpoint_and_secret_are_rechecked_and_revocation_takes_effect" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="563d76d7-2ebf-f646-a179-b0794ecbb325">
+      <Execution id="e3787606-1d8b-4ed3-ab40-9060945f73ec" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Complete_smtp_envelope_endpoint_and_secret_are_rechecked_and_revocation_takes_effect" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.PaymentExecutionAuthorizationTests.Provider_webhook_is_public_only_at_the_signed_provider_specific_ingress" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="2efc9e07-a89a-394e-a8ae-1eddac4cc6cc">
+      <Execution id="b3a625d1-d876-4827-94a0-078df9a37851" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.PaymentExecutionAuthorizationTests" name="Provider_webhook_is_public_only_at_the_signed_provider_specific_ingress" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Actual_provider_checks_recipient_binding_and_credential_before_http(provider: Microsoft365)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="23f6f582-7ecf-c725-7bb5-ed197388fba2">
+      <Execution id="9105acc2-a2c1-45f7-9c22-d0ca3caf59ac" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Actual_provider_checks_recipient_binding_and_credential_before_http" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Policy_rejects_foreign_connections_unsupported_categories_and_non_owner_access" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="cb6be8fc-5ba9-b95c-d8fb-cd7b9631305d">
+      <Execution id="ad91be7b-a806-4920-9994-de78dd889f47" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Policy_rejects_foreign_connections_unsupported_categories_and_non_owner_access" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Owner_removal_and_missing_profile_fail_closed_and_ordinary_companies_keep_their_policy" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="17add55a-4be1-d88a-30a1-70a8d6d2d0dc">
+      <Execution id="978fa805-4a04-41cd-818d-14c19003873f" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Owner_removal_and_missing_profile_fail_closed_and_ordinary_companies_keep_their_policy" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Stale_generation_and_foreign_owner_are_denied_and_diagnostics_are_pure" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="3f06bca1-5f61-a8fc-9433-05e22c4ec135">
+      <Execution id="610a4e23-40c9-4396-821b-f152a5cae64f" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Stale_generation_and_foreign_owner_are_denied_and_diagnostics_are_pure" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Legacy_job_json_remains_generation_zero_and_business_keys_preserve_legacy_identity" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="83913993-9bcf-d5e8-848b-77ff4cfc9899">
+      <Execution id="f96be15a-b1b1-4548-8309-320f7783ed6b" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Legacy_job_json_remains_generation_zero_and_business_keys_preserve_legacy_identity" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Queued_support_rechecks_changed_binding_and_retry_rechecks_revoked_policy(retry: False)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="e9732639-d813-a8f9-3b89-cb279262b482">
+      <Execution id="ae98ae79-3f46-4f48-b8c3-1f89f6acb4d2" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Queued_support_rechecks_changed_binding_and_retry_rechecks_revoked_policy" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.PaymentBatchAuthorizationTests.Payment_batch_api_requires_company_finance_view_and_separates_edit_from_approval" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="75ea4715-3ca3-9744-073d-05129fe1acb3">
+      <Execution id="42c62b49-9db5-4207-82ac-5907783cab31" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.PaymentBatchAuthorizationTests" name="Payment_batch_api_requires_company_finance_view_and_separates_edit_from_approval" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.PaymentExecutionAuthorizationTests.Execution_reads_are_company_scoped_and_money_movement_or_recovery_requires_finance_approval" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="f572fce3-4479-4eb8-a3d8-6daf8de6bddf">
+      <Execution id="b0913cda-394e-4578-91b4-87c0a175b7a9" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.PaymentExecutionAuthorizationTests" name="Execution_reads_are_company_scoped_and_money_movement_or_recovery_requires_finance_approval" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Provider_labels_do_not_enable_an_unimplemented_payment_or_accounting_adapter" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="774118d3-1585-2435-191c-4ae7157eefb9">
+      <Execution id="e8be8429-928c-449d-a557-1d99f1334667" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Provider_labels_do_not_enable_an_unimplemented_payment_or_accounting_adapter" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Unsupported_direct_accounting_payment_electronic_and_calendar_paths_stop_before_provider_access" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="f936a304-dadb-820a-515c-bcbab56d64d0">
+      <Execution id="95731eea-2c81-4081-b2e8-f7b398d023be" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Unsupported_direct_accounting_payment_electronic_and_calendar_paths_stop_before_provider_access" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Fence_blocks_queued_population_direct_fixture_inbox_and_provider_but_retains_owner_reads" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="246891e9-1c8c-6c22-99a9-9bc79293c747">
+      <Execution id="515883e9-77c0-4361-80c3-43ab7f5f68ba" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Fence_blocks_queued_population_direct_fixture_inbox_and_provider_but_retains_owner_reads" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Expired_internal_lease_can_recover_but_its_original_worker_cannot_commit" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="32e3522d-1bc6-0566-0f39-5b2f7343ec3c">
+      <Execution id="ba323dca-ca64-4cde-b109-7544f415e59c" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Expired_internal_lease_can_recover_but_its_original_worker_cannot_commit" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyPolicyTests.Real_support_dispatcher_rechecks_approval_and_uses_approved_provider_route(approved: False)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="21d28f35-46e1-fd00-8959-e1da28d44399">
+      <Execution id="c811b611-5fbd-435f-84db-8b175b665341" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyPolicyTests" name="Real_support_dispatcher_rechecks_approval_and_uses_approved_provider_route" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests.Inflight_fence_prevents_business_commit_and_drain_finishes_without_deleting_history" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="2778d2f7-c4e6-d56b-47ac-b9da5900ca93">
+      <Execution id="56fdd85e-be2b-4624-abfd-dfc52d4ac480" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyExecutionGenerationTests" name="Inflight_fence_prevents_business_commit_and_drain_finishes_without_deleting_history" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="21d28f35-46e1-fd00-8959-e1da28d44399" executionId="c811b611-5fbd-435f-84db-8b175b665341" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2efc9e07-a89a-394e-a8ae-1eddac4cc6cc" executionId="b3a625d1-d876-4827-94a0-078df9a37851" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f572fce3-4479-4eb8-a3d8-6daf8de6bddf" executionId="b0913cda-394e-4578-91b4-87c0a175b7a9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7003019a-88c7-8794-4e23-9cae15732d43" executionId="8730e00c-b8ea-4289-acbe-da3c94fab567" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2778d2f7-c4e6-d56b-47ac-b9da5900ca93" executionId="56fdd85e-be2b-4624-abfd-dfc52d4ac480" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="32e3522d-1bc6-0566-0f39-5b2f7343ec3c" executionId="ba323dca-ca64-4cde-b109-7544f415e59c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e9732639-d813-a8f9-3b89-cb279262b482" executionId="ae98ae79-3f46-4f48-b8c3-1f89f6acb4d2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e58a42ab-cf42-3668-205a-6e26a7f9585c" executionId="a678e804-6f3d-4507-bca3-ae371c91e299" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="23f6f582-7ecf-c725-7bb5-ed197388fba2" executionId="9105acc2-a2c1-45f7-9c22-d0ca3caf59ac" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="75ea4715-3ca3-9744-073d-05129fe1acb3" executionId="42c62b49-9db5-4207-82ac-5907783cab31" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="83913993-9bcf-d5e8-848b-77ff4cfc9899" executionId="f96be15a-b1b1-4548-8309-320f7783ed6b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="774118d3-1585-2435-191c-4ae7157eefb9" executionId="e8be8429-928c-449d-a557-1d99f1334667" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="563d76d7-2ebf-f646-a179-b0794ecbb325" executionId="e3787606-1d8b-4ed3-ab40-9060945f73ec" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3f06bca1-5f61-a8fc-9433-05e22c4ec135" executionId="610a4e23-40c9-4396-821b-f152a5cae64f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="47b27303-c9d6-0caa-edc9-de6ce41b00af" executionId="8ec24339-2ecd-4f23-a4de-c4312be8cac0" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="125f8b3f-88f7-1240-8df6-bbec66731b29" executionId="a4249963-b643-4c59-ba7d-a93c7c9a0cfd" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="33ab971e-8e98-fba0-03d8-a55804b3ac73" executionId="a423d569-b54e-4e91-8951-c547f683874a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f0d9da3a-27e7-650b-4a17-c2c23e7f1ddc" executionId="9da316ec-10cb-4e05-8054-fa31081b5860" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="17add55a-4be1-d88a-30a1-70a8d6d2d0dc" executionId="978fa805-4a04-41cd-818d-14c19003873f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cb6be8fc-5ba9-b95c-d8fb-cd7b9631305d" executionId="ad91be7b-a806-4920-9994-de78dd889f47" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="246891e9-1c8c-6c22-99a9-9bc79293c747" executionId="515883e9-77c0-4361-80c3-43ab7f5f68ba" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4ddac64f-a45b-dff3-b30d-2a8eca7ec95a" executionId="bdb3d42c-e58d-4ed5-a164-17f116b2ce5d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f936a304-dadb-820a-515c-bcbab56d64d0" executionId="95731eea-2c81-4081-b2e8-f7b398d023be" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b564d43a-be69-37c0-79c3-7cd3fd01ec57" executionId="9ef94cc7-db88-4a7b-9425-9a599fbf5132" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="24" executed="24" passed="22" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.15]   Discovering: VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.45]   Discovered:  VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.46]   Starting:    VirtualCompany.Api.Tests&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-ac710e162d7a47f6bcaee3a7042759e7. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5 from trigger direct; lag 1.1157 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5 from trigger direct; lag 0.0135 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5 from trigger direct; lag 0.0017 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {eafa9256-a4b9-4263-9c9d-8ef3440ab79f} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5 from trigger direct; lag 0.0044 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5 from trigger direct; lag 0.0041 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) on attempt 1.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5 from trigger direct; lag 0.0038 ms.&#xD;
+fail: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor[0]&#xD;
+      Background job company-outbox:support.reply.delivery_requested is blocked on attempt 1 of 5. FailureClassification: PermanentBusinessRule. RetryDecision: Block. ExceptionType: VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException.&#xD;
+      VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException: test_company_connection_binding_changed: The sender binding changed. An owner must approve its current identity and endpoint again.&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchWithTestPolicyAuditAsync(CompanyOutboxMessage message, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 701&#xD;
+         at VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor.ExecuteAsync(BackgroundJobExecutionContext context, Func`2 handler, TimeSpan retryDelay, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\BackgroundJobs\BackgroundJobExecution.cs:line 359&#xD;
+fail: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Discarded company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) after attempt 1. Outcome: Blocked. FailureClassification: PermanentBusinessRule. Error: test_company_connection_binding_changed: The sender binding changed. An owner must approve its current identity and endpoint again.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution a4ac7a70-59fc-4e17-ac1b-95b20534002d for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5 finished with Blocked. FailureCategory: PermanentBusinessRule. RetryDecision: Block.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) for company ab565c71-4c51-4b42-a5f6-7ae806c1f8d5.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 0, RetryScheduled: 0, PermanentFailures: 1.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-f10db1b63de746d2a107a8e60037c258. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 from trigger direct; lag 0.0046 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 from trigger direct; lag 0.0039 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 from trigger direct; lag 0.0012 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {a95c9019-c2f3-470b-bb9f-9987cf07040c} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 from trigger direct; lag 0.0032 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) on attempt 1.&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.LogicalHandler[100]&#xD;
+      Start processing HTTP request POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.ClientHandler[100]&#xD;
+      Sending HTTP request POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.ClientHandler[101]&#xD;
+      Received HTTP response headers after 0.3618ms - 503&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.LogicalHandler[101]&#xD;
+      End processing HTTP request after 3.0841ms - 503&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 from trigger direct; lag 0.0034 ms.&#xD;
+warn: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor[0]&#xD;
+      Background job company-outbox:support.reply.delivery_requested failed with a retryable error on attempt 1 of 5. FailureClassification: ExternalDependencyUnavailable. RetryDecision: RetryScheduled. Retrying in 0 seconds. ExceptionType: VirtualCompany.Application.Mailbox.MailboxProviderExecutionException.&#xD;
+      VirtualCompany.Application.Mailbox.MailboxProviderExecutionException: Email provider returned 503 (Service Unavailable).&#xD;
+         at VirtualCompany.Infrastructure.Mailbox.MailboxProviderHttpResponse.EnsureProviderSuccessAsync(HttpResponseMessage response, String code, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Mailbox\Mailbox\MailboxProviderClients.cs:line 1159&#xD;
+         at VirtualCompany.Infrastructure.Mailbox.GmailMailboxProviderClient.SendReplyAsyncCoreAsync(String accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Mailbox\Mailbox\MailboxProviderClients.cs:line 503&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 46&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 59&#xD;
+         at VirtualCompany.Application.Companies.TestCompanyExecutionProtection.ExecuteAsync[T](ITestCompanyExternalActionGuard guard, Guid companyId, String key, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Application\Companies\TestCompanyExecutionProtection.cs:line 9&#xD;
+         at VirtualCompany.Infrastructure.Mailbox.GmailMailboxProviderClient.SendReplyAsync(String accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Mailbox\Mailbox\MailboxProviderClients.cs:line 491&#xD;
+         at VirtualCompany.Infrastructure.Support.SupportMailboxOutboundEmailSender.SendReplyAsync(SupportOutboundEmailSendRequest request, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Support\Support\SupportMailboxOutboundEmailSender.cs:line 63&#xD;
+         at VirtualCompany.Infrastructure.Support.SupportReplyDeliveryDispatcher.DispatchAsync(SupportReplyDeliveryRequestedMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Support\Support\SupportReplyDeliveryDispatcher.cs:line 59&#xD;
+         at VirtualCompany.Infrastructure.Support.SupportReplyDeliveryDispatcher.DispatchAsync(SupportReplyDeliveryRequestedMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Support\Support\SupportReplyDeliveryDispatcher.cs:line 165&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchAsync(CompanyOutboxMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 908&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.&lt;&gt;c__DisplayClass3_0.&lt;&lt;ExecuteAsync&gt;b__0&gt;d.MoveNext() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 46&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 59&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync(TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchWithTestPolicyAuditAsync(CompanyOutboxMessage message, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 686&#xD;
+         at VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor.ExecuteAsync(BackgroundJobExecutionContext context, Func`2 handler, TimeSpan retryDelay, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\BackgroundJobs\BackgroundJobExecution.cs:line 359&#xD;
+warn: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Retry scheduled for company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) after attempt 1. FailureClassification: ExternalDependencyUnavailable. Next attempt at 10/14/2026 07:13:12.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 116a1886-7449-421d-968d-f2c6bb76a55a for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 finished with RetryScheduled. FailureCategory: ExternalDependencyUnavailable. RetryDecision: Retry.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 0, RetryScheduled: 1, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) on attempt 2.&#xD;
+fail: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor[0]&#xD;
+      Background job company-outbox:support.reply.delivery_requested is blocked on attempt 2 of 5. FailureClassification: PermanentBusinessRule. RetryDecision: Block. ExceptionType: VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException.&#xD;
+      VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException: test_company_external_actions_disabled: External actions are disabled for this test company.&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchAsync(CompanyOutboxMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 732&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.&lt;&gt;c__DisplayClass3_0.&lt;&lt;ExecuteAsync&gt;b__0&gt;d.MoveNext() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 46&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 59&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync(TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchWithTestPolicyAuditAsync(CompanyOutboxMessage message, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 686&#xD;
+         at VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor.ExecuteAsync(BackgroundJobExecutionContext context, Func`2 handler, TimeSpan retryDelay, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\BackgroundJobs\BackgroundJobExecution.cs:line 359&#xD;
+fail: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Discarded company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) after attempt 2. Outcome: Blocked. FailureClassification: PermanentBusinessRule. Error: test_company_external_actions_disabled: External actions are disabled for this test company.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 116a1886-7449-421d-968d-f2c6bb76a55a for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328 finished with Blocked. FailureCategory: PermanentBusinessRule. RetryDecision: Block.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) for company 2fa31e8d-1ecb-4768-82f5-4b6bcaede328.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 0, RetryScheduled: 0, PermanentFailures: 1.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-e4139b9b120d424bb771145f29a5e4fc. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1 from trigger direct; lag 0.0103 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1 from trigger direct; lag 0.0044 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1 from trigger direct; lag 0.0007 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {d3e2a8c3-1d32-438a-b7f0-796c25ae4bd6} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1 from trigger direct; lag 0.0037 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1 from trigger direct; lag 0.0028 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) on attempt 1.&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.LogicalHandler[100]&#xD;
+      Start processing HTTP request POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.ClientHandler[100]&#xD;
+      Sending HTTP request POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.ClientHandler[101]&#xD;
+      Received HTTP response headers after 0.0354ms - 200&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.LogicalHandler[101]&#xD;
+      End processing HTTP request after 0.0935ms - 200&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1 from trigger direct; lag 0.0038 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution b4419e91-8b95-4b93-ad56-40ddb09ec236 for company c8c5337e-3588-4dd6-9247-5b8d6ef2bca1 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-73efb3f9ed2e4de7a71193253b6ba7f0. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266 from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266 from trigger direct; lag 0.0029 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266 from trigger direct; lag 0.0005 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {4ef61d6b-ce8c-4fb8-83a1-fb0345a9878d} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266 from trigger direct; lag 0.0029 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266 from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) on attempt 1.&#xD;
+fail: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor[0]&#xD;
+      Background job company-outbox:support.reply.delivery_requested is blocked on attempt 1 of 5. FailureClassification: PermanentBusinessRule. RetryDecision: Block. ExceptionType: System.InvalidOperationException.&#xD;
+      System.InvalidOperationException: The queued support reply is no longer approved.&#xD;
+         at VirtualCompany.Infrastructure.Support.SupportReplyDeliveryDispatcher.DispatchAsync(SupportReplyDeliveryRequestedMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Support\Support\SupportReplyDeliveryDispatcher.cs:line 36&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchAsync(CompanyOutboxMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 908&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.&lt;&gt;c__DisplayClass3_0.&lt;&lt;ExecuteAsync&gt;b__0&gt;d.MoveNext() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 46&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 59&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync(TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchWithTestPolicyAuditAsync(CompanyOutboxMessage message, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 686&#xD;
+         at VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor.ExecuteAsync(BackgroundJobExecutionContext context, Func`2 handler, TimeSpan retryDelay, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\BackgroundJobs\BackgroundJobExecution.cs:line 359&#xD;
+fail: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Discarded company outbox message support.reply.delivery_requested (VirtualCompany.Application.Companies.SupportReplyDeliveryRequestedMessage) after attempt 1. Outcome: Blocked. FailureClassification: PermanentBusinessRule. Error: The queued support reply is no longer approved.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 070d1108-b3df-4fcd-8b70-26dbb3867a72 for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266 finished with Blocked. FailureCategory: PermanentBusinessRule. RetryDecision: Block.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) for company 46345522-fbe9-45d0-8b2b-3d7ab5a56266.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 0, RetryScheduled: 0, PermanentFailures: 1.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-fa6f535ba1c0432a96943a124e94e4f4. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9f0482e2-537a-4cb8-a9ae-9291e073674b from trigger direct; lag 0.0047 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9f0482e2-537a-4cb8-a9ae-9291e073674b from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9f0482e2-537a-4cb8-a9ae-9291e073674b from trigger direct; lag 0.0007 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {6dec107b-e9d3-4180-9d4d-088b0bac9f68} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9f0482e2-537a-4cb8-a9ae-9291e073674b from trigger direct; lag 0.0032 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-e63aedb639a44efba4918ac4acfd3ee3. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company fa2074e6-9bed-4975-a500-0795723d7aa1 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company fa2074e6-9bed-4975-a500-0795723d7aa1 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company fa2074e6-9bed-4975-a500-0795723d7aa1 from trigger direct; lag 0.0006 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {c7d17716-e1f0-4aea-a818-92320121c572} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company fa2074e6-9bed-4975-a500-0795723d7aa1 from trigger direct; lag 0.0031 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-e48be1624e9d4561b7686f21341a34b7. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 91781972-5333-4e83-9b9c-01bbe9d8af20 from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 91781972-5333-4e83-9b9c-01bbe9d8af20 from trigger direct; lag 0.0015 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 91781972-5333-4e83-9b9c-01bbe9d8af20 from trigger direct; lag 0.0005 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {9de3f4f2-ab78-4c17-b599-23e26c37f2a7} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 91781972-5333-4e83-9b9c-01bbe9d8af20 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) for company 91781972-5333-4e83-9b9c-01bbe9d8af20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.customer_invoice.email_delivery_requested (VirtualCompany.Application.Companies.CustomerInvoiceEmailDeliveryRequestedMessage) for company 91781972-5333-4e83-9b9c-01bbe9d8af20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company 91781972-5333-4e83-9b9c-01bbe9d8af20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 3 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyNotificationDispatcher[0]&#xD;
+      Created 1 in-app notification(s) for workflow_failure in company 91781972-5333-4e83-9b9c-01bbe9d8af20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 45c5fa1e-238b-4962-9301-bda78e36a4ff for company 91781972-5333-4e83-9b9c-01bbe9d8af20 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message finance.customer_invoice.email_delivery_requested (VirtualCompany.Application.Companies.CustomerInvoiceEmailDeliveryRequestedMessage) on attempt 1.&#xD;
+fail: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor[0]&#xD;
+      Background job company-outbox:finance.customer_invoice.email_delivery_requested is blocked on attempt 1 of 5. FailureClassification: PermanentBusinessRule. RetryDecision: Block. ExceptionType: VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException.&#xD;
+      VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException: test_company_external_actions_disabled: External actions are disabled for this test company.&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchAsync(CompanyOutboxMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 732&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.&lt;&gt;c__DisplayClass3_0.&lt;&lt;ExecuteAsync&gt;b__0&gt;d.MoveNext() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 46&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 59&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync(TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchWithTestPolicyAuditAsync(CompanyOutboxMessage message, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 686&#xD;
+         at VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor.ExecuteAsync(BackgroundJobExecutionContext context, Func`2 handler, TimeSpan retryDelay, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\BackgroundJobs\BackgroundJobExecution.cs:line 359&#xD;
+fail: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Discarded company outbox message finance.customer_invoice.email_delivery_requested (VirtualCompany.Application.Companies.CustomerInvoiceEmailDeliveryRequestedMessage) after attempt 1. Outcome: Blocked. FailureClassification: PermanentBusinessRule. Error: test_company_external_actions_disabled: External actions are disabled for this test company.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution b1ceba32-b11d-42ee-889e-7d0786a79c9a for company 91781972-5333-4e83-9b9c-01bbe9d8af20 finished with Blocked. FailureCategory: PermanentBusinessRule. RetryDecision: Block.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) for company 91781972-5333-4e83-9b9c-01bbe9d8af20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) on attempt 1.&#xD;
+fail: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor[0]&#xD;
+      Background job company-outbox:finance.payment_batch.submission_requested is blocked on attempt 1 of 5. FailureClassification: PermanentBusinessRule. RetryDecision: Block. ExceptionType: VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException.&#xD;
+      VirtualCompany.Infrastructure.Companies.CompanyOutboxPermanentException: test_company_simulated_binding_denied: Configure an active simulated bank binding before dispatching test payments.&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchAsync(CompanyOutboxMessage message, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 732&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.&lt;&gt;c__DisplayClass3_0.&lt;&lt;ExecuteAsync&gt;b__0&gt;d.MoveNext() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 46&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync[T](TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 59&#xD;
+         at VirtualCompany.Infrastructure.Tenancy.TestCompanyExecutionBoundary.ExecuteAsync(TestCompanyExecutionEnvelope envelope, String kind, Func`2 action, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\Tenancy\TestCompanyExecutionBoundary.cs:line 18&#xD;
+         at VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor.DispatchWithTestPolicyAuditAsync(CompanyOutboxMessage message, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Operations\Companies\CompanyOutboxInfrastructure.cs:line 686&#xD;
+         at VirtualCompany.Infrastructure.BackgroundJobs.BackgroundJobExecutor.ExecuteAsync(BackgroundJobExecutionContext context, Func`2 handler, TimeSpan retryDelay, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\src\VirtualCompany.Infrastructure.Platform\BackgroundJobs\BackgroundJobExecution.cs:line 359&#xD;
+fail: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Discarded company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) after attempt 1. Outcome: Blocked. FailureClassification: PermanentBusinessRule. Error: test_company_simulated_binding_denied: Configure an active simulated bank binding before dispatching test payments.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution bc838a7b-2aea-4013-a336-1efbff90c58b for company 91781972-5333-4e83-9b9c-01bbe9d8af20 finished with Blocked. FailureCategory: PermanentBusinessRule. RetryDecision: Block.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.notification.delivery_requested (VirtualCompany.Application.Companies.NotificationDeliveryRequestedMessage) for company 91781972-5333-4e83-9b9c-01bbe9d8af20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 3, Processed: 1, RetryScheduled: 0, PermanentFailures: 2.&#xD;
+[xUnit.net 00:00:15.64]       Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:15.64]       String:    "test_company_simulated_binding_denied: Co"···&#xD;
+[xUnit.net 00:00:15.64]       Not found: "test_company_action_unsupported"&#xD;
+[xUnit.net 00:00:15.65]       Stack Trace:&#xD;
+[xUnit.net 00:00:15.65]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyPolicyTests.cs(199,0): at VirtualCompany.Api.Tests.TestCompanyPolicyTests.Internal_notifications_dispatch_but_queued_email_and_payments_stop_when_policy_is_revoked()&#xD;
+[xUnit.net 00:00:15.65]         --- End of stack trace from previous location ---&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-8ad2904955e14bc385f0ad60af34a6b9. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 1babe13d-ce60-4ad9-99d3-4931bac24b78 from trigger direct; lag 0.0044 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 1babe13d-ce60-4ad9-99d3-4931bac24b78 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 1babe13d-ce60-4ad9-99d3-4931bac24b78 from trigger direct; lag 0.0006 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {e5446dbe-84e6-4806-8aca-7a7f8c153321} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 1babe13d-ce60-4ad9-99d3-4931bac24b78 from trigger direct; lag 0.0025 ms.&#xD;
+info: System.Net.Http.HttpClient.microsoft365-mailbox.LogicalHandler[100]&#xD;
+      Start processing HTTP request POST https://graph.microsoft.com/v1.0/me/messages/original/reply&#xD;
+info: System.Net.Http.HttpClient.microsoft365-mailbox.ClientHandler[100]&#xD;
+      Sending HTTP request POST https://graph.microsoft.com/v1.0/me/messages/original/reply&#xD;
+info: System.Net.Http.HttpClient.microsoft365-mailbox.ClientHandler[101]&#xD;
+      Received HTTP response headers after 0.0167ms - 200&#xD;
+info: System.Net.Http.HttpClient.microsoft365-mailbox.LogicalHandler[101]&#xD;
+      End processing HTTP request after 0.0556ms - 200&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-3f869c9520514b56ba8c0c37140e8c29. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 260b0d4c-dcc0-4ce3-b449-5a5e685042f3 from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 260b0d4c-dcc0-4ce3-b449-5a5e685042f3 from trigger direct; lag 0.0015 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 260b0d4c-dcc0-4ce3-b449-5a5e685042f3 from trigger direct; lag 0.0005 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {f8cfe5d9-db1d-4a62-829e-792ee92d286b} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 260b0d4c-dcc0-4ce3-b449-5a5e685042f3 from trigger direct; lag 0.0027 ms.&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.LogicalHandler[100]&#xD;
+      Start processing HTTP request POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.ClientHandler[100]&#xD;
+      Sending HTTP request POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.ClientHandler[101]&#xD;
+      Received HTTP response headers after 0.0177ms - 200&#xD;
+info: System.Net.Http.HttpClient.gmail-mailbox.LogicalHandler[101]&#xD;
+      End processing HTTP request after 0.0568ms - 200&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-35c6f3c69db4492ba289a1b692e3d3de. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 47b52dc6-9387-4408-8b29-66b6fbfdb39b from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 47b52dc6-9387-4408-8b29-66b6fbfdb39b from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 47b52dc6-9387-4408-8b29-66b6fbfdb39b from trigger direct; lag 0.0004 ms.&#xD;
+[xUnit.net 00:00:18.07]       Assert.Equal() Failure: Strings differ&#xD;
+[xUnit.net 00:00:18.07]                                 ↓ (pos 15)&#xD;
+[xUnit.net 00:00:18.07]       Expected: "test_company_action_unsupported"&#xD;
+[xUnit.net 00:00:18.07]       Actual:   "test_company_accounting_operation_unsuppo"···&#xD;
+[xUnit.net 00:00:18.07]                                 ↑ (pos 15)&#xD;
+[xUnit.net 00:00:18.07]       Stack Trace:&#xD;
+[xUnit.net 00:00:18.07]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyPolicyTests.cs(238,0): at VirtualCompany.Api.Tests.TestCompanyPolicyTests.Unsupported_direct_accounting_payment_electronic_and_calendar_paths_stop_before_provider_access()&#xD;
+[xUnit.net 00:00:18.07]         --- End of stack trace from previous location ---&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-bcbb5385681844cbbaa5e4284a505b20. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 628aec19-fc04-49f9-a445-a7468d6bcece from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 628aec19-fc04-49f9-a445-a7468d6bcece from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 628aec19-fc04-49f9-a445-a7468d6bcece from trigger direct; lag 0.0005 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {6d5cedf9-4693-4859-b286-dabefd74a149} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 628aec19-fc04-49f9-a445-a7468d6bcece from trigger direct; lag 0.0029 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-d76ebd4007a643afb4974235728bb9a6. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 10c15228-918d-4b9f-b077-43165a65948b from trigger direct; lag 0.0103 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 10c15228-918d-4b9f-b077-43165a65948b from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 10c15228-918d-4b9f-b077-43165a65948b from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company dc35869e-31d5-4e9a-9f9f-1a8d99b1cd97 from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company dc35869e-31d5-4e9a-9f9f-1a8d99b1cd97 from trigger direct; lag 0.0013 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company dc35869e-31d5-4e9a-9f9f-1a8d99b1cd97 from trigger direct; lag 0.0004 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {15d53f17-6739-48b3-a445-0cccd5a60ac5} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company dc35869e-31d5-4e9a-9f9f-1a8d99b1cd97 from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-840f8db2ef2548a0abc2fc6f8edcf97f. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2cda97ba-dce7-4edf-8c7d-8a5d8793527b from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2cda97ba-dce7-4edf-8c7d-8a5d8793527b from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2cda97ba-dce7-4edf-8c7d-8a5d8793527b from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-0f2c2dd101834dc1a5a591e92c6ffdc6. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 754b3f14-421f-4113-a296-626ae446cd3f from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 754b3f14-421f-4113-a296-626ae446cd3f from trigger direct; lag 0.0014 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 754b3f14-421f-4113-a296-626ae446cd3f from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-94b9e4f06d4f4133ac3c26b4ccc3f6d4. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e79921ee-6470-459a-8719-1f117a19a9e9 from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e79921ee-6470-459a-8719-1f117a19a9e9 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e79921ee-6470-459a-8719-1f117a19a9e9 from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company e79921ee-6470-459a-8719-1f117a19a9e9.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-810134e09c444c1fa199f2694f45d861. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 63d1acac-dae5-42ba-90e6-217abd922e5e from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 63d1acac-dae5-42ba-90e6-217abd922e5e from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 63d1acac-dae5-42ba-90e6-217abd922e5e from trigger direct; lag 0.0059 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-db3d43f6549b474d83e50efbf137d547. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a04bae48-dbe1-47cb-b633-2798ec14f423 from trigger direct; lag 0.0017 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a04bae48-dbe1-47cb-b633-2798ec14f423 from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a04bae48-dbe1-47cb-b633-2798ec14f423 from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-20524f27414d4b3ba5c525abd6c944fe. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 732b412e-981d-4d3e-a0e4-bdd7d1f724d2 from trigger direct; lag 0.0033 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 732b412e-981d-4d3e-a0e4-bdd7d1f724d2 from trigger direct; lag 0.0032 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 732b412e-981d-4d3e-a0e4-bdd7d1f724d2 from trigger direct; lag 0.0006 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-8805e5cc3bdd4191a0911446bbd0025e. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 306f62ca-9cf2-4e54-962b-7af7098d0b54 from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 306f62ca-9cf2-4e54-962b-7af7098d0b54 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 306f62ca-9cf2-4e54-962b-7af7098d0b54 from trigger direct; lag 0.0003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+[xUnit.net 00:00:26.72]   Finished:    VirtualCompany.Api.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T09:13:17.5766908+02:00">
+        <Text>[xUnit.net 00:00:15.64]     VirtualCompany.Api.Tests.TestCompanyPolicyTests.Internal_notifications_dispatch_but_queued_email_and_payments_stop_when_policy_is_revoked [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T09:13:20.0015582+02:00">
+        <Text>[xUnit.net 00:00:18.07]     VirtualCompany.Api.Tests.TestCompanyPolicyTests.Unsupported_direct_accounting_payment_electronic_and_calendar_paths_stop_before_provider_access [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

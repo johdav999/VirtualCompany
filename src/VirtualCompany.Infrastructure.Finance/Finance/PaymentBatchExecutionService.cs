@@ -21,7 +21,8 @@ internal sealed class PaymentBatchExecutionService(
     IAuditEventWriter audit,
     PaymentExecutionTelemetry telemetry,
     ICompanyContextAccessor? companyContext,
-    TimeProvider time) : IPaymentBatchExecutionService
+    TimeProvider time,
+    ITestCompanyExecutionBoundary? executionBoundary = null, ITestCompanyPaymentRouteGuard? routeGuard = null) : IPaymentBatchExecutionService
 {
     public Task<PaymentBatchExecutionDto?> GetAsync(GetPaymentBatchExecutionQuery query,
         CancellationToken cancellationToken)
@@ -37,7 +38,19 @@ internal sealed class PaymentBatchExecutionService(
         return executionId.HasValue ? await MapAsync(query.CompanyId, executionId.Value, false, cancellationToken) : null;
     }
 
-    public async Task<PaymentBatchExecutionDto> QueueAsync(QueuePaymentBatchExecutionCommand command,
+    public async Task<PaymentBatchExecutionDto> QueueAsync(QueuePaymentBatchExecutionCommand command, CancellationToken cancellationToken)
+    {
+        EnsureCommand(command.CompanyId, command.ActorUserId);
+        var connectionId = command.BankConnectionId;
+        var binding = await db.Set<SimulatedBankBinding>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.Id == connectionId, cancellationToken);
+        if (binding is null) return await QueueCoreAsync(command, cancellationToken);
+        if (executionBoundary is null || routeGuard is null) throw new TestCompanyException("test_company_policy_unavailable", "The simulated execution boundary is unavailable.");
+        await routeGuard.CheckAsync(command.CompanyId, connectionId, binding.AccountId, cancellationToken);
+        return await executionBoundary.ExecuteAsync(new(command.CompanyId, binding.Generation, command.ActorUserId, "simulated-command:queue:" + command.IdempotencyKey),
+            "workflow", ct => QueueCoreAsync(command, ct), cancellationToken);
+    }
+
+    private async Task<PaymentBatchExecutionDto> QueueCoreAsync(QueuePaymentBatchExecutionCommand command,
         CancellationToken cancellationToken)
     {
         EnsureCommand(command.CompanyId, command.ActorUserId);
@@ -92,7 +105,19 @@ internal sealed class PaymentBatchExecutionService(
         return (await MapAsync(command.CompanyId, execution.Id, false, cancellationToken))!;
     }
 
-    public async Task<PaymentBatchExecutionDto> CancelAsync(CancelPaymentBatchExecutionCommand command,
+    public async Task<PaymentBatchExecutionDto> CancelAsync(CancelPaymentBatchExecutionCommand command, CancellationToken cancellationToken)
+    {
+        EnsureCommand(command.CompanyId, command.ActorUserId);
+        var connectionId = (await LoadAsync(command.CompanyId, command.ExecutionId, cancellationToken)).BankConnectionId;
+        var binding = await db.Set<SimulatedBankBinding>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.Id == connectionId, cancellationToken);
+        if (binding is null) return await CancelCoreAsync(command, cancellationToken);
+        if (executionBoundary is null || routeGuard is null) throw new TestCompanyException("test_company_policy_unavailable", "The simulated execution boundary is unavailable.");
+        await routeGuard.CheckAsync(command.CompanyId, connectionId, binding.AccountId, cancellationToken);
+        return await executionBoundary.ExecuteAsync(new(command.CompanyId, binding.Generation, command.ActorUserId, "simulated-command:cancel:" + command.ExecutionId.ToString("N") + ":" + command.ExpectedVersion),
+            "workflow", ct => CancelCoreAsync(command, ct), cancellationToken);
+    }
+
+    private async Task<PaymentBatchExecutionDto> CancelCoreAsync(CancelPaymentBatchExecutionCommand command,
         CancellationToken cancellationToken)
     {
         EnsureCommand(command.CompanyId, command.ActorUserId);
@@ -127,7 +152,19 @@ internal sealed class PaymentBatchExecutionService(
         return (await MapAsync(command.CompanyId, execution.Id, false, cancellationToken))!;
     }
 
-    public async Task<PaymentBatchExecutionDto> ReconcileAsync(ReconcilePaymentBatchExecutionCommand command,
+    public async Task<PaymentBatchExecutionDto> ReconcileAsync(ReconcilePaymentBatchExecutionCommand command, CancellationToken cancellationToken)
+    {
+        EnsureCommand(command.CompanyId, command.ActorUserId);
+        var connectionId = (await LoadAsync(command.CompanyId, command.ExecutionId, cancellationToken)).BankConnectionId;
+        var binding = await db.Set<SimulatedBankBinding>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.Id == connectionId, cancellationToken);
+        if (binding is null) return await ReconcileCoreAsync(command, cancellationToken);
+        if (executionBoundary is null || routeGuard is null) throw new TestCompanyException("test_company_policy_unavailable", "The simulated execution boundary is unavailable.");
+        await routeGuard.CheckAsync(command.CompanyId, connectionId, binding.AccountId, cancellationToken);
+        return await executionBoundary.ExecuteAsync(new(command.CompanyId, binding.Generation, command.ActorUserId, "simulated-command:reconcile:" + command.IdempotencyKey),
+            "workflow", ct => ReconcileCoreAsync(command, ct), cancellationToken);
+    }
+
+    private async Task<PaymentBatchExecutionDto> ReconcileCoreAsync(ReconcilePaymentBatchExecutionCommand command,
         CancellationToken cancellationToken)
     {
         EnsureCommand(command.CompanyId, command.ActorUserId);
@@ -161,7 +198,23 @@ internal sealed class PaymentBatchExecutionService(
         return (await MapAsync(command.CompanyId, execution.Id, false, cancellationToken))!;
     }
 
-    public async Task<PaymentBatchExecutionDto> SettleAsync(SettlePaymentBatchExecutionCommand command,
+    public async Task<PaymentBatchExecutionDto> SettleAsync(SettlePaymentBatchExecutionCommand command, CancellationToken cancellationToken)
+    {
+        EnsureCommand(command.CompanyId, command.ActorUserId);
+        var connectionId = (await LoadAsync(command.CompanyId, command.ExecutionId, cancellationToken)).BankConnectionId;
+        var binding = await db.Set<SimulatedBankBinding>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.Id == connectionId, cancellationToken);
+        if (binding is null) return await SettleCoreAsync(command, cancellationToken);
+        if (!await db.AccountingConfigurations.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == command.CompanyId && x.SetupState == AccountingSetupStateValues.Ready, cancellationToken) ||
+            !await db.BankFeedSourceTransactions.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == command.CompanyId && x.BankTransactionId == command.BankTransactionId &&
+                x.ProviderTransactionReference == "simulated-payment:" + command.ExecutionId.ToString("N"), cancellationToken))
+            throw new TestCompanyException("test_company_simulated_settlement_mismatch", "Simulation settlement requires configured native accounting and the exact booked transaction emitted by this execution.");
+        if (executionBoundary is null || routeGuard is null) throw new TestCompanyException("test_company_policy_unavailable", "The simulated execution boundary is unavailable.");
+        await routeGuard.CheckAsync(command.CompanyId, connectionId, binding.AccountId, cancellationToken);
+        return await executionBoundary.ExecuteAsync(new(command.CompanyId, binding.Generation, command.ActorUserId, "simulated-command:settle:" + command.IdempotencyKey),
+            "workflow", ct => SettleCoreAsync(command, ct), cancellationToken);
+    }
+
+    private async Task<PaymentBatchExecutionDto> SettleCoreAsync(SettlePaymentBatchExecutionCommand command,
         CancellationToken cancellationToken)
     {
         EnsureCommand(command.CompanyId, command.ActorUserId);
@@ -224,7 +277,19 @@ internal sealed class PaymentBatchExecutionService(
         return (await MapAsync(command.CompanyId, execution.Id, false, cancellationToken))!;
     }
 
-    public async Task<PaymentBatchExecutionDto> RetryRemittanceAsync(RetryPaymentRemittanceCommand command,
+    public async Task<PaymentBatchExecutionDto> RetryRemittanceAsync(RetryPaymentRemittanceCommand command, CancellationToken cancellationToken)
+    {
+        EnsureCommand(command.CompanyId, command.ActorUserId);
+        var connectionId = (await LoadAsync(command.CompanyId, command.ExecutionId, cancellationToken)).BankConnectionId;
+        var binding = await db.Set<SimulatedBankBinding>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.Id == connectionId, cancellationToken);
+        if (binding is null) return await RetryRemittanceCoreAsync(command, cancellationToken);
+        if (executionBoundary is null || routeGuard is null) throw new TestCompanyException("test_company_policy_unavailable", "The simulated execution boundary is unavailable.");
+        await routeGuard.CheckAsync(command.CompanyId, connectionId, binding.AccountId, cancellationToken);
+        return await executionBoundary.ExecuteAsync(new(command.CompanyId, binding.Generation, command.ActorUserId, "simulated-command:retryremittance:" + command.IdempotencyKey),
+            "workflow", ct => RetryRemittanceCoreAsync(command, ct), cancellationToken);
+    }
+
+    private async Task<PaymentBatchExecutionDto> RetryRemittanceCoreAsync(RetryPaymentRemittanceCommand command,
         CancellationToken cancellationToken)
     {
         EnsureCommand(command.CompanyId, command.ActorUserId);
@@ -256,6 +321,7 @@ internal sealed class PaymentBatchExecutionService(
             .SingleOrDefaultAsync(x => x.ProviderKey == command.ProviderKey &&
                 x.ProviderPaymentId == webhook.ProviderPaymentId, cancellationToken);
         if (execution is null) return;
+        if (routeGuard is not null) await routeGuard.CheckAsync(execution.CompanyId, execution.BankConnectionId, execution.CompanyBankAccountId, cancellationToken);
         var prior = await db.PaymentProviderWebhookReceipts.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.ProviderKey == command.ProviderKey && x.WebhookId == webhook.WebhookId,
                 cancellationToken);

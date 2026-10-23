@@ -1,8 +1,10 @@
 # Test company: two-release plan
 
 Date: 2026-10-02  
-Status: Planned; implementation and verification are not yet complete.  
+Status: Release 1 implementation and local integrated verification complete on 2026-10-13. Release 2 P01–P12 implementation and local integrated verification complete on 2026-10-18; full acceptance remains withheld for actual supplier/customer receipts and authorised Fortnox evidence. See [R2 evidence and release decision](docs/verification/testcompany-r2/acceptance.md) and the [R1 decision](docs/verification/testcompany-r1/p08-integrated-acceptance.md).
 Source: [Test company proposal](testcompany.md)
+
+Implementation prompts: [Release 1](testcompany-r1-prompts.md) and [Release 2 with parallel lanes](testcompany-r2-prompts.md). R2 is implemented in the combined working tree; [current status](docs/verification/testcompany-r2/status.md) and the [operations guide](docs/testcompany-r2-operations.md) define its verified support boundaries.
 
 ## Scope and release boundary
 

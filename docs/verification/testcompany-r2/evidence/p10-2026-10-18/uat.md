@@ -1,0 +1,25 @@
+# P10 browser review — 2026-10-18
+
+Product profile, launch commands, build hashes, roles and provider mode are in [verification.md](verification.md). This is a fresh disposable company using the current checkout's API and Web. The successful browser continuation uses the same retained company and original native run identities after a harness timing repair; it does not recreate approvals or settlement requests.
+
+| Flow | Expected and observed | Evidence / result |
+|---|---|---|
+| F01 setup | Configure three native accounts with actual simulated bindings; current generation/currency and accounting capability shown; no fabricated provider success | Passed: `p10-desktop-setup.png`, `p10-mobile-setup.png`, `browser-state.json` |
+| F02 receipts | Native customer drafts require ordinary version-bound UI approval and issue. A 100 SEK receipt leaves 1,150 SEK; the remaining 1,150 SEK then settles through feed/allocation/reconciliation | Passed: `p10-native-approval-0.png`, `p10-native-approval-1.png`, receipt captures and `acceptance-state.json`. After the full receipt, earlier partial runs truthfully show the current zero balance while retaining their original inputs |
+| F03 overdue | Second issued 1,250 SEK invoice remains outstanding; normal follow-up is prepared without sending reminder mail | Passed: `p10-customer_overdue.png` and retained native step/record evidence |
+| F04 supplier payment | Unapproved execution refuses; a different member approves through the normal batch page. Adapter completion precedes ordinary bank-row settlement | Passed: `unapprovedRefused`, `batchApproved`, `paymentSettled`; native approval and provider-complete/settled captures. Final API evidence contains one 1,250 SEK payment, one allocation and a journal entry |
+| F05 recovery and access | Retained original receipt replays without another run; revoked binding refuses; foreign owner/member scope fails | Passed: `financeRecovery`, `financeRevocation`, `financeForeign`, `foreignBindingRefused`; `p10-foreign.png`. Component tests separately verify clearing all private panels on access loss |
+| F06 responsive/localised | Desktop 1440×1000 and mobile 390×844, English/Swedish, visible focus, no horizontal page overflow | Passed and captures visually inspected against the existing generated reference. Swedish labels/fields stack without clipping. `p10-mobile-swedish.png` |
+| F07 correct a definite refusal | A binding revoked in Setup remains stale in the other panel. Its feed submission must visibly refuse, clear the rejected saved command, unlock editing and accept a corrected current binding once | Passed through real UI/API: `p10-rejected-binding-unlocked.png`, `financeRefusalRecovery`. `acceptance-state.json` retains exactly one 33 SEK `P10-CORRECTED-BINDING` input on the valid binding; the original refusal creates none |
+
+| Issue | Severity / owner | Acceptance and status |
+|---|---|---|
+| P10-09 | P2 / Finance submission recovery | Verified. Six before-repair cases fail on locked fieldsets; all six pass after repair. Browser F07 verifies refusal, unlocked form, saved-command removal and one corrected input. Existing uncertain-response exact replay still passes |
+| P10-H01 | Harness timing / browser adapter | Resolved. Initial settlement input was filled before the static page attached Blazor handlers, leaving its button disabled. The harness now waits for the normal input/blur interaction to enable settlement before invoking it. `browser-initial-hydration-failure.log` preserves the failed attempt; final browser log passes. No product approval/settlement path was changed or bypassed |
+| P10-E01 | Environment / Windows Web host | Resolved for local verification. Sandboxed Web hit DPAPI/Event Log access denial. The recorded failed Web host alone was stopped; owner and approver hosts ran with Windows access. API stayed sandboxed. No provider scope was expanded |
+
+Batch submitter `6ebf6ac8-6e01-4d20-96f5-2de6754f01e6` differs from approver `fe0131a1-1800-40b6-890c-14cdb2bed64a`. Execution `1ec94d20-8f25-40a8-a4c2-de2df088fb56` settled bank row `8002682c-98b8-4d3c-98f4-7610ee3ba199` and ledger `0a7368ff-1f0d-4c41-97ce-6ddce4b1f2ae`. The disposable clock advanced to the ordinary approved payment date, 2026-11-17. Fictional cash/accounting setup and controlled local mailbox transport are explicit harness prerequisites, not production overrides or live-provider acceptance.
+
+No browser page-error log was produced. All flow flags in `browser-state.json` pass. Source and binary hashes remained unchanged after verification, apart from the explicitly recorded browser-harness timing correction incorporated into the final checkpoint. All three recorded API/owner/approver process trees were stopped; ports 5259/5260/5261 no longer listen (`cleanup.json`). No shared company or database was reset.
+
+Successful external accounting test-organisation binding/export remains gated on a supplied operator-authorised environment. R1 live receipt gates and P12 integrated acceptance remain open.

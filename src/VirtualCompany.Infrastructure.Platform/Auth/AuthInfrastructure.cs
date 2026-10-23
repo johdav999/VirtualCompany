@@ -217,6 +217,7 @@ public sealed class ExternalUserIdentityResolver : IExternalUserIdentityResolver
         var user = await _dbContext.Users.SingleOrDefaultAsync(
             x => x.AuthProvider == externalIdentity.Provider && x.AuthSubject == externalIdentity.Subject,
             cancellationToken);
+        var inserting = user is null;
 
         if (user is null)
         {
@@ -230,7 +231,26 @@ public sealed class ExternalUserIdentityResolver : IExternalUserIdentityResolver
 
         if (_dbContext.ChangeTracker.HasChanges())
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            var identityOnly = _dbContext.ChangeTracker.Entries()
+                .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                .All(entry => ReferenceEquals(entry.Entity, user));
+            try
+            {
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (inserting && identityOnly && IsUniqueViolation(ex) &&
+                ex.Entries.Any(entry => ReferenceEquals(entry.Entity, user)))
+            {
+                // Parallel first requests may both observe no user. Recover only
+                // the committed provider/subject identity, never an email match
+                // or a failed save containing other business changes.
+                _dbContext.Entry(user).State = EntityState.Detached;
+                var committed = await _dbContext.Users.SingleOrDefaultAsync(
+                    x => x.AuthProvider == externalIdentity.Provider && x.AuthSubject == externalIdentity.Subject,
+                    cancellationToken);
+                if (committed is null) throw;
+                user = committed;
+            }
         }
 
         return new ResolvedUserIdentity(
@@ -242,6 +262,14 @@ public sealed class ExternalUserIdentityResolver : IExternalUserIdentityResolver
                 user.Email,
                 user.DisplayName));
     }
+
+    private static bool IsUniqueViolation(DbUpdateException error) => error.InnerException switch
+    {
+        Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 } => true,
+        Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 1555 or 2067 } => true,
+        Npgsql.PostgresException { SqlState: "23505" } => true,
+        _ => false
+    };
 
     private static string NormalizeEmail(string? email, string provider, string subject)
     {

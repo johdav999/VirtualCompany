@@ -53,6 +53,16 @@ public sealed class SupportMessage : ICompanyOwnedEntity
     public Guid? ReplyDraftId { get; private set; }
     public DateTime OccurredUtc { get; private set; }
     public DateTime CreatedUtc { get; private set; }
+    public DateTime? ProviderUpdatedUtc { get; private set; }
+    public bool ProviderDeleted { get; private set; }
+    public bool ApplyProviderUpdate(string body, DateTime updatedUtc, bool deleted)
+    {
+        if (ProviderDeleted || !deleted && ProviderUpdatedUtc > updatedUtc) return false;
+        Body = SupportEntityText.NormalizeRequired(body, nameof(body), 8000);
+        ProviderUpdatedUtc = SupportEntityText.NormalizeUtc(updatedUtc, nameof(updatedUtc));
+        ProviderDeleted = deleted;
+        return true;
+    }
     public SupportCase SupportCase { get; private set; } = null!;
 }
 

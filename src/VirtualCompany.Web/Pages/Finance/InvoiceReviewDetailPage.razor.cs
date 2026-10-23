@@ -29,7 +29,7 @@ public partial class InvoiceReviewDetailPage : FinancePageBase
     private string BackToListHref => BuildBackToListHref();
     private string? SourceInvoiceHref =>
         ReviewDetail?.SourceInvoiceId is Guid sourceInvoiceId && sourceInvoiceId != Guid.Empty
-            ? BuildFinancePath(FinanceRoutes.BuildInvoiceDetailPath(sourceInvoiceId, AccessState.CompanyId))
+            ? BuildFinancePath(FinanceRoutes.BuildInvoiceDetailPath(sourceInvoiceId, AccessState.CompanyId) + "&financeSource=operational")
             : null;
     private string? RelatedApprovalHref =>
         ReviewDetail?.RelatedApprovalId is Guid approvalId && AccessState.CompanyId is Guid companyId

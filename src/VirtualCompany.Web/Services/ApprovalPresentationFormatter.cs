@@ -9,6 +9,34 @@ public static partial class ApprovalPresentationFormatter
     public static ApprovalRequestViewModel Format(ApprovalRequestViewModel approval)
     {
         ArgumentNullException.ThrowIfNull(approval);
+        if (approval.TargetEntityType is "marketing_channel_action" or "marketing_video_review")
+        {
+            var publishing = approval.TargetEntityType == "marketing_channel_action";
+            approval.DisplayType = publishing ? "Marketing publication" : "Video creative review";
+            approval.DisplayTitle = publishing ? "Marketing publication requires approval" : "Video version requires creative approval";
+            approval.DisplayStatus = HumanizeStatus(approval.Status);
+            approval.DisplayReference = approval.AffectedDataSummary;
+            approval.DisplayReason = publishing ? "Review caption, destination, time and exact video" : "Review picture and sound for the exact video version";
+            approval.DisplayDecisionSummary = publishing ? "Approve the recorded Marketing publication. Provider delivery is verified separately." : "Approve this video version only. Publishing requires a separate approval.";
+            approval.DisplayTrigger = "Created from Marketing review";
+            approval.DisplayAmount = null;
+            approval.DisplayPaymentActivity = null;
+            return approval;
+        }
+        if (approval.TargetEntityType == "customer_invoice_draft")
+        {
+            approval.DisplayType = "Customer invoice";
+            approval.DisplayTitle = approval.Status == "pending" ? "Customer invoice requires approval" : "Customer invoice review";
+            approval.DisplayStatus = HumanizeStatus(approval.Status);
+            approval.DisplayReference = $"Draft {approval.TargetEntityId:D}";
+            approval.DisplayAmount = TryGetDecimal(approval.ThresholdContext, "grossTotal") is decimal total
+                ? $"{total:0.##} {TryReadString(approval.ThresholdContext, "currency")}" : null;
+            approval.DisplayReason = "Review the saved invoice version and calculation";
+            approval.DisplayDecisionSummary = "Approve customer invoice issuance for the saved version. Payment and recipient delivery are separate actions.";
+            approval.DisplayPaymentActivity = null;
+            approval.DisplayTrigger = "Created from native customer invoice submission";
+            return approval;
+        }
 
         if (approval.ApprovalType == "planning_work_review")
         {

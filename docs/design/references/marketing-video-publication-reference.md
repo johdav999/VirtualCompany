@@ -1,0 +1,7 @@
+# Marketing video publication reference
+
+Generated with built-in ImageGen before UI implementation. Reference: marketing-video-publication-reference.png.
+
+Prompt: Create a polished desktop SaaS UI reference for Virtual Company Marketing, integrated below an approved video version review. Light #F7F9FC background, white cards with 12px radius and 16px padding, Inter typography, primary #2563EB, green approved badge. Existing product has a left sidebar Overview, Agent team, Finance, Sales, Marketing, Support, Work; central Marketing content brief Write your story; right insights rail. Main card shows Version 2 approved, small portrait video preview. Under it show Publish video card with Facebook Page destination select, Caption textarea, optional Local publish time input, explanatory text Publishing requires separate approval and a passed safety scan, primary Request publishing approval. Below show publication queue with Awaiting publishing approval, destination Test Page, version 2, scheduled time, View approval link and Check approval button. Include pending safety scan warning as a secondary small state example. Clean precise spacing, readable text, compact forms, no decorative charts. Responsive structure must stack form and preview on narrow screens.
+
+Design authority takes precedence over generated details. Implementation labels time as UTC explicitly to avoid browser/server timezone ambiguity, and requires a scan to pass before approval rather than promising an automatic scan.

@@ -266,6 +266,21 @@ public sealed class MarketingContentBrief : ICompanyOwnedEntity
         Version++;
         UpdatedUtc = DateTime.UtcNow;
     }
+    public void Edit(string title, string purpose, string audience, string channel, string language,
+        string callToAction, string measurableObjective, string funnelStage, string keyMessage, string offer)
+    {
+        Title = SalesEntityText.NormalizeRequired(title, nameof(title), 200);
+        Purpose = SalesEntityText.NormalizeRequired(purpose, nameof(purpose), 2000);
+        Audience = SalesEntityText.NormalizeRequired(audience, nameof(audience), 1000);
+        Channel = SalesEntityText.NormalizeRequired(channel, nameof(channel), 40).ToLowerInvariant();
+        Language = SalesEntityText.NormalizeRequired(language, nameof(language), 20);
+        CallToAction = SalesEntityText.NormalizeRequired(callToAction, nameof(callToAction), 500);
+        MeasurableObjective = SalesEntityText.NormalizeRequired(measurableObjective, nameof(measurableObjective), 1000);
+        FunnelStage = SalesEntityText.NormalizeRequired(funnelStage, nameof(funnelStage), 40).ToLowerInvariant();
+        KeyMessage = SalesEntityText.NormalizeRequired(string.IsNullOrWhiteSpace(keyMessage) ? "Not specified" : keyMessage, nameof(keyMessage), 2000);
+        Offer = SalesEntityText.NormalizeRequired(string.IsNullOrWhiteSpace(offer) ? "Not specified" : offer, nameof(offer), 2000);
+        RequestRevision();
+    }
     public void RequestRevision()
     {
         if (Status == "published") throw new InvalidOperationException("Published content requires a new brief.");

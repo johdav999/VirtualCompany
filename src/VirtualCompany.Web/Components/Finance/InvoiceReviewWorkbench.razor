@@ -39,10 +39,10 @@
     {
         <section class="wizard-card finance-state-card invoice-review-empty-state">
             <h3 class="h5 mb-2">@FinanceText["NoReviewsMatched"]</h3>
-            <p class="text-body-secondary mb-3">@FinanceText["NoReviewsDescription"]</p>
+            <p class="text-body-secondary mb-3">@FinanceText["PendingInvoiceReviewsDescription"]</p>
             @if (!string.IsNullOrWhiteSpace(EmptyStateActionHref))
             {
-                <a class="btn btn-outline-primary" href="@EmptyStateActionHref">@FinanceText["OpenSandboxAdmin"]</a>
+                <a class="btn btn-outline-primary" href="@EmptyStateActionHref">@FinanceText["OpenCustomerInvoices"]</a>
             }
         </section>
     }

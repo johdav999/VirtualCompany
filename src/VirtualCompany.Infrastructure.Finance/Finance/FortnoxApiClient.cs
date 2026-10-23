@@ -12,12 +12,14 @@ namespace VirtualCompany.Infrastructure.Finance;
 public sealed class FortnoxApiClient : IFortnoxApiClient
 {
     private readonly HttpClient _httpClient;
+    private readonly ITestCompanyAccountingGate? _accountingTestGate;
     private readonly IFortnoxOAuthService _oauthService;
     private readonly IFinanceIntegrationWriteApprovalService _writeApprovalService;
     private readonly IOptionsMonitor<FortnoxOptions> _options;
     private readonly ILogger<FortnoxApiClient> _logger;
     private readonly TimeProvider _timeProvider;
     private readonly IFortnoxErrorTranslator _errorTranslator;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
     public FortnoxApiClient(
         HttpClient httpClient,
@@ -26,7 +28,9 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         ILogger<FortnoxApiClient> logger,
         TimeProvider timeProvider,
         IFinanceIntegrationWriteApprovalService? writeApprovalService = null,
-        IFortnoxErrorTranslator? errorTranslator = null)
+        IFortnoxErrorTranslator? errorTranslator = null,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null,
+        ITestCompanyAccountingGate? accountingTestGate = null)
     {
         _httpClient = httpClient;
         _oauthService = oauthService;
@@ -35,6 +39,8 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         _timeProvider = timeProvider;
         _writeApprovalService = writeApprovalService ?? NoOpFinanceIntegrationWriteApprovalService.Instance;
         _errorTranslator = errorTranslator ?? new DefaultFortnoxErrorTranslator();
+        _testCompanyGuard = testCompanyGuard;
+        _accountingTestGate = accountingTestGate;
 
         _httpClient.BaseAddress ??= NormalizeBaseAddress(_options.CurrentValue.ApiBaseUrl);
     }
@@ -318,6 +324,26 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         Func<HttpContent>? contentFactory,
         CancellationToken cancellationToken)
     {
+        var isTest = _accountingTestGate is not null && await _accountingTestGate.CheckRouteAsync(
+            context, method.Method, path, _httpClient.BaseAddress!.AbsoluteUri, cancellationToken);
+        if (!isTest)
+            await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
+        if (isTest)
+        {
+            if (_testCompanyGuard?.ExecutionBoundary is null)
+                throw TestCompanyAccountingPolicy.Denied("execution_boundary_unavailable");
+            var current = VirtualCompany.Application.Companies.TestCompanyExecutionContext.Current;
+            return await _testCompanyGuard.ExecutionBoundary.ExecuteAsync(new(context.CompanyId,
+                current?.CompanyId == context.CompanyId ? current.Generation : 0, context.ActorUserId ?? Guid.Empty,
+                $"accounting-provider:{context.WriteRequestId:N}"), "send",
+                token => SendCoreAsync(context with { RetryExternalFailures = false }, method, path, options, contentFactory, true, token), cancellationToken);
+        }
+        return await SendCoreAsync(context, method, path, options, contentFactory, false, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendCoreAsync(FortnoxRequestContext context, HttpMethod method, string path,
+        FortnoxPageOptions? options, Func<HttpContent>? contentFactory, bool isTest, CancellationToken cancellationToken)
+    {
         using var scope = _logger.BeginScope(new Dictionary<string, object?>
         {
             ["CompanyId"] = context.CompanyId,
@@ -332,6 +358,14 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         for (var attempt = 1; ; attempt++)
         {
             using var request = CreateRequest(method, requestUri, accessToken, context.CorrelationId, contentFactory);
+            if (isTest)
+            {
+                var payload = System.Text.Json.Nodes.JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+                await _accountingTestGate!.VerifySubmissionAsync(context, _httpClient.BaseAddress!.AbsoluteUri, accessToken,
+                    FortnoxWritePayloadSanitizer.CreatePayloadHash(payload), cancellationToken);
+            }
+            else
+                await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
 
             HttpResponseMessage response;
             try

@@ -18,6 +18,7 @@ public sealed class StandardMailboxProviderClient : IMailboxProviderClient
     private readonly IHttpClientFactory? _httpClientFactory;
     private readonly IOptionsMonitor<MailboxIntegrationOptions>? _options;
     private readonly VirtualCompanyDbContext? _dbContext;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
     public StandardMailboxProviderClient(IMailboxTransportRegistry transports)
     {
@@ -29,13 +30,14 @@ public sealed class StandardMailboxProviderClient : IMailboxProviderClient
         IMailboxConnectionProfileRegistry profiles,
         IHttpClientFactory httpClientFactory,
         IOptionsMonitor<MailboxIntegrationOptions> options,
-        VirtualCompanyDbContext dbContext)
+        VirtualCompanyDbContext dbContext, VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _transports = transports;
         _profiles = profiles;
         _httpClientFactory = httpClientFactory;
         _options = options;
         _dbContext = dbContext;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public MailboxProvider Provider => MailboxProvider.StandardEmail;
@@ -249,6 +251,8 @@ public sealed class StandardMailboxProviderClient : IMailboxProviderClient
         CancellationToken cancellationToken)
     {
         var context = StandardMailboxSessionCodec.Decode(accessToken);
+        if (context.CompanyId != request.CompanyId || context.ConnectionId != request.MailboxConnectionId)
+            throw new MailboxProviderExecutionException("mailbox_context_mismatch", "The resolved mailbox session does not belong to this company and connection.", false);
         var transport = _transports.Resolve(MailKitMailboxTransport.Key);
         var messageId = BuildMessageId(request.IdempotencyKey, context.EmailAddress);
         var message = new MailboxOutboundMessage(
@@ -263,6 +267,7 @@ public sealed class StandardMailboxProviderClient : IMailboxProviderClient
             request.InternetMessageId,
             string.IsNullOrWhiteSpace(request.InternetMessageId) ? [] : [request.InternetMessageId],
             []);
+        await TestCompanyMailboxProtection.EnsureTransportAllowedAsync(_testCompanyGuard, context, message, createDraft, cancellationToken);
         var result = createDraft
             ? await transport.CreateDraftAsync(context, message, cancellationToken)
             : await transport.SendAsync(context, message, cancellationToken);

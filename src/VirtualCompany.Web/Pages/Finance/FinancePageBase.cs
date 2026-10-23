@@ -36,7 +36,9 @@ public abstract class FinancePageBase : ComponentBase
 
     [SupplyParameterFromQuery(Name = "financeSource")]
     public string? FinanceSource { get; set; }
-    protected string? OperationalSource => FinanceSource is "operational" or "fortnox" ? FinanceSource : null;
+    protected string? OperationalSource => FinanceSource is "operational" or "fortnox" ? FinanceSource
+        : CurrentUserContext?.Memberships.Any(x => x.CompanyId == AccessState.CompanyId && x.IsTestCompany) == true
+            ? "operational" : null;
 
     protected bool IsLoading { get; private set; } = true;
     protected CurrentUserContextViewModel? CurrentUserContext { get; private set; }

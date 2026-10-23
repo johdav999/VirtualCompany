@@ -7,7 +7,7 @@ using VirtualCompany.Domain.Enums;
 
 namespace VirtualCompany.Infrastructure.Persistence;
 
-public sealed class VirtualCompanyDbContext : DbContext
+public sealed partial class VirtualCompanyDbContext : DbContext
 {
     public DbSet<SalesCapacityProposalRevision> SalesCapacityProposalRevisions => Set<SalesCapacityProposalRevision>();
     public DbSet<MonthlyReviewSnapshot> MonthlyReviewSnapshots => Set<MonthlyReviewSnapshot>();
@@ -44,6 +44,17 @@ public sealed class VirtualCompanyDbContext : DbContext
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<UserPreferenceChange> UserPreferenceChanges => Set<UserPreferenceChange>();
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<TestCompanyRun> TestCompanyRuns => Set<TestCompanyRun>();
+    public DbSet<TestCompanyExecutionAttempt> TestCompanyExecutionAttempts => Set<TestCompanyExecutionAttempt>();
+    public DbSet<TestCompanyRunStep> TestCompanyRunSteps => Set<TestCompanyRunStep>();
+    public DbSet<TestCompanyRunRecord> TestCompanyRunRecords => Set<TestCompanyRunRecord>();
+    public DbSet<TestCompanyProfile> TestCompanyProfiles => Set<TestCompanyProfile>();
+    public DbSet<TestCompanyResetPreview> TestCompanyResetPreviews => Set<TestCompanyResetPreview>();
+    public DbSet<TestCompanyResetOperation> TestCompanyResetOperations => Set<TestCompanyResetOperation>();
+    public DbSet<TestCompanyMailboxResetBarrier> TestCompanyMailboxResetBarriers => Set<TestCompanyMailboxResetBarrier>();
+    public DbSet<TestCompanyActionPolicy> TestCompanyActionPolicies => Set<TestCompanyActionPolicy>();
+    public DbSet<TestCompanyApprovedRecipient> TestCompanyApprovedRecipients => Set<TestCompanyApprovedRecipient>();
+    public DbSet<TestCompanyApprovedConnection> TestCompanyApprovedConnections => Set<TestCompanyApprovedConnection>();
     public DbSet<DemoScenarioRun> DemoScenarioRuns => Set<DemoScenarioRun>();
     public DbSet<DemoScenarioCommandExecution> DemoScenarioCommandExecutions => Set<DemoScenarioCommandExecution>();
     public DbSet<CompanyMembership> CompanyMemberships => Set<CompanyMembership>();
@@ -634,6 +645,11 @@ public sealed class VirtualCompanyDbContext : DbContext
     public DbSet<MarketingSegmentLearningProposal> MarketingSegmentLearningProposals => Set<MarketingSegmentLearningProposal>();
     public DbSet<MarketingEventTrigger> MarketingEventTriggers => Set<MarketingEventTrigger>();
     public DbSet<SupportCase> SupportCases => Set<SupportCase>();
+    public DbSet<SupportDiscordConnection> SupportDiscordConnections => Set<SupportDiscordConnection>();
+    public DbSet<SupportDiscordInstallation> SupportDiscordInstallations => Set<SupportDiscordInstallation>();
+    public DbSet<SupportDiscordTicket> SupportDiscordTickets => Set<SupportDiscordTicket>();
+    public DbSet<SupportDiscordDelivery> SupportDiscordDeliveries => Set<SupportDiscordDelivery>();
+    public DbSet<SupportDiscordInboxEvent> SupportDiscordInboxEvents => Set<SupportDiscordInboxEvent>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportCaseEvent> SupportCaseEvents => Set<SupportCaseEvent>();
     public DbSet<SupportCaseAssignment> SupportCaseAssignments => Set<SupportCaseAssignment>();
@@ -664,7 +680,9 @@ public sealed class VirtualCompanyDbContext : DbContext
 
     internal Guid? CurrentCompanyId => _companyContextAccessor?.CompanyId;
 
-    public override int SaveChanges()
+    public override int SaveChanges() => SaveChanges(true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         CaptureSupportStateEvidence();
         EnsureMonthlyReviewsAreImmutable();
@@ -674,10 +692,12 @@ public sealed class VirtualCompanyDbContext : DbContext
         ApplyFinanceSourceTrackingDefaults();
         EnsureBankTransactionPostingStates();
 
-        return base.SaveChanges();
+        return SaveGenerationProtectedAsync(() => Task.FromResult(base.SaveChanges(acceptAllChangesOnSuccess)), CancellationToken.None).GetAwaiter().GetResult();
     }
 
-    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => SaveChangesAsync(true, cancellationToken);
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         CaptureSupportStateEvidence();
         EnsureMonthlyReviewsAreImmutable();
@@ -687,7 +707,7 @@ public sealed class VirtualCompanyDbContext : DbContext
         ApplyFinanceSourceTrackingDefaults();
         EnsureBankTransactionPostingStates();
         var companiesToInvalidate = CaptureDashboardInvalidationCompanies();
-        var result = await base.SaveChangesAsync(cancellationToken);
+        var result = await SaveGenerationProtectedAsync(() => base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken), cancellationToken);
 
         if (_dashboardCacheInvalidator is not null)
         {
@@ -1213,6 +1233,21 @@ public sealed class VirtualCompanyDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VirtualCompanyDbContext).Assembly);
+        modelBuilder.Entity<TestCompanySchedule>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyScheduleOccurrence>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SimulatedBankBinding>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SimulatedBankTransaction>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SimulatedBankPayment>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyAccountingBinding>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyAccountingExportIntent>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyRun>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyExecutionAttempt>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyRunStep>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyRunRecord>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyProfile>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyActionPolicy>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyApprovedRecipient>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<TestCompanyApprovedConnection>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<DecisionWorkOrigin>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<BriefingCadenceDelivery>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<DecisionWorkCollaborator>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
@@ -2220,6 +2255,10 @@ public sealed class VirtualCompanyDbContext : DbContext
             .HasQueryFilter(entity => CurrentCompanyId != null && entity.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<MarketingPlanObjective>()
             .HasQueryFilter(entity => CurrentCompanyId != null && entity.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<MarketingVideoPackage>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<MarketingVideoPackageExport>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<MarketingVideoProduction>()
+            .HasQueryFilter(entity => CurrentCompanyId != null && entity.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<MarketingContentBrief>()
             .HasQueryFilter(entity => CurrentCompanyId != null && entity.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<MarketingContentVariant>()
@@ -2261,6 +2300,11 @@ public sealed class VirtualCompanyDbContext : DbContext
         modelBuilder.Entity<SupportCase>()
             .HasQueryFilter(supportCase =>
                 CurrentCompanyId != null && supportCase.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SupportDiscordConnection>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SupportDiscordInstallation>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SupportDiscordTicket>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SupportDiscordDelivery>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<SupportDiscordInboxEvent>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<SupportMessage>()
             .HasQueryFilter(message =>
                 CurrentCompanyId != null && message.CompanyId == CurrentCompanyId);

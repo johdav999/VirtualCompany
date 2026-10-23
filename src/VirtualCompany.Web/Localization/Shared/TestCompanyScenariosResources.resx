@@ -1,0 +1,204 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="TemplateVersion" xml:space="preserve">
+    <value>Template / version</value>
+  </data>
+  <data name="Template_fictional-services" xml:space="preserve">
+    <value>Fictional services</value>
+  </data>
+  <data name="Template_fictional-workshop" xml:space="preserve">
+    <value>Fictional workshop</value>
+  </data>
+  <data name="Description_fictional-services" xml:space="preserve">
+    <value>Fictional service customers, suppliers and consulting products. Accounting setup requires separate review.</value>
+  </data>
+  <data name="Description_fictional-workshop" xml:space="preserve">
+    <value>Fictional household customers, parts suppliers and repair packages. Accounting setup requires separate review.</value>
+  </data>
+  <data name="Customers" xml:space="preserve">
+    <value>Customers</value>
+  </data>
+  <data name="Suppliers" xml:space="preserve">
+    <value>Suppliers</value>
+  </data>
+  <data name="Products" xml:space="preserve">
+    <value>Products</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>History per record type</value>
+  </data>
+  <data name="OpeningCash" xml:space="preserve">
+    <value>Opening cash (company currency)</value>
+  </data>
+  <data name="TemplateLimits" xml:space="preserve">
+    <value>Maximum {0} inclusive days; seed {1} to {2}; dates {3} to {4}.</value>
+  </data>
+  <data name="PaymentTerms" xml:space="preserve">
+    <value>Default payment term: {0} days.</value>
+  </data>
+  <data name="StartingData" xml:space="preserve">
+    <value>Starting data and limitations</value>
+  </data>
+  <data name="Capability_supplier_bill" xml:space="preserve">
+    <value>Supplier invoices</value>
+  </data>
+  <data name="Capability_customer_invoice" xml:space="preserve">
+    <value>Customer invoices</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="SetupRequired" xml:space="preserve">
+    <value>Setup required</value>
+  </data>
+  <data name="Reason_ready" xml:space="preserve">
+    <value>Current email prerequisites are met; execution rechecks authority.</value>
+  </data>
+  <data name="Reason_email_policy_required" xml:space="preserve">
+    <value>Configure controlled mailboxes and email permissions.</value>
+  </data>
+  <data name="Reason_customer_invoice_setup_and_approval_required" xml:space="preserve">
+    <value>Use customer invoice setup and ordinary approval.</value>
+  </data>
+  <data name="Reason_test_company_generation_fenced" xml:space="preserve">
+    <value>Company generation is fenced; refresh after recovery.</value>
+  </data>
+  <data name="Reason_handler_unavailable" xml:space="preserve">
+    <value>This capability is unavailable.</value>
+  </data>
+  <data name="Definition" xml:space="preserve">
+    <value>Pinned definition / hash</value>
+  </data>
+  <data name="Generation" xml:space="preserve">
+    <value>Execution generation</value>
+  </data>
+  <data name="TemplatesUnavailable" xml:space="preserve">
+    <value>No supported template is available. Refresh or check owner access.</value>
+  </data>
+  <data name="ScenarioTitle" xml:space="preserve">
+    <value>Supplier scenarios</value>
+  </data>
+  <data name="Scenario" xml:space="preserve">
+    <value>Scenario / version</value>
+  </data>
+  <data name="RunScenario" xml:space="preserve">
+    <value>Run supplier scenario</value>
+  </data>
+  <data name="NetAmount" xml:space="preserve">
+    <value>Net amount</value>
+  </data>
+  <data name="PurchaseReference" xml:space="preserve">
+    <value>Purchase reference</value>
+  </data>
+  <data name="OriginalBill" xml:space="preserve">
+    <value>Approved original supplier invoice ID</value>
+  </data>
+  <data name="Scenario_normal" xml:space="preserve">
+    <value>Normal invoice</value>
+  </data>
+  <data name="Scenario_duplicate" xml:space="preserve">
+    <value>Duplicate invoice</value>
+  </data>
+  <data name="Scenario_missing-reference" xml:space="preserve">
+    <value>Missing purchase reference</value>
+  </data>
+  <data name="Scenario_high-value" xml:space="preserve">
+    <value>High-value invoice</value>
+  </data>
+  <data name="Scenario_credit-note" xml:space="preserve">
+    <value>Credit note</value>
+  </data>
+  <data name="Scenario_overdue" xml:space="preserve">
+    <value>Overdue invoice</value>
+  </data>
+  <data name="Prerequisite_normal" xml:space="preserve">
+    <value>Controlled sender, isolated Finance mailbox and current email permissions are required. Ordinary human review completes the invoice.</value>
+  </data>
+  <data name="Prerequisite_duplicate" xml:space="preserve">
+    <value>One business invoice creates two deliberate messages. This is an intended duplicate input; retrying an uncertain request recovers the same operation.</value>
+  </data>
+  <data name="Prerequisite_missing-reference" xml:space="preserve">
+    <value>The purchase reference is deliberately omitted. Inspect the exception in ordinary bill review.</value>
+  </data>
+  <data name="Prerequisite_high-value" xml:space="preserve">
+    <value>Total including 25% VAT must exceed the current Finance approval threshold in the same currency. Review the ordinary exception.</value>
+  </data>
+  <data name="Prerequisite_credit-note" xml:space="preserve">
+    <value>Requires an approved original invoice in this company with matching supplier and currency. The credit cannot exceed its amount. Enter a positive net amount; the retained credit is negative.</value>
+  </data>
+  <data name="Prerequisite_overdue" xml:space="preserve">
+    <value>Use an explicit past due date. No provider or host clock is advanced. Ordinary approval retains the overdue date.</value>
+  </data>
+  <data name="ScenarioLimits" xml:space="preserve">
+    <value>Invoice/due dates: past 365 to next 90 days; terms 0–90 days. Net has at most two decimals and 25% scenario VAT. Reference: 1–48 ASCII letters, digits or hyphens.</value>
+  </data>
+  <data name="GenerationBlocked" xml:space="preserve">
+    <value>New generation work is blocked. Refresh readiness after the current fence or recovery is resolved.</value>
+  </data>
+  <data name="Expected" xml:space="preserve">
+    <value>Expected ordinary outcome</value>
+  </data>
+  <data name="Observed" xml:space="preserve">
+    <value>Observed outcome</value>
+  </data>
+  <data name="ReviewBoundary" xml:space="preserve">
+    <value>An observed exception remains in ordinary review. It is not an approved or financially completed bill.</value>
+  </data>
+  <data name="Outcome_approved_bill" xml:space="preserve">
+    <value>Ordinary approved bill</value>
+  </data>
+  <data name="Outcome_duplicate_review" xml:space="preserve">
+    <value>Duplicate review</value>
+  </data>
+  <data name="Outcome_missing_purchase_reference" xml:space="preserve">
+    <value>Missing purchase reference</value>
+  </data>
+  <data name="Outcome_high_value_review" xml:space="preserve">
+    <value>High-value review</value>
+  </data>
+  <data name="Outcome_approved_credit_note" xml:space="preserve">
+    <value>Ordinary approved credit note</value>
+  </data>
+  <data name="Outcome_approved_overdue_bill" xml:space="preserve">
+    <value>Ordinary approved overdue bill</value>
+  </data>
+  <data name="Outcome_expected_exception_observed" xml:space="preserve">
+    <value>Expected exception observed; review required</value>
+  </data>
+  <data name="SourceCompany" xml:space="preserve">
+    <value>Source company</value>
+  </data>
+  <data name="ResultCompany" xml:space="preserve">
+    <value>Inspect result company</value>
+  </data>
+  <data name="AccountingSetup" xml:space="preserve">
+    <value>Configure accounting separately</value>
+  </data>
+  <data name="PinnedInputs" xml:space="preserve">
+    <value>Pinned inputs</value>
+  </data>
+  <data name="LegacyRun" xml:space="preserve">
+    <value>Original supplier workflow</value>
+  </data>
+  <data name="Record_bill_duplicate_check" xml:space="preserve">
+    <value>Duplicate evidence</value>
+  </data>
+  <data name="Record_original_finance_bill" xml:space="preserve">
+    <value>Original supplier invoice</value>
+  </data>
+  <data name="InvoiceCount" xml:space="preserve">
+    <value>Business invoices (1–{0})</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="SourceReadiness" xml:space="preserve">
+    <value>Readiness below describes the source company. Configure mailboxes, permissions and accounting separately in the new company.</value>
+  </data>
+</root>

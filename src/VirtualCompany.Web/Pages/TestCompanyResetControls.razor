@@ -1,0 +1,59 @@
+@using VirtualCompany.Shared.Contracts.Companies
+@inherits TestCompanyActivityScope
+<section class="vc-panel activity-panel" data-testid="test-company-reset">
+ <header><h2>@Text["ResetTitle"]</h2><button class="btn btn-outline-primary" disabled="@Busy" @onclick="RefreshAsync">@Text["RefreshPreview"]</button></header>
+ <p>@Text["ResetIntro"]</p><p class="alert alert-warning">@Text["ExternalHistory"]</p>
+ @if(Loading){<p role="status">@CommonText["Loading"]</p>}
+ @if(Error is not null){<div class="alert alert-danger" role="alert">@Error</div>}
+ @if(Notice is not null){<p role="status">@Notice</p>}
+ @if(Denied){<TestCompanyAccessLossCleanup UserId="UserId" CompanyId="CompanyId" />}
+ @if(!Denied&&!Loading){
+  @if(diagnostics is {} d){<p>@Text["Generation"] @d.Generation · @State(d.Lifecycle)</p>@if(d.RestorationBlocked||d.BlockingAttempts.Count>0){<div class="alert alert-warning" role="status">@Text["ExecutionBlockers"]<ul>@foreach(var attempt in d.BlockingAttempts){<li>@State(attempt.Kind) · @State(attempt.State) · @Text["LeaseUntil"] @attempt.ExpiresUtc.ToString("yyyy-MM-dd HH:mm 'UTC'") @if(attempt.ReasonCode is not null){<span> · @State(attempt.ReasonCode)</span>}</li>}</ul></div>}}
+  @if(pending is not null){<div class="alert alert-warning" role="status"><p>@Text["PendingReset"]</p><p class="activity-reference">@pending.PreviewId · @pending.Fingerprint</p><button class="btn btn-outline-danger" disabled="@(Busy||!Ready)" @onclick="ConfirmAsync">@Text["RecoverConfirmation"]</button></div>}
+  @if(pendingRecovery is Guid retained){<div class="alert alert-warning" role="status">@Text["PendingRecovery"] <span class="activity-reference">@retained</span><button class="btn btn-outline-primary" disabled="@(Busy||!Ready)" @onclick="()=>RecoverAsync(retained)">@Text["RecoverSame"]</button></div>}
+  @if(preview is {} p){
+   <div class="activity-card"><h3>@Text[p.Supported?"Supported":"Blocked"]</h3><p>@Text["Template"] @p.TemplateVersion · @Text["Generation"] @p.SourceGeneration</p><p class="activity-reference">@Text["Baseline"] @p.BaselineRunId · @Text["Definition"] @p.DefinitionHash</p>
+    @if(p.Blockers.Count>0){<div class="alert alert-warning" role="status"><p>@Text["Blockers"]</p><ul>@foreach(var blocker in p.Blockers){<li>@State(blocker)</li>}</ul></div>}
+    @foreach(var participant in p.Participants){<details open><summary>@State(participant.Participant) · @Text[participant.Supported?"Supported":"Blocked"]</summary><div class="reset-scope"><div><h3>@Text["Managed"]</h3><ul>@foreach(var record in participant.ManagedRecords){<li class="activity-reference">@State(record)</li>}</ul>@if(participant.ManagedRecords.Count==0){<p>@Text["None"]</p>}</div><div><h3>@Text["Preserved"]</h3><ul>@foreach(var record in participant.PreservedRecords){<li class="activity-reference">@State(record)</li>}</ul>@if(participant.PreservedRecords.Count==0){<p>@Text["None"]</p>}</div></div>@if(participant.Blockers.Count>0){<ul>@foreach(var blocker in participant.Blockers){<li>@State(blocker)</li>}</ul>}</details>}
+   </div>
+   @if(p.Supported&&pending is null&&pendingRecovery is null){
+    <button class="btn btn-outline-danger" disabled="@(Busy||!Ready||operations.Any(x=>x.State!="completed"))" @onclick="SavePreviewAsync">@Text["PrepareReset"]</button>
+    @if(saved is {} snapshot){<form class="reset-confirm" @onsubmit="ConfirmAsync" @onsubmit:preventDefault aria-labelledby="reset-confirm-title">
+     <h3 id="reset-confirm-title">@Text["DeliberateConfirmation"]</h3><p id="reset-consequences">@Text["ConfirmBoundary"]</p><p class="activity-reference">@Text["SavedPreview"] @snapshot.PreviewId · @snapshot.Fingerprint</p><p>@Text["Expires"] @snapshot.ExpiresUtc?.ToString("yyyy-MM-dd HH:mm 'UTC'")</p>
+     <label class="activity-check"><input id="activity-reset-confirm" @ref="confirmInput" type="checkbox" disabled="@(Busy||!Ready)" aria-describedby="reset-consequences" @bind="confirmed" /> @Text["ConfirmCheck"]</label>
+     <div class="activity-actions"><button class="btn btn-danger" type="submit" disabled="@(Busy||!Ready||!confirmed)">@Text["ConfirmReset"]</button><button class="btn btn-outline-secondary" type="button" disabled="@Busy" @onclick="CancelConfirmation">@CommonText["Cancel"]</button></div>
+    </form>}
+   }
+   @if(!p.Supported){<details class="activity-card"><summary>@Text["FreshAlternative"]</summary><p>@Text["FreshBoundary"]</p><TestCompanyFreshControls CompanyId="CompanyId" UserId="UserId" /></details>}
+  }
+  @foreach(var operation in operations){<article class="activity-card" data-reset-id="@operation.Id" aria-label="@Text["ResetProgress"]">
+   <h3>@Text["ResetProgress"] · @State(operation.State)</h3><p class="activity-reference">@operation.Id · @operation.SourceGeneration → @operation.TargetGeneration · @operation.TemplateVersion</p>
+   <p>@Text["CompletedStages"] @operation.CompletedStages / 6</p><ol>@for(var stage=1;stage<=6;stage++){<li><strong>@Text["Stage_"+stage]</strong> · @Text[stage<=operation.CompletedStages?"Committed":"Pending"]</li>}</ol>
+   @if(operation.FailureMessage is not null){<div class="alert alert-warning" role="status">@operation.FailureMessage <span class="activity-reference">@State(operation.FailureCode??"recovery_required")</span></div>}
+   <p>@Text[operation.State=="completed"?"ResetComplete":"FenceBoundary"]</p><div class="activity-actions"><a href="@(Scoped("/settings/test-company")+$"&runId={operation.Id:D}")">@Text["ResetHistory"]</a><a href="@Scoped("/audit")">@Text["Audit"]</a>
+   @if(operation.State!="completed"){<button class="btn btn-outline-primary" disabled="@(Busy||!Ready||pending is not null||pendingRecovery is not null&&pendingRecovery!=operation.Id||operation.ActorUserId!=UserId)" @onclick="()=>RecoverAsync(operation.Id)">@Text["RecoverSame"]</button>}
+   </div>
+  </article>}
+ }
+</section>
+@code{
+ private const string ConfirmationKind="activity-reset-confirm",RecoveryKind="activity-reset-recover";
+ private TestCompanyResetPreviewDto? preview,saved;private ConfirmTestCompanyResetRequest? pending;private Guid? pendingRecovery;
+ private IReadOnlyList<TestCompanyResetProgressDto> operations=[];private TestCompanyExecutionDiagnosticsDto? diagnostics;
+ private bool confirmed,focusConfirmation;private ElementReference confirmInput;
+ protected override void ClearPrivate(){preview=saved=null;pending=null;pendingRecovery=null;operations=[];diagnostics=null;confirmed=focusConfirmation=false;}
+ protected override async Task LoadStateAsync(CancellationToken ct){
+  saved=null;confirmed=false;var company=CompanyId;var p=await Api.ResetPreviewAsync(company,ct);var rows=await Api.ResetsAsync(company,ct);var state=await Api.ExecutionAsync(company,ct);ct.ThrowIfCancellationRequested();preview=p;operations=rows;diagnostics=state;
+ }
+ protected override async Task RestoreAsync(CancellationToken ct){pending=await ReadAsync<ConfirmTestCompanyResetRequest>(ConfirmationKind,ct);pendingRecovery=(await ReadAsync<TestCompanyResetRecoveryIntent>(RecoveryKind,ct))?.ResetId;}
+ protected override async Task OnAfterRenderAsync(bool firstRender){await base.OnAfterRenderAsync(firstRender);if(focusConfirmation&&!Busy&&!Loading&&!Denied){focusConfirmation=false;try{await confirmInput.FocusAsync();}catch(JSException){Error=Text["FocusUnavailable"];}}}
+ private Task SavePreviewAsync()=>MutateAsync(async ct=>{if(pending is not null||pendingRecovery is not null)return;var result=await Api.SaveResetPreviewAsync(CompanyId,ct);ct.ThrowIfCancellationRequested();preview=saved=result;confirmed=false;focusConfirmation=result.Supported;});
+ private void CancelConfirmation(){saved=null;confirmed=false;}
+ private Task ConfirmAsync()=>MutateAsync(async ct=>{
+  if(pending is null){if(!confirmed||saved is not {Supported:true,PreviewId:Guid id} s)return;pending=new(id,s.Fingerprint,true);}
+  var request=pending;var company=CompanyId;await SaveAsync(ConfirmationKind,request,ct);
+  try{await Api.ConfirmResetAsync(company,request,ct);ct.ThrowIfCancellationRequested();await ClearAsync(ConfirmationKind,ct);pending=null;saved=null;confirmed=false;await LoadStateAsync(ct);}
+  catch(TestCompanyApiException ex)when(!ct.IsCancellationRequested&&(ex.Status is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict)){await ClearAsync(ConfirmationKind,ct);pending=null;saved=null;confirmed=false;await LoadStateAsync(ct);throw;}
+ });
+ private Task RecoverAsync(Guid id)=>MutateAsync(async ct=>{if(pendingRecovery is Guid original&&original!=id)return;pendingRecovery=id;await SaveAsync(RecoveryKind,new TestCompanyResetRecoveryIntent(id),ct);await Api.RecoverResetAsync(CompanyId,id,ct);ct.ThrowIfCancellationRequested();await ClearAsync(RecoveryKind,ct);pendingRecovery=null;await LoadStateAsync(ct);});
+}

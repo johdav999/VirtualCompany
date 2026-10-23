@@ -1,0 +1,55 @@
+@using VirtualCompany.Shared.Contracts.Finance
+@inherits TestCompanyFinanceScope
+@inject TestCompanyApiClient Diagnostics
+
+<section class="vc-panel finance-test-panel" data-testid="customer-scenarios">
+    <header><h2>@Text["CustomerScenarios"]</h2><button class="btn btn-outline-primary" disabled="@Busy" @onclick="RefreshAsync">@Text["Refresh"]</button></header>
+    @if (Error is not null) { <p role="alert" class="alert alert-danger">@Error</p> }
+    @if (Notice is not null) { <p role="status">@Notice</p> }
+    @if (Denied) { <TestCompanyAccessLossCleanup UserId="UserId" CompanyId="CompanyId" /> }
+    else if (setup is not null)
+    {
+        <p>@Text["ReceiptBoundary"] <a href="@Scoped(FinanceRoutes.AccountingSetup)">@Text["NativeSetup"]</a></p>
+        <form @onsubmit="RunAsync" @onsubmit:preventDefault>
+            <fieldset disabled="@(Busy || !Ready || pending is not null)"><div class="finance-fields">
+                <div><label for="customer-scenario">@Text["Scenario"]</label><select id="customer-scenario" class="form-select" @bind="scenario" @bind:after="SelectInvoice">@foreach(var choice in setup.Scenarios){<option value="@choice.Identity.Key">@Text[choice.Identity.Key] · @choice.Identity.Version</option>}</select></div>
+                <div><label for="scenario-invoice">@Text["IssuedInvoice"]</label><select id="scenario-invoice" class="form-select" required @bind="invoice" @bind:after="SelectInvoice"><option value="@Guid.Empty">@Text["Select"]</option>@foreach(var item in setup.Invoices){<option value="@item.Id">@item.Number · @item.RemainingBalance.ToString("N2") @item.Currency</option>}</select></div>
+                <div><label for="scenario-date">@Text["BusinessDate"]</label><input id="scenario-date" class="form-control" type="date" required @bind="date" /></div>
+                @if (scenario!="customer_overdue") {
+                    <div><label for="scenario-binding">@Text["Binding"]</label><select id="scenario-binding" class="form-select" required @bind="binding"><option value="@Guid.Empty">@Text["Select"]</option>@foreach(var item in setup.Bank.Bindings.Where(x=>!x.Revoked&&x.Available)){<option value="@item.Id">@AccountName(item.AccountId) · @item.Currency · @Text["Simulated"]</option>}</select></div>
+                    <div><label for="scenario-amount">@Text["ReceiptAmount"]</label><input id="scenario-amount" class="form-control" type="number" min="0.01" max="1000000" step="0.01" required @bind="amount" /></div>
+                    <div><label for="scenario-currency">@Text["Currency"]</label><input id="scenario-currency" class="form-control" readonly value="@Currency" /></div>
+                    <div><label for="scenario-reference">@Text["Reference"]</label><input id="scenario-reference" class="form-control" maxlength="200" required @bind="reference" /></div>
+                }
+            </div></fieldset>
+            @if (scenario=="customer_overdue") { <p class="alert alert-info">@Text["OverdueBoundary"]</p> }
+            @if (setup.Scenarios.FirstOrDefault(x=>x.Identity.Key==scenario) is { Available:false }) { <p role="status" class="alert alert-warning">@Text["ScenarioUnavailable"]</p> }
+            @if (pending is not null) { <p class="alert alert-warning">@Text["Pending"]</p> }
+            <p>@Text["Generation"] @generation?.Generation · @Text["DateBoundary"]</p>
+            <button type="submit" class="btn btn-primary" disabled="@(Busy || !Ready || (pending is null && (invoice==Guid.Empty || generation?.Lifecycle!="active" || setup.Scenarios.FirstOrDefault(x=>x.Identity.Key==scenario)?.Available!=true || (scenario!="customer_overdue"&&binding==Guid.Empty))))">@Text[pending is null ? "RunScenario" : "Retry"]</button>
+        </form>
+        @if (setup.Invoices.Count==0) { <p>@Text["NoIssuedInvoices"]</p> }
+        @foreach(var run in runs) {
+            <article class="finance-evidence customer-scenario-run"><h3>@Text[run.Parameters.Scenario] · @State(run.Status)</h3><p>@Text["Simulated"] · @Text["Generation"] @run.Generation · @run.Id</p>
+                <p><strong>@Text["Remaining"]: @run.RemainingBalance.ToString("N2")</strong> · @Text["Settlement"]: @State(run.SettlementStatus)</p>
+                <p>@run.Parameters.BusinessDate.ToString("yyyy-MM-dd") · @string.Join("; ",run.Parameters.Receipts.Select(x=>$"{x.Amount:N2} {x.Currency} · {x.Reference}"))</p>
+                <button class="btn btn-outline-primary" disabled="@(Busy || !Ready || run.Status=="completed")" @onclick="()=>ResumeAsync(run.Id)">@Text["Resume"]</button>
+                @foreach(var step in run.Steps) { <div class="finance-step"><h4>@State(step.Key) · @State(step.Status)</h4><p>@State(step.Decision??"") @step.Explanation</p><ul>@foreach(var record in step.Records){<li>@if(record.Path is string path && path.StartsWith('/')&&!path.StartsWith("//")){<a href="@Scoped(path)">@State(record.Type) · @record.Id</a>}else{<span>@State(record.Type) · @record.Id</span>}</li>}</ul></div> }
+            </article>
+        }
+    }
+</section>
+@code {
+    private TestCompanyCustomerScenarioSetupDto? setup; private IReadOnlyList<TestCompanyCustomerScenarioRunDto> runs=[];private Dictionary<Guid,string> accountNames=[];
+    private VirtualCompany.Shared.Contracts.Companies.TestCompanyExecutionDiagnosticsDto? generation;
+    private RunTestCompanyCustomerScenarioRequest? pending; private Guid invoice,binding;
+    private string scenario="customer_partial_receipt",reference="";private decimal amount=100;private DateOnly date;
+    private string Currency=>pending?.Receipts.FirstOrDefault()?.Currency??setup?.Invoices.FirstOrDefault(x=>x.Id==invoice)?.Currency??"";
+    protected override void ClearPrivate(){setup=null;runs=[];accountNames=[];generation=null;pending=null;invoice=binding=Guid.Empty;reference="";scenario="customer_partial_receipt";amount=100;date=default;}
+    protected override async Task LoadStateAsync(CancellationToken ct){var c=CompanyId;var s=await Api.CustomerScenarioSetupAsync(c,ct);var r=await Api.CustomerScenariosAsync(c,ct);var g=await Diagnostics.ExecutionAsync(c,ct);var accounts=await Api.GetBankConnectionsAsync(c,ct);ct.ThrowIfCancellationRequested();setup=s;runs=r;generation=g;accountNames=accounts.InternalAccounts.ToDictionary(x=>x.Id,x=>x.DisplayName);if(date==default)date=s.BusinessDate;}
+    protected override async Task RestoreAsync(CancellationToken ct){pending=await ReadAsync<RunTestCompanyCustomerScenarioRequest>("finance-customer-scenario",ct);if(pending is {} p){scenario=p.Scenario;invoice=p.InvoiceId;binding=p.BindingId??Guid.Empty;date=p.BusinessDate;amount=p.Receipts.FirstOrDefault()?.Amount??0;reference=p.Receipts.FirstOrDefault()?.Reference??"";}}
+    private string AccountName(Guid id)=>accountNames.GetValueOrDefault(id)??id.ToString();
+    private void SelectInvoice(){var selected=setup?.Invoices.FirstOrDefault(x=>x.Id==invoice);reference=selected?.Number??"";var remaining=selected?.RemainingBalance??100;amount=scenario=="customer_partial_receipt"?Math.Max(.01m,decimal.Round(remaining/2,2)):remaining;}
+    private Task RunAsync()=>MutateAsync(async ct=>{var c=CompanyId;pending??=new(Guid.NewGuid().ToString("N"),generation!.Generation,scenario,invoice,date,scenario=="customer_overdue"?null:binding,scenario=="customer_overdue"?[]:[new(amount,Currency,reference)]);await SubmitAsync("finance-customer-scenario",pending,(r,t)=>Api.RunCustomerScenarioAsync(c,r,t),()=>pending=null,ct);pending=null;await LoadStateAsync(ct);});
+    private Task ResumeAsync(Guid id)=>MutateAsync(async ct=>{await Api.ResumeCustomerScenarioAsync(CompanyId,id,ct);await LoadStateAsync(ct);});
+}

@@ -1,0 +1,40 @@
+# P12 integrated local acceptance — 2026-10-18
+
+Product: Virtual Company Blazor Web/API; current dirty `main` checkout. Exact source/binary identities are in the checkpoint manifests. Production modules/services, ordinary approval/record screens and the real simulated bank adapter are used. Disposable SQLite browser hosts use controlled local mailbox transport, extraction inputs and explicit fixture preparation. Separate disposable SQL Server databases verify production-provider migrations and concurrency. No live provider action is authorised by this packet.
+
+Roles: owner `p04-owner`, independent approver/member `p04-member`, and foreign-company callers. Desktop 1440×1000; mobile 390×844; English/Swedish. Launch via the existing P10 and P11 tracked-host scripts, with separate P09/P10/P11 evidence subdirectories. The P12 combined check follows P10 against the same disposable company.
+
+| Flow | Required acceptance |
+|---|---|
+| F01 Templates/fresh | Both immutable versions; bounded population; current ordinary records; same-request fresh recovery and isolated result setup |
+| F02 Supplier | All six actual ingestion/review paths, PDF evidence, duplicate/missing/high-value exceptions and ordinary normal/credit/overdue outcomes |
+| F03 Finance | Native invoice approval/issue, partial/full reconciliation, overdue draft, independent batch approval, simulated execution/feed/native settlement; unavailable/revoked/foreign bindings |
+| F04 Activity | Saved schedule/update/start/generated run/pause; remaining work visible; restart/DST/limits/concurrency in owning automated/SQL checks |
+| F05 Reset | Pure preview, deliberate fingerprint confirmation, stale refusal, supported restoration, lost acknowledgement/interrupted recovery and preserved history |
+| F06 Combined dependency scope | One company with P03/P04/P07 results, P05 connection and P06 schedule: all owners present; unsupported confirmation changes no native records; usable fresh alternative |
+| F07 Access/presentation | Owner/member/foreign checks, English/Swedish desktop/mobile and comparison to retained generated references |
+
+## Issue ledger
+
+| ID | Severity | Flow/type | Reproduction and expected behavior | Evidence/regression | Status |
+|---|---|---|---|---|---|
+| P12-01 | P1 | F05 implementation | Remove any R2 supplier/bank/accounting/customer reset participant. Preview must refuse before a fence or operation; the original coordinator required only its first five owners. | Four red cases in `integration-before.trx`; all 16 focused cases pass in `integration-final.trx`; `TestCompanyReleaseIntegrationTests` | Fixed: all nine owners required, no operation/fence/deletion on omission |
+| P12-02 | P2 | F01 verification drift | Six template size/version cases expect zero paid amount despite the implemented completed historical sample policy. Verify unchanged fixture semantics/provenance/no actual allocations without reverting the requested historical treatment. | Initial `api-testcompany.trx`; final `TestCompanyTemplateTests` in `integration-final.trx` | Fixed: original financial behavior preserved |
+| P12-03 | P2 | SQL fixture drift | Current EF profile writes `ActiveResetId` into the old P05 checkpoint, where that column did not exist. Seed the old shape with parameterized SQL, then apply the authoritative migrations. | Initial `finance-sql.trx`; passing `finance-sql-final.trx` | Fixed; binding-revision concurrency and retained profile verified |
+| P12-04 | P2 | DI verification drift | Current Marketing video worker is absent from the exact hosted-service expectation. Include its delivered registration while retaining uniqueness/lifetime validation. | Initial `api-final.trx`; five passing checks in `architecture-final.trx` | Fixed |
+| P12-05 | P2 | F04 time semantics | Activity labels and bounds error say local day while persisted reservation budgets use UTC. Keep local cadence, identify UTC budgets in both languages and the API error. | `TestCompanyScheduleProcessor` budget-date query; full `web-final.trx`; `p11/p11-mobile-utc-budget.png`; P12 English assertion | Fixed |
+| P12-06 | P2 | F07 first-sign-in concurrency | Concurrent first requests both see no user; one insert loses the provider/subject unique-key race and returns 500. Recover only the committed exact identity for an isolated identity insert, preserving tenant authorization and unrelated failures. | Initial `hosts-main` `/api/auth/me` 500; red `auth-race-before.trx`; 24 passing auth/tenant checks, SQL race, twelve parallel 200 responses and two denied foreign browser pages in `auth-final` | Fixed and rerun on current API/Web |
+| P12-E01 | environment | SQL verification | Sandboxed Windows SQL authentication fails to generate SSPI context. Run only disposable database tests under the permitted Windows identity. | `sql-pre-r1-sandbox.trx`, passing SQL reports | Resolved within disposable test scope |
+| P12-E02 | environment | Web startup | Sandboxed Web host fails Windows EventLog/DPAPI access. Stop its recorded tree and run the same local Web hosts with the permitted Windows identity. | `hosts-main/web-sandbox-failure.log`, PID manifests | Resolved; no service or credential configuration changed |
+| P12-E03 | harness | F03 isolated mailbox | P09/P10 initially share a disposable backend and reuse the fixed receiving address in two companies. The production isolation guard correctly refuses P10 before any supplier run. | `p10/supplier-diagnostic.png`; `TestCompanySupplierMailboxGateway`; successful separate `p10-final` backend | Resolved by separate disposable backends, no guard weakened |
+| P12-E04 | capture | F07 mobile Finance | Early capture sees a prerendered panel followed by hydration/loading. Wait for the interactive panel and instant scroll, then recapture retained native results without replaying financial actions. | `TESTCOMPANY_P10_FINALIZE=1`; `p10-final/acceptance-state.json`, final mobile screenshots | Corrected |
+
+The populated-R1 SQL upgrade was strengthened with exact customer, supplier, invoice and bill retention across migration and a new DbContext. Pre-R1 ordinary/demo/cash retention and the complete SQL scenario suite also pass. Existing SQL migrations and model snapshots were not edited.
+
+P09 completed both templates, all six supplier scenarios, fresh-company acknowledgement recovery, foreign/member refusal and English/Swedish desktop/mobile. All seven retained PDFs were text/amount/identity checked and individually visually inspected after Poppler rendering: clear fictional/non-payment boundary, intact totals and references, and signed credit against the original invoice. Poppler's fallback-font warnings did not prevent rendering or cause clipping.
+
+P10 completed native supplier and customer approval/issue, partial/full receipts, overdue follow-up, independent payment approval and actual simulated feed/native settlement; ambiguity/reload, unavailable/revoked/foreign binding and definite-refusal recovery passed. `p10-final` is the accepted run; `p10` retains only the earlier correctly blocked fixture attempt.
+
+P11 completed create/update/start/generated-run/pause, blocked/fresh alternative, read-only and stale preview, dropped confirmation, four-stage interruption and same-operation recovery to six of six stages. Original history remained available with retired-record links. Mobile fields, completed progress and the corrected UTC budget label were visually inspected in Swedish. A later preview may independently show `outbox_claim_must_drain`; this does not change the completed operation.
+
+Visual comparison uses the retained P09/P10/P11 generated references: existing shell/navigation, grouped forms, separate readiness and outcome panels, normal business links and stacked mobile fields. P12 did not redesign those surfaces. External R1 G01/G02 and Fortnox acceptance remain separately blocked under the local-only scope. Final combined-flow result and tracked-host cleanup are recorded in [verification.md](verification.md).

@@ -1,0 +1,238 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="8eec0723-200e-4cb4-be0d-01c42e1ef65d" name="Johan@DESKTOP-388F6FT 2026-10-14 17:09:58" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T17:09:58.6528745+02:00" queuing="2026-10-14T17:09:58.6528746+02:00" start="2026-10-14T17:09:56.9225602+02:00" finish="2026-10-14T17:10:01.8731494+02:00" />
+  <TestSettings name="default" id="5ade3422-5a01-41b5-af7d-314ed71080ca">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_17_09_58" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="32b8cbc6-1185-44ac-aeaf-0e83d219ab8b" testId="f539dad9-e57d-5975-600e-e5b7587d318d" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: &quot;customer_full_receipt&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:01.0138166" startTime="2026-10-14T17:09:59.7655472+02:00" endTime="2026-10-14T17:09:59.7655475+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="32b8cbc6-1185-44ac-aeaf-0e83d219ab8b">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 6. Total render count: 7.&#xD;
+---- Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "Full receipt · CompletedSimulated · Gener"···&#xD;
+Not found: "150.00"</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(String scenario) in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 36&#xD;
+   at InvokeStub_TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(Object, Span`1)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass6_0.&lt;Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance&gt;b__2() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 36&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="844fb177-6023-4603-8bf9-18ac09fd81a5" testId="374da55a-ec04-25cc-b3da-5514961aa289" testName="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Typed_client_preserves_selected_sender_and_destination_in_company_context" computerName="DESKTOP-388F6FT" duration="00:00:00.0022173" startTime="2026-10-14T17:09:57.7717213+02:00" endTime="2026-10-14T17:09:57.7717213+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="844fb177-6023-4603-8bf9-18ac09fd81a5" />
+    <UnitTestResult executionId="76cc3094-af24-44d2-8b17-8f58a27e5ae5" testId="973e20ab-8297-f52d-d125-c04cec3d26c9" testName="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Native_invoice_approval_describes_issuance_and_current_total" computerName="DESKTOP-388F6FT" duration="00:00:00.0015380" startTime="2026-10-14T17:09:57.7836724+02:00" endTime="2026-10-14T17:09:57.7836725+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="76cc3094-af24-44d2-8b17-8f58a27e5ae5" />
+    <UnitTestResult executionId="ee22ab3f-ce67-4269-a5c8-c1a360ebb1f2" testId="a51785bf-896b-403b-b0e6-ddbadd8e411f" testName="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Completed_run_displays_the_accounting_record_in_the_users_language(culture: &quot;en&quot;, label: &quot;Ledger entry&quot;, stepTitle: &quot;Customer invoice 1&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:00.2475254" startTime="2026-10-14T17:09:57.7505474+02:00" endTime="2026-10-14T17:09:57.7505555+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ee22ab3f-ce67-4269-a5c8-c1a360ebb1f2" />
+    <UnitTestResult executionId="1ff20947-cab0-4ef0-ae17-f90491f527a4" testId="84fd5af5-19c6-4e1a-3a4e-2eb18643826f" testName="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Completed_run_displays_the_accounting_record_in_the_users_language(culture: &quot;sv-SE&quot;, label: &quot;Bokföringspost&quot;, stepTitle: &quot;Kundfaktura 1&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:00.0191742" startTime="2026-10-14T17:09:57.7693703+02:00" endTime="2026-10-14T17:09:57.7693704+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1ff20947-cab0-4ef0-ae17-f90491f527a4" />
+    <UnitTestResult executionId="7f88983b-3246-47db-9cf9-8e5705579d1c" testId="1a728fe7-57e6-656d-2876-021677c28d67" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Finance_reads_refuse_offline_empty_context_and_preserve_cancellation_and_status" computerName="DESKTOP-388F6FT" duration="00:00:00.0118943" startTime="2026-10-14T17:10:00.7931368+02:00" endTime="2026-10-14T17:10:00.7931368+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7f88983b-3246-47db-9cf9-8e5705579d1c" />
+    <UnitTestResult executionId="a5670a97-609e-4e2e-92bb-1ac442b268d2" testId="e85e8085-3669-7d73-6b6d-a2a56a6e0b20" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Lost_response_refresh_and_company_change_recover_exact_customer_command" computerName="DESKTOP-388F6FT" duration="00:00:00.0084446" startTime="2026-10-14T17:10:01.8186655+02:00" endTime="2026-10-14T17:10:01.8186656+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a5670a97-609e-4e2e-92bb-1ac442b268d2" />
+    <UnitTestResult executionId="82be475f-72cc-45e4-8725-1442abd2afd6" testId="6fd82bd8-ca4e-2e81-e690-5c267f6248d8" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Permission_loss_clears_private_scenario_history_and_actor_company_storage" computerName="DESKTOP-388F6FT" duration="00:00:01.0127066" startTime="2026-10-14T17:10:01.8104625+02:00" endTime="2026-10-14T17:10:01.8104627+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="82be475f-72cc-45e4-8725-1442abd2afd6">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 2. Total render count: 3.&#xD;
+---- Assert.Contains() Failure: Filter not matched in collection&#xD;
+Collection: []</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Permission_loss_clears_private_scenario_history_and_actor_company_storage() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 57&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass8_0.&lt;Permission_loss_clears_private_scenario_history_and_actor_company_storage&gt;b__2() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 57&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="be3550dd-8620-4188-8301-85c6257fc187" testId="b44e6c31-0389-5dbf-c263-65b6177f7a47" testName="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Lost_response_retries_original_snapshot_and_links_to_ordinary_work" computerName="DESKTOP-388F6FT" duration="00:00:00.0103389" startTime="2026-10-14T17:09:57.7821024+02:00" endTime="2026-10-14T17:09:57.7821025+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="be3550dd-8620-4188-8301-85c6257fc187" />
+    <UnitTestResult executionId="a72a3f53-e671-4bc5-89ce-f48a2e7e663c" testId="a94e20b8-2a76-7117-c767-b9f24dbddf4b" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: &quot;customer_overdue&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:01.0172169" startTime="2026-10-14T17:10:00.7823137+02:00" endTime="2026-10-14T17:10:00.7823142+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a72a3f53-e671-4bc5-89ce-f48a2e7e663c">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 4. Total render count: 5.&#xD;
+---- Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "Overdue follow-up · CompletedSimulated · "···&#xD;
+Not found: "150.00"</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(String scenario) in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 36&#xD;
+   at InvokeStub_TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(Object, Span`1)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass6_0.&lt;Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance&gt;b__2() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 36&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="b59819fc-5f9c-4c79-9406-eb86f75df965" testId="13f24794-332e-1828-27fb-a4b256ba6df8" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Finance_resources_match_swedish_keys_and_format_arguments" computerName="DESKTOP-388F6FT" duration="00:00:00.0040530" startTime="2026-10-14T17:10:00.7972406+02:00" endTime="2026-10-14T17:10:00.7972407+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b59819fc-5f9c-4c79-9406-eb86f75df965" />
+    <UnitTestResult executionId="6798fff2-9b36-4fa7-8996-2c434438071c" testId="c6cc5e5a-56d9-d4b4-7ebd-9311359b4e5b" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Bank_configuration_uses_account_currency_generation_then_reloads_revocation_and_unavailable_accounting" computerName="DESKTOP-388F6FT" duration="00:00:00.0180420" startTime="2026-10-14T17:10:01.8367596+02:00" endTime="2026-10-14T17:10:01.8367597+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6798fff2-9b36-4fa7-8996-2c434438071c" />
+    <UnitTestResult executionId="c4379edb-76ae-4124-8177-3c557c45e517" testId="0a986a1c-f2fc-4ba8-396b-7a7bbd405bfb" testName="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: &quot;customer_partial_receipt&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:01.0484332" startTime="2026-10-14T17:09:58.7506145+02:00" endTime="2026-10-14T17:09:58.7506146+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c4379edb-76ae-4124-8177-3c557c45e517">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 6. Total render count: 7.&#xD;
+---- Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "Partial receipt · CompletedSimulated · Ge"···&#xD;
+Not found: "150.00"</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(String scenario) in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 36&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass6_0.&lt;Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance&gt;b__2() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs:line 36&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Lost_response_retries_original_snapshot_and_links_to_ordinary_work" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="b44e6c31-0389-5dbf-c263-65b6177f7a47">
+      <Execution id="be3550dd-8620-4188-8301-85c6257fc187" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests" name="Lost_response_retries_original_snapshot_and_links_to_ordinary_work" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Completed_run_displays_the_accounting_record_in_the_users_language(culture: &quot;en&quot;, label: &quot;Ledger entry&quot;, stepTitle: &quot;Customer invoice 1&quot;)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="a51785bf-896b-403b-b0e6-ddbadd8e411f">
+      <Execution id="ee22ab3f-ce67-4269-a5c8-c1a360ebb1f2" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests" name="Completed_run_displays_the_accounting_record_in_the_users_language" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Lost_response_refresh_and_company_change_recover_exact_customer_command" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="e85e8085-3669-7d73-6b6d-a2a56a6e0b20">
+      <Execution id="a5670a97-609e-4e2e-92bb-1ac442b268d2" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Lost_response_refresh_and_company_change_recover_exact_customer_command" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Completed_run_displays_the_accounting_record_in_the_users_language(culture: &quot;sv-SE&quot;, label: &quot;Bokföringspost&quot;, stepTitle: &quot;Kundfaktura 1&quot;)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="84fd5af5-19c6-4e1a-3a4e-2eb18643826f">
+      <Execution id="1ff20947-cab0-4ef0-ae17-f90491f527a4" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests" name="Completed_run_displays_the_accounting_record_in_the_users_language" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Permission_loss_clears_private_scenario_history_and_actor_company_storage" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="6fd82bd8-ca4e-2e81-e690-5c267f6248d8">
+      <Execution id="82be475f-72cc-45e4-8725-1442abd2afd6" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Permission_loss_clears_private_scenario_history_and_actor_company_storage" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Finance_resources_match_swedish_keys_and_format_arguments" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="13f24794-332e-1828-27fb-a4b256ba6df8">
+      <Execution id="b59819fc-5f9c-4c79-9406-eb86f75df965" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Finance_resources_match_swedish_keys_and_format_arguments" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: &quot;customer_partial_receipt&quot;)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="0a986a1c-f2fc-4ba8-396b-7a7bbd405bfb">
+      <Execution id="c4379edb-76ae-4124-8177-3c557c45e517" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: &quot;customer_overdue&quot;)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="a94e20b8-2a76-7117-c767-b9f24dbddf4b">
+      <Execution id="a72a3f53-e671-4bc5-89ce-f48a2e7e663c" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: &quot;customer_full_receipt&quot;)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="f539dad9-e57d-5975-600e-e5b7587d318d">
+      <Execution id="32b8cbc6-1185-44ac-aeaf-0e83d219ab8b" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Typed_client_preserves_selected_sender_and_destination_in_company_context" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="374da55a-ec04-25cc-b3da-5514961aa289">
+      <Execution id="844fb177-6023-4603-8bf9-18ac09fd81a5" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests" name="Typed_client_preserves_selected_sender_and_destination_in_company_context" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Bank_configuration_uses_account_currency_generation_then_reloads_revocation_and_unavailable_accounting" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="c6cc5e5a-56d9-d4b4-7ebd-9311359b4e5b">
+      <Execution id="6798fff2-9b36-4fa7-8996-2c434438071c" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Bank_configuration_uses_account_currency_generation_then_reloads_revocation_and_unavailable_accounting" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Finance_reads_refuse_offline_empty_context_and_preserve_cancellation_and_status" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="1a728fe7-57e6-656d-2876-021677c28d67">
+      <Execution id="7f88983b-3246-47db-9cf9-8e5705579d1c" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests" name="Finance_reads_refuse_offline_empty_context_and_preserve_cancellation_and_status" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests.Native_invoice_approval_describes_issuance_and_current_total" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="973e20ab-8297-f52d-d125-c04cec3d26c9">
+      <Execution id="76cc3094-af24-44d2-8b17-8f58a27e5ae5" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyCustomerInvoiceControlsTests" name="Native_invoice_approval_describes_issuance_and_current_total" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="f539dad9-e57d-5975-600e-e5b7587d318d" executionId="32b8cbc6-1185-44ac-aeaf-0e83d219ab8b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="374da55a-ec04-25cc-b3da-5514961aa289" executionId="844fb177-6023-4603-8bf9-18ac09fd81a5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="973e20ab-8297-f52d-d125-c04cec3d26c9" executionId="76cc3094-af24-44d2-8b17-8f58a27e5ae5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a51785bf-896b-403b-b0e6-ddbadd8e411f" executionId="ee22ab3f-ce67-4269-a5c8-c1a360ebb1f2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="84fd5af5-19c6-4e1a-3a4e-2eb18643826f" executionId="1ff20947-cab0-4ef0-ae17-f90491f527a4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1a728fe7-57e6-656d-2876-021677c28d67" executionId="7f88983b-3246-47db-9cf9-8e5705579d1c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e85e8085-3669-7d73-6b6d-a2a56a6e0b20" executionId="a5670a97-609e-4e2e-92bb-1ac442b268d2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6fd82bd8-ca4e-2e81-e690-5c267f6248d8" executionId="82be475f-72cc-45e4-8725-1442abd2afd6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b44e6c31-0389-5dbf-c263-65b6177f7a47" executionId="be3550dd-8620-4188-8301-85c6257fc187" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a94e20b8-2a76-7117-c767-b9f24dbddf4b" executionId="a72a3f53-e671-4bc5-89ce-f48a2e7e663c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="13f24794-332e-1828-27fb-a4b256ba6df8" executionId="b59819fc-5f9c-4c79-9406-eb86f75df965" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c6cc5e5a-56d9-d4b4-7ebd-9311359b4e5b" executionId="6798fff2-9b36-4fa7-8996-2c434438071c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0a986a1c-f2fc-4ba8-396b-7a7bbd405bfb" executionId="c4379edb-76ae-4124-8177-3c557c45e517" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="13" executed="13" passed="9" failed="4" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.20]   Discovering: VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:00.28]   Discovered:  VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:00.28]   Starting:    VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:01.55]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 6. Total render count: 7.&#xD;
+[xUnit.net 00:00:01.55]       ---- Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:01.55]       String:    "Partial receipt · CompletedSimulated · Ge"···&#xD;
+[xUnit.net 00:00:01.55]       Not found: "150.00"&#xD;
+[xUnit.net 00:00:01.55]       Stack Trace:&#xD;
+[xUnit.net 00:00:01.55]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:01.55]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(36,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(String scenario)&#xD;
+[xUnit.net 00:00:01.55]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:01.55]            at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:01.55]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:01.55]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(36,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass6_0.&lt;Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance&gt;b__2()&#xD;
+[xUnit.net 00:00:01.55]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:01.55]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:02.56]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 6. Total render count: 7.&#xD;
+[xUnit.net 00:00:02.56]       ---- Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:02.56]       String:    "Full receipt · CompletedSimulated · Gener"···&#xD;
+[xUnit.net 00:00:02.56]       Not found: "150.00"&#xD;
+[xUnit.net 00:00:02.56]       Stack Trace:&#xD;
+[xUnit.net 00:00:02.56]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:02.56]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(36,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(String scenario)&#xD;
+[xUnit.net 00:00:02.56]            at InvokeStub_TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(Object, Span`1)&#xD;
+[xUnit.net 00:00:02.56]            at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)&#xD;
+[xUnit.net 00:00:02.56]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:02.56]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(36,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass6_0.&lt;Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance&gt;b__2()&#xD;
+[xUnit.net 00:00:02.56]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:02.56]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:03.58]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 4. Total render count: 5.&#xD;
+[xUnit.net 00:00:03.58]       ---- Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:03.58]       String:    "Overdue follow-up · CompletedSimulated · "···&#xD;
+[xUnit.net 00:00:03.58]       Not found: "150.00"&#xD;
+[xUnit.net 00:00:03.58]       Stack Trace:&#xD;
+[xUnit.net 00:00:03.58]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:03.58]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(36,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(String scenario)&#xD;
+[xUnit.net 00:00:03.58]            at InvokeStub_TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(Object, Span`1)&#xD;
+[xUnit.net 00:00:03.58]            at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)&#xD;
+[xUnit.net 00:00:03.58]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:03.58]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(36,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass6_0.&lt;Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance&gt;b__2()&#xD;
+[xUnit.net 00:00:03.58]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:03.58]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:04.61]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 2. Total render count: 3.&#xD;
+[xUnit.net 00:00:04.61]       ---- Assert.Contains() Failure: Filter not matched in collection&#xD;
+[xUnit.net 00:00:04.61]       Collection: []&#xD;
+[xUnit.net 00:00:04.61]       Stack Trace:&#xD;
+[xUnit.net 00:00:04.61]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:04.61]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(57,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Permission_loss_clears_private_scenario_history_and_actor_company_storage()&#xD;
+[xUnit.net 00:00:04.61]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:04.61]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:04.61]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:04.61]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyFinanceControlsTests.cs(57,0): at VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.&lt;&gt;c__DisplayClass8_0.&lt;Permission_loss_clears_private_scenario_history_and_actor_company_storage&gt;b__2()&#xD;
+[xUnit.net 00:00:04.61]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:04.61]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:04.64]   Finished:    VirtualCompany.Web.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T17:09:58.7497365+02:00">
+        <Text>[xUnit.net 00:00:01.55]     VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: "customer_partial_receipt") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T17:09:59.7648517+02:00">
+        <Text>[xUnit.net 00:00:02.56]     VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: "customer_full_receipt") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T17:10:00.7819286+02:00">
+        <Text>[xUnit.net 00:00:03.58]     VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Customer_cases_use_actual_shared_inputs_and_ordinary_remaining_balance(scenario: "customer_overdue") [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T17:10:01.8105316+02:00">
+        <Text>[xUnit.net 00:00:04.61]     VirtualCompany.Web.Tests.TestCompanyFinanceControlsTests.Permission_loss_clears_private_scenario_history_and_actor_company_storage [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

@@ -1,0 +1,185 @@
+@page "/finance/anomalies/{AnomalyId:guid}"
+@page "/finance/issues/{AnomalyId:guid}"
+@inherits FinancePageBase
+@using VirtualCompany.Web.Services
+
+<PageTitle>@FinanceText["FinanceIssueDetail"]</PageTitle>
+
+<FinancePageLayout
+    IsLoading="@IsLoading"
+    AccessState="@AccessState"
+    ErrorMessage="@ErrorMessage"
+    Title="@FinanceText["FinanceIssueDetail"]"
+    Description="@FinanceText["IssueDetailDescription"]"
+    LoadingMessage="@FinanceText["LoadingIssue"]">
+    @if (IsDetailLoading)
+    {
+        <section class="wizard-card">
+            <h2 class="h5 mb-2">@FinanceText["LoadingIssue"]</h2>
+            <p class="text-body-secondary mb-0">@FinanceText["FetchingIssueDetail"]</p>
+        </section>
+    }
+    else if (!string.IsNullOrWhiteSpace(DetailErrorMessage))
+    {
+        <section class="wizard-card">
+            <div class="alert alert-danger mb-3">@DetailErrorMessage</div>
+            <button class="btn btn-outline-secondary" type="button" @onclick="ReloadAsync">@CommonText["Retry"]</button>
+        </section>
+    }
+    else if (Detail is not null)
+    {
+        <div class="dashboard-actions mb-4">
+            <a class="btn btn-outline-secondary" href="@BackToListHref">@FinanceText["BackToIssues"]</a>
+        </div>
+
+        <section class="finance-detail-grid">
+            <article class="wizard-card finance-metric-card finance-metric-card--hero">
+                <span class="dashboard-kicker">@FinanceText["Issue"]</span>
+                <h2 class="mb-3">@FinanceAnomalyPresentation.FormatLabel(Detail.AnomalyType)</h2>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="@FinanceAnomalyPresentation.ResolveStatusPillClass(Detail.Status)">@FinanceAnomalyPresentation.FormatLabel(Detail.Status)</span>
+                    <span class="finance-risk-pill finance-risk-pill--warning">@FinanceAnomalyPresentation.FormatConfidence(Detail.Confidence)</span>
+                </div>
+                <p class="mb-0 text-body-secondary">@Detail.Explanation</p>
+            </article>
+
+            <article class="wizard-card finance-state-card">
+                <span class="dashboard-kicker">@FinanceText["AffectedRecord"]</span>
+                @if (Detail.AffectedRecord is not null)
+                {
+                    <h3 class="h5">@Detail.AffectedRecord.Reference</h3>
+                    <dl class="cockpit-kpi-list mb-0">
+                        <div>
+                            <dt>@FinanceText["Supplier"]</dt>
+                            <dd>@(Detail.SupplierName ?? Detail.AffectedRecord.SupplierName ?? FinanceText["NotAvailable"])</dd>
+                        </div>
+                        <div>
+                            <dt>@FinanceText["Occurred"]</dt>
+                            <dd>@FinanceAnomalyPresentation.FormatDateTime(Detail.AffectedRecord.OccurredAtUtc)</dd>
+                        </div>
+                        <div>
+                            <dt>@FinanceText["Amount"]</dt>
+                            <dd>@FinanceAnomalyPresentation.FormatCurrency(Detail.AffectedRecord.Amount, Detail.AffectedRecord.Currency)</dd>
+                        </div>
+                    </dl>
+                    <div class="dashboard-actions mt-3">
+                        <a class="btn btn-outline-secondary" href="@TransactionHref">@FinanceText["OpenTransaction"]</a>
+                        @if (InvoiceHref is not null)
+                        {
+                            <a class="btn btn-outline-secondary" href="@InvoiceHref">@FinanceText["OpenInvoice"]</a>
+                        }
+                        @if (BillHref is not null)
+                        {
+                            <a class="btn btn-outline-secondary" href="@BillHref">@FinanceText["OpenBill"]</a>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-body-secondary mb-0">@FinanceText["RecordUnavailable"]</p>
+                }
+            </article>
+
+            <article class="wizard-card finance-state-card">
+                <span class="dashboard-kicker">@FinanceText["RecommendedAction"]</span>
+                <h3 class="h5">@Detail.RecommendedAction</h3>
+                <p class="text-body-secondary mb-0">@FinanceText["DetectedValue", FinanceAnomalyPresentation.FormatDateTime(Detail.DetectedAtUtc)]</p>
+            </article>
+        </section>
+
+        @if (Detail.Deduplication is { } deduplication && FinanceAnomalyPresentation.HasDeduplicationMetadata(deduplication))
+        {
+            <section class="wizard-card finance-anomaly-section mt-4">
+                <h2 class="h5">@FinanceText["DeduplicationMetadata"]</h2>
+                <dl class="cockpit-kpi-list mb-0">
+                    @if (!string.IsNullOrWhiteSpace(deduplication.Key))
+                    {
+                        <div>
+                            <dt>@FinanceText["Key"]</dt>
+                            <dd>@deduplication.Key</dd>
+                        </div>
+                    }
+                    @if (deduplication.WindowStartUtc.HasValue || deduplication.WindowEndUtc.HasValue)
+                    {
+                        <div>
+                            <dt>@FinanceText["Window"]</dt>
+                            <dd>@FinanceAnomalyPresentation.FormatWindow(deduplication.WindowStartUtc, deduplication.WindowEndUtc)</dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+        }
+
+        @if (Detail.RelatedRecordLinks.Count > 0)
+        {
+            <section class="wizard-card finance-anomaly-section mt-4">
+                <div class="finance-anomaly-section__header">
+                    <div>
+                        <h2 class="h5 mb-1">@FinanceText["UnderlyingRecords"]</h2>
+                        <p class="text-body-secondary mb-0">@FinanceText["UnderlyingRecordsDescription"]</p>
+                    </div>
+                </div>
+                <div class="finance-anomaly-task-list">
+                    @foreach (var record in Detail.RelatedRecordLinks)
+                    {
+                        var recordHref = BuildRecordHref(record);
+
+                        <article class="finance-anomaly-task">
+                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                <strong>@FinanceAnomalyPresentation.FormatLabel(record.RecordType)</strong>
+                                @if (recordHref is not null)
+                                {
+                                    <a class="btn btn-outline-secondary btn-sm" href="@recordHref">@FinanceText["OpenRecordType", FinanceAnomalyPresentation.FormatLabel(record.RecordType)]</a>
+                                }
+                            </div>
+                            <div class="small text-body-secondary mt-2">@record.Reference</div>
+                            @if (record.OccurredAtUtc.HasValue || record.Amount.HasValue)
+                            {
+                                <div class="small text-body-secondary mt-1">
+                                    @if (record.OccurredAtUtc.HasValue)
+                                    {
+                                        <span>@FinanceAnomalyPresentation.FormatDateTime(record.OccurredAtUtc)</span>
+                                    }
+                                    @if (record.Amount.HasValue && !string.IsNullOrWhiteSpace(record.Currency))
+                                    {
+                                        <span class="ms-2">@FinanceAnomalyPresentation.FormatCurrency(record.Amount.Value, record.Currency!)</span>
+                                    }
+                                </div>
+                            }
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+
+        <section class="wizard-card finance-anomaly-section mt-4">
+            <div class="finance-anomaly-section__header">
+                <div>
+                    <h2 class="h5 mb-1">@FinanceText["FollowUpTasks"]</h2>
+                    <p class="text-body-secondary mb-0">@FinanceText["FollowUpTasksDescription"]</p>
+                </div>
+            </div>
+            @if (Detail.FollowUpTasks.Count == 0)
+            {
+                <p class="text-body-secondary mb-0">@FinanceText["NoFollowUpTasks"]</p>
+            }
+            else
+            {
+                <div class="finance-anomaly-task-list">
+                    @foreach (var task in Detail.FollowUpTasks)
+                    {
+                        <a class="finance-anomaly-task text-decoration-none text-reset" href="@BuildTaskHref(task.Id)">
+                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                <strong>@task.Title</strong>
+                                <span class="@FinanceAnomalyPresentation.ResolveStatusPillClass(task.Status)">@FinanceAnomalyPresentation.FormatLabel(task.Status)</span>
+                            </div>
+                            <div class="small text-body-secondary mt-2">
+                                @FinanceText["UpdatedAt", FinanceAnomalyPresentation.FormatDateTime(task.UpdatedUtc)]
+                            </div>
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    }
+</FinancePageLayout>

@@ -213,6 +213,13 @@ public sealed class DefaultBackgroundJobFailureClassifier : IBackgroundJobFailur
                 return BackgroundJobFailureClassification.Authorization;
             }
 
+            if (current is VirtualCompany.Application.Companies.TestCompanyException)
+                return BackgroundJobFailureClassification.PermanentPolicy;
+            if (current is VirtualCompany.Application.Support.SupportDiscordException discordFailure)
+                return discordFailure.Ambiguous ? BackgroundJobFailureClassification.AmbiguousExternalResult
+                    : discordFailure.Retryable ? BackgroundJobFailureClassification.ExternalDependencyUnavailable
+                    : BackgroundJobFailureClassification.PermanentBusinessRule;
+
             if (current is VirtualCompany.Application.Mailbox.MailboxProviderExecutionException mailboxFailure)
             {
                 return mailboxFailure.IsRetryable

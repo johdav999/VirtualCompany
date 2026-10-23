@@ -22,6 +22,7 @@ public static class MailboxModuleRegistration
         services.AddSingleton<IMailboxOAuthStateProtector, DataProtectionMailboxOAuthStateProtector>();
         services.AddSingleton<ICalendarOAuthStateProtector, DataProtectionCalendarOAuthStateProtector>();
         services.AddScoped<IMailboxOAuthReplayGuard, MailboxOAuthReplayGuard>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyResetParticipant, TestCompanyMailboxResetParticipant>();
         services.AddScoped<GmailMailboxProviderClient>();
         services.AddScoped<Microsoft365MailboxProviderClient>();
         services.AddScoped<StandardMailboxProviderClient>();
@@ -43,6 +44,7 @@ public static class MailboxModuleRegistration
         services.AddScoped<IMailboxConnectionService, CompanyMailboxConnectionService>();
         services.AddScoped<ICalendarConnectionService, CalendarConnectionService>();
         services.AddScoped<IMailboxOAuthAccessTokenLeaseService, MailboxOAuthAccessTokenLeaseService>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanySupplierMailboxGateway, TestCompanySupplierMailboxGateway>();
         services.AddScoped<ICalendarOAuthAccessTokenLeaseService, CalendarOAuthAccessTokenLeaseService>();
         services.AddScoped<MailboxConnectionCredentialRefresher>();
         services.AddHostedService<MailboxConnectionStartupRefreshBackgroundService>();

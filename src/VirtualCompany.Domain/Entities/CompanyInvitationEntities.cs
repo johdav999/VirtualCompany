@@ -320,6 +320,8 @@ public sealed class CompanyOutboxMessage : ICompanyOwnedEntity
 
     public Guid Id { get; private set; }
     public Guid CompanyId { get; private set; }
+    public long ExecutionGeneration { get; private set; }
+    public void BindGeneration(long generation) { if (generation < 0) throw new ArgumentOutOfRangeException(nameof(generation)); ExecutionGeneration = generation; }
     public string Topic { get; private set; } = null!;
     public string? MessageType { get; private set; }
     public string PayloadJson { get; private set; } = null!;

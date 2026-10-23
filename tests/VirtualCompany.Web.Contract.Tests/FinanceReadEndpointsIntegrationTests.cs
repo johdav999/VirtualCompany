@@ -19,6 +19,32 @@ public sealed class FinanceReadEndpointsIntegrationTests : IDisposable
     public void Dispose() => _factory.Dispose();
 
     [Fact]
+    public async Task Review_queue_excludes_drafts_and_completed_no_action_history_while_source_invoices_remain_accessible()
+    {
+        var seed = await SeedFinanceCompanyAsync(); var draftId = Guid.NewGuid();
+        await _factory.SeedAsync(async db =>
+        {
+            var template = await db.FinanceInvoices.IgnoreQueryFilters().FirstAsync(x => x.CompanyId == seed.CompanyId);
+            db.FinanceInvoices.Add(new FinanceInvoice(draftId, seed.CompanyId, template.CounterpartyId, "FIX-REVIEW-DRAFT",
+                DateTime.UtcNow.AddDays(-3), DateTime.UtcNow.AddDays(27), 100m, template.Currency, "draft"));
+        });
+        using var client = CreateAuthenticatedClient(seed.Subject, seed.Email, seed.DisplayName);
+        var detail = await client.GetFromJsonAsync<FinanceInvoiceReviewDetailResponse>($"/internal/companies/{seed.CompanyId}/finance/reviews/{draftId}");
+        Assert.NotNull(detail); Assert.Equal("no_action", detail.RecommendedAction); Assert.False(detail.Actions.CanApprove);
+        Assert.Equal(draftId, detail.SourceInvoiceId);
+        var queue = await client.GetFromJsonAsync<List<FinanceInvoiceReviewListItemResponse>>($"/internal/companies/{seed.CompanyId}/finance/reviews?limit=200");
+        Assert.NotNull(queue); Assert.NotEmpty(queue);
+        Assert.DoesNotContain(queue, x => x.Id == draftId);
+        Assert.All(queue, x => Assert.Contains(x.Status, new[] { "pending", "pending_approval", "awaiting_approval" }));
+        var invoices = await client.GetFromJsonAsync<List<FinanceInvoiceResponse>>($"/internal/companies/{seed.CompanyId}/finance/invoices?limit=200&source=operational");
+        Assert.Contains(invoices!, x => x.Id == draftId);
+        var source = await client.GetAsync($"/internal/companies/{seed.CompanyId}/finance/invoices/{draftId}?source=operational");
+        Assert.Equal(HttpStatusCode.OK, source.StatusCode);
+        var foreignQueue = await client.GetAsync($"/internal/companies/{seed.OtherCompanyId}/finance/reviews?limit=200");
+        Assert.Equal(HttpStatusCode.Forbidden, foreignQueue.StatusCode);
+    }
+
+    [Fact]
     public async Task Internal_finance_read_endpoints_return_typed_company_scoped_payloads()
     {
         var seed = await SeedFinanceCompanyAsync();

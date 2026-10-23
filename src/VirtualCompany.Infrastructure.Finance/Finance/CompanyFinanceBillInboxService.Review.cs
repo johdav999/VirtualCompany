@@ -31,6 +31,7 @@ public sealed partial class CompanyFinanceBillInboxService
     {
         EnsureTenant(command.CompanyId);
         var bill = await LoadBillForReviewActionAsync(command.CompanyId, command.BillId, cancellationToken);
+        await SupplierCreditIntake.OriginalAsync(_dbContext, bill, cancellationToken);
         var validationWarnings = ParseValidationWarnings(bill);
         if (HasUnresolvedValidationFailures(bill, validationWarnings))
         {
@@ -359,7 +360,7 @@ public sealed partial class CompanyFinanceBillInboxService
             updatedUtc: occurredUtc,
             settlementStatus: FinanceSettlementStatuses.Unpaid,
             postingStatus: FinanceDocumentPostingStatuses.Draft,
-            documentKind: FinanceDocumentKinds.SupplierInvoice,
+            documentKind: SupplierCreditIntake.IsCredit(detectedBill) ? FinanceDocumentKinds.SupplierCreditNote : FinanceDocumentKinds.SupplierInvoice,
             processingStatus: FinanceDocumentProcessingStatuses.None,
             sourceDetectedBillId: detectedBill.Id);
         _dbContext.FinanceBills.Add(operationalBill);

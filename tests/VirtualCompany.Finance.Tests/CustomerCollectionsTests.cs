@@ -83,6 +83,8 @@ public sealed class CustomerCollectionsTests
         var item = Assert.Single(aging.Items);
         Assert.Equal(invoice.Id, item.InvoiceId); Assert.Equal(25m, item.AllocatedAmount); Assert.Equal(75m, item.OpenAmount);
         Assert.Equal(75m, aging.TotalOpen); Assert.DoesNotContain(aging.Items, x => x.InvoiceId == hiddenInvoice.Id);
+        Assert.Equal(75m, await service.GetOpenBalanceAsync(companyId, invoice.Id, new DateTime(2026, 8, 27, 0, 0, 0, DateTimeKind.Utc), default));
+        await Assert.ThrowsAsync<CustomerCollectionException>(() => service.GetOpenBalanceAsync(otherCompanyId, invoice.Id, DateTime.UtcNow, default));
         Assert.Null(item.FunctionalOpenAmount); Assert.Null(aging.FunctionalTotalOpen);
         Assert.Equal(0m, statement.OpeningBalance); Assert.Equal(100m, statement.InvoiceActivity); Assert.Equal(25m, statement.AllocationActivity); Assert.Equal(75m, statement.ClosingBalance);
         Assert.Equal("legacy_or_imported_unavailable", statement.FunctionalEvidenceStatus);

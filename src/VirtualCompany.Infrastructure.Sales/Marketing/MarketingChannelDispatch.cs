@@ -29,20 +29,28 @@ public sealed class MarketingChannelDeliveryOptions
 
 public sealed class MarketingChannelDispatchService(
     VirtualCompanyDbContext db,
-    IApprovalRequestService approvals,
     IMarketingPolicyService policies,
     IAuditEventWriter audit,
     IEnumerable<IMarketingChannelAdapter> validators,
     IEnumerable<IMarketingChannelPublisher> publishers,
     IOptions<MarketingChannelDeliveryOptions> options,
+    MarketingVideoPublicationGuard videoPublications,
     ILogger<MarketingChannelDispatchService> logger) : IMarketingChannelDispatchService
 {
     public async Task<int> DispatchDueAsync(DateTime nowUtc, int batchSize, CancellationToken ct)
     {
         var settings = options.Value;
+        // A crashed process may have sent bytes already. Never replay an abandoned upload.
+        var abandoned = await db.MarketingChannelActions.IgnoreQueryFilters().Where(x =>
+            x.ActionType == MarketingVideoPublicationGuard.Action && x.Status == "dispatching" && x.UpdatedUtc < nowUtc.AddMinutes(-15)).OrderBy(x => x.UpdatedUtc).Take(Math.Clamp(batchSize, 1, 100)).ToListAsync(ct);
+        foreach (var item in abandoned) item.RecordAmbiguous("worker_interrupted_verify_provider");
+        if (abandoned.Count > 0) await db.SaveChangesAsync(ct);
         var candidates = await db.MarketingChannelActions.IgnoreQueryFilters()
             .Where(x => (x.Status == "queued" || x.Status == "retry_scheduled") &&
                         (!x.ScheduledUtc.HasValue || x.ScheduledUtc <= nowUtc) && x.AttemptCount < settings.MaximumAttempts)
+            .Where(x => x.ActionType != MarketingVideoPublicationGuard.Action || x.Status != "retry_scheduled" ||
+                x.UpdatedUtc.AddSeconds(x.AttemptCount <= 1 ? 60 : x.AttemptCount == 2 ? 120 : x.AttemptCount == 3 ? 240 :
+                    x.AttemptCount == 4 ? 480 : x.AttemptCount == 5 ? 960 : x.AttemptCount == 6 ? 1920 : 3600) <= nowUtc)
             .OrderBy(x => x.ScheduledUtc).ThenBy(x => x.CreatedUtc).Take(Math.Clamp(batchSize, 1, 100)).ToListAsync(ct);
         var processed = 0;
         foreach (var action in candidates)
@@ -62,8 +70,10 @@ public sealed class MarketingChannelDispatchService(
                 action.ClaimForDispatch(); action.RecordFailure("approval_missing", false);
                 await db.SaveChangesAsync(ct); processed++; continue;
             }
-            var approval = await approvals.GetAsync(action.CompanyId, action.ApprovalRequestId.Value, ct);
-            if (!approval.Status.Equals("approved", StringComparison.OrdinalIgnoreCase) ||
+            // System dispatch checks the durable coordinator result; the interactive read service requires a user.
+            var approval = await db.Set<ApprovalRequest>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x =>
+                x.CompanyId == action.CompanyId && x.Id == action.ApprovalRequestId.Value, ct);
+            if (approval is null || approval.Status != VirtualCompany.Domain.Enums.ApprovalRequestStatus.Approved ||
                 approval.TargetEntityType != "marketing_channel_action" || approval.TargetEntityId != action.Id)
             {
                 action.ClaimForDispatch(); action.RecordFailure("approval_not_current", false);
@@ -93,6 +103,21 @@ public sealed class MarketingChannelDispatchService(
                 await db.SaveChangesAsync(ct); processed++; continue;
             }
 
+            byte[]? videoBytes = null;
+            if (action.ActionType == MarketingVideoPublicationGuard.Action)
+            {
+                try { videoBytes = (await videoPublications.ReadAsync(action.CompanyId, action.PayloadJson, ct)).Content; }
+                catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or IOException)
+                {
+                    action.ClaimForDispatch(); action.RecordFailure("video_approval_or_safety_changed", false);
+                    await db.SaveChangesAsync(ct); processed++; continue;
+                }
+                if (connection.Provider != "meta" || publisher is not IMarketingVideoChannelPublisher)
+                {
+                    action.ClaimForDispatch(); action.RecordFailure("video_provider_unavailable", false);
+                    await db.SaveChangesAsync(ct); processed++; continue;
+                }
+            }
             action.ClaimForDispatch();
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateConcurrencyException) { db.Entry(action).State = EntityState.Detached; continue; }
@@ -111,15 +136,28 @@ public sealed class MarketingChannelDispatchService(
             {
                 action.RecordFailure(destinationValidation.ReasonCode, false); await db.SaveChangesAsync(ct); processed++; continue;
             }
-            var outcome = await publisher.PublishAsync(action.DestinationReference, action.ActionType,
-                action.PayloadJson, destination?.SecretReference ?? connection.SecretReference, ct);
+            MarketingChannelDispatchResult outcome;
+            try
+            {
+                outcome = videoBytes is not null
+                    ? await ((IMarketingVideoChannelPublisher)publisher).PublishVideoAsync(action.DestinationReference,
+                        JsonSerializer.Deserialize<MarketingVideoPublicationPayload>(action.PayloadJson)!.text, videoBytes,
+                        destination?.SecretReference ?? connection.SecretReference, ct)
+                    : await publisher.PublishAsync(action.DestinationReference, action.ActionType,
+                        action.PayloadJson, destination?.SecretReference ?? connection.SecretReference, ct);
+            }
+            catch (Exception e) when (videoBytes is not null && e is OperationCanceledException or HttpRequestException or JsonException)
+            { outcome = new("ambiguous", null, "provider_outcome_unknown", "Verify the provider before retrying this video."); }
+            if (videoBytes is not null && outcome.Outcome == "succeeded" && string.IsNullOrWhiteSpace(outcome.ProviderReference))
+                outcome = new("ambiguous", null, "provider_reference_missing", "Verify the provider before retrying this video.");
             if (outcome.Outcome == "succeeded")
             {
                 action.RecordDispatch(outcome.ProviderReference ?? "provider-reference-unavailable");
-                action.Reconcile(true);
+                if (videoBytes is null) action.Reconcile(true);
             }
             else if (outcome.Outcome == "ambiguous") action.RecordAmbiguous(outcome.ReasonCode);
-            else action.RecordFailure(outcome.ReasonCode, outcome.Outcome == "retryable");
+            else action.RecordFailure(videoBytes is not null && outcome.Outcome == "retryable" && action.AttemptCount + 1 >= settings.MaximumAttempts ? "retry_limit_reached" : outcome.ReasonCode,
+                outcome.Outcome == "retryable" && (videoBytes is null || action.AttemptCount + 1 < settings.MaximumAttempts));
             if (outcome.RequiresReauthorization) connection.RecordHealth(false, outcome.SafeExplanation);
             await db.SaveChangesAsync(ct);
             await audit.WriteAsync(new AuditEventWriteRequest(action.CompanyId, AuditActorTypes.System, null,
@@ -131,6 +169,14 @@ public sealed class MarketingChannelDispatchService(
             processed++;
             logger.LogInformation("Marketing channel action {ActionId} for company {CompanyId} completed provider dispatch with outcome {Outcome} and reason {ReasonCode}.",
                 action.Id, action.CompanyId, outcome.Outcome, outcome.ReasonCode);
+        }
+        var verifying = await db.MarketingChannelActions.IgnoreQueryFilters().AsNoTracking().Where(x =>
+            x.ActionType == MarketingVideoPublicationGuard.Action && (x.Status == "dispatched" || x.Status == "ambiguous") && x.ProviderReference != null)
+            .OrderBy(x => x.UpdatedUtc).Take(Math.Clamp(batchSize, 1, 100)).Select(x => new { x.CompanyId, x.Id }).ToListAsync(ct);
+        foreach (var item in verifying)
+        {
+            try { await ReconcileAsync(item.CompanyId, item.Id, ct); }
+            catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); }
         }
         return processed;
     }
@@ -146,15 +192,21 @@ public sealed class MarketingChannelDispatchService(
             x.CompanyId == companyId && x.MarketingChannelConnectionId == connection.Id && x.ProviderReference == action.DestinationReference, ct);
         var publisher = publishers.SingleOrDefault(x => x.Provider.Equals(connection.Provider, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("Provider reconciliation is unavailable.");
-        var outcome = await publisher.ReconcileAsync(action.DestinationReference, action.ProviderReference,
-            destination?.SecretReference ?? connection.SecretReference, ct);
+        var outcome = action.ActionType == MarketingVideoPublicationGuard.Action && publisher is IMarketingVideoChannelPublisher videoPublisher
+            ? await videoPublisher.ReconcileVideoAsync(action.ProviderReference, destination?.SecretReference ?? connection.SecretReference, ct)
+            : await publisher.ReconcileAsync(action.DestinationReference, action.ProviderReference, destination?.SecretReference ?? connection.SecretReference, ct);
+        if (action.ActionType == MarketingVideoPublicationGuard.Action && outcome.RequiresReauthorization)
+            connection.RecordHealth(false, outcome.SafeExplanation);
         if (outcome.Outcome == "succeeded") action.Reconcile(true);
+        else if (action.ActionType == MarketingVideoPublicationGuard.Action && outcome.RequiresReauthorization)
+            action.RecordVerificationPending("reauthorization_required");
         else if (outcome.Outcome == "failed") action.Reconcile(false);
+        else if (action.ActionType == MarketingVideoPublicationGuard.Action) action.RecordVerificationPending(outcome.ReasonCode);
         else return Map(action);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEventWriteRequest(companyId, AuditActorTypes.System, null,
             "marketing.channel_action.reconciled", "marketing_channel_action", action.Id.ToString("N"),
-            outcome.Outcome == "succeeded" ? AuditEventOutcomes.Succeeded : AuditEventOutcomes.Failed,
+            outcome.Outcome == "succeeded" ? AuditEventOutcomes.Succeeded : outcome.Outcome == "failed" && !outcome.RequiresReauthorization ? AuditEventOutcomes.Failed : AuditEventOutcomes.Pending,
             outcome.SafeExplanation, DataSources: [connection.Provider], Metadata: new Dictionary<string,string?>
             { ["provider"] = connection.Provider, ["reasonCode"] = outcome.ReasonCode,
               ["providerReference"] = action.ProviderReference }), ct);
@@ -259,13 +311,15 @@ public sealed class XMarketingChannelPublisher(IHttpClientFactory clients, IPlat
 
 public sealed class MetaMarketingChannelPublisher(
     IHttpClientFactory clients, IPlatformSecretStore secrets, IOptions<MarketingChannelDeliveryOptions> options)
-    : MarketingHttpChannelPublisher("meta", clients, secrets)
+    : MarketingHttpChannelPublisher("meta", clients, secrets), IMarketingVideoChannelPublisher
 {
     public override async Task<MarketingChannelDispatchResult> PublishAsync(string destinationReference, string actionType, string payloadJson, string secretReference, CancellationToken ct)
     {
         var token = await TokenAsync(secretReference, ct); if (string.IsNullOrWhiteSpace(token)) return MissingSecret();
         using var payload = JsonDocument.Parse(payloadJson);
         var text = payload.RootElement.GetProperty("text").GetString() ?? string.Empty;
+        if (actionType.Equals(MarketingVideoPublicationGuard.Action, StringComparison.OrdinalIgnoreCase))
+            return new("failed", null, "binary_upload_required", "Video publication requires the approved binary upload path.");
         try
         {
             return actionType.Equals("publish_instagram_media", StringComparison.OrdinalIgnoreCase)
@@ -274,6 +328,35 @@ public sealed class MetaMarketingChannelPublisher(
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Ambiguous(); }
         catch (HttpRequestException) { return Ambiguous(); }
+    }
+    public async Task<MarketingChannelDispatchResult> ReconcileVideoAsync(string reference, string secretReference, CancellationToken ct)
+    {
+        var token = await TokenAsync(secretReference, ct); if (string.IsNullOrWhiteSpace(token)) return MissingSecret();
+        return await MarketingFacebookVideoReconciliation.ReadAsync(Clients.CreateClient(nameof(MetaMarketingChannelPublisher)), options.Value.MetaGraphVersion, reference, token, ct);
+    }
+    public async Task<MarketingChannelDispatchResult> PublishVideoAsync(string destination, string caption, byte[] content, string secretReference, CancellationToken ct)
+    {
+        var token = await TokenAsync(secretReference, ct); if (string.IsNullOrWhiteSpace(token)) return MissingSecret();
+        using var request = Request(HttpMethod.Post, $"https://graph-video.facebook.com/{options.Value.MetaGraphVersion}/{Uri.EscapeDataString(destination)}/videos", token);
+        using var multipart = new MultipartFormDataContent();
+        multipart.Add(new StringContent(caption), "description");
+        multipart.Add(new StringContent("true"), "published");
+        var file = new ByteArrayContent(content); file.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
+        multipart.Add(file, "source", "video.mp4"); request.Content = multipart;
+        try
+        {
+            using var response = await Clients.CreateClient(nameof(MetaMarketingChannelPublisher)).SendAsync(request, ct);
+            // A server error can follow a successful write. Only an explicit rate-limit rejection is retryable.
+            if ((int)response.StatusCode >= 500) return Ambiguous();
+            if (!response.IsSuccessStatusCode) return Classify(response.StatusCode);
+            using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var reference = result.RootElement.TryGetProperty("id", out var id) ? id.GetString() : null;
+            return string.IsNullOrWhiteSpace(reference) ? Ambiguous() : new("succeeded", reference, "video_accepted", "Video accepted; verify processing and publication before marking delivered.");
+        }
+        catch (OperationCanceledException) { return Ambiguous(); }
+        catch (HttpRequestException) { return Ambiguous(); }
+        catch (JsonException) { return Ambiguous(); }
+        catch (InvalidOperationException) { return Ambiguous(); }
     }
     private async Task<MarketingChannelDispatchResult> PublishFacebookAsync(string destination, string text, string token, CancellationToken ct)
     {

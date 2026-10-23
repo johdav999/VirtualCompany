@@ -1,0 +1,40 @@
+@using Microsoft.AspNetCore.Components.Forms
+<section class="company-logo-upload" aria-label="Company logo upload">
+    <label class="form-label" for="@inputId">Company logo (optional)</label>
+    <InputFile id="@inputId" OnChange="Choose" accept="image/png,.png" disabled="@Disabled" />
+    <p class="company-logo-upload__help">PNG up to 256 KiB, maximum 2048 × 2048 pixels. Transparent backgrounds supported.</p>
+    <div class="company-logo-upload__preview">
+        @if (Value?.StartsWith("data:image/png;base64,", StringComparison.Ordinal) == true)
+        { <img src="@Value" alt="Company logo preview" /> }
+        else { <span>No uploaded logo</span> }
+    </div>
+    @if (Value is not null) { <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Disabled" @onclick="Remove">Remove logo</button> }
+    @if (error is not null) { <p role="alert">@error</p> }
+</section>
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    private readonly string inputId="company-logo-"+Guid.NewGuid().ToString("N");
+    private string? error;
+    private async Task Choose(InputFileChangeEventArgs args)
+    {
+        error=null;
+        try
+        {
+            var file=args.File;
+            if(file.Size is < 45 or > 262144 || !file.Name.EndsWith(".png",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Choose a PNG logo up to 256 KiB.");
+            await using var stream=file.OpenReadStream(262144); using var output=new MemoryStream(); await stream.CopyToAsync(output);
+            var bytes=output.ToArray();
+            if(bytes.Length<33 || !bytes.AsSpan(0,8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}))
+                throw new InvalidOperationException("Choose a valid PNG logo.");
+            var width=System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16,4));
+            var height=System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20,4));
+            if(width is < 1 or > 2048 || height is < 1 or > 2048) throw new InvalidOperationException("Logo dimensions must be between 1 and 2048 pixels per side.");
+            await ValueChanged.InvokeAsync("data:image/png;base64,"+Convert.ToBase64String(bytes));
+        }
+        catch(Exception e) when(e is IOException or InvalidOperationException) { error=e.Message; }
+    }
+    private async Task Remove() {error=null;await ValueChanged.InvokeAsync(null);}
+}

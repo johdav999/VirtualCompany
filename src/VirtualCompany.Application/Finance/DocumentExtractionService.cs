@@ -17,7 +17,7 @@ public sealed class DocumentExtractionService : IDocumentExtractionService
         new("currency", @"\b(?<value>SEK|EUR|USD|GBP|NOK|DKK)\b|(?<value>kr)\b", BillFieldConfidence.Medium),
         new("totalAmount", @"(?:total\s*(?:amount)?(?:\s*due)?|amount\s*(?:to\s*)?pay|amount\s*due|att\s*betala|summa(?:\s*att\s*betala)?|totalt)\s*[:\-]?\s*(?<value>(?:SEK|EUR|USD|GBP|NOK|DKK|kr)?\s*-?\d[\d\s.,']*)", BillFieldConfidence.High),
         new("vatAmount", @"(?:vat|moms)(?:\s*\([^)]*\))?\s*[:\-]?\s*(?<value>-?\d[\d\s.,']*)", BillFieldConfidence.High),
-        new("paymentReference", @"(?:ocr|payment\s*reference|reference|referens|meddelande)\s*[:#\-]?\s*(?<value>[A-Z0-9][A-Z0-9\- ]{2,64})", BillFieldConfidence.High),
+        new("paymentReference", @"(?:ocr|payment\s*reference|(?<!purchase\s)reference|referens|meddelande)\s*[:#\-]?\s*(?<value>[A-Z0-9][A-Z0-9\- ]{2,64})", BillFieldConfidence.High),
         new("bankgiro", @"(?:bankgiro|bg)\s*[:\-]?\s*(?<value>\d{2,8}(?:[- ]\d{1,4})?)", BillFieldConfidence.High),
         new("plusgiro", @"(?:plusgiro|pg)\s*[:\-]?\s*(?<value>\d{2,8}[- ]?\d{1,4})", BillFieldConfidence.High),
         new("iban", @"(?:iban)\s*[:\-]?\s*(?<value>[A-Z]{2}\d{2}[A-Z0-9 ]{8,30})", BillFieldConfidence.High),

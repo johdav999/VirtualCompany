@@ -13,7 +13,7 @@ public sealed class SupportReplyDeliveryDispatcher(
     VirtualCompanyDbContext dbContext,
     ISupportOutboundEmailSender outboundEmailSender,
     IAuditEventWriter audit,
-    TimeProvider timeProvider, ISupportReplySafetyPolicy? safety = null) : ISupportReplyDeliveryDispatcher
+    TimeProvider timeProvider, ISupportReplySafetyPolicy? safety = null, ISupportDiscordReplySender? discord = null) : ISupportReplyDeliveryDispatcher
 {
     public async Task DispatchAsync(
         SupportReplyDeliveryRequestedMessage message,
@@ -46,6 +46,22 @@ public sealed class SupportReplyDeliveryDispatcher(
             ?? throw new InvalidOperationException("The queued support case no longer exists.");
 
         if (draft.SupportCaseId != supportCase.Id) throw new InvalidOperationException("The queued reply does not belong to this case.");
+        if (string.Equals(supportCase.Source, "Discord", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                await (discord ?? throw new InvalidOperationException("Discord delivery is not configured.")).SendAsync(message, draft.DraftBody, cancellationToken);
+                return;
+            }
+            catch (SupportDiscordException ex)
+            {
+                if (ex.Ambiguous) draft.MarkDeliveryReconciliationRequired(ex.Message, timeProvider.GetUtcNow().UtcDateTime);
+                else draft.MarkSendFailed(ex.Message);
+                await audit.WriteAsync(new(message.CompanyId, AuditActorTypes.Human, message.RequestedByUserId, "support.reply.send_failed", "support_reply_draft",
+                    draft.Id.ToString("D"), AuditEventOutcomes.Failed, ex.Message, ["support", "discord", "outbox"], Metadata: new Dictionary<string, string?> { ["code"] = ex.Code }), cancellationToken);
+                await dbContext.SaveChangesAsync(cancellationToken); throw;
+            }
+        }
         if(message.Autonomous&&!SupportAutomaticReplyEligibility.Allows(supportCase,draft))
             throw new InvalidOperationException("The queued autonomous reply now requires human review before delivery.");
         if (draft.DeliveryStatus == SupportReplyDeliveryStatuses.ReconciliationRequired)

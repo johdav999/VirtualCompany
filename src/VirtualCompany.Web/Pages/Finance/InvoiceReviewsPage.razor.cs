@@ -47,14 +47,14 @@ public partial class InvoiceReviewsPage : FinancePageBase
     private bool CanRunReview => SelectedInvoiceId.HasValue && AccessState.CompanyId.HasValue;
     private bool CanReviewNextHighRisk => VisibleReviews.Any(IsHighRisk);
     private bool IsWorkbenchBusy => IsListLoading || IsDetailLoading || IsSubmittingAction;
-    private string SandboxAdminHref => FinanceRoutes.WithCompanyContext(FinanceRoutes.SandboxAdmin, AccessState.CompanyId);
+    private string CustomerInvoicesHref => BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Invoices, AccessState.CompanyId) + "&financeSource=operational");
     private string SelectedDetailHref =>
         SelectedReview is null
             ? "#"
             : BuildDetailHref(SelectedReview);
     private string? SourceInvoiceHref =>
         SelectedReviewDetail?.SourceInvoiceId is Guid sourceInvoiceId && sourceInvoiceId != Guid.Empty
-            ? FinanceRoutes.BuildInvoiceDetailPath(sourceInvoiceId, AccessState.CompanyId)
+            ? BuildFinancePath(FinanceRoutes.BuildInvoiceDetailPath(sourceInvoiceId, AccessState.CompanyId) + "&financeSource=operational")
             : null;
 
     protected override async Task OnParametersSetAsync()

@@ -1,0 +1,29 @@
+@page "/finance/reviews/{InvoiceId:guid}"
+@rendermode InteractiveServer
+@inherits FinancePageBase
+
+<PageTitle>@FinanceText["InvoiceReviewDetailTitle"]</PageTitle>
+
+<FinancePageLayout
+    IsLoading="@IsLoading"
+    AccessState="@AccessState"
+    ErrorMessage="@ErrorMessage"
+    Title="@FinanceText["InvoiceReviewDetailTitle"]"
+    Description="@FinanceText["InvoiceReviewDetailDescription"]"
+    LoadingMessage="@FinanceText["LoadingInvoiceReviewDetail"]">
+    <InvoiceReviewDetailContent
+        ShowAgentWork="true"
+        IsLoading="@IsDetailLoading"
+        IsSubmitting="@IsSubmittingAction"
+        ErrorMessage="@(DetailErrorMessage)"
+        StatusMessage="@ActionStatusMessage"
+        Detail="@ReviewDetail"
+        CompanyId="@AccessState.CompanyId"
+        BackToListHref="@BackToListHref"
+        SourceInvoiceHref="@SourceInvoiceHref"
+        RelatedApprovalHref="@RelatedApprovalHref"
+        OnRetry="@ReloadAsync"
+        OnApprove="@ApproveAsync"
+        OnReject="@RejectAsync"
+        OnSendForFollowUp="@SendForFollowUpAsync" />
+</FinancePageLayout>

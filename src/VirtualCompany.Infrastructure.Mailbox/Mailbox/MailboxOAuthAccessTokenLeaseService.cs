@@ -24,12 +24,20 @@ public sealed class MailboxOAuthAccessTokenLeaseService : IMailboxOAuthAccessTok
         _fieldEncryption = fieldEncryption;
     }
 
-    public async Task<MailboxOAuthAccessTokenLease> AcquireAsync(
+    public Task<MailboxOAuthAccessTokenLease> AcquireAsync(
         Guid companyId,
         Guid connectionId,
         IReadOnlyCollection<string> requiredScopes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) => AcquireCoreAsync(companyId, connectionId, requiredScopes, true, cancellationToken);
+
+    public Task<MailboxOAuthAccessTokenLease> AcquireReadAsync(Guid companyId, Guid connectionId,
+        IReadOnlyCollection<string> requiredScopes, CancellationToken cancellationToken) =>
+        AcquireCoreAsync(companyId, connectionId, requiredScopes, false, cancellationToken);
+
+    private async Task<MailboxOAuthAccessTokenLease> AcquireCoreAsync(Guid companyId, Guid connectionId,
+        IReadOnlyCollection<string> requiredScopes, bool sending, CancellationToken cancellationToken)
     {
+        if (!sending) await TestCompanyMailboxResetParticipant.EnsureReadAllowedAsync(_dbContext, companyId, connectionId, cancellationToken);
         var connection = await _dbContext.MailboxConnections
             .Include(x => x.ExternalAccountConnection)
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == connectionId, cancellationToken)
@@ -40,8 +48,8 @@ public sealed class MailboxOAuthAccessTokenLeaseService : IMailboxOAuthAccessTok
 
         if (connection.Provider == MailboxProvider.StandardEmail)
         {
-            if (!connection.CapabilityFlags.HasFlag(MailboxCapability.SendMessages))
-                throw new InvalidOperationException("This mailbox connection is not configured to send messages.");
+            if (!connection.CapabilityFlags.HasFlag(sending ? MailboxCapability.SendMessages : MailboxCapability.ReadMessages))
+                throw new InvalidOperationException(sending ? "This mailbox connection is not configured to send messages." : "This mailbox connection is not configured to read messages.");
 
             return new MailboxOAuthAccessTokenLease(
                 connection.Id, connection.CompanyId, connection.Provider,

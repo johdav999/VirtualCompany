@@ -1,0 +1,253 @@
+@page "/finance/transactions"
+@page "/finance/activity"
+@page "/finance/transactions/{TransactionId:guid}"
+@page "/finance/activity/{TransactionId:guid}"
+@rendermode InteractiveServer
+@inherits FinancePageBase
+
+<PageTitle>@FinanceText["Transactions"]</PageTitle>
+
+<FinancePageLayout
+    IsLoading="@IsLoading"
+    AccessState="@AccessState"
+    ErrorMessage="@ErrorMessage"
+    Title="@FinanceText["Transactions"]"
+    Description="@FinanceText["TransactionsDescription"]"
+    LoadingMessage="@FinanceText["LoadingTransactions"]"
+    ShowShellHeader="false"
+    ShowShellNavigation="false">
+    <section class="transactions-workspace" aria-labelledby="transactions-heading">
+        <div class="finance-overview-header">
+            <div>
+                <span class="finance-overview-kicker">@FinanceText["FinanceModule"]</span>
+                <h1 id="transactions-heading" class="finance-overview-title">@FinanceText["Transactions"]</h1>
+                <p class="finance-overview-subtitle">@FinanceText["TransactionsDescription"]</p>
+            </div>
+            <div class="finance-overview-header__actions">
+                <a class="btn finance-overview-button finance-overview-button--primary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, AccessState.CompanyId))">@FinanceText["FinanceOverview"]</a>
+                <a class="btn finance-overview-button finance-overview-button--secondary" href="@DashboardHref">@FinanceText["CompanyDashboard"]</a>
+            </div>
+        </div>
+
+        <FinanceSectionNav CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole" />
+
+        <form method="get" class="transactions-filter-bar">
+            <input type="hidden" name="@FinanceRoutes.CompanyIdQueryKey" value="@AccessState.CompanyId" />
+            <div class="transactions-filter-bar__field transactions-filter-bar__field--date-range">
+                <label for="transaction-filter-from">@FinanceText["DateRange"]</label>
+                <div class="transactions-filter-bar__date-range">
+                    <input id="transaction-filter-from" type="date" name="from" value="@FromInputValue" aria-label="@FinanceText["FromDate"]" />
+                    <input id="transaction-filter-to" type="date" name="to" value="@ToInputValue" aria-label="@FinanceText["ToDate"]" />
+                </div>
+            </div>
+            <div class="transactions-filter-bar__field">
+                <label for="transaction-filter-account">@FinanceText["Account"]</label>
+                <select id="transaction-filter-account" name="account">
+                    <option value="" selected="@string.IsNullOrWhiteSpace(AccountFilterValue)">@FinanceText["AllAccounts"]</option>
+                    @foreach (var option in AccountOptions)
+                    {
+                        <option value="@option" selected="@IsAccountSelected(option)">@option</option>
+                    }
+                </select>
+            </div>
+            <div class="transactions-filter-bar__field transactions-filter-bar__field--wide">
+                <label for="transaction-filter-search">@CommonText["Search"]</label>
+                <input id="transaction-filter-search" type="search" name="search" value="@SearchFilterValue" placeholder="@FinanceText["TransactionSearchPlaceholder"]" />
+            </div>
+            <div class="transactions-filter-bar__actions">
+                <button class="btn transactions-button transactions-button--primary" type="submit">@FinanceText["ApplyFilters"]</button>
+                <a class="btn transactions-button transactions-button--secondary" href="@ClearFiltersHref">@FinanceText["Clear"]</a>
+            </div>
+        </form>
+
+        <div class="transactions-summary-grid">
+            <article class="transactions-summary-card">
+                <span>@FinanceText["TotalInflow"]</span>
+                <strong class="transactions-amount transactions-amount--positive">@Summary.DisplayInflow</strong>
+                <small>@FinanceText["SelectedTransactions"]</small>
+            </article>
+            <article class="transactions-summary-card">
+                <span>@FinanceText["TotalOutflow"]</span>
+                <strong class="transactions-amount transactions-amount--negative">@Summary.DisplayOutflow</strong>
+                <small>@FinanceText["SelectedTransactions"]</small>
+            </article>
+            <article class="transactions-summary-card">
+                <span>@FinanceText["Uncategorized"]</span>
+                <strong>@Summary.UncategorizedCount</strong>
+                <small>@FinanceText["NeedsCategoryReview"]</small>
+            </article>
+            <article class="transactions-summary-card">
+                <span>@CommonText["StatusNeedsReview"]</span>
+                <strong>@Summary.NeedsReviewCount</strong>
+                <small>@FinanceText["FlaggedOrUnusual"]</small>
+            </article>
+        </div>
+
+        <div class="transactions-layout">
+            <article class="transactions-ledger-card">
+                <div class="transactions-ledger-card__header">
+                    <div>
+                        <h2>@FinanceText["LedgerTransactions"]</h2>
+                        <p>@FinanceText["LedgerTransactionsDescription"]</p>
+                    </div>
+                    <span>@CommonText[DisplayedTransactions.Count == 1 ? "ItemCountOne" : "ItemCountMany", DisplayedTransactions.Count]</span>
+                </div>
+
+                <FinanceDataState
+                    IsLoading="@IsListLoading"
+                    IsEmpty="@IsDisplayedListEmpty"
+                    ErrorMessage="@ListErrorMessage"
+                    LoadingTitle="@FinanceText["LoadingTransactions"]"
+                    LoadingMessage="@FinanceText["FetchingTransactions"]"
+                    EmptyTitle="@EmptyTitle"
+                    EmptyMessage="@EmptyMessage"
+                    OnRetry="@ReloadAsync">
+                    <div class="transactions-table-wrap">
+                        <table class="transactions-table">
+                            <thead>
+                                <tr>
+                                    <th>@FinanceText["Date"]</th>
+                                    <th>@FinanceText["Description"]</th>
+                                    <th>@FinanceText["Counterparty"]</th>
+                                    <th>@FinanceText["Account"]</th>
+                                    <th class="transactions-table__amount">@FinanceText["Amount"]</th>
+                                    <th>@FinanceText["Category"]</th>
+                                    <th>@FinanceText["Status"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var transaction in TransactionRows)
+                                {
+                                    <tr class="@(transaction.IsSelected ? "is-selected" : string.Empty)" @onclick="() => NavigateToTransaction(transaction.Id)">
+                                        <td data-label="Date">@transaction.DisplayDate</td>
+                                        <td data-label="Description">
+                                            <a href="@BuildTransactionHref(transaction.Id)">@transaction.Description</a>
+                                            <small>@transaction.ExternalReference</small>
+                                        </td>
+                                        <td data-label="Counterparty">@transaction.CounterpartyName</td>
+                                        <td data-label="Account">@transaction.AccountName</td>
+                                        <td data-label="Amount" class="@($"transactions-table__amount transactions-amount {(transaction.IsPositive ? "transactions-amount--positive" : "transactions-amount--negative")}")">@transaction.DisplayAmount</td>
+                                        <td data-label="Category"><span class="transactions-category-pill">@transaction.CategoryLabel</span></td>
+                                        <td data-label="Status"><span class="@($"transactions-status-badge transactions-status-badge--{transaction.StatusTone}")">@transaction.StatusLabel</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </FinanceDataState>
+            </article>
+
+            <aside class="transactions-detail-card">
+                @if (IsDetailLoading)
+                {
+                    <FinanceLoadingState Title="@FinanceText["LoadingTransactionDetail"]" Message="@FinanceText["OpeningTransaction"]" />
+                }
+                else if (!string.IsNullOrWhiteSpace(DetailErrorMessage))
+                {
+                    <FinanceErrorState Title="@FinanceText["TransactionDetailUnavailable"]" Message="@(DetailErrorMessage!)" RetryText="@CommonText["Retry"]" OnRetry="@ReloadAsync" />
+                }
+                else if (SelectedTransaction is null)
+                {
+                    <div class="transactions-detail-empty">
+                        <div class="transactions-detail-empty__icon" aria-hidden="true">txn</div>
+                        <h2>@FinanceText["SelectTransactionDetail"]</h2>
+                        <p>@FinanceText["TransactionDetailDescription"]</p>
+                    </div>
+                }
+                else if (SelectedTransactionDisplay is { } detail)
+                {
+                    <div class="transactions-detail-panel">
+                        <div class="transactions-detail-panel__header">
+                            <div>
+                                <span class="@($"transactions-status-badge transactions-status-badge--{detail.StatusTone}")">@detail.StatusLabel</span>
+                                <h2>@detail.DisplayAmount</h2>
+                                <p>@detail.Description</p>
+                            </div>
+                        </div>
+
+                        <form class="transactions-category-editor" @onsubmit="HandleCategorySaveAsync" @onsubmit:preventDefault="true">
+                            <label for="transaction-category-input">@FinanceText["Category"]</label>
+                            <div class="transactions-category-editor__control">
+                                <input id="transaction-category-input" list="transaction-category-options" @bind="EditableCategory" disabled="@(!CanEditTransactionCategory || IsSavingCategory)" />
+                                <button class="btn transactions-button transactions-button--primary" type="submit" disabled="@(!CanEditTransactionCategory || IsSavingCategory)">@CommonText["Save"]</button>
+                            </div>
+                            <datalist id="transaction-category-options">
+                                @foreach (var option in EditableCategoryOptions)
+                                {
+                                    <option value="@option">@FormatLabel(option)</option>
+                                }
+                            </datalist>
+                            @if (!string.IsNullOrWhiteSpace(CategoryValidationMessage))
+                            {
+                                <div class="transactions-validation-message">@CategoryValidationMessage</div>
+                            }
+                            <p>@(CanEditTransactionCategory ? FinanceText["CategoryEditHelp"] : FinanceText["CategoryEditAccessHelp"])</p>
+                        </form>
+
+                        @if (!string.IsNullOrWhiteSpace(CategorySaveMessage))
+                        {
+                            <div class="alert alert-success" role="status">@CategorySaveMessage</div>
+                        }
+
+                        <dl class="transactions-detail-list">
+                            <div><dt>@FinanceText["Counterparty"]</dt><dd>@detail.CounterpartyName</dd></div>
+                            <div><dt>@FinanceText["Date"]</dt><dd>@detail.DisplayDate</dd></div>
+                            <div><dt>@FinanceText["Account"]</dt><dd>@detail.AccountName</dd></div>
+                            <div><dt>@FinanceText["Category"]</dt><dd>@detail.CategoryLabel</dd></div>
+                            <div><dt>@FinanceText["ExternalReference"]</dt><dd>@detail.ExternalReference</dd></div>
+                            <div><dt>@FinanceText["Source"]</dt><dd>@detail.SourceLabel</dd></div>
+                            @if (!string.IsNullOrWhiteSpace(detail.PaymentSummary))
+                            {
+                                <div><dt>@FinanceText["PaymentStatus"]</dt><dd>@detail.PaymentSummary</dd></div>
+                            }
+                            <div><dt>@FinanceText["AnomalyState"]</dt><dd>@detail.AnomalyLabel</dd></div>
+                        </dl>
+
+                        <section class="transactions-insight-card">
+                            <span>@FinanceText["AgentInsight"]</span>
+                            <p>@detail.AgentInsight</p>
+                        </section>
+
+                        <section class="transactions-detail-section">
+                            <h3>@FinanceText["Flags"]</h3>
+                            @if (detail.Flags.Count == 0)
+                            {
+                                <div class="transactions-flag-list">
+                                    <div class="transactions-flag-item">
+                                        <span>@detail.StatusLabel</span>
+                                        <p>@detail.ReviewReason</p>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="transactions-flag-list">
+                                    @foreach (var flag in detail.Flags)
+                                    {
+                                        <div class="transactions-flag-item">
+                                            <span>@FormatLabel(flag)</span>
+                                            <p>@FormatFlagReason(flag, SelectedTransaction.PaymentContext)</p>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </section>
+
+                        <section class="transactions-detail-section">
+                            <h3>@FinanceText["LinkedDocument"]</h3>
+                            <FinanceLinkedResourceState
+                                Availability="@SelectedTransaction.LinkedDocument.AccessState"
+                                Message="@SelectedTransaction.LinkedDocument.Message"
+                                ResourceTitle="@SelectedTransaction.LinkedDocument.Document?.Title"
+                                SecondaryText="@SelectedTransaction.LinkedDocument.Document?.OriginalFileName"
+                                TypeText="@SelectedTransaction.LinkedDocument.Document?.ContentType"
+                                CanNavigate="@SelectedTransaction.LinkedDocument.CanOpen"
+                                NavigateHref="@(SelectedTransaction.LinkedDocument.Document is null ? null : BuildDocumentHref(SelectedTransaction.LinkedDocument.Document.Id))"
+                                ActionText="@FinanceText["OpenLinkedDocument"]" />
+                        </section>
+                    </div>
+                }
+            </aside>
+        </div>
+    </section>
+</FinancePageLayout>

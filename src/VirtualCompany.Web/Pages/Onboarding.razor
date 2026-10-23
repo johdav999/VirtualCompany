@@ -2,6 +2,8 @@
 @rendermode InteractiveServer
 @using System.Globalization
 @using System.Text.Json
+@using System.Text.Json.Nodes
+@using VirtualCompany.Web.Components
 @inject OnboardingApiClient ApiClient
 @inject NavigationManager Navigation
 
@@ -150,6 +152,11 @@ else
                                 @RenderError(nameof(model.Name))
                             </div>
 
+                            <div class="onboarding-field onboarding-field--wide">
+                                <CompanyLogoUpload Value="@LogoValue" ValueChanged="LogoChanged" Disabled="isSubmitting" />
+                                @RenderError("Branding.LogoUrl")
+                            </div>
+
                             <div class="onboarding-field">
                                 <label class="form-label">@CommonText["OnboardingIndustry"]</label>
                                 <select class="form-select" value="@model.Industry" @onchange="OnIndustryChangedAsync">
@@ -255,6 +262,8 @@ else
                     }
                     else
                     {
+                        @if (LogoValue?.StartsWith("data:image/png;base64,", StringComparison.Ordinal) == true)
+                        { <img src="@LogoValue" alt="Company logo" style="max-width:160px;max-height:100px;object-fit:contain" /> }
                         <dl class="onboarding-review-list">
                             <div><dt>@CommonText["OnboardingCompany"]</dt><dd>@model.Name</dd></div>
                             <div><dt>@CommonText["OnboardingIndustry"]</dt><dd>@DisplayOptionValue(model.Industry)</dd></div>
@@ -407,6 +416,9 @@ else
 
     private readonly Dictionary<string, string> validationErrors = new(StringComparer.OrdinalIgnoreCase);
     private readonly OnboardingFormModel model = new();
+    private JsonObject? branding;
+    private string? LogoValue => branding?["logoUrl"]?.GetValue<string>();
+    private void LogoChanged(string? value) { branding ??= new JsonObject(); branding["logoUrl"] = value; ClearMessages(); }
     private readonly HashSet<string> manuallyEditedFields = new(StringComparer.OrdinalIgnoreCase);
     private CurrentUserContextViewModel? currentUser;
     private List<OnboardingTemplateViewModel> templates = [];
@@ -480,7 +492,7 @@ else
         isSubmitting=true;
         try
         {
-            var request=new SaveOnboardingRequest{CompanyId=model.CompanyId,Name=model.Name,Industry=model.Industry,BusinessType=model.BusinessType,
+            var request=new SaveOnboardingRequest{CompanyId=model.CompanyId,Branding=branding?.DeepClone().AsObject(),Name=model.Name,Industry=model.Industry,BusinessType=model.BusinessType,
                 CompanySize=model.CompanySize,Timezone=model.Timezone,Currency=model.Currency,Language=model.Language,ComplianceRegion=model.ComplianceRegion,CurrentStep=Math.Max(1,currentStep),SelectedTemplateId=GetEffectiveTemplateId(),ExplicitNewCompany=explicitNewCompany};
             var result=await ApiClient.StartWorkshopAsync(request);
             Navigation.NavigateTo(result.Route, forceLoad: true);
@@ -594,6 +606,7 @@ else
             var result = await ApiClient.CompleteAsync(new CompleteOnboardingRequest
             {
                 CompanyId = model.CompanyId!.Value,
+                Branding = branding?.DeepClone().AsObject(),
                 Name = model.Name,
                 Industry = model.Industry,
                 BusinessType = model.BusinessType,
@@ -681,6 +694,7 @@ else
     private void StartAnotherWorkspace()
     {
         explicitNewCompany = true;
+        branding = null;
         model.CompanyId = null;
         model.Name = string.Empty;
         model.Industry = string.Empty;
@@ -822,6 +836,7 @@ else
     private void ApplyProgress(OnboardingProgressViewModel progress, bool startFresh = false)
     {
         explicitNewCompany = false;
+        branding = progress.Branding?.DeepClone().AsObject();
         model.CompanyId = startFresh ? null : progress.CompanyId;
         model.Name = progress.Name;
         model.Industry = progress.Industry;
@@ -879,6 +894,7 @@ else
         var request = new SaveOnboardingRequest
         {
             CompanyId = model.CompanyId,
+            Branding = branding?.DeepClone().AsObject(),
             Name = model.Name,
             Industry = model.Industry,
             BusinessType = model.BusinessType,

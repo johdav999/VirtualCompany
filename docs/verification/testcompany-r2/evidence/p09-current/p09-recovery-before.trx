@@ -1,0 +1,108 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="ab8b6eb9-f8b5-432c-b0cb-04263ead899a" name="Johan@DESKTOP-388F6FT 2026-10-14 16:35:47" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T16:35:47.8818979+02:00" queuing="2026-10-14T16:35:47.8818980+02:00" start="2026-10-14T16:35:44.5047185+02:00" finish="2026-10-14T16:35:48.3334954+02:00" />
+  <TestSettings name="default" id="d7fbf84d-f7bf-4440-b71a-532ecaf13619">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_16_35_47" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="46ab9ab6-7441-49d3-8253-61234594c426" testId="18489180-8cba-83d6-bbec-afae792e90c8" testName="VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope" computerName="DESKTOP-388F6FT" duration="00:00:01.0281887" startTime="2026-10-14T16:35:48.2938334+02:00" endTime="2026-10-14T16:35:48.2938336+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="46ab9ab6-7441-49d3-8253-61234594c426">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 8. Total render count: 9.&#xD;
+---- Assert.False() Failure&#xD;
+Expected: False&#xD;
+Actual:   True</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs:line 33&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.&lt;&gt;c__DisplayClass6_0.&lt;Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope&gt;b__5() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs:line 33&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="e29828b1-af9b-4143-981b-efef88f66fe5" testId="6c6b2949-90f8-8a3a-5fe7-2627eff088f8" testName="VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope" computerName="DESKTOP-388F6FT" duration="00:00:01.7412511" startTime="2026-10-14T16:35:47.2674042+02:00" endTime="2026-10-14T16:35:47.2674117+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e29828b1-af9b-4143-981b-efef88f66fe5">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 8. Total render count: 9.&#xD;
+---- Assert.False() Failure&#xD;
+Expected: False&#xD;
+Actual:   True</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs:line 56&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.&lt;&gt;c__DisplayClass7_0.&lt;Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope&gt;b__5() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs:line 56&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p09-refresh-checkpoint\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="18489180-8cba-83d6-bbec-afae792e90c8">
+      <Execution id="46ab9ab6-7441-49d3-8253-61234594c426" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests" name="Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p09-refresh-checkpoint\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="6c6b2949-90f8-8a3a-5fe7-2627eff088f8">
+      <Execution id="e29828b1-af9b-4143-981b-efef88f66fe5" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests" name="Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="18489180-8cba-83d6-bbec-afae792e90c8" executionId="46ab9ab6-7441-49d3-8253-61234594c426" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6c6b2949-90f8-8a3a-5fe7-2627eff088f8" executionId="e29828b1-af9b-4143-981b-efef88f66fe5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="2" executed="2" passed="0" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.50]   Discovering: VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:00.58]   Discovered:  VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:00.58]   Starting:    VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:02.35]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 8. Total render count: 9.&#xD;
+[xUnit.net 00:00:02.35]       ---- Assert.False() Failure&#xD;
+[xUnit.net 00:00:02.35]       Expected: False&#xD;
+[xUnit.net 00:00:02.35]       Actual:   True&#xD;
+[xUnit.net 00:00:02.35]       Stack Trace:&#xD;
+[xUnit.net 00:00:02.35]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:02.35]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs(56,0): at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope()&#xD;
+[xUnit.net 00:00:02.35]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:02.35]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:02.35]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:02.35]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs(56,0): at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.&lt;&gt;c__DisplayClass7_0.&lt;Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope&gt;b__5()&#xD;
+[xUnit.net 00:00:02.35]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:02.35]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:03.37]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 8. Total render count: 9.&#xD;
+[xUnit.net 00:00:03.37]       ---- Assert.False() Failure&#xD;
+[xUnit.net 00:00:03.37]       Expected: False&#xD;
+[xUnit.net 00:00:03.37]       Actual:   True&#xD;
+[xUnit.net 00:00:03.37]       Stack Trace:&#xD;
+[xUnit.net 00:00:03.37]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:03.37]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs(33,0): at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope()&#xD;
+[xUnit.net 00:00:03.37]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:03.37]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:03.37]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:03.37]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p09-refresh-checkpoint\tests\VirtualCompany.Web.Tests\TestCompanyContextRecoveryTests.cs(33,0): at VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.&lt;&gt;c__DisplayClass6_0.&lt;Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope&gt;b__5()&#xD;
+[xUnit.net 00:00:03.37]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:03.37]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:03.38]   Finished:    VirtualCompany.Web.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T16:35:47.2661323+02:00">
+        <Text>[xUnit.net 00:00:02.34]     VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Fresh_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T16:35:48.2938201+02:00">
+        <Text>[xUnit.net 00:00:03.37]     VirtualCompany.Web.Tests.TestCompanyContextRecoveryTests.Supplier_company_change_cancels_wait_without_losing_original_request_or_disabling_next_scope [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

@@ -1,0 +1,690 @@
+@page "/app/sales/deals/{DealId:guid}"
+@rendermode InteractiveServer
+@inherits SalesPageBase
+@using System.Globalization
+
+<PageTitle>@SalesText["DealDetails"]</PageTitle>
+
+<div class="deal-detail-page">
+    <header class="deal-topbar">
+        <nav class="deal-breadcrumbs" aria-label="@SalesText["Breadcrumb"]">
+            <a href="@BuildPath("/app/sales")">@SalesText["Sales"]</a>
+            <span aria-hidden="true">/</span>
+            <a href="@BuildPath("/app/sales/pipeline")">@SalesText["Pipeline"]</a>
+            <span aria-hidden="true">/</span>
+            <strong>@SalesText["Deal"]</strong>
+        </nav>
+
+        <form class="deal-search" @onsubmit="SearchSales" @onsubmit:preventDefault="true">
+            <span class="bi bi-search" aria-hidden="true"></span>
+            <input type="search" aria-label="@SalesText["SearchSales"]" placeholder="@SalesText["SearchSalesPlaceholder"]" @bind="searchQuery" @bind:event="oninput" />
+        </form>
+
+        <div class="deal-topbar__actions">
+            <a href="@BuildNotificationsPath()" aria-label="@SalesText["Notifications"]"><span class="bi bi-bell" aria-hidden="true"></span></a>
+            <a class="deal-profile-link" href="/settings/preferences" aria-label="@SalesText["Profile"]">AM</a>
+        </div>
+    </header>
+
+    <nav class="deal-module-tabs" aria-label="@SalesText["SalesSections"]">
+        <a href="@BuildPath("/app/sales")">@SalesText["Overview"]</a>
+        <a href="@BuildPath("/app/sales/prospects")">@SalesText["Prospects"]</a>
+        <a class="active" href="@BuildPath("/app/sales/pipeline")">@SalesText["Pipeline"]</a>
+        <a href="@BuildPath("/app/sales/campaigns")">@SalesText["Campaigns"]</a>
+    </nav>
+
+    @if (isLoading)
+    {
+        <section class="deal-state" aria-live="polite">
+            <span class="deal-state__spinner" aria-hidden="true"></span>
+            <p>@SalesText["LoadingDeal"]</p>
+        </section>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <section class="deal-state deal-state--error" role="alert">
+            <span class="bi bi-exclamation-triangle" aria-hidden="true"></span>
+            <h1>@SalesText["DealUnavailable"]</h1>
+            <p>@errorMessage</p>
+            <button class="deal-button deal-button--primary" @onclick="LoadAsync">@SalesText["Reload"]</button>
+        </section>
+    }
+    else if (deal is not null)
+    {
+        <SalesJourneyNavigation CompanyId="ResolvedCompanyId" />
+        <div class="deal-workspace">
+            <div class="deal-content">
+                <section class="deal-hero">
+                    <div class="deal-hero__title">
+                        <h1>@deal.Title</h1>
+                        <p>@(deal.ContactEmail ?? SalesText["NoEmailLinked"]) <span aria-hidden="true">·</span> @SourceLabel</p>
+                    </div>
+
+                    <div class="deal-summary-grid" aria-label="@SalesText["DealSummary"]">
+                        <div>
+                            <span>@SalesText["Status"]</span>
+                            <strong class="deal-status"><i aria-hidden="true"></i>@SalesStatusPresenter.Present(deal.Status, SalesText)</strong>
+                        </div>
+                        <div>
+                            <span>@SalesText["DealValue"]</span>
+                            <strong>@Money(deal.Amount, deal.Currency)</strong>
+                        </div>
+                        <div>
+                            <span>@SalesText["Owner"]</span>
+                            <strong class="deal-owner"><i aria-hidden="true">A</i>Alex</strong>
+                        </div>
+                        <div>
+                            <span>@SalesText["Engagement"]</span>
+                            <strong class="deal-score">@EngagementScore <small>/ 100</small></strong>
+                        </div>
+                        <div>
+                            <span>@SalesText["Stage"]</span>
+                            <strong>@deal.StageName</strong>
+                        </div>
+                    </div>
+
+                    <div class="deal-hero__actions">
+                        @if (deal.SourceLeadId is Guid sourceLeadId)
+                        {
+                            <a class="deal-button deal-button--primary" href="@BuildMeetingPath(sourceLeadId)"><span class="bi bi-calendar-event" aria-hidden="true"></span>@SalesText["ScheduleDemo"]</a>
+                        }
+                        else
+                        {
+                            <button class="deal-button deal-button--primary" disabled title="@SalesText["NoLeadForMeeting"]"><span class="bi bi-calendar-event" aria-hidden="true"></span>@SalesText["ScheduleDemo"]</button>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(deal.ContactEmail))
+                        {
+                            <a class="deal-button" href="@MailToHref"><span class="bi bi-envelope" aria-hidden="true"></span>@SalesText["SendEmail"]</a>
+                        }
+                        <details class="deal-more-menu">
+                            <summary class="deal-button"><span class="bi bi-three-dots" aria-hidden="true"></span>@SalesText["More"]<span class="bi bi-chevron-down" aria-hidden="true"></span></summary>
+                            <div>
+                                <button disabled="@isSubmitting" @onclick="MarkWonAsync"><span class="bi bi-check-circle" aria-hidden="true"></span>@SalesText["MarkWon"]</button>
+                                <button disabled="@isSubmitting" @onclick="MarkLostAsync"><span class="bi bi-x-circle" aria-hidden="true"></span>@SalesText["MarkLost"]</button>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+
+                <SalesDealMeetings CompanyId="ResolvedCompanyId!.Value" Meetings="@(deal.Meetings ?? [])" />
+                <SalesCommitmentPanel CompanyId="ResolvedCompanyId!.Value" DealId="DealId" Changed="LoadAsync" />
+
+                <nav class="deal-content-tabs" aria-label="@SalesText["DealSections"]">
+                    <button class="@(activeTab == "overview" ? "active" : null)" aria-selected="@(activeTab == "overview")" @onclick='() => SetTab("overview")'>@SalesText["Overview"]</button>
+                    <button class="@(activeTab == "activity" ? "active" : null)" aria-selected="@(activeTab == "activity")" @onclick='() => SetTab("activity")'>@SalesText["Activity"]</button>
+                    <button class="@(activeTab == "emails" ? "active" : null)" aria-selected="@(activeTab == "emails")" @onclick='() => SetTab("emails")'>@SalesText["Emails"]</button>
+                    <button class="@(activeTab == "files" ? "active" : null)" aria-selected="@(activeTab == "files")" @onclick='() => SetTab("files")'>@SalesText["Files"]</button>
+                </nav>
+
+                @if (activeTab == "overview")
+                {
+                    <section class="deal-ai-brief">
+                        <span class="deal-ai-icon bi bi-stars" aria-hidden="true"></span>
+                        <div>
+                            <h2>@SalesText["AlexRecommendsFollowUp"]</h2>
+                            <p>@RecommendationRationale</p>
+                        </div>
+                        <div class="deal-ai-brief__actions">
+                            <a class="deal-button" href="#suggested-reply">@SalesText["ReviewDraft"]</a>
+                            @if (deal.SourceLeadId is Guid briefLeadId)
+                            {
+                                <a class="deal-button deal-button--primary" href="@BuildMeetingPath(briefLeadId)">@SalesText["ScheduleDemo"]</a>
+                            }
+                        </div>
+                        <small>@SalesText["BasedOnDealEvidence"]</small>
+                    </section>
+
+                    <div class="deal-overview-grid">
+                        <section class="deal-panel deal-contact-panel">
+                            <header><span class="bi bi-person" aria-hidden="true"></span><h2>@SalesText["ContactAndAccount"]</h2></header>
+                            <div class="deal-contact">
+                                <span class="deal-contact__avatar" aria-hidden="true">@ContactInitials</span>
+                                <div>
+                                    @if (deal.CustomerMemory is not null)
+                                    {
+                                        <a href="@BuildContactProfilePath(deal.CustomerMemory.ContactId)">@deal.CustomerMemory.ContactName</a>
+                                    }
+                                    else
+                                    {
+                                        <strong>@(deal.ContactName ?? SalesText["NoContactLinked"])</strong>
+                                    }
+                                    <span>@(deal.ContactEmail ?? SalesText["NoEmailLinked"])</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(deal.ContactEmail))
+                                {
+                                    <a class="deal-icon-link" href="@MailToHref" aria-label="@SalesText["SendEmail"]"><span class="bi bi-envelope" aria-hidden="true"></span></a>
+                                }
+                            </div>
+                            <dl class="deal-facts">
+                                <div><dt>@SalesText["Company"]</dt><dd>@(deal.CustomerCompanyName ?? SalesText["NoCompanyLinked"])</dd></div>
+                                <div><dt>@SalesText["Source"]</dt><dd>@SourceLabel</dd></div>
+                            </dl>
+                            @if (string.IsNullOrWhiteSpace(deal.CustomerCompanyName))
+                            {
+                                <form class="deal-company-link" @onsubmit="LinkCompanyAsync" @onsubmit:preventDefault="true">
+                                    <label for="deal-company-name">@SalesText["CompanyName"]</label>
+                                    <div>
+                                        <input id="deal-company-name" maxlength="200" required
+                                               placeholder="@SalesText["CompanyNamePlaceholder"]"
+                                               @bind="companyName" @bind:event="oninput" />
+                                        <button class="deal-button deal-button--primary" type="submit"
+                                                disabled="@(isSubmitting || string.IsNullOrWhiteSpace(companyName))">
+                                            @SalesText["LinkCompany"]
+                                        </button>
+                                    </div>
+                                    <small>@SalesText["LinkCompanyHelp"]</small>
+                                </form>
+                            }
+                        </section>
+
+                        <section class="deal-panel deal-signals-panel">
+                            <header><span class="bi bi-activity" aria-hidden="true"></span><h2>@SalesText["BuyingSignals"]</h2></header>
+                            @if (BuyingSignals.Count == 0)
+                            {
+                                <p class="deal-empty-copy">@SalesText["NoBuyingSignals"]</p>
+                            }
+                            else
+                            {
+                                <div class="deal-signal-list">
+                                    @foreach (var signal in BuyingSignals)
+                                    {
+                                        <div>
+                                            <span class="deal-signal-list__icon bi @signal.Icon" aria-hidden="true"></span>
+                                            <div><strong>@signal.Label</strong><small>@signal.Value</small></div>
+                                            <em>@signal.ConfidenceLabel</em>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </section>
+
+                        <section class="deal-panel deal-activity-panel">
+                            <header><span class="bi bi-clock" aria-hidden="true"></span><h2>@SalesText["RecentActivity"]</h2></header>
+                            @if (deal.Activities.Count == 0)
+                            {
+                                <p class="deal-empty-copy">@SalesText["NoActivity"]</p>
+                            }
+                            else
+                            {
+                                <div class="deal-activity-list">
+                                    @foreach (var item in deal.Activities.OrderByDescending(x => x.OccurredUtc).Take(3))
+                                    {
+                                        <div>
+                                            <span class="@ActivityIconClass(item.ActivityType)" aria-hidden="true"></span>
+                                            <div><strong>@item.Summary</strong><small>@SalesStatusPresenter.Present(item.ActivityType, SalesText)</small></div>
+                                            <time datetime='@item.OccurredUtc.ToString("O", CultureInfo.InvariantCulture)'>@LocalDateTime.DateTime(item.OccurredUtc)</time>
+                                        </div>
+                                    }
+                                </div>
+                                <button class="deal-text-button" @onclick='() => SetTab("activity")'>@SalesText["ViewAllActivity"]</button>
+                            }
+                        </section>
+
+                        <section class="deal-panel deal-health-panel">
+                            <header><span class="bi bi-shield-check" aria-hidden="true"></span><h2>@SalesText["DealHealth"]</h2></header>
+                            <div class="deal-health-score">
+                                <span>@SalesText["Engagement"]</span>
+                                <strong>@EngagementScore <small>/ 100</small></strong>
+                                <em>@EngagementBand(EngagementScore)</em>
+                            </div>
+                            <span class="deal-health-label">@SalesText["Risks"]</span>
+                            <div class="deal-risk-list">
+                                @foreach (var risk in DealRisks)
+                                {
+                                    <div><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><strong>@risk.Label</strong><em class="@risk.SeverityClass">@risk.Severity</em></div>
+                                }
+                            </div>
+                            <button class="deal-text-button" disabled="@(isSubmitting || salesAgentId is null)" @onclick="RefreshDecisionAdviceAsync">@(dealStrategy is null ? SalesText["AnalyzeDeal"] : SalesText["RefreshAnalysis"])</button>
+                        </section>
+                    </div>
+
+                    <section class="deal-next-step">
+                        <span class="bi bi-calendar-event" aria-hidden="true"></span>
+                        <div><small>@SalesText["NextStep"]</small><strong>@NextActionTitle</strong></div>
+                        <div><small>@SalesText["Due"]</small><strong>@NextActionDue</strong></div>
+                        @if (deal.SourceLeadId is Guid nextLeadId)
+                        {
+                            <a class="deal-button deal-button--primary" href="@BuildMeetingPath(nextLeadId)"><span class="bi bi-calendar-event" aria-hidden="true"></span>@SalesText["ScheduleDemo"]</a>
+                        }
+                    </section>
+                }
+                else if (activeTab == "activity")
+                {
+                    <section class="deal-panel deal-tab-panel">
+                        <header><span class="bi bi-clock-history" aria-hidden="true"></span><div><h2>@SalesText["DealTimeline"]</h2><p>@SalesText["DealTimelineDescription"]</p></div></header>
+                        @if (deal.Activities.Count == 0)
+                        {
+                            <p class="deal-empty-copy">@SalesText["NoActivity"]</p>
+                        }
+                        else
+                        {
+                            <div class="deal-full-timeline">
+                                @foreach (var item in deal.Activities.OrderByDescending(x => x.OccurredUtc))
+                                {
+                                    <article>
+                                        <span class="@ActivityIconClass(item.ActivityType)" aria-hidden="true"></span>
+                                        <div><strong>@item.Summary</strong><p>@SalesStatusPresenter.Present(item.ActivityType, SalesText)</p></div>
+                                        <time datetime='@item.OccurredUtc.ToString("O", CultureInfo.InvariantCulture)'>@LocalDateTime.DateTime(item.OccurredUtc)</time>
+                                    </article>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+                else if (activeTab == "emails")
+                {
+                    <section class="deal-panel deal-tab-panel">
+                        <header><span class="bi bi-envelope" aria-hidden="true"></span><div><h2>@SalesText["ConversationHistory"]</h2><p>@SalesText["ConversationHistoryDescription"]</p></div></header>
+                        @if (dealEmails.Count == 0)
+                        {
+                            <p class="deal-empty-copy">@SalesText["NoLinkedEmails"]</p>
+                        }
+                        else
+                        {
+                            <div class="deal-full-timeline">
+                                @foreach (var item in dealEmails.OrderByDescending(x => x.OccurredUtc))
+                                {
+                                    <article>
+                                        <span class="deal-activity-list__icon bi bi-envelope" aria-hidden="true"></span>
+                                        <div>
+                                            <strong>@(item.DetectedIntent ?? SalesText["SalesEmail"])</strong>
+                                            <p>@(string.IsNullOrWhiteSpace(item.Rationale) ? SalesStatusPresenter.Present(item.Status, SalesText) : item.Rationale)</p>
+                                        </div>
+                                        <time datetime='@item.OccurredUtc.ToString("O", CultureInfo.InvariantCulture)'>@LocalDateTime.DateTime(item.OccurredUtc)</time>
+                                    </article>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <section class="deal-panel deal-tab-panel">
+                        <header><span class="bi bi-file-earmark-text" aria-hidden="true"></span><div><h2>@SalesText["ProposalAndFinance"]</h2><p>@SalesText["ProposalAndFinanceDescription"]</p></div></header>
+                        @if (proposalAdvice is not null)
+                        {
+                            <div class="deal-validation-list">
+                                @foreach (var validation in proposalAdvice.Validations)
+                                {
+                                    <div><strong>@PlainLabel(validation.Code)</strong><span>@validation.Message</span><em>@SalesStatusPresenter.Present(validation.Status, SalesText)</em></div>
+                                }
+                            </div>
+                        }
+                        @if (financeHandoff is not null)
+                        {
+                            <div class="deal-finance-handoff">
+                                <span class="@BadgeClass(financeHandoff.Status)">@SalesStatusPresenter.Present(financeHandoff.Status, SalesText)</span>
+                                <div><strong>@financeHandoff.DocumentType · @financeHandoff.ExternalSystem</strong><p>@financeHandoff.Summary</p></div>
+                                @if (financeHandoff.ApprovalStatus == "Waiting for approval")
+                                {
+                                    <button class="deal-button deal-button--primary" disabled="@isSubmitting" @onclick="ApproveFinanceHandoffAsync">@SalesText["ApproveFinanceDraft"]</button>
+                                }
+                                @if (financeHandoff.CanRetry)
+                                {
+                                    <button class="deal-button" disabled="@isSubmitting" @onclick="RetryFinanceHandoffAsync">@SalesText["Retry"]</button>
+                                }
+                            </div>
+                        }
+                        @if (proposalAdvice is null && financeHandoff is null)
+                        {
+                            <p class="deal-empty-copy">@SalesText["NoProposalFiles"]</p>
+                        }
+                    </section>
+                }
+
+                <BusinessAgentWorkPanel CompanyId="ResolvedCompanyId" RecordKind="deal" RecordId="DealId" RecordSnapshot="deal" />
+
+                @if (!string.IsNullOrWhiteSpace(actionMessage))
+                {
+                    <div class="deal-inline-message" role="status">@actionMessage</div>
+                }
+            </div>
+
+            <aside class="deal-agent-rail" aria-label="@SalesText["AlexSalesManager"]">
+                <header class="deal-agent-identity">
+                    <span class="deal-agent-avatar" aria-hidden="true">A</span>
+                    <div><strong>Alex</strong><span>@SalesText["SalesManager"]</span></div>
+                </header>
+
+                <section class="deal-agent-card deal-agent-card--priority">
+                    <header><span class="bi bi-stars" aria-hidden="true"></span><h2>@SalesText["BestNextAction"]</h2></header>
+                    <h3>@NextActionTitle</h3>
+                    <p>@RecommendationRationale</p>
+                    @if (deal.SourceLeadId is Guid railLeadId)
+                    {
+                        <a class="deal-button deal-button--primary" href="@BuildMeetingPath(railLeadId)">@SalesText["ScheduleDemo"]</a>
+                    }
+                </section>
+
+                <section id="suggested-reply" class="deal-agent-card">
+                    <header><span class="bi bi-envelope" aria-hidden="true"></span><h2>@SalesText["SuggestedReply"]</h2></header>
+                    <p class="deal-reply-preview">@EmptyText(deal.SuggestedReply, SalesText["NoClosedReply"])</p>
+                    @if (!string.IsNullOrWhiteSpace(deal.ContactEmail) && !string.IsNullOrWhiteSpace(deal.SuggestedReply))
+                    {
+                        <a class="deal-button" href="@MailToHref">@SalesText["ReviewDraft"]</a>
+                    }
+                </section>
+
+                <section class="deal-agent-card deal-checklist">
+                    <header><span class="bi bi-file-earmark-check" aria-hidden="true"></span><h2>@SalesText["DealChecklist"]</h2></header>
+                    @foreach (var item in DealChecklist)
+                    {
+                        <div class="@item.StateClass"><span class="bi @item.Icon" aria-hidden="true"></span><strong>@item.Label</strong></div>
+                    }
+                </section>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid DealId { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    private bool isLoading = true;
+    private bool isSubmitting;
+    private string? errorMessage;
+    private string? actionMessage;
+    private string companyName = string.Empty;
+    private string activeTab = "overview";
+    private string searchQuery = string.Empty;
+    private SalesDealDetailResponse? deal;
+    private IReadOnlyList<SalesEmailTimelineResponse> dealEmails = [];
+    private SalesFinanceHandoffResponse? financeHandoff;
+    private Guid? salesAgentId;
+    private SalesDealStrategyResultViewModel? dealStrategy;
+    private SalesProposalAdviceResultViewModel? proposalAdvice;
+    private SalesIntelligenceBriefResultViewModel? intelligenceBrief;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var read = BeginSalesRead();
+        activeTab = Tab is "activity" or "emails" or "files" ? Tab : "overview";
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            if (!await ResolveCompanyAsync())
+            {
+                errorMessage = ShellErrorMessage;
+                return;
+            }
+
+            var company = ResolvedCompanyId!.Value; var record = DealId;
+            var nextDeal = await SalesApiClient.GetDealAsync(company, record);
+            var nextEmails = await SalesApiClient.ListDealEmailsAsync(company, record);
+            var nextHandoff = await SalesApiClient.GetFinanceHandoffAsync(company, record);
+            if (!SalesReadIsCurrent(read)) return;
+            deal = nextDeal; dealEmails = nextEmails; financeHandoff = nextHandoff;
+            if (deal is null)
+            {
+                errorMessage = SalesText["DealNotFound"];
+            }
+            else
+            {
+                salesAgentId = await ResolveSalesAgentIdAsync(ResolvedCompanyId.Value);
+            }
+
+            await RefreshAgentPanelAsync();
+        }
+        catch (SalesApiException ex)
+        {
+            if (!SalesReadIsCurrent(read)) return;
+            errorMessage = ex.Message;
+            AgentPanelErrorMessage = ex.Message;
+        }
+        finally
+        {
+            if (SalesReadIsCurrent(read)) isLoading = false;
+        }
+    }
+
+    private async Task RefreshDecisionAdviceAsync()
+    {
+        if (ResolvedCompanyId is not Guid companyId)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        try
+        {
+            await LoadDecisionAdviceAsync(companyId);
+        }
+        catch (SalesApiException ex)
+        {
+            actionMessage = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task LoadDecisionAdviceAsync(Guid companyId)
+    {
+        if (salesAgentId is not Guid agentId)
+        {
+            dealStrategy = null;
+            proposalAdvice = null;
+            return;
+        }
+
+        dealStrategy = await SalesApiClient.AnalyzeDealStrategyAsync(companyId, agentId,
+            new SalesDealStrategyRequestViewModel { DealId = DealId, Objective = "Assess current deal risk and propose a review-only recovery plan." });
+        intelligenceBrief = await SalesApiClient.BuildIntelligenceBriefAsync(companyId, agentId,
+            new SalesIntelligenceBriefRequestViewModel
+            {
+                DealId = DealId,
+                Objective = "Summarize confirmed deal facts, qualification gaps, buying signals, and risks."
+            });
+        proposalAdvice = await SalesApiClient.AnalyzeProposalAsync(companyId, agentId,
+            new SalesProposalAdviceRequestViewModel
+            {
+                DealId = DealId,
+                RequestedPrice = deal?.Amount,
+                Currency = deal?.Currency,
+                Objective = "Validate proposal claims, pricing, and terms against approved company knowledge and policy."
+            });
+    }
+
+    private async Task MarkWonAsync() => await RunDealActionAsync(async companyId => deal = await SalesApiClient.MarkWonAsync(companyId, DealId, "Marked won from the sales review screen."), "Deal marked won.");
+
+    private async Task LinkCompanyAsync()
+    {
+        if (ResolvedCompanyId is not Guid companyId || string.IsNullOrWhiteSpace(companyName)) return;
+
+        isSubmitting = true;
+        actionMessage = null;
+        try
+        {
+            deal = await SalesApiClient.LinkDealCustomerCompanyAsync(companyId, DealId, companyName.Trim());
+            companyName = string.Empty;
+            actionMessage = SalesText["CompanyLinkedSuccess"];
+            await RefreshAgentPanelAsync();
+        }
+        catch (SalesApiException ex)
+        {
+            actionMessage = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+    private async Task MarkLostAsync() => await RunDealActionAsync(async companyId => deal = await SalesApiClient.MarkLostAsync(companyId, DealId, "Marked lost from the sales review screen."), "Deal marked lost.");
+    private async Task ApproveFinanceHandoffAsync() => await RunDealActionAsync(async companyId => financeHandoff = await SalesApiClient.ApproveFinanceHandoffAsync(companyId, DealId, "Approved from the deal review screen."), "Finance draft approved.");
+    private async Task RetryFinanceHandoffAsync() => await RunDealActionAsync(async companyId => financeHandoff = await SalesApiClient.RetryFinanceHandoffAsync(companyId, DealId), "Finance draft retry started.");
+
+    private async Task RunDealActionAsync(Func<Guid, Task> action, string successMessage)
+    {
+        if (ResolvedCompanyId is not Guid companyId)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        actionMessage = null;
+        try
+        {
+            await action(companyId);
+            await RefreshAgentPanelAsync();
+            financeHandoff = await SalesApiClient.GetFinanceHandoffAsync(companyId, DealId);
+            actionMessage = successMessage;
+        }
+        catch (SalesApiException ex)
+        {
+            actionMessage = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void SetTab(string tab) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", tab), replace: true);
+
+    private void SearchSales()
+    {
+        var path = BuildPath("/app/sales/prospects");
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            path = $"{path}{(path.Contains('?') ? '&' : '?')}search={Uri.EscapeDataString(searchQuery.Trim())}";
+        }
+
+        Navigation.NavigateTo(path);
+    }
+
+    private SalesRecommendationResponse? PrimaryRecommendation => deal?.Recommendations.FirstOrDefault();
+    private decimal EngagementScore => deal?.CustomerMemory?.EngagementScore ?? 0m;
+    private string SourceLabel => deal?.SourceLeadId is not null ? SalesText["InboundEmail"] : SalesText["SalesPipeline"];
+    private string RecommendationRationale =>
+        !string.IsNullOrWhiteSpace(PrimaryRecommendation?.Rationale)
+            ? PrimaryRecommendation.Rationale
+            : !string.IsNullOrWhiteSpace(deal?.AgentAnalysis)
+                ? deal.AgentAnalysis
+                : SalesText["NoUrgentRecommendation"];
+    private string NextActionTitle =>
+        !string.IsNullOrWhiteSpace(PrimaryRecommendation?.Recommendation)
+            ? PrimaryRecommendation.Recommendation
+            : deal?.SourceLeadId is not null
+                ? SalesText["ScheduleProductDemo"]
+                : SalesText["ReviewDealWithAlex"];
+    private string NextActionDue => PrimaryRecommendation is not null || DaysSinceLastActivity >= 7 ? SalesText["Today"] : SalesText["NotScheduled"];
+    private IEnumerable<SalesActivityResponse> CustomerActivities => deal?.Activities.Where(x =>
+        x.ActivityType != "Internal follow up" && x.Status == "Completed" && x.OccurredUtc <= DateTime.UtcNow) ?? [];
+    private int DaysSinceLastActivity => CustomerActivities.Any()
+        ? Math.Max(0, (int)Math.Floor((DateTime.UtcNow - CustomerActivities.Max(x => DateTime.SpecifyKind(x.OccurredUtc, DateTimeKind.Utc))).TotalDays))
+        : 0;
+    private string ContactInitials
+    {
+        get
+        {
+            var name = deal?.CustomerMemory?.ContactName ?? deal?.ContactName;
+            if (string.IsNullOrWhiteSpace(name)) return "?";
+            return string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
+        }
+    }
+    private string MailToHref
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(deal?.ContactEmail)) return "#";
+            var subject = Uri.EscapeDataString(deal.Title);
+            var body = Uri.EscapeDataString(deal.SuggestedReply ?? string.Empty);
+            return $"mailto:{deal.ContactEmail}?subject={subject}&body={body}";
+        }
+    }
+
+    private IReadOnlyList<DealSignal> BuyingSignals
+    {
+        get
+        {
+            if (deal?.CustomerMemory is null) return [];
+
+            return deal.CustomerMemory.PriceSensitivityIndicators.Select(x => ToSignal(x, "bi-currency-dollar"))
+                .Concat(deal.CustomerMemory.Preferences.Select(x => ToSignal(x, "bi-star")))
+                .Concat(deal.CustomerMemory.IndustrySignals.Select(x => ToSignal(x, "bi-person")))
+                .GroupBy(x => new { x.Label, x.Value })
+                .Select(group => group.OrderByDescending(x => x.Confidence).First())
+                .OrderByDescending(x => x.Confidence)
+                .Take(3)
+                .ToList();
+        }
+    }
+
+    private IReadOnlyList<DealRisk> DealRisks
+    {
+        get
+        {
+            var risks = new List<DealRisk>();
+            if (string.IsNullOrWhiteSpace(deal?.CustomerCompanyName))
+            {
+                risks.Add(new(SalesText["NoCompanyLinked"], SalesText["High"], "deal-severity--high"));
+            }
+            if (!CustomerActivities.Any())
+            {
+                risks.Add(new(SalesText["NoActivity"], SalesText["Medium"], "deal-severity--medium"));
+            }
+            else if (DaysSinceLastActivity >= 7)
+            {
+                risks.Add(new(SalesText["NoActivityForDays", DaysSinceLastActivity], SalesText["Medium"], "deal-severity--medium"));
+            }
+            if (dealStrategy?.RiskFactors.Count > 0)
+            {
+                risks.AddRange(dealStrategy.RiskFactors.Take(Math.Max(0, 2 - risks.Count)).Select(x => new DealRisk(x, SalesText["Review"], "deal-severity--medium")));
+            }
+            if (risks.Count == 0)
+            {
+                risks.Add(new(SalesText["NoSignificantRisks"], SalesText["Low"], "deal-severity--low"));
+            }
+            return risks.Take(2).ToList();
+        }
+    }
+
+    private IReadOnlyList<ChecklistItem> DealChecklist =>
+    [
+        new(SalesText["ReviewQualificationEvidence"], "bi-info-circle", "needs-attention"),
+        string.IsNullOrWhiteSpace(deal?.ContactName)
+            ? new(SalesText["ContactMissing"], "bi-exclamation-triangle-fill", "needs-attention")
+            : new(SalesText["ContactIdentified"], "bi-check-circle-fill", "is-complete"),
+        string.IsNullOrWhiteSpace(deal?.CustomerCompanyName)
+            ? new(SalesText["CompanyMissing"], "bi-exclamation-triangle-fill", "needs-attention")
+            : new(SalesText["CompanyIdentified"], "bi-check-circle-fill", "is-complete"),
+        new(NextActionDue == SalesText["Today"] ? SalesText["FollowUpDueToday"] : SalesText["FollowUpNotDue"], "bi-clock-fill", NextActionDue == SalesText["Today"] ? "is-due" : "is-complete")
+    ];
+
+    private DealSignal ToSignal(CustomerMemorySignal signal, string icon) =>
+        new(PlainLabel(signal.Key), signal.Value, signal.Confidence, icon, signal.Confidence >= .75m ? SalesText["High"] : signal.Confidence >= .45m ? SalesText["Medium"] : SalesText["Low"]);
+
+    private static string ActivityIconClass(string activityType)
+    {
+        var icon = activityType.Contains("email", StringComparison.OrdinalIgnoreCase)
+            ? "bi-envelope"
+            : activityType.Contains("qualif", StringComparison.OrdinalIgnoreCase)
+                ? "bi-check-circle-fill"
+                : "bi-file-earmark-text";
+        return $"deal-activity-list__icon bi {icon}";
+    }
+
+    private string BuildPath(string path) => BuildSalesPath(path);
+    private string BuildNotificationsPath()
+    {
+        var path = BuildPath("/work");
+        return $"{path}{(path.Contains('?') ? '&' : '?')}section=notifications";
+    }
+    private string BuildFinanceDocumentPath() => BuildSalesPath($"/finance/invoices?source=sales&dealId={DealId:D}");
+    private string BuildMeetingPath(Guid leadId) => BuildPath($"/app/sales/leads/{leadId:D}?schedule=true");
+    private string BuildContactProfilePath(Guid contactId) => BuildPath($"/app/sales/contacts/{contactId:D}");
+    private string EngagementBand(decimal score) => score >= 75m ? SalesText["StrongEngagement"] : score >= 45m ? SalesText["ModerateEngagement"] : SalesText["LightEngagement"];
+    private static string EmptyText(string? value, string emptyText) => string.IsNullOrWhiteSpace(value) ? emptyText : value;
+    private static string PlainLabel(string value) => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(value.Replace("_", " ", StringComparison.Ordinal).Replace("-", " ", StringComparison.Ordinal));
+    private static string Money(decimal value, string currency) => string.Create(CultureInfo.CurrentCulture, $"{value:N0} {currency}");
+    private static string BadgeClass(string status) => $"sales-badge sales-badge--{status.Replace(" ", "-", StringComparison.Ordinal).ToLowerInvariant()}";
+
+    private sealed record DealSignal(string Label, string Value, decimal Confidence, string Icon, string ConfidenceLabel);
+    private sealed record DealRisk(string Label, string Severity, string SeverityClass);
+    private sealed record ChecklistItem(string Label, string Icon, string StateClass);
+}

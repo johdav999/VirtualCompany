@@ -1,0 +1,165 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="45419cfd-c246-4dd1-ab23-beaf9e6847d7" name="Johan@DESKTOP-388F6FT 2026-10-14 19:01:49" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T19:01:49.3593128+02:00" queuing="2026-10-14T19:01:49.3593131+02:00" start="2026-10-14T19:01:46.3389132+02:00" finish="2026-10-14T19:01:49.3621151+02:00" />
+  <TestSettings name="default" id="07720397-f381-4e85-ac41-0f192d47551e">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_19_01_49" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="881ac31f-63bc-4aeb-bede-d2e07f2921cb" testId="6cf1e1a0-2457-adc3-7c15-394b529c7ac3" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Activity_resources_cover_both_languages_with_matching_keys" computerName="DESKTOP-388F6FT" duration="00:00:00.0235203" startTime="2026-10-14T19:01:48.2701745+02:00" endTime="2026-10-14T19:01:48.2701749+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="881ac31f-63bc-4aeb-bede-d2e07f2921cb" />
+    <UnitTestResult executionId="b3c4aa23-8b9f-480e-b421-96548f897168" testId="4a697c35-d539-a8e7-869c-699ef17b8173" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Schedule_retains_polymorphic_inputs_utc_bounds_and_same_key_through_lost_response" computerName="DESKTOP-388F6FT" duration="00:00:00.0370889" startTime="2026-10-14T19:01:48.2316855+02:00" endTime="2026-10-14T19:01:48.2316857+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b3c4aa23-8b9f-480e-b421-96548f897168">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "&lt;section class="vc-panel activity-panel" "···&#xD;
+Not found: "reserved work"</Message>
+          <StackTrace>   at VirtualCompany.Web.Tests.TestCompanyActivityTests.Schedule_retains_polymorphic_inputs_utc_bounds_and_same_key_through_lost_response() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs:line 62&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="43039943-20e5-417c-b27e-3b999d47ea9d" testId="666eacea-8318-d8f0-2986-13386dd7ce52" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Stale_preview_refusal_discards_confirmation_and_requires_another_saved_preview" computerName="DESKTOP-388F6FT" duration="00:00:00.0083757" startTime="2026-10-14T19:01:48.1941179+02:00" endTime="2026-10-14T19:01:48.1941180+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="43039943-20e5-417c-b27e-3b999d47ea9d" />
+    <UnitTestResult executionId="dea915c8-b1f1-41b2-a0f4-7d2e0d2b8cb4" testId="8e4dff49-d01e-e0e1-4e39-f7698f525aec" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Lost_confirmation_restores_same_request_after_scope_change_and_never_prepares_another_reset" computerName="DESKTOP-388F6FT" duration="00:00:00.0150860" startTime="2026-10-14T19:01:48.2465708+02:00" endTime="2026-10-14T19:01:48.2465709+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="dea915c8-b1f1-41b2-a0f4-7d2e0d2b8cb4" />
+    <UnitTestResult executionId="18a0a4dc-f696-4d32-be2e-dbe879cae7ab" testId="64ec8766-79ab-d33c-62b0-20a2de65352f" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation" computerName="DESKTOP-388F6FT" duration="00:00:01.2330185" startTime="2026-10-14T19:01:48.1637710+02:00" endTime="2026-10-14T19:01:48.1637796+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="18a0a4dc-f696-4d32-be2e-dbe879cae7ab">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 4. Total render count: 5.&#xD;
+---- Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "&lt;section class="vc-panel activity-panel" "···&#xD;
+Not found: "Committed stages 6 / 6"</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyActivityTests.Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs:line 25&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyActivityTests.&lt;&gt;c__DisplayClass6_0.&lt;Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation&gt;b__0() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs:line 25&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="d7f7d7f2-e82f-48fb-adad-02a4a57fe4de" testId="3c6e7417-5bec-a73a-caa1-dce72ab6990a" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations" computerName="DESKTOP-388F6FT" duration="00:00:01.0187327" startTime="2026-10-14T19:01:49.2900264+02:00" endTime="2026-10-14T19:01:49.2900266+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d7f7d7f2-e82f-48fb-adad-02a4a57fe4de">
+      <Output>
+        <ErrorInfo>
+          <Message>Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 2. Total render count: 3.&#xD;
+---- Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "&lt;section class="vc-panel activity-panel" "···&#xD;
+Not found: "Committed stages 6 / 6"</Message>
+          <StackTrace>   at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout) in /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs:line 75&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyActivityTests.Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs:line 55&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+----- Inner Stack Trace -----&#xD;
+   at VirtualCompany.Web.Tests.TestCompanyActivityTests.&lt;&gt;c__DisplayClass10_0.&lt;Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations&gt;b__0() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs:line 55&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0() in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs:line 34&#xD;
+   at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args) in /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs:line 155</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="7003120d-580a-4ba7-b027-085339dae7d2" testId="03001dc4-959c-cacb-ff32-e2737a7d5639" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Any_activity_panel_permission_loss_removes_all_private_panels_and_clears_actor_scope" computerName="DESKTOP-388F6FT" duration="00:00:00.0200049" startTime="2026-10-14T19:01:49.3094001+02:00" endTime="2026-10-14T19:01:49.3094002+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7003120d-580a-4ba7-b027-085339dae7d2" />
+    <UnitTestResult executionId="633f30b4-3fac-487f-b19d-0a7e2b5be8f2" testId="dc666207-b8f6-4c1a-9091-e15564e803aa" testName="VirtualCompany.Web.Tests.TestCompanyActivityTests.Unsupported_preview_has_real_fresh_company_workflow_and_no_destructive_form" computerName="DESKTOP-388F6FT" duration="00:00:00.0251277" startTime="2026-10-14T19:01:48.1859254+02:00" endTime="2026-10-14T19:01:48.1859256+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="633f30b4-3fac-487f-b19d-0a7e2b5be8f2" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Any_activity_panel_permission_loss_removes_all_private_panels_and_clears_actor_scope" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="03001dc4-959c-cacb-ff32-e2737a7d5639">
+      <Execution id="7003120d-580a-4ba7-b027-085339dae7d2" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Any_activity_panel_permission_loss_removes_all_private_panels_and_clears_actor_scope" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="64ec8766-79ab-d33c-62b0-20a2de65352f">
+      <Execution id="18a0a4dc-f696-4d32-be2e-dbe879cae7ab" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="3c6e7417-5bec-a73a-caa1-dce72ab6990a">
+      <Execution id="d7f7d7f2-e82f-48fb-adad-02a4a57fe4de" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Lost_confirmation_restores_same_request_after_scope_change_and_never_prepares_another_reset" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="8e4dff49-d01e-e0e1-4e39-f7698f525aec">
+      <Execution id="dea915c8-b1f1-41b2-a0f4-7d2e0d2b8cb4" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Lost_confirmation_restores_same_request_after_scope_change_and_never_prepares_another_reset" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Stale_preview_refusal_discards_confirmation_and_requires_another_saved_preview" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="666eacea-8318-d8f0-2986-13386dd7ce52">
+      <Execution id="43039943-20e5-417c-b27e-3b999d47ea9d" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Stale_preview_refusal_discards_confirmation_and_requires_another_saved_preview" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Unsupported_preview_has_real_fresh_company_workflow_and_no_destructive_form" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="dc666207-b8f6-4c1a-9091-e15564e803aa">
+      <Execution id="633f30b4-3fac-487f-b19d-0a7e2b5be8f2" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Unsupported_preview_has_real_fresh_company_workflow_and_no_destructive_form" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Schedule_retains_polymorphic_inputs_utc_bounds_and_same_key_through_lost_response" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="4a697c35-d539-a8e7-869c-699ef17b8173">
+      <Execution id="b3c4aa23-8b9f-480e-b421-96548f897168" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Schedule_retains_polymorphic_inputs_utc_bounds_and_same_key_through_lost_response" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Web.Tests.TestCompanyActivityTests.Activity_resources_cover_both_languages_with_matching_keys" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.web.tests\bin\debug\net9.0\virtualcompany.web.tests.dll" id="6cf1e1a0-2457-adc3-7c15-394b529c7ac3">
+      <Execution id="881ac31f-63bc-4aeb-bede-d2e07f2921cb" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\bin\Debug\net9.0\VirtualCompany.Web.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Tests.TestCompanyActivityTests" name="Activity_resources_cover_both_languages_with_matching_keys" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="6cf1e1a0-2457-adc3-7c15-394b529c7ac3" executionId="881ac31f-63bc-4aeb-bede-d2e07f2921cb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4a697c35-d539-a8e7-869c-699ef17b8173" executionId="b3c4aa23-8b9f-480e-b421-96548f897168" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="666eacea-8318-d8f0-2986-13386dd7ce52" executionId="43039943-20e5-417c-b27e-3b999d47ea9d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="8e4dff49-d01e-e0e1-4e39-f7698f525aec" executionId="dea915c8-b1f1-41b2-a0f4-7d2e0d2b8cb4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="64ec8766-79ab-d33c-62b0-20a2de65352f" executionId="18a0a4dc-f696-4d32-be2e-dbe879cae7ab" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3c6e7417-5bec-a73a-caa1-dce72ab6990a" executionId="d7f7d7f2-e82f-48fb-adad-02a4a57fe4de" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="03001dc4-959c-cacb-ff32-e2737a7d5639" executionId="7003120d-580a-4ba7-b027-085339dae7d2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="dc666207-b8f6-4c1a-9091-e15564e803aa" executionId="633f30b4-3fac-487f-b19d-0a7e2b5be8f2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="8" executed="8" passed="5" failed="3" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.16]   Discovering: VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:00.24]   Discovered:  VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:00.24]   Starting:    VirtualCompany.Web.Tests&#xD;
+[xUnit.net 00:00:01.50]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 4. Total render count: 5.&#xD;
+[xUnit.net 00:00:01.50]       ---- Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:01.50]       String:    "&lt;section class="vc-panel activity-panel" "···&#xD;
+[xUnit.net 00:00:01.50]       Not found: "Committed stages 6 / 6"&#xD;
+[xUnit.net 00:00:01.50]       Stack Trace:&#xD;
+[xUnit.net 00:00:01.50]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:01.50]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs(25,0): at VirtualCompany.Web.Tests.TestCompanyActivityTests.Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation()&#xD;
+[xUnit.net 00:00:01.50]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:01.50]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:01.50]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:01.50]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs(25,0): at VirtualCompany.Web.Tests.TestCompanyActivityTests.&lt;&gt;c__DisplayClass6_0.&lt;Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation&gt;b__0()&#xD;
+[xUnit.net 00:00:01.50]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:01.50]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:01.57]       Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:01.57]       String:    "&lt;section class="vc-panel activity-panel" "···&#xD;
+[xUnit.net 00:00:01.57]       Not found: "reserved work"&#xD;
+[xUnit.net 00:00:01.57]       Stack Trace:&#xD;
+[xUnit.net 00:00:01.57]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs(62,0): at VirtualCompany.Web.Tests.TestCompanyActivityTests.Schedule_retains_polymorphic_inputs_utc_bounds_and_same_key_through_lost_response()&#xD;
+[xUnit.net 00:00:01.57]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:01.57]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:02.62]       Bunit.Extensions.WaitForHelpers.WaitForFailedException : The assertion did not pass within the timeout period. Check count: 1. Component render count: 2. Total render count: 3.&#xD;
+[xUnit.net 00:00:02.62]       ---- Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:02.62]       String:    "&lt;section class="vc-panel activity-panel" "···&#xD;
+[xUnit.net 00:00:02.62]       Not found: "Committed stages 6 / 6"&#xD;
+[xUnit.net 00:00:02.62]       Stack Trace:&#xD;
+[xUnit.net 00:00:02.62]         /_/src/bunit.core/Extensions/WaitForHelpers/RenderedFragmentWaitForHelperExtensions.cs(75,0): at Bunit.RenderedFragmentWaitForHelperExtensions.WaitForAssertion(IRenderedFragmentBase renderedFragment, Action assertion, Nullable`1 timeout)&#xD;
+[xUnit.net 00:00:02.62]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs(55,0): at VirtualCompany.Web.Tests.TestCompanyActivityTests.Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations()&#xD;
+[xUnit.net 00:00:02.62]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)&#xD;
+[xUnit.net 00:00:02.62]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)&#xD;
+[xUnit.net 00:00:02.62]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:02.62]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Web.Tests\TestCompanyActivityTests.cs(55,0): at VirtualCompany.Web.Tests.TestCompanyActivityTests.&lt;&gt;c__DisplayClass10_0.&lt;Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations&gt;b__0()&#xD;
+[xUnit.net 00:00:02.62]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForAssertionHelper.cs(34,0): at Bunit.Extensions.WaitForHelpers.WaitForAssertionHelper.&lt;&gt;c__DisplayClass6_0.&lt;.ctor&gt;b__0()&#xD;
+[xUnit.net 00:00:02.62]         /_/src/bunit.core/Extensions/WaitForHelpers/WaitForHelper.cs(155,0): at Bunit.Extensions.WaitForHelpers.WaitForHelper`1.OnAfterRender(Object sender, EventArgs args)&#xD;
+[xUnit.net 00:00:02.65]   Finished:    VirtualCompany.Web.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T19:01:48.1618685+02:00">
+        <Text>[xUnit.net 00:00:01.50]     VirtualCompany.Web.Tests.TestCompanyActivityTests.Read_only_preview_requires_saved_fingerprint_and_deliberate_confirmation [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T19:01:48.2316923+02:00">
+        <Text>[xUnit.net 00:00:01.57]     VirtualCompany.Web.Tests.TestCompanyActivityTests.Schedule_retains_polymorphic_inputs_utc_bounds_and_same_key_through_lost_response [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T19:01:49.2897320+02:00">
+        <Text>[xUnit.net 00:00:02.62]     VirtualCompany.Web.Tests.TestCompanyActivityTests.Interrupted_progress_recovers_exact_operation_and_keeps_stage_and_fence_explanations [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

@@ -17,6 +17,15 @@ public static class SupportModuleRegistration
         services.Configure<SupportOperationsWorkerOptions>(
             configuration.GetSection(SupportOperationsWorkerOptions.SectionName));
         services.AddHostedService<SupportOperationsBackgroundService>();
+        services.Configure<SupportDiscordOptions>(configuration.GetSection(SupportDiscordOptions.SectionName));
+        services.AddHttpClient<IDiscordSupportApi, DiscordSupportApi>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<ISupportDiscordConnectionService, SupportDiscordConnectionService>();
+        services.AddScoped<SupportDiscordInteractions>();
+        services.AddScoped<ISupportDiscordInteractions>(sp => sp.GetRequiredService<SupportDiscordInteractions>());
+        services.AddScoped<ISupportDiscordProcessor, SupportDiscordProcessor>();
+        services.AddScoped<ISupportDiscordReplySender, SupportDiscordReplySender>();
+        services.AddHostedService<SupportDiscordBackgroundService>();
+        services.AddHostedService<SupportDiscordGatewayService>();
         services.AddScoped<ISupportCaseService, SupportCaseService>();
         services.AddScoped<ISupportOperationalReportService, SupportOperationalReportService>();
         services.AddScoped<ISupportQualityService, SupportQualityService>();

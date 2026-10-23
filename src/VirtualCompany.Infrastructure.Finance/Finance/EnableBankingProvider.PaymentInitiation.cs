@@ -18,6 +18,7 @@ public sealed partial class EnableBankingProvider
     public async Task<PaymentProviderSubmissionResult> SubmitAsync(PaymentProviderSubmissionRequest request,
         CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, request.CompanyId, cancellationToken);
         EnsurePaymentInitiationConfigured();
         if (request.Instructions.Count == 0)
             throw Permanent(PaymentExecutionReasonCodes.InvalidLifecycle, "The approved batch has no payment instructions.");
@@ -113,6 +114,7 @@ public sealed partial class EnableBankingProvider
     public async Task<PaymentProviderStatusResult> GetStatusAsync(Guid companyId, string providerPaymentId,
         CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, companyId, cancellationToken);
         EnsurePaymentInitiationConfigured();
         try
         {
@@ -134,9 +136,12 @@ public sealed partial class EnableBankingProvider
         }
     }
 
-    public Task<PaymentProviderCancelResult> CancelAsync(Guid companyId, string providerPaymentId,
-        CancellationToken cancellationToken) => throw Permanent(PaymentExecutionReasonCodes.CancellationUnsafe,
+    public async Task<PaymentProviderCancelResult> CancelAsync(Guid companyId, string providerPaymentId, CancellationToken cancellationToken)
+    {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, companyId, cancellationToken);
+        throw Permanent(PaymentExecutionReasonCodes.CancellationUnsafe,
             "Enable Banking does not expose a safe cancellation operation after payment authorization has started. Review the payment at the bank.");
+    }
 
     public async Task<PaymentProviderWebhookEvent> ValidateWebhookAsync(string authorizationHeader,
         ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)

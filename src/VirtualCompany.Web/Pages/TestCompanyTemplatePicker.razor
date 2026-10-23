@@ -1,0 +1,50 @@
+@using VirtualCompany.Shared.Contracts.Companies
+@inject IStringLocalizer<TestCompanyScenariosResources> Text
+
+<div class="template-picker">
+    <label for="@Id">@Text["TemplateVersion"]</label>
+    <select id="@Id" class="form-select" value="@Value" @onchange="ChangedAsync" required disabled="@(Templates.Count == 0)">
+        @foreach (var template in Templates)
+        {
+            <option value="@template.TemplateVersion">@TemplateName(template) · @template.TemplateVersion</option>
+        }
+    </select>
+    @if (Selected is { } selected)
+    {
+        <p class="template-description">@Description(selected)</p>
+        @if (selected.Sizes.FirstOrDefault(x => x.Size == Size) is { } bounds)
+        {
+            <dl class="template-counts">
+                <div><dt>@Text["Customers"]</dt><dd>@bounds.Customers</dd></div>
+                <div><dt>@Text["Suppliers"]</dt><dd>@bounds.Suppliers</dd></div>
+                <div><dt>@Text["Products"]</dt><dd>@bounds.Products</dd></div>
+                <div><dt>@Text["History"]</dt><dd>@bounds.History</dd></div>
+                <div><dt>@Text["OpeningCash"]</dt><dd>@selected.OpeningCash.ToString("N2") @Currency</dd></div>
+            </dl>
+        }
+        <p class="template-limits">@Text["TemplateLimits", selected.MaximumWindowDays, selected.MinimumSeed, selected.MaximumSeed, selected.EarliestDate.ToString("yyyy-MM-dd"), selected.LatestDate.ToString("yyyy-MM-dd")]
+            @Text["PaymentTerms", selected.ScenarioDefaults.PaymentTermDays]</p>
+        <details><summary>@Text["StartingData"]</summary><ul>@foreach (var item in selected.StartingData) { <li>@item</li> }</ul></details>
+        @if (ForFreshCompany) { <p class="template-limits">@Text["SourceReadiness"]</p> }
+        <ul class="template-capabilities">@foreach (var capability in selected.Scenarios)
+        {
+            <li>@Text["Capability_" + capability.Key] · @Text[capability.Ready ? "Ready" : "SetupRequired"]: @Text["Reason_" + capability.ReasonCode]</li>
+        }</ul>
+        <p class="template-provenance">@Text["Definition"]: @selected.TemplateVersion · @selected.Identity.DefinitionHash</p>
+    }
+    else { <p role="status">@Text["TemplatesUnavailable"]</p> }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "test-template";
+    [Parameter] public string Value { get; set; } = "fictional-services/1";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string Size { get; set; } = "small";
+    [Parameter] public string Currency { get; set; } = "";
+    [Parameter] public bool ForFreshCompany { get; set; }
+    [Parameter] public IReadOnlyList<TestCompanyTemplateDto> Templates { get; set; } = [];
+    private TestCompanyTemplateDto? Selected => Templates.FirstOrDefault(x => x.TemplateVersion == Value);
+    private string TemplateName(TestCompanyTemplateDto template) => template.Identity.Key is "fictional-services" or "fictional-workshop" ? Text["Template_" + template.Identity.Key] : template.Name;
+    private string Description(TestCompanyTemplateDto template) => template.Identity.Key is "fictional-services" or "fictional-workshop" ? Text["Description_" + template.Identity.Key] : template.Description;
+    private Task ChangedAsync(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString() ?? "");
+}

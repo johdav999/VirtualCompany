@@ -1,0 +1,382 @@
+@page "/finance/invoices"
+@page "/finance/invoices/{InvoiceId:guid}"
+@rendermode InteractiveServer
+@inherits FinancePageBase
+
+<PageTitle>@FinanceText["Invoices"]</PageTitle>
+
+<FinancePageLayout
+    IsLoading="@IsLoading"
+    AccessState="@AccessState"
+    ErrorMessage="@ErrorMessage"
+    Title="@FinanceText["Invoices"]"
+    Description="@FinanceText["InvoicesDescription"]"
+    LoadingMessage="@FinanceText["LoadingInvoices"]"
+    ShowShellHeader="false"
+    ShowShellNavigation="false">
+    <section class="invoices-dashboard" aria-labelledby="invoices-heading">
+        <div class="finance-overview-header">
+            <div>
+                <span class="finance-overview-kicker">@FinanceText["FinanceModule"]</span>
+                <h1 id="invoices-heading" class="finance-overview-title">@FinanceText["Invoices"]</h1>
+                <p class="finance-overview-subtitle">@FinanceText["InvoicesDescription"]</p>
+            </div>
+            <div class="finance-overview-header__actions">
+                <a class="btn finance-overview-button finance-overview-button--primary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.InvoiceDraftNew, AccessState.CompanyId))">@FinanceText["NewInvoice"]</a>
+                <a class="btn finance-overview-button finance-overview-button--secondary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, AccessState.CompanyId))">@FinanceText["FinanceOverview"]</a>
+                <a class="btn finance-overview-button finance-overview-button--secondary" href="@DashboardHref">@FinanceText["CompanyDashboard"]</a>
+            </div>
+        </div>
+
+        <FinanceSectionNav CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole" />
+        <ReceivablesNavigation CompanyId="@AccessState.CompanyId!.Value" ActiveView="invoices" />
+        <div class="finance-subtab-nav" aria-label="@FinanceText["InvoiceReviewsTitle"]"><a class="finance-subtab-nav__link" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Reviews, AccessState.CompanyId))">@FinanceText["Review"]</a></div>
+
+        <div class="invoices-layout">
+            <article class="invoice-list-card">
+                <div class="invoice-list-card__header">
+                    <div>
+                        <h2>@FinanceText["InvoiceList"]</h2>
+                        <p>@FinanceText["InvoiceListDescription"]</p>
+                    </div>
+                    <span>@CommonText[Invoices.Count == 1 ? "ItemCountOne" : "ItemCountMany", Invoices.Count]</span>
+                </div>
+
+                <FinanceDataState
+                    IsLoading="@IsListLoading"
+                    IsEmpty="@IsListEmpty"
+                    ErrorMessage="@ListErrorMessage"
+                    LoadingTitle="@FinanceText["LoadingInvoices"]"
+                    LoadingMessage="@FinanceText["FetchingInvoices"]"
+                    EmptyTitle="@FinanceText["NoInvoices"]"
+                    EmptyMessage="@FinanceText["NoInvoicesDescription"]"
+                    OnRetry="@ReloadAsync">
+                    <div class="invoice-list">
+                        @foreach (var invoice in InvoiceItems)
+                        {
+                            <a class="@($"invoice-list-item {(invoice.IsSelected ? "is-selected" : string.Empty)}")" href="@BuildInvoiceHref(invoice.Id)">
+                                <span class="@($"invoice-list-item__icon invoice-tone--{invoice.IconTone}")" aria-hidden="true">inv</span>
+                                <span class="invoice-list-item__main">
+                                    <strong>@invoice.DisplayInvoiceNumber</strong>
+                                    <span>@invoice.DisplayCustomerName</span>
+                                    <small>@invoice.DateSummary</small>
+                                </span>
+                                <span class="invoice-list-item__meta">
+                                    <strong>@invoice.DisplayAmount</strong>
+                                    <span class="@($"invoice-status-badge invoice-status-badge--{invoice.StatusTone}")">@invoice.FriendlyStatusLabel</span>
+                                    <span class="@($"invoice-status-badge invoice-status-badge--{invoice.AccountingStatusTone}")">Accounting: @invoice.AccountingStatusLabel</span>
+                                    @if (!string.IsNullOrWhiteSpace(invoice.ReviewBadgeLabel))
+                                    {
+                                        <span class="@($"invoice-status-badge invoice-status-badge--{invoice.ReviewBadgeTone}")">@invoice.ReviewBadgeLabel</span>
+                                    }
+                                </span>
+                                <span class="invoice-list-item__chevron" aria-hidden="true">›</span>
+                            </a>
+                        }
+                    </div>
+                </FinanceDataState>
+            </article>
+
+            <aside class="invoice-detail-card">
+                @if (IsDetailLoading)
+                {
+                    <FinanceLoadingState Title="@FinanceText["LoadingInvoiceDetail"]" Message="@FinanceText["OpeningInvoice"]" />
+                }
+                else if (!string.IsNullOrWhiteSpace(DetailErrorMessage))
+                {
+                    <FinanceErrorState Title="@FinanceText["InvoiceDetailUnavailable"]" Message="@(DetailErrorMessage!)" RetryText="@CommonText["Retry"]" OnRetry="@ReloadAsync" />
+                }
+                else if (SelectedInvoice is null)
+                {
+                    <div class="invoice-detail-empty">
+                        <div class="invoice-detail-empty__icon" aria-hidden="true">doc</div>
+                        <h2>@FinanceText["NoInvoiceSelected"]</h2>
+                        <p>@FinanceText["SelectInvoiceDetail"]</p>
+                    </div>
+                }
+                else if (SelectedInvoiceDisplay is { } detail)
+                {
+                    <div class="invoice-detail-panel">
+                        <div class="invoice-detail-panel__header">
+                            <div>
+                                <h2>@detail.DisplayInvoiceNumber</h2>
+                                <p>@detail.DisplayCustomerName</p>
+                            </div>
+                            <div class="invoice-detail-panel__badges">
+                                <span class="@($"invoice-status-badge invoice-status-badge--{detail.StatusTone}")">@detail.FriendlyStatusLabel</span>
+                                @if (!string.IsNullOrWhiteSpace(detail.ReviewBadgeLabel))
+                                {
+                                    <span class="@($"invoice-status-badge invoice-status-badge--{detail.ReviewBadgeTone}")">@detail.ReviewBadgeLabel</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="invoice-detail-panel__amount">@detail.DisplayAmount</div>
+
+                        <dl class="invoice-detail-list">
+                            <div><dt>@FinanceText["Customer"]</dt><dd>@detail.DisplayCustomerName</dd></div>
+                            <div><dt>@FinanceText["IssuedDate"]</dt><dd>@detail.DisplayIssuedDate</dd></div>
+                            <div><dt>@FinanceText["DueDate"]</dt><dd>@detail.DisplayDueDate</dd></div>
+                            <div><dt>@FinanceText["DocumentType"]</dt><dd>@detail.DocumentKindLabel</dd></div>
+                            <div><dt>@FinanceText["PaymentStatus"]</dt><dd>@detail.FriendlyStatusLabel</dd></div>
+                            @if (detail.PaymentSummary is not null)
+                            {
+                                <div><dt>@FinanceText["PaymentDetails"]</dt><dd>@detail.PaymentSummary.Summary</dd></div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(detail.ReviewBadgeLabel))
+                            {
+                                <div><dt>@FinanceText["FlagStatus"]</dt><dd>@detail.ReviewBadgeLabel</dd></div>
+                            }
+                            <div><dt>@FinanceText["ApprovalStatus"]</dt><dd>@detail.ApprovalStatus</dd></div>
+                        </dl>
+
+                        <form class="invoice-detail-form" @onsubmit="HandleStatusSaveAsync" @onsubmit:preventDefault="true">
+                            <label class="form-label" for="invoice-status-input">@FinanceText["UpdateStatus"]</label>
+                            <select id="invoice-status-input" class="form-select" @bind="EditableStatus" disabled="@(!CanChangeInvoiceApprovalStatus || IsSavingStatus)">
+                                @foreach (var option in EditableStatusOptions)
+                                {
+                                    <option value="@option">@FormatInvoiceStatusLabel(option)</option>
+                                }
+                            </select>
+                            @if (!string.IsNullOrWhiteSpace(StatusValidationMessage))
+                            {
+                                <div class="text-danger small mt-1">@StatusValidationMessage</div>
+                            }
+                            <div class="form-text">@(CanChangeInvoiceApprovalStatus ? FinanceText["InvoiceStatusSaveHelp"] : FinanceText["InvoiceStatusApprovalHelp"])</div>
+                            <div class="invoice-detail-actions">
+                                <button class="btn btn-primary" type="submit" disabled="@(!CanChangeInvoiceApprovalStatus || IsSavingStatus)">@FinanceText["SaveStatus"]</button>
+                                @if (detail.CanOpenApproval && detail.ApprovalRequestId is Guid approvalRequestId)
+                                {
+                                    <a class="btn btn-outline-secondary" href="@BuildApprovalHref(approvalRequestId)">@FinanceText["OpenApproval"]</a>
+                                }
+                                @if (detail.CanOpenReview && detail.WorkflowInstanceId is Guid workflowInstanceId)
+                                {
+                                    <a class="btn btn-outline-secondary" href="@BuildWorkflowHref(workflowInstanceId)">@FinanceText["ReviewInvoice"]</a>
+                                }
+                            </div>
+                        </form>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(StatusSaveMessage))
+                    {
+                        <div class="alert alert-success" role="status">@StatusSaveMessage</div>
+                    }
+
+                    <section class="invoice-detail-section invoice-accounting-card" aria-labelledby="invoice-accounting-heading">
+                        <div class="invoice-accounting-card__header">
+                            <div>
+                                <h3 id="invoice-accounting-heading">Accounting</h3>
+                                <p>Prepare, approve, and post this invoice to the native ledger.</p>
+                            </div>
+                            <span class="@($"invoice-status-badge invoice-status-badge--{AccountingStatusTone(SelectedInvoice.Accounting?.Status)}")">
+                                @(SelectedInvoice.Accounting?.StatusLabel ?? "Not ready")
+                            </span>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(AccountingMessage))
+                        {
+                            <div class="alert alert-success" role="status">@AccountingMessage</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(AccountingError))
+                        {
+                            <div class="alert alert-danger" role="alert">@AccountingError</div>
+                        }
+
+                        @if (SelectedInvoice.Accounting?.LedgerEntryId is Guid)
+                        {
+                            <dl class="invoice-detail-list invoice-accounting-summary">
+                                <div><dt>Voucher</dt><dd>@(SelectedInvoice.Accounting.VoucherNumber ?? "Posted journal")</dd></div>
+                                <div><dt>Native ledger</dt><dd><a href="@BuildJournalHref()">Open journal</a></dd></div>
+                                <div><dt>Accounting total</dt><dd>@FormatCurrency(SelectedInvoice.Accounting.GrossBaseAmount ?? 0m, SelectedInvoice.Accounting.BaseCurrency ?? SelectedInvoice.Currency)</dd></div>
+                                <div><dt>Policy pack</dt><dd>@SelectedInvoice.Accounting.PolicyPackKey @SelectedInvoice.Accounting.PolicyPackVersion</dd></div>
+                                @if (SelectedInvoice.Accounting.OriginalInvoiceId is Guid originalInvoiceId)
+                                {
+                                    <div><dt>Corrects</dt><dd><a href="@BuildInvoiceHref(originalInvoiceId)">Open original invoice</a></dd></div>
+                                }
+                            </dl>
+                            @if (SelectedInvoice.Accounting.JournalLines.Count > 0)
+                            {
+                                <div class="invoice-journal-preview">
+                                    <div class="invoice-accounting-card__header"><div><h4>Posted journal facts</h4><p>Historical facts retained from the approved accounting version.</p></div></div>
+                                    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Account</th><th>Description</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr></thead><tbody>
+                                        @foreach (var line in SelectedInvoice.Accounting.JournalLines)
+                                        {
+                                            <tr><td><strong>@line.AccountCode</strong> @line.AccountName</td><td>@line.Description</td><td class="text-end">@(line.DebitAmount == 0m ? "—" : FormatCurrency(line.DebitAmount, line.Currency))</td><td class="text-end">@(line.CreditAmount == 0m ? "—" : FormatCurrency(line.CreditAmount, line.Currency))</td></tr>
+                                        }
+                                    </tbody></table></div>
+                                </div>
+                            }
+                        }
+                        else if (AccountingReferenceData is not null)
+                        {
+                            <div class="invoice-accounting-grid">
+                                <div>
+                                    <label for="accounting-period">Accounting period</label>
+                                    <select id="accounting-period" class="form-select" @bind="AccountingPeriodId" disabled="@IsAccountingBusy">
+                                        @foreach (var period in AccountingReferenceData.OpenPeriods)
+                                        {
+                                            <option value="@period.Id">@period.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="accounting-series">Voucher series</label>
+                                    <select id="accounting-series" class="form-select" @bind="AccountingVoucherSeriesCode" disabled="@IsAccountingBusy">
+                                        @foreach (var series in AccountingReferenceData.VoucherSeries)
+                                        {
+                                            <option value="@series.Code">@series.Code — @series.DisplayName</option>
+                                        }
+                                    </select>
+                                </div>
+                                @if (!string.Equals(AccountingReferenceData.DocumentCurrency, AccountingReferenceData.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <div>
+                                        <label for="accounting-rate">Exchange rate to @AccountingReferenceData.BaseCurrency</label>
+                                        <input id="accounting-rate" class="form-control" type="number" step="0.000001" min="0.000001" @bind="AccountingExchangeRate" disabled="@IsAccountingBusy" />
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="invoice-accounting-lines">
+                                @foreach (var line in AccountingLines)
+                                {
+                                    <div class="invoice-accounting-line">
+                                        <div><label>Description</label><input class="form-control" @bind="line.Description" disabled="@IsAccountingBusy" /></div>
+                                        <div><label>Amount (@AccountingReferenceData.DocumentCurrency)</label><input class="form-control" type="number" step="0.01" min="0.01" @bind="line.Amount" disabled="@IsAccountingBusy" /></div>
+                                        <div><label>Tax treatment</label><select class="form-select" @bind="line.TaxRuleKey" disabled="@IsAccountingBusy">@foreach (var rule in AccountingReferenceData.TaxRules) { <option value="@rule.Key">@rule.DisplayName</option> }</select></div>
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="() => RemoveAccountingLine(line)" disabled="@(IsAccountingBusy || AccountingLines.Count == 1)">Remove</button>
+                                    </div>
+                                }
+                                <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="AddAccountingLine" disabled="@IsAccountingBusy">Add line</button>
+                            </div>
+
+                            <div class="invoice-detail-actions">
+                                <button class="btn btn-outline-primary" type="button" @onclick="PreviewAccountingAsync" disabled="@IsAccountingBusy">Preview journal</button>
+                                @if (SelectedInvoice.Accounting?.CanSubmit == true)
+                                {
+                                    <button class="btn btn-primary" type="button" @onclick="SubmitAccountingAsync" disabled="@IsAccountingBusy">Submit for approval</button>
+                                }
+                            </div>
+                        }
+
+                        @if (SelectedInvoice.Accounting?.CanPost == true)
+                        {
+                            <div class="invoice-accounting-ready">
+                                <p>The approved accounting version is ready to post.</p>
+                                <button class="btn btn-primary" type="button" @onclick="PostAccountingAsync" disabled="@IsAccountingBusy">Post to ledger</button>
+                            </div>
+                        }
+                        else if (SelectedInvoice.Accounting?.Approval is { } accountingApproval)
+                        {
+                            <div class="invoice-accounting-ready">
+                                <p>Approval: @FormatStatusLabel(accountingApproval.Status)</p>
+                                <a class="btn btn-outline-secondary" href="@BuildApprovalHref(accountingApproval.Id)">Open approval</a>
+                            </div>
+                        }
+
+                        @if (AccountingPreview is { } preview)
+                        {
+                            <div class="invoice-journal-preview">
+                                <div class="invoice-accounting-card__header"><div><h4>Journal preview</h4><p>@preview.PolicyPackKey @preview.PolicyPackVersion · Version @preview.SourceVersion</p></div><strong>@FormatCurrency(preview.GrossBaseAmount, preview.BaseCurrency)</strong></div>
+                                <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Account</th><th>Description</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr></thead><tbody>
+                                    @foreach (var line in preview.JournalLines)
+                                    {
+                                        <tr><td><strong>@line.AccountCode</strong> @line.AccountName</td><td>@line.Description</td><td class="text-end">@(line.DebitAmount == 0m ? "—" : FormatCurrency(line.DebitAmount, line.Currency))</td><td class="text-end">@(line.CreditAmount == 0m ? "—" : FormatCurrency(line.CreditAmount, line.Currency))</td></tr>
+                                    }
+                                </tbody></table></div>
+                            </div>
+                        }
+
+                        @if (SelectedInvoice.Accounting?.CanCreateCreditNote == true)
+                        {
+                            <div class="invoice-credit-note">
+                                <button class="btn btn-outline-secondary" type="button" @onclick="() => ShowCreditNoteForm = !ShowCreditNoteForm">Create credit note</button>
+                                @if (ShowCreditNoteForm)
+                                {
+                                    <div class="invoice-credit-note__form">
+                                        <div><label for="credit-number">Credit-note number</label><input id="credit-number" class="form-control" @bind="CreditNoteNumber" /></div>
+                                        <div><label for="credit-reason">Correction reason</label><input id="credit-reason" class="form-control" @bind="CreditNoteReason" /></div>
+                                        <div><label for="credit-issued">Issue date</label><input id="credit-issued" class="form-control" type="date" @bind="CreditNoteIssueDate" /></div>
+                                        <div><label for="credit-due">Due date</label><input id="credit-due" class="form-control" type="date" @bind="CreditNoteDueDate" /></div>
+                                        <button class="btn btn-primary" type="button" @onclick="CreateCreditNoteAsync" disabled="@IsAccountingBusy">Create and submit</button>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </section>
+
+                    <NativeInvoiceLifecyclePanel CompanyId="@AccessState.CompanyId!.Value" Invoice="@SelectedInvoice" RemainingAmount="@(Invoices.FirstOrDefault(invoice => invoice.Id == SelectedInvoice.Id)?.PaymentContext?.RemainingAmount)" MembershipRole="@AccessState.MembershipRole" />
+
+                    <section class="invoice-detail-section">
+                        <h3>@FinanceText["ReviewNotes"]</h3>
+                        @if (detail.PaymentSummary?.IsPartiallyPaid == true)
+                        {
+                            <p>@detail.PaymentSummary.ReviewReason</p>
+                        }
+                        else
+                        {
+                            <p>@detail.ReviewSummary</p>
+                        }
+                    </section>
+
+                    <section class="invoice-detail-section">
+                        <h3>@FinanceText["RelatedTransactions"]</h3>
+                        @if (detail.RelatedTransactions.Count == 0)
+                        {
+                            <p>@FinanceText["NoInvoiceTransactions"]</p>
+                        }
+                        else
+                        {
+                            <div class="invoice-related-transactions">
+                                @foreach (var transaction in detail.RelatedTransactions)
+                                {
+                                    <a class="invoice-related-transaction" href="@BuildTransactionHref(transaction.Id)">
+                                        <span class="@($"invoice-status-badge invoice-status-badge--{transaction.TypeTone}")">@transaction.TypeLabel</span>
+                                        <span>
+                                            <strong>@transaction.Description</strong>
+                                            <small>@transaction.DisplayDate - @transaction.CategoryLabel - @transaction.ExternalReference</small>
+                                        </span>
+                                        <strong>@transaction.DisplayAmount</strong>
+                                    </a>
+                                }
+                            </div>
+                        }
+                    </section>
+
+                    @if (detail.SourceDetails.Count > 0)
+                    {
+                        <section class="invoice-detail-section">
+                            <h3>Delivery and provider status</h3>
+                            <dl class="invoice-detail-list invoice-source-detail-list">
+                                @foreach (var sourceDetail in detail.SourceDetails)
+                                {
+                                    <div><dt>@sourceDetail.Label</dt><dd>@sourceDetail.Value</dd></div>
+                                }
+                            </dl>
+                        </section>
+                    }
+
+                    <section class="invoice-detail-section">
+                        <h3>@FinanceText["LinkedDocument"]</h3>
+                    <FinanceLinkedResourceState
+                        Availability="@SelectedInvoice.LinkedDocument.AccessState"
+                        Message="@SelectedInvoice.LinkedDocument.Message"
+                        ResourceTitle="@SelectedInvoice.LinkedDocument.Document?.Title"
+                        SecondaryText="@SelectedInvoice.LinkedDocument.Document?.OriginalFileName"
+                        TypeText="@SelectedInvoice.LinkedDocument.Document?.ContentType"
+                        CanNavigate="@SelectedInvoice.LinkedDocument.CanOpen"
+                        NavigateHref="@(SelectedInvoice.LinkedDocument.Document is null ? null : BuildDocumentHref(SelectedInvoice.LinkedDocument.Document.Id))"
+                        ActionText="@FinanceText["OpenLinkedDocument"]" />
+                    </section>
+
+                    <AgentInsightsPanel
+                        Title="@FinanceText["AgentInsights"]"
+                        Subtitle="@FinanceText["InvoiceAgentInsightsSubtitle"]"
+                        EmptyMessage="@FinanceText["NoInvoiceAgentInsights"]"
+                        TestId="invoice-agent-insights-panel"
+                        Items="@SelectedInvoice.AgentInsights" />
+                }
+            </aside>
+        </div>
+    </section>
+</FinancePageLayout>

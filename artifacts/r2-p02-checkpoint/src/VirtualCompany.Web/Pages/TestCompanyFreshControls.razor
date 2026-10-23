@@ -1,0 +1,50 @@
+@using VirtualCompany.Shared.Contracts.Companies
+@inject TestCompanyApiClient Api
+@inject OnboardingApiClient Onboarding
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+<section class="vc-panel fresh-controls" data-testid="fresh-controls">
+ <header><h2>@CommonText["TestFreshTitle"]</h2><button class="btn btn-outline-primary" disabled="@busy" @onclick="LoadAsync">@CommonText["Refresh"]</button></header>
+ <p>@CommonText["TestFreshIntro"]</p>
+ @if(error is not null){<div class="alert alert-danger" role="alert">@error</div>}
+ @if(loading){<p role="status">@CommonText["Loading"]</p>}
+ @if(!denied&&!loading){
+  <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+   <fieldset disabled="@(busy||!ready||pending is not null)"><div class="fresh-fields">
+    <div><label for="fresh-name">@CommonText["TestFreshName"]</label><input id="fresh-name" class="form-control" maxlength="200" required @bind="name" /></div>
+    <div><label for="fresh-template">@CommonText["TestTemplate"]</label><select id="fresh-template" class="form-select"><option value="fictional-services/1">@CommonText["TestTemplateName"]</option></select></div>
+    <div><label for="fresh-seed">@CommonText["TestSeed"]</label><input id="fresh-seed" class="form-control" type="number" @bind="seed" /></div>
+    <div><label for="fresh-size">@CommonText["TestSize"]</label><select id="fresh-size" class="form-select" @bind="size"><option value="small">@CommonText["TestSmall"]</option><option value="medium">@CommonText["TestMedium"]</option><option value="large">@CommonText["TestLarge"]</option></select></div>
+    <div><label for="fresh-start">@CommonText["TestStart"]</label><input id="fresh-start" class="form-control" type="date" @bind="start" /></div>
+    <div><label for="fresh-end">@CommonText["TestEnd"]</label><input id="fresh-end" class="form-control" type="date" @bind="end" /></div>
+   </div><label class="fresh-confirm"><input id="fresh-confirm" type="checkbox" @bind="confirmed" /> @CommonText["TestFreshConfirm"]</label></fieldset>
+   <button class="btn btn-primary" type="submit" disabled="@(busy||!ready||!confirmed)">@CommonText[pending is null?"TestFreshCreate":"TestRetry"]</button>
+  </form>
+  @foreach(var item in operations){<article class="fresh-operation"><h3>@(item.NewCompanyName??item.Parameters.Name) · @CommonText["TestStatus_"+item.Status]</h3>
+   <p class="fresh-reference">@item.Id</p>
+   @if(item.Explanation is not null){<p role="status" class="alert alert-warning">@item.Explanation</p>}
+   @if(item.Population is { } population){<ul>@foreach(var step in population.Steps){<li>@CommonText["TestStep_"+step.Key] · @CommonText["TestStatus_"+step.Status] @if(step.FailureMessage is not null){<p class="alert alert-warning">@step.FailureMessage</p>}</li>}</ul>}
+   <div class="fresh-actions"><button class="btn btn-outline-primary" disabled="@(busy||item.Status=="completed")" @onclick="()=>ResumeAsync(item.Id)">@CommonText["TestFreshResume"]</button>
+   @if(item.NewCompanyId is Guid target){<button class="btn btn-primary" disabled="@busy" @onclick="()=>SelectAsync(target,item.Population?.Id)">@CommonText["TestFreshSelect"]</button><a href="@FinanceRoutes.WithCompanyContext("/agents/mailboxes/connect",target)">@CommonText["TestFreshMailbox"]</a>}
+   </div><p>@CommonText["TestFreshConnections"]</p>
+  </article>}
+ }
+</section>
+@code{
+ [Parameter]public Guid CompanyId{get;set;}[Parameter]public Guid UserId{get;set;}
+ private Guid loadedCompany,loadedUser;private IReadOnlyList<FreshTestCompanyOperationDto> operations=[];private CreateFreshTestCompanyRequest? pending;
+ private string name="",size="small";private int seed=73;private DateOnly start=new(DateTime.UtcNow.Year,1,1),end=DateOnly.FromDateTime(DateTime.UtcNow);
+ private bool confirmed,busy,loading,denied,ready,recovering;private string? error;private IJSObjectReference? module;private CancellationTokenSource lifetime=new();
+ protected override async Task OnParametersSetAsync(){if(loadedCompany!=CompanyId||loadedUser!=UserId)await LoadAsync();}
+ private async Task LoadAsync(){lifetime.Cancel();lifetime.Dispose();lifetime=new();var ct=lifetime.Token;var company=CompanyId;loadedCompany=company;loadedUser=UserId;ready=false;loading=true;denied=false;error=null;operations=[];
+  try{var rows=await Api.FreshOperationsAsync(company,ct);ct.ThrowIfCancellationRequested();operations=rows;}catch(OperationCanceledException)when(ct.IsCancellationRequested){}catch(Exception ex){if(!ct.IsCancellationRequested)Handle(ex);}finally{if(!ct.IsCancellationRequested)loading=false;}}
+ protected override async Task OnAfterRenderAsync(bool firstRender){if(loading||denied||ready||recovering)return;recovering=true;var ct=lifetime.Token;var company=CompanyId;var user=UserId;
+  try{module??=await JS.InvokeAsync<IJSObjectReference>("import","./js/test-company-controls.js");var saved=await module.InvokeAsync<CreateFreshTestCompanyRequest?>("read",user,company,"fresh");ct.ThrowIfCancellationRequested();pending=saved;if(saved is {} p){name=p.Name;size=p.Size;seed=p.Seed;start=p.StartDate;end=p.EndDate;confirmed=p.ConfirmNewCompany;}ready=true;}catch(OperationCanceledException)when(ct.IsCancellationRequested){}catch(JSException){if(!ct.IsCancellationRequested)error=CommonText["TestStorageUnavailable"];}finally{recovering=false;if(!ct.IsCancellationRequested)StateHasChanged();}}
+ private Task CreateAsync()=>Mutate(async ct=>{var company=CompanyId;var user=UserId;pending??=new(Guid.NewGuid().ToString("N"),name,"fictional-services/1",seed,size,start,end,confirmed);await module!.InvokeVoidAsync("save",user,company,"fresh",pending);await Api.CreateFreshAsync(company,pending,ct);ct.ThrowIfCancellationRequested();await module.InvokeVoidAsync("clear",user,company,"fresh");pending=null;confirmed=false;var rows=await Api.FreshOperationsAsync(company,ct);ct.ThrowIfCancellationRequested();operations=rows;},true);
+ private Task ResumeAsync(Guid operation)=>Mutate(async ct=>{var company=CompanyId;await Api.ResumeFreshAsync(company,operation,ct);var rows=await Api.FreshOperationsAsync(company,ct);ct.ThrowIfCancellationRequested();operations=rows;});
+ private Task SelectAsync(Guid target,Guid? run)=>Mutate(async ct=>{await Onboarding.SelectCompanyAsync(target,ct);ct.ThrowIfCancellationRequested();Navigation.NavigateTo($"/settings/test-company?companyId={target:D}"+(run.HasValue?$"&runId={run:D}":""),forceLoad:true);});
+ private async Task Mutate(Func<CancellationToken,Task> action,bool submitting=false){if(busy||loading||denied)return;var ct=lifetime.Token;var company=CompanyId;var user=UserId;busy=true;error=null;try{await action(ct);}catch(OperationCanceledException)when(ct.IsCancellationRequested){}catch(Exception ex){if(ct.IsCancellationRequested)return;Handle(ex);if(submitting&&ex is TestCompanyApiException{Status:System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict}){await module!.InvokeVoidAsync("clear",user,company,"fresh");pending=null;}}finally{if(!ct.IsCancellationRequested)busy=false;}}
+ private void Handle(Exception ex){error=ex is TestCompanyApiException?ex.Message:CommonText["TestLoadError"];if(ex is TestCompanyApiException{Status:System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized}){denied=true;operations=[];}}
+ public async ValueTask DisposeAsync(){lifetime.Cancel();lifetime.Dispose();if(module is not null)try{await module.DisposeAsync();}catch(JSDisconnectedException){}}
+}

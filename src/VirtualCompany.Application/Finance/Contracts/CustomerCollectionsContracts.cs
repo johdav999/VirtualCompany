@@ -168,6 +168,7 @@ public sealed record CustomerCollectionWorkerResult(int Examined, int CasesCreat
 
 public interface ICustomerCollectionsService
 {
+    Task<decimal> GetOpenBalanceAsync(Guid companyId, Guid invoiceId, DateTime cutoffExclusiveUtc, CancellationToken cancellationToken);
     Task<CustomerAgingResultDto> GetAgingAsync(CustomerAgingQuery query, CancellationToken cancellationToken);
     Task<CustomerStatementDto> GenerateStatementAsync(GenerateCustomerStatementCommand command, CancellationToken cancellationToken);
     Task<CustomerStatementDto> GetStatementAsync(GetCustomerStatementQuery query, CancellationToken cancellationToken);

@@ -25,15 +25,17 @@ public sealed class SupportMailboxOutboundEmailSender : ISupportOutboundEmailSen
     private readonly VirtualCompanyDbContext _dbContext;
     private readonly IMailboxProviderRegistry _providerRegistry;
     private readonly IMailboxOAuthAccessTokenLeaseService _tokenLeaseService;
+    private readonly ITestCompanyExternalActionGuard? _testCompanyGuard;
 
     public SupportMailboxOutboundEmailSender(
         VirtualCompanyDbContext dbContext,
         IMailboxProviderRegistry providerRegistry,
-        IMailboxOAuthAccessTokenLeaseService tokenLeaseService)
+        IMailboxOAuthAccessTokenLeaseService tokenLeaseService, ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _dbContext = dbContext;
         _providerRegistry = providerRegistry;
         _tokenLeaseService = tokenLeaseService;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public async Task<SupportOutboundEmailSendResult> SendReplyAsync(SupportOutboundEmailSendRequest request, CancellationToken cancellationToken)
@@ -53,6 +55,11 @@ public sealed class SupportMailboxOutboundEmailSender : ISupportOutboundEmailSen
         var provider = _providerRegistry.Resolve(connection.Provider);
         var accessToken = (await _tokenLeaseService.AcquireAsync(
             request.CompanyId, connection.Id, provider.ReplyRequiredScopes, cancellationToken)).AccessToken;
+        var transportContext = connection.Provider == MailboxProvider.StandardEmail ? StandardMailboxSessionCodec.Decode(accessToken) : null;
+        await TestCompanyExecutionProtection.EnsureEmailAllowedAsync(_testCompanyGuard,
+            new(request.CompanyId, connection.Id, connection.Provider.ToStorageValue(), [request.ToEmail], false,
+                connection.EmailAddress, transportContext is null ? null : TestCompanyMailboxBinding.TransportFingerprint(transportContext)),
+            transportContext?.Credential.Secret ?? accessToken, cancellationToken);
         var result = await provider.SendReplyAsync(accessToken, new MailboxReplyExecutionRequest(
             request.CompanyId,
             connection.Id,

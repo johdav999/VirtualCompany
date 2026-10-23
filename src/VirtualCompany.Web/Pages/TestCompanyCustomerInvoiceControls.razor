@@ -1,0 +1,119 @@
+@using VirtualCompany.Shared.Contracts.Companies
+@inject TestCompanyApiClient Api
+@inject IJSRuntime JS
+@inject IStringLocalizer<TestCompanyFinanceResources> TestFinanceText
+@implements IAsyncDisposable
+
+<section class="vc-panel customer-invoice-controls" id="test-customer-invoices" data-testid="customer-invoice-controls">
+    <header><h2>@CommonText["TestCustomerInvoices"]</h2><button class="btn btn-outline-primary" disabled="@busy" @onclick="LoadAsync">@CommonText["Refresh"]</button></header>
+    <p>@CommonText["TestCustomerInvoiceIntro"]</p>
+    @if (!denied) { <p><a href="@Scoped("/settings/test-company/finance")">@TestFinanceText["OpenFinance"]</a></p> }
+    @if (denied) { <TestCompanyAccessLossCleanup UserId="UserId" CompanyId="CompanyId" /> }
+    @if (error is not null) { <div role="alert" class="alert alert-danger">@error</div> }
+    @if (notice is not null) { <p role="status" class="alert alert-info">@notice</p> }
+    @if (loading) { <p role="status">@CommonText["Loading"]</p> }
+    @if (setup is not null && !denied) {
+        <fieldset disabled="@(busy || !storageReady || pending is not null)">
+            <div class="invoice-fields">
+                <div><label for="test-invoice-customer">@CommonText["TestInvoiceCustomer"]</label><select id="test-invoice-customer" class="form-select" @bind="customer"><option value="@Guid.Empty">@CommonText["TestInvoiceSelect"]</option>@foreach (var item in setup.Customers) { <option value="@item.Id">@item.Name</option> }</select></div>
+                <div><label for="test-invoice-mode">@CommonText["TestInvoiceStopAt"]</label><select id="test-invoice-mode" class="form-select" @bind="stopAt"><option value="drafts">@CommonText["TestInvoiceDraftsOnly"]</option><option value="delivery">@CommonText["TestInvoiceDeliveryMode"]</option></select></div>
+                <div><label for="test-invoice-count">@CommonText["TestInvoiceCount"]</label><input id="test-invoice-count" class="form-control" type="number" min="1" max="5" @bind="count" /></div>
+                <div><label for="test-invoice-description">@CommonText["TestInvoiceDescription"]</label><input id="test-invoice-description" class="form-control" maxlength="120" @bind="description" /></div>
+                <div><label for="test-invoice-quantity">@CommonText["TestInvoiceQuantity"]</label><input id="test-invoice-quantity" class="form-control" type="number" min="0.01" max="1000" step="0.01" @bind="quantity" /></div>
+                <div><label for="test-invoice-price">@CommonText["TestInvoiceUnitPrice"] (@setup.Currency)</label><input id="test-invoice-price" class="form-control" type="number" min="0" max="100000" step="0.01" @bind="price" /></div>
+                <div><label for="test-invoice-tax">@CommonText["TestInvoiceTaxRule"]</label><select id="test-invoice-tax" class="form-select" @bind="tax"><option value="">@CommonText["TestInvoiceSelect"]</option>@foreach (var item in setup.TaxRules) { <option>@item</option> }</select></div>
+                <div><label for="test-invoice-classification">@CommonText["TestInvoiceTaxClassification"]</label><input id="test-invoice-classification" class="form-control" maxlength="64" @bind="classification" /></div>
+                <div><label for="test-invoice-evidence">@CommonText["TestInvoiceTaxEvidence"]</label><input id="test-invoice-evidence" class="form-control" maxlength="512" @bind="taxEvidence" /></div>
+                <div><label for="test-invoice-date">@CommonText["TestSupplierInvoiceDate"]</label><input id="test-invoice-date" class="form-control" type="date" @bind="issue" /></div>
+                <div><label for="test-invoice-due">@CommonText["TestSupplierDueDate"]</label><input id="test-invoice-due" class="form-control" type="date" @bind="due" /></div>
+                <div><label for="test-invoice-seed">@CommonText["TestSeed"]</label><input id="test-invoice-seed" class="form-control" type="number" @bind="seed" /></div>
+            </div>
+            @if (stopAt == "delivery") {
+                <div class="alert alert-warning">@CommonText["TestInvoiceApprovalNeeded"] <a href="@Scoped("/finance/accounting/setup")">@CommonText["TestInvoiceAccountingSetup"]</a></div>
+                <div class="invoice-fields">
+                    <div><label for="test-invoice-recipient">@CommonText["TestInvoiceRecipient"]</label><select id="test-invoice-recipient" class="form-select" @bind="recipient"><option value="">@CommonText["TestInvoiceSelect"]</option>@foreach (var item in setup.ApprovedRecipients) { <option>@item</option> }</select></div>
+                    <div><label for="test-invoice-sender">@CommonText["TestInvoiceSender"]</label><select id="test-invoice-sender" class="form-select" @bind="sender"><option value="@Guid.Empty">@CommonText["TestInvoiceSelect"]</option>@foreach (var item in setup.Senders) { <option value="@item.Id">@item.Name</option> }</select></div>
+                    <div><label for="test-invoice-series">@CommonText["TestInvoiceSeries"]</label><select id="test-invoice-series" class="form-select" @bind="series"><option value="@Guid.Empty">@CommonText["TestInvoiceSelect"]</option>@foreach (var item in setup.Series) { <option value="@item.Id">@item.Name</option> }</select></div>
+                    <div><label for="test-invoice-period">@CommonText["TestInvoicePeriod"]</label><select id="test-invoice-period" class="form-select" @bind="period"><option value="@Guid.Empty">@CommonText["TestInvoiceSelect"]</option>@foreach (var item in setup.Periods) { <option value="@item.Id">@item.Name</option> }</select></div>
+                    <div><label for="test-invoice-voucher">@CommonText["TestInvoiceVoucher"]</label><select id="test-invoice-voucher" class="form-select" @bind="voucher"><option value="">@CommonText["TestInvoiceSelect"]</option>@foreach (var item in setup.VoucherSeries) { <option>@item</option> }</select></div>
+                </div>
+            }
+        </fieldset>
+        <button class="btn btn-primary" disabled="@(busy || !storageReady)" @onclick="GenerateAsync">@CommonText[pending is null ? "TestInvoiceGenerate" : "TestRetry"]</button>
+        @foreach (var run in runs) {
+            <details class="invoice-run" open><summary>@CommonText["TestCustomerInvoices"] · @CommonText["TestStatus_" + run.Status] · @LocalDateTime.DateTime(run.CreatedUtc)</summary>
+                <p class="invoice-reference">@run.Id</p>
+                <button class="btn btn-outline-primary" disabled="@(busy || run.Status is "completed" or "failed")" @onclick="() => ResumeAsync(run.Id)">@CommonText["TestInvoiceResume"]</button>
+                @foreach (var step in run.Steps) {
+                    <div class="invoice-step"><h3>@StepTitle(step.Key) · @CommonText["TestStatus_" + step.Status]</h3>
+                        @if (step.Explanation is not null) { <p class="alert alert-warning invoice-explanation">@step.Explanation</p> }
+                        @if (step.Records.Any(x => x.RecordType == "invoice_delivery")) { <p>@CommonText["TestInvoiceReceiptBoundary"]</p> }
+                        @if (step.ProviderReference is not null) { <p class="invoice-reference">@CommonText["TestSupplierProvider"]: @step.ProviderReference</p> }
+                        @if (step.Records.Any(x => x.RecordType == "invoice_artifact")) { <button class="btn btn-link" disabled="@busy" @onclick="() => PdfAsync(run.Id, step.Key)">@CommonText["TestInvoicePdf"]</button> }
+                        <ul>@foreach (var record in step.Records) { <li>@if (Link(record) is string href) { <a href="@href">@CommonText["TestRecord_" + record.RecordType] · @record.RecordId</a> } else { <span>@CommonText["TestRecord_" + record.RecordType] · @record.RecordId</span> }</li> }</ul>
+                    </div>
+                }
+            </details>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid UserId { get; set; }
+    private TestCompanyCustomerInvoiceSetupDto? setup;
+    private IReadOnlyList<TestCompanyCustomerInvoiceRunDto> runs = [];
+    private GenerateTestCompanyCustomerInvoicesRequest? pending;
+    private Guid loadedCompany, loadedUser, customer, sender, series, period;
+    private int count = 1, seed = 73;
+    private decimal quantity = 1, price = 1000;
+    private string description = "Fictional consulting service", tax = "generic-exempt", classification = "exempt", taxEvidence = "", stopAt = "drafts", recipient = "", voucher = "";
+    private DateOnly issue = DateOnly.FromDateTime(DateTime.UtcNow), due = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+    private bool busy, loading, denied, storageReady, recovering;
+    private string? error, notice;
+    private IJSObjectReference? module;
+    private CancellationTokenSource lifetime = new();
+    protected override async Task OnParametersSetAsync() { if (loadedCompany != CompanyId || loadedUser != UserId) await LoadAsync(); }
+    private async Task LoadAsync() {
+        lifetime.Cancel(); lifetime.Dispose(); lifetime = new(); var ct = lifetime.Token; var company = CompanyId;
+        if (loadedCompany != CompanyId || loadedUser != UserId) { customer = sender = series = period = Guid.Empty; recipient = voucher = taxEvidence = ""; description = "Fictional consulting service"; stopAt = "drafts"; count = 1; seed = 73; quantity = 1; price = 1000; }
+        loadedCompany = company; loadedUser = UserId; busy = false; pending = null;
+        setup = null; runs = []; denied = false; loading = true; error = null; storageReady = false;
+        try { var ready = await Api.InvoiceSetupAsync(company, ct); var history = await Api.InvoiceRunsAsync(company, ct); ct.ThrowIfCancellationRequested(); setup = ready; runs = history; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) { if (!ct.IsCancellationRequested) Handle(ex); }
+        finally { if (!ct.IsCancellationRequested) loading = false; }
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        if (setup is null || loading || storageReady || recovering || denied) return;
+        recovering = true; var ct = lifetime.Token; var company = CompanyId; var user = UserId;
+        try { module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/test-company-controls.js"); var saved = await module.InvokeAsync<GenerateTestCompanyCustomerInvoicesRequest?>("read", user, company, "customer-invoices"); ct.ThrowIfCancellationRequested(); pending = saved;
+            if (saved is { } p) { customer = p.CustomerId; count = p.Count; seed = p.Seed; issue = p.IssueDate; due = p.DueDate; description = p.Description; quantity = p.Quantity; price = p.UnitPrice; tax = p.TaxRuleKey; classification = p.TaxClassification; taxEvidence = p.TaxEvidence ?? ""; stopAt = p.StopAt; recipient = p.RecipientEmail ?? ""; sender = p.SenderConnectionId ?? Guid.Empty; series = p.SeriesId ?? Guid.Empty; period = p.FiscalPeriodId ?? Guid.Empty; voucher = p.VoucherSeriesCode ?? ""; } storageReady = true;
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (JSException) { if (!ct.IsCancellationRequested) error = CommonText["TestStorageUnavailable"]; }
+        finally { recovering = false; if (!ct.IsCancellationRequested) StateHasChanged(); }
+    }
+    private Task GenerateAsync() => Mutate(async ct => {
+        var company = CompanyId; pending ??= new(Guid.NewGuid().ToString("N"), customer, count, seed, issue, due, description, quantity, price, tax, classification, stopAt, recipient, sender, series, period, voucher, taxEvidence);
+        await module!.InvokeVoidAsync("save", UserId, company, "customer-invoices", pending); await Api.GenerateInvoicesAsync(company, pending, ct); ct.ThrowIfCancellationRequested();
+        await module.InvokeVoidAsync("clear", UserId, company, "customer-invoices"); pending = null; var history = await Api.InvoiceRunsAsync(company, ct); ct.ThrowIfCancellationRequested(); runs = history; notice = CommonText["TestInvoiceQueued"];
+    }, true);
+    private Task ResumeAsync(Guid id) => Mutate(async ct => { var company = CompanyId; await Api.ResumeInvoiceRunAsync(company, id, ct); var history = await Api.InvoiceRunsAsync(company, ct); ct.ThrowIfCancellationRequested(); runs = history; notice = CommonText["TestInvoiceQueued"]; });
+    private Task PdfAsync(Guid id, string key) => Mutate(async ct => { var bytes = await Api.InvoicePdfAsync(CompanyId, id, key, ct); ct.ThrowIfCancellationRequested(); await module!.InvokeVoidAsync("download", Convert.ToBase64String(bytes), $"invoice-{id:N}-{key}.pdf"); });
+    private async Task Mutate(Func<CancellationToken, Task> action, bool submitting = false) {
+        if (busy || loading || denied) return; var ct = lifetime.Token; var company = CompanyId; var user = UserId; busy = true; error = notice = null;
+        try { await action(ct); } catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) { if (ct.IsCancellationRequested) return; Handle(ex); if (submitting && ex is TestCompanyApiException { Status: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict }) { await module!.InvokeVoidAsync("clear", user, company, "customer-invoices"); pending = null; } }
+        finally { if (!ct.IsCancellationRequested) busy = false; }
+    }
+    private void Handle(Exception ex) { error = ex is TestCompanyApiException ? ex.Message : CommonText["TestLoadError"]; if (ex is TestCompanyApiException { Status: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized }) { denied = true; setup = null; runs = []; pending = null; recipient = taxEvidence = voucher = description = ""; customer = sender = series = period = Guid.Empty; } }
+    private string StepTitle(string key) => key.StartsWith("invoice_", StringComparison.Ordinal) &&
+        int.TryParse(key.AsSpan(8), out var ordinal) && ordinal > 0
+        ? CommonText["TestInvoiceStep", ordinal] : CommonText["TestCustomerInvoices"];
+    private string Scoped(string path) => FinanceRoutes.WithCompanyContext(path, CompanyId) + (path.StartsWith("/finance/", StringComparison.Ordinal) ? "&financeSource=operational" : "");
+    private string? Link(TestCompanyRunRecordDto record) => record.RecordType switch {
+        "customer_invoice_draft" => Scoped($"/finance/invoices/drafts/{record.RecordId:D}"),
+        "finance_invoice" => Scoped($"/finance/invoices/{record.RecordId:D}"),
+        "approval_request" => Scoped("/approvals") + $"&approvalId={record.RecordId:D}", _ => null };
+    public async ValueTask DisposeAsync() { lifetime.Cancel(); lifetime.Dispose(); if (module is not null) try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+}

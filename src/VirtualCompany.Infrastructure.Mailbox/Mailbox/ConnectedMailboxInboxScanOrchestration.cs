@@ -57,11 +57,12 @@ public sealed class ScopedConnectedMailboxInboxScanJobScheduler : IConnectedMail
 
 public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMailboxInboxScanOrchestrator
 {
-    private const string TaskType = "finance_mailbox_inbox_scan";
+    private const string TaskType = MailboxInboxScanCorrelation.TaskType;
     private const string TriggerSource = "mailbox_connected";
     private const string CorrelationPrefix = "finance-mailbox-scan";
 
     private readonly VirtualCompanyDbContext _dbContext;
+    private readonly ITestCompanyExecutionBoundary? _execution;
     private readonly IManualInboxBillScanOrchestrator _manualScanOrchestrator;
     private readonly IMailboxProviderRegistry? _providerRegistry;
     private readonly IMailboxOAuthAccessTokenLeaseService? _tokenLeaseService;
@@ -77,9 +78,10 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
         VirtualCompanyDbContext dbContext,
         IManualInboxBillScanOrchestrator manualScanOrchestrator,
         TimeProvider timeProvider,
-        ILogger<CompanyConnectedMailboxInboxScanOrchestrator> logger)
+        ILogger<CompanyConnectedMailboxInboxScanOrchestrator> logger, ITestCompanyExecutionBoundary? execution = null)
     {
         _dbContext = dbContext;
+        _execution = execution;
         _manualScanOrchestrator = manualScanOrchestrator;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -96,10 +98,11 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
         ICoreCompanyAgentSeeder coreAgentSeeder,
         IDistributedLockProvider lockProvider,
         TimeProvider timeProvider,
-        ILogger<CompanyConnectedMailboxInboxScanOrchestrator> logger)
+        ILogger<CompanyConnectedMailboxInboxScanOrchestrator> logger, ITestCompanyExecutionBoundary? execution = null)
         : this(dbContext, manualScanOrchestrator, timeProvider, logger)
     {
         _providerRegistry = providerRegistry;
+        _execution = execution;
         _tokenLeaseService = tokenLeaseService;
         _salesIngestion = salesIngestion;
         _supportIngestion = supportIngestion;
@@ -109,6 +112,15 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
     }
 
     public async Task ExecuteConnectedMailboxScanAsync(
+        ConnectedMailboxInboxScanJob job,
+        CancellationToken cancellationToken)
+    {
+        if (_execution is null) await ExecuteConnectedMailboxScanAsyncCoreAsync(job, cancellationToken);
+        else await _execution.ExecuteAsync(new(job.CompanyId, job.ExecutionGeneration, Guid.Empty, "inbox:ExecuteConnectedMailboxScanAsync:" + job.MailboxConnectionId),
+            "inbox", token => ExecuteConnectedMailboxScanAsyncCoreAsync(job, token), cancellationToken);
+    }
+
+    private async Task ExecuteConnectedMailboxScanAsyncCoreAsync(
         ConnectedMailboxInboxScanJob job,
         CancellationToken cancellationToken)
     {
@@ -143,6 +155,7 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
                 connection.Status);
             return;
         }
+        await TestCompanyReceivingMailboxIsolation.EnsureAsync(_dbContext,connection,cancellationToken);
 
         if (connection.Purpose is MailboxPurpose.Sales or MailboxPurpose.Support)
         {
@@ -270,7 +283,7 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var provider = _providerRegistry.Resolve(connection.Provider);
-        var accessToken = (await _tokenLeaseService.AcquireAsync(
+        var accessToken = (await _tokenLeaseService.AcquireReadAsync(
             connection.CompanyId, connection.Id, provider.ReadRequiredScopes, cancellationToken)).AccessToken;
         var messages = await provider.ListMessagesAsync(
             accessToken,
@@ -487,7 +500,7 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
             responsibilityDomain: "finance");
 
     private static string BuildCorrelationId(Guid companyId, Guid runId) =>
-        $"{CorrelationPrefix}:{companyId:N}:{runId:N}";
+        MailboxInboxScanCorrelation.ForRun(companyId, runId);
 
     internal static string BuildMailboxScanLockKey(Guid companyId, Guid connectionId) =>
         $"mailbox-sync:{companyId:N}:{connectionId:N}";

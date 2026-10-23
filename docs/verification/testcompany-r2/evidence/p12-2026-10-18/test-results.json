@@ -1,0 +1,238 @@
+[
+  {
+    "total": 217,
+    "notExecuted": 0,
+    "passed": 216,
+    "failedTests": [
+      "VirtualCompany.Api.Tests.DependencyInjectionArchitectureTests.Every_hosted_service_is_registered_once"
+    ],
+    "failed": 1,
+    "file": "api-final.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 217,
+    "notExecuted": 0,
+    "passed": 217,
+    "failedTests": [],
+    "failed": 0,
+    "file": "api-release-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 2,
+    "notExecuted": 0,
+    "passed": 2,
+    "failedTests": [],
+    "failed": 0,
+    "file": "api-sql-final.trx",
+    "role": "passing affected subset"
+  },
+  {
+    "total": 16,
+    "notExecuted": 0,
+    "passed": 16,
+    "failedTests": [],
+    "failed": 0,
+    "file": "api-sql.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 151,
+    "notExecuted": 0,
+    "passed": 145,
+    "failedTests": [
+      "VirtualCompany.Api.Tests.TestCompanyTemplateTests.Templates_execute_all_sizes_with_reproducible_values_and_isolated_records(version: \"fictional-services/1\", size: \"medium\", customers: 5, suppliers: 3, history: 20, cash: 42000, days: 30)",
+      "VirtualCompany.Api.Tests.TestCompanyTemplateTests.Templates_execute_all_sizes_with_reproducible_values_and_isolated_records(version: \"fictional-workshop/1\", size: \"large\", customers: 16, suppliers: 6, history: 60, cash: 18000, days: 14)",
+      "VirtualCompany.Api.Tests.TestCompanyTemplateTests.Templates_execute_all_sizes_with_reproducible_values_and_isolated_records(version: \"fictional-workshop/1\", size: \"medium\", customers: 8, suppliers: 4, history: 24, cash: 18000, days: 14)",
+      "VirtualCompany.Api.Tests.TestCompanyTemplateTests.Templates_execute_all_sizes_with_reproducible_values_and_isolated_records(version: \"fictional-services/1\", size: \"small\", customers: 2, suppliers: 2, history: 5, cash: 42000, days: 30)",
+      "VirtualCompany.Api.Tests.TestCompanyTemplateTests.Templates_execute_all_sizes_with_reproducible_values_and_isolated_records(version: \"fictional-services/1\", size: \"large\", customers: 10, suppliers: 5, history: 50, cash: 42000, days: 30)",
+      "VirtualCompany.Api.Tests.TestCompanyTemplateTests.Templates_execute_all_sizes_with_reproducible_values_and_isolated_records(version: \"fictional-workshop/1\", size: \"small\", customers: 3, suppliers: 2, history: 8, cash: 18000, days: 14)"
+    ],
+    "failed": 6,
+    "file": "api-testcompany.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 5,
+    "notExecuted": 0,
+    "passed": 5,
+    "failedTests": [],
+    "failed": 0,
+    "file": "architecture-final.trx",
+    "role": "passing affected subset"
+  },
+  {
+    "total": 24,
+    "notExecuted": 0,
+    "passed": 24,
+    "failedTests": [],
+    "failed": 0,
+    "file": "auth-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 2,
+    "notExecuted": 0,
+    "passed": 1,
+    "failedTests": [
+      "VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Concurrent_first_sign_in_recovers_the_committed_identity"
+    ],
+    "failed": 1,
+    "file": "auth-race-before.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 1,
+    "notExecuted": 0,
+    "passed": 1,
+    "failedTests": [],
+    "failed": 0,
+    "file": "auth-sql-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 636,
+    "notExecuted": 0,
+    "passed": 636,
+    "failedTests": [],
+    "failed": 0,
+    "file": "finance-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 1,
+    "notExecuted": 0,
+    "passed": 1,
+    "failedTests": [],
+    "failed": 0,
+    "file": "finance-sql-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 1,
+    "notExecuted": 0,
+    "passed": 0,
+    "failedTests": [
+      "VirtualCompany.Finance.Tests.TestCompanyAccountingSqlServerTests.Upgrade_preserves_R1_company_and_binding_revision_prevents_lost_revocation"
+    ],
+    "failed": 1,
+    "file": "finance-sql.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 6,
+    "notExecuted": 0,
+    "passed": 2,
+    "failedTests": [
+      "VirtualCompany.Api.Tests.TestCompanyReleaseIntegrationTests.Missing_R2_owner_blocks_preview_and_confirmation_before_fencing(omitted: typeof(VirtualCompany.Infrastructure.Finance.TestCompanyCustomerScenarioResetParticipant))",
+      "VirtualCompany.Api.Tests.TestCompanyReleaseIntegrationTests.Missing_R2_owner_blocks_preview_and_confirmation_before_fencing(omitted: typeof(VirtualCompany.Infrastructure.Companies.TestCompanySupplierResetParticipant))",
+      "VirtualCompany.Api.Tests.TestCompanyReleaseIntegrationTests.Missing_R2_owner_blocks_preview_and_confirmation_before_fencing(omitted: typeof(VirtualCompany.Infrastructure.Finance.SimulatedBankResetParticipant))",
+      "VirtualCompany.Api.Tests.TestCompanyReleaseIntegrationTests.Missing_R2_owner_blocks_preview_and_confirmation_before_fencing(omitted: typeof(VirtualCompany.Infrastructure.Finance.TestCompanyAccountingResetParticipant))"
+    ],
+    "failed": 4,
+    "file": "integration-before.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 16,
+    "notExecuted": 0,
+    "passed": 16,
+    "failedTests": [],
+    "failed": 0,
+    "file": "integration-final.trx",
+    "role": "passing affected subset"
+  },
+  {
+    "total": 1,
+    "notExecuted": 0,
+    "passed": 0,
+    "failedTests": [
+      "VirtualCompany.Api.Tests.TestCompanySqlServerTests.Upgrade_preserves_existing_ordinary_and_sales_demo_companies_and_has_no_pending_model_changes"
+    ],
+    "failed": 1,
+    "file": "sql-pre-r1-sandbox.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 56,
+    "notExecuted": 0,
+    "passed": 56,
+    "failedTests": [],
+    "failed": 0,
+    "file": "VirtualCompany.Domain.Tests-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 56,
+    "notExecuted": 0,
+    "passed": 56,
+    "failedTests": [],
+    "failed": 0,
+    "file": "VirtualCompany.Domain.Tests.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 611,
+    "notExecuted": 0,
+    "passed": 611,
+    "failedTests": [],
+    "failed": 0,
+    "file": "VirtualCompany.Finance.Tests.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 5,
+    "notExecuted": 0,
+    "passed": 5,
+    "failedTests": [],
+    "failed": 0,
+    "file": "VirtualCompany.Infrastructure.Mailbox.Tests-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 5,
+    "notExecuted": 0,
+    "passed": 5,
+    "failedTests": [],
+    "failed": 0,
+    "file": "VirtualCompany.Infrastructure.Mailbox.Tests.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 1239,
+    "notExecuted": 0,
+    "passed": 1239,
+    "failedTests": [],
+    "failed": 0,
+    "file": "web-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 1239,
+    "notExecuted": 0,
+    "passed": 1239,
+    "failedTests": [],
+    "failed": 0,
+    "file": "web-full.trx",
+    "role": "historical or superseded"
+  },
+  {
+    "total": 1179,
+    "notExecuted": 0,
+    "passed": 1179,
+    "failedTests": [],
+    "failed": 0,
+    "file": "wire-final.trx",
+    "role": "final scope"
+  },
+  {
+    "total": 1179,
+    "notExecuted": 0,
+    "passed": 1179,
+    "failedTests": [],
+    "failed": 0,
+    "file": "wire-full.trx",
+    "role": "historical or superseded"
+  }
+]

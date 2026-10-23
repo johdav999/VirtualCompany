@@ -26,9 +26,11 @@ public sealed partial class GoogleCalendarProviderClient : ICalendarProviderClie
 {
     public const string ClientName = "google-calendar";
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
-    public GoogleCalendarProviderClient(IHttpClientFactory httpClientFactory) =>
-        _httpClientFactory = httpClientFactory;
+    public GoogleCalendarProviderClient(IHttpClientFactory httpClientFactory,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
+    { _httpClientFactory = httpClientFactory; _testCompanyGuard = testCompanyGuard; }
 
     public ExternalAccountProvider Provider => ExternalAccountProvider.Google;
     public IReadOnlyCollection<string> RequiredScopes { get; } =
@@ -68,6 +70,7 @@ public sealed partial class GoogleCalendarProviderClient : ICalendarProviderClie
         CancellationToken cancellationToken)
     {
         var calendarId = Uri.EscapeDataString(context.CalendarId);
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
         using var request = Authorized(
             HttpMethod.Post,
             $"https://www.googleapis.com/calendar/v3/calendars/{calendarId}/events?sendUpdates=all&conferenceDataVersion=1",
@@ -103,6 +106,7 @@ public sealed partial class GoogleCalendarProviderClient : ICalendarProviderClie
         CancellationToken cancellationToken)
     {
         var calendarId = Uri.EscapeDataString(context.CalendarId);
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
         var eventId = Uri.EscapeDataString(meeting.ExternalEventId);
         using var request = Authorized(
             HttpMethod.Patch,
@@ -136,6 +140,7 @@ public sealed partial class GoogleCalendarProviderClient : ICalendarProviderClie
         string idempotencyKey, CancellationToken cancellationToken)
     {
         var calendarId = Uri.EscapeDataString(context.CalendarId);
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
         var eventId = Uri.EscapeDataString(externalEventId);
         using var request = Authorized(
             HttpMethod.Delete,
@@ -256,13 +261,16 @@ public sealed partial class Microsoft365CalendarProviderClient : ICalendarProvid
     public const string ClientName = "microsoft365-calendar";
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<Microsoft365CalendarProviderClient> _logger;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
     public Microsoft365CalendarProviderClient(
         IHttpClientFactory httpClientFactory,
-        ILogger<Microsoft365CalendarProviderClient> logger)
+        ILogger<Microsoft365CalendarProviderClient> logger,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public ExternalAccountProvider Provider => ExternalAccountProvider.Microsoft365;
@@ -301,6 +309,7 @@ public sealed partial class Microsoft365CalendarProviderClient : ICalendarProvid
         _logger.LogDebug(
             "Creating Microsoft 365 calendar event. CompanyId: {CompanyId}. ConnectionId: {ConnectionId}. InvitationId: {InvitationId}. CreateOnlineMeeting: {CreateOnlineMeeting}.",
             context.CompanyId, context.ConnectionId, meeting.InvitationId, meeting.CreateOnlineMeeting);
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
         using var request = Authorized(HttpMethod.Post, context.CalendarId=="primary"?"https://graph.microsoft.com/v1.0/me/events":$"https://graph.microsoft.com/v1.0/me/calendars/{Uri.EscapeDataString(context.CalendarId)}/events", context.AccessToken);
         request.Headers.TryAddWithoutValidation("Prefer", "outlook.timezone=\"UTC\"");
         request.Content = JsonContent.Create(new
@@ -339,6 +348,7 @@ public sealed partial class Microsoft365CalendarProviderClient : ICalendarProvid
         CancellationToken cancellationToken)
     {
         var eventId = Uri.EscapeDataString(meeting.ExternalEventId);
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
         using var request = Authorized(HttpMethod.Patch, $"https://graph.microsoft.com/v1.0/me/events/{eventId}", context.AccessToken);
         request.Headers.TryAddWithoutValidation("Prefer", "outlook.timezone=\"UTC\"");
         request.Content = JsonContent.Create(new
@@ -376,6 +386,7 @@ public sealed partial class Microsoft365CalendarProviderClient : ICalendarProvid
         string idempotencyKey, CancellationToken cancellationToken)
     {
         var eventId = Uri.EscapeDataString(externalEventId);
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, context.CompanyId, cancellationToken);
         using var request = Authorized(HttpMethod.Delete, $"https://graph.microsoft.com/v1.0/me/events/{eventId}", context.AccessToken);
         using var response = await SendAsync(request, creatingExternalEvent: true, cancellationToken);
     }

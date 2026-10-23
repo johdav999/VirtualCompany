@@ -18,7 +18,7 @@
 .marketing-page ::deep .marketing-list, .marketing-page ::deep .marketing-content-list { display: grid; }
 .marketing-page ::deep .marketing-list article, .marketing-page ::deep .marketing-content-list article { align-items: center; border-top: 1px solid #e3e8ef; display: flex; justify-content: space-between; gap: 16px; padding: 15px 0; }
 .marketing-page ::deep .marketing-list article:first-child, .marketing-page ::deep .marketing-content-list article:first-child { border-top: 0; }
-.marketing-page ::deep .marketing-list article div, .marketing-page ::deep .marketing-content-list article div { display: grid; gap: 4px; }
+.marketing-page ::deep .marketing-list article div, .marketing-page ::deep .marketing-content-list > article > div { display: grid; gap: 4px; }
 .marketing-page ::deep .marketing-list article .marketing-inline-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 .marketing-page ::deep .marketing-list span, .marketing-page ::deep .marketing-content-list span, .marketing-page ::deep .marketing-content-list p { color: #64748b; }
 .marketing-page ::deep .marketing-content-list p { margin: 0; }
@@ -193,3 +193,9 @@
 .marketing-page ::deep .marketing-list article .marketing-inline-actions { justify-content: flex-start; }
 .marketing-page ::deep .marketing-section__header { align-items: flex-start; flex-direction: column; }
 }
+
+.marketing-page--content .marketing-header { align-items:center; margin-bottom:16px; }
+.marketing-page--content .marketing-header h1 { font-size:1.6rem; margin:4px 0; }
+.marketing-page--content .marketing-header p { font-size:.85rem; margin:0; }
+.marketing-page--content .marketing-header__actions .btn { font-size:.8rem; padding:7px 10px; }
+.marketing-page--content .marketing-tabs { margin-bottom:12px; }

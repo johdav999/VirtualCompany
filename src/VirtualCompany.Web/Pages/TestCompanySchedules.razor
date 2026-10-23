@@ -1,0 +1,101 @@
+@using VirtualCompany.Shared.Contracts.Companies
+@using VirtualCompany.Shared.Contracts.Finance
+@inherits TestCompanyActivityScope
+@inject FinanceApiClient Finance
+<section class="vc-panel activity-panel" data-testid="test-company-schedules">
+ <header><h2>@Text["Schedules"]</h2><button class="btn btn-outline-primary" disabled="@Busy" @onclick="RefreshAsync">@CommonText["Refresh"]</button></header>
+ <p>@Text["ScheduleIntro"]</p><p>@Text["Timezone"]: <strong>@Timezone</strong>. @Text["MissedWork"]</p>
+ @if(Loading){<p role="status">@CommonText["Loading"]</p>}
+ @if(Error is not null){<div role="alert" class="alert alert-danger">@Error</div>}
+ @if(Notice is not null){<p role="status">@Notice</p>}
+ @if(Denied){<TestCompanyAccessLossCleanup UserId="UserId" CompanyId="CompanyId" />}
+ @if(!Denied&&!Loading){
+  @if(diagnostics is {} d){<p>@Text["Generation"]: @d.Generation · @State(d.Lifecycle)</p>@if(d.Lifecycle!="active"){<p class="alert alert-warning" role="status">@Text["FencedSchedule"]</p>}}
+  @if(pending is not null){<div class="alert alert-warning" role="status">@Text["PendingSchedule"] <span class="activity-reference">@pending.ScheduleId @pending.Create?.IdempotencyKey · @Text["Version"] @pending.ExpectedVersion</span><button class="btn btn-outline-primary" disabled="@(Busy||!Ready)" @onclick="RetryAsync">@Text["RetryOriginal"]</button></div>}
+  <form @onsubmit="SaveScheduleAsync" @onsubmit:preventDefault>
+   <fieldset disabled="@(Busy||!Ready||pending is not null||diagnostics?.Lifecycle!="active")">
+    <div class="activity-fields">
+     <div><label for="activity-source">@Text["SourceRun"]</label><select class="form-select" id="activity-source" @bind="sourceId"><option value="">@Text["Choose"]</option>@foreach(var source in sources){<option value="@source.Id">@State(source.Identity.Key) / @source.Identity.Version · @source.Id</option>}</select></div>
+     <div><label for="activity-first">@Text["FirstDate"]</label><input class="form-control" id="activity-first" type="date" required @bind="firstDate" /></div>
+     <div><label for="activity-time">@Text["LocalTime"]</label><input class="form-control" id="activity-time" type="time" required @bind="localTime" /></div>
+     <div><label for="activity-days">@Text["EveryDays"]</label><input class="form-control" id="activity-days" type="number" min="1" max="30" required @bind="everyDays" /></div>
+     <div><label for="activity-start">@Text["WindowStart"]</label><input class="form-control" id="activity-start" type="datetime-local" required @bind="starts" /></div>
+     <div><label for="activity-end">@Text["WindowEnd"]</label><input class="form-control" id="activity-end" type="datetime-local" required @bind="ends" /></div>
+     <div><label for="activity-occurrences">@Text["MaxOccurrences"]</label><input class="form-control" id="activity-occurrences" type="number" min="1" max="90" required @bind="maximumOccurrences" /></div>
+     <div><label for="activity-records">@Text["MaxRecords"]</label><input class="form-control" id="activity-records" type="number" min="1" max="5" required @bind="maximumRecords" /></div>
+     <div><label for="activity-daily">@Text["MaxDaily"]</label><input class="form-control" id="activity-daily" type="number" min="1" max="10" required @bind="maximumDaily" /></div>
+    </div>
+    @if(Selected is {} choice){<div class="activity-card"><strong>@State(choice.Identity.Key) / @choice.Identity.Version</strong><p>@InputSummary(choice.Input)</p><p>@Text["PinnedInputs"]</p>@if(choice.Input is TestCompanyCustomerReceiptScheduleInput){<p>@Text["ReceiptDate"]</p>}</div>}
+    @if(sources.Count==0){<p>@Text["NoSources"] <a href="@Scoped("/settings/test-company")">@Text["PrepareScenario"]</a> <a href="@Scoped("/settings/test-company/finance")">@Text["FinanceSetup"]</a></p>}
+    @if(editing is not null){<p>@Text["Editing"] @editing · <button type="button" class="btn btn-link" @onclick="CancelEdit">@CommonText["Cancel"]</button></p>}
+    <button class="btn btn-primary" type="submit" disabled="@(Selected is null)">@Text[editing is null?"CreateSchedule":"UpdateSchedule"]</button>
+   </fieldset>
+  </form>
+  @if(schedules.Count==0){<p>@Text["NoSchedules"]</p>}
+  @foreach(var schedule in schedules){<article class="activity-card" data-schedule-id="@schedule.Id">
+   <h3>@State(schedule.Settings.Scenario.Key) / @schedule.Settings.Scenario.Version · @State(schedule.State)</h3>
+   <p class="activity-reference">@schedule.Id · @Text["Generation"] @schedule.Generation · @Text["Version"] @schedule.Version · @Text["Template"] @schedule.Template.Key / @schedule.Template.Version</p>
+   <p>@schedule.Timezone · @schedule.Settings.FirstDate.ToString("yyyy-MM-dd") @schedule.Settings.LocalTime.ToString("HH:mm") · @Text["EveryDays"] @schedule.Settings.EveryDays</p>
+   <p>@Text["WindowStart"] @schedule.Settings.Limits.StartsUtc.ToString("yyyy-MM-dd HH:mm 'UTC'") — @schedule.Settings.Limits.EndsUtc.ToString("yyyy-MM-dd HH:mm 'UTC'")</p>
+   <p>@Text["MaxOccurrences"] @schedule.Settings.Limits.MaximumOccurrences · @Text["MaxRecords"] @schedule.Settings.Limits.MaximumRecordsPerOccurrence · @Text["MaxDaily"] @schedule.Settings.MaximumRecordsPerDay · @Text["Reserved"] @schedule.ReservedOccurrences</p>
+   <p>@InputSummary(schedule.Settings.Input)</p><p>@Text["NextDue"]: @(schedule.NextDueUtc?.ToString("yyyy-MM-dd HH:mm 'UTC'")??Text["None"].Value)</p>
+   @if(schedule.ReasonCode is not null){<p class="activity-reference" role="status">@State(schedule.ReasonCode)</p>}
+   @if(schedule.QuiescedByResetId is Guid reset){<p>@Text["Quiesced"] <span class="activity-reference">@reset</span></p>}
+   <fieldset disabled="@(Busy||!Ready||pending is not null)">
+    <label class="activity-check"><input type="checkbox" @bind="cancelReserved" /> @Text["CancelReserved"]</label><p>@Text["PauseBoundary"]</p>
+    <div class="activity-actions"><button class="btn btn-outline-primary" disabled="@(schedule.State!="paused"||schedule.QuiescedByResetId is not null||schedule.Generation!=diagnostics?.Generation)" @onclick="()=>StartAsync(schedule)">@Text["Start"]</button><button class="btn btn-outline-primary" disabled="@(schedule.State!="active")" @onclick="()=>PauseAsync(schedule)">@Text["Pause"]</button><button class="btn btn-link" disabled="@(schedule.State!="paused"||schedule.Occurrences.Count!=0||schedule.Generation!=diagnostics?.Generation||schedule.QuiescedByResetId is not null)" @onclick="()=>Edit(schedule)">@Text["Edit"]</button></div>
+   </fieldset>
+   <ul>@foreach(var occurrence in schedule.Occurrences){<li><strong>@State(occurrence.State)</strong> · @occurrence.DueUtc.ToString("yyyy-MM-dd HH:mm 'UTC'") · @occurrence.LocalDate.ToString("yyyy-MM-dd") · @Text["Records"] @occurrence.RecordCount · @Text["Attempts"] @occurrence.Attempts
+    @if(occurrence.ReasonCode is not null){<p role="status">@State(occurrence.ReasonCode)</p>}
+    @if(occurrence.ClaimExpiresUtc is {} expiry){<p>@Text["LeaseUntil"] @expiry.ToString("yyyy-MM-dd HH:mm 'UTC'")</p>}
+    @if(occurrence.RunId is Guid run){<p><a href="@(Scoped("/settings/test-company")+$"&runId={run:D}")">@Text["GeneratedRun"] · @State(occurrence.RunStatus??"pending")</a></p>}
+    @if(occurrence.State is "failed" or "reconciliation_required"){<button class="btn btn-outline-primary" disabled="@(Busy||!Ready||pending is not null)" @onclick="()=>RecoverAsync(schedule,occurrence)">@Text["RecoverOccurrence"]</button>}
+   </li>}</ul>
+  </article>}
+ }
+</section>
+@code{
+ [Parameter]public string Timezone{get;set;}="UTC";
+ private const string RecoveryKind="activity-schedule";
+ private IReadOnlyList<TestCompanyScheduleDto> schedules=[];private List<Source> sources=[];private TestCompanyExecutionDiagnosticsDto? diagnostics;
+ private TestCompanyScheduleIntent? pending;private Guid? editing;private long editVersion;private string sourceId="";
+ private DateOnly firstDate=DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));private TimeOnly localTime=new(9,0);private DateTime starts=DateTime.UtcNow,ends=DateTime.UtcNow.AddDays(7);
+ private int everyDays=1,maximumOccurrences=3,maximumRecords=5,maximumDaily=10;private bool cancelReserved;
+ private Source? Selected=>sources.FirstOrDefault(x=>x.Id==sourceId);
+ private sealed record Source(string Id,TestCompanyDefinitionIdentity Identity,TestCompanyScheduleInput Input);
+ protected override void ClearPrivate(){schedules=[];sources=[];diagnostics=null;pending=null;editing=null;sourceId="";cancelReserved=false;firstDate=DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));localTime=new(9,0);starts=DateTime.UtcNow;ends=starts.AddDays(7);everyDays=1;maximumOccurrences=3;maximumRecords=5;maximumDaily=10;}
+ protected override async Task LoadStateAsync(CancellationToken ct){
+  var company=CompanyId;var rows=await Api.SchedulesAsync(company,ct);var capabilities=await Api.ScheduleCapabilitiesAsync(company,ct);var current=await Api.ExecutionAsync(company,ct);
+  var suppliers=await Api.SupplierRunsAsync(company,ct);var customers=await Api.InvoiceRunsAsync(company,ct);var receipts=await Finance.CustomerScenariosAsync(company,ct);ct.ThrowIfCancellationRequested();
+  schedules=rows;diagnostics=current;sources=[];
+  void Add(Guid id,string key,TestCompanyScheduleInput input){var identity=capabilities.FirstOrDefault(x=>x.Available&&x.Scenario.Key==key)?.Scenario;if(identity is not null)sources.Add(new(id.ToString("D"),identity,input));}
+  foreach(var run in suppliers.Where(x=>x.CompanyId==company))Add(run.Id,"supplier_bill",new TestCompanySupplierScheduleInput(run.Parameters));
+  foreach(var run in customers.Where(x=>x.CompanyId==company))Add(run.Id,"customer_invoice",new TestCompanyCustomerScheduleInput(run.Parameters));
+  foreach(var run in receipts.Where(x=>x.CompanyId==company&&x.Generation==current.Generation))Add(run.Id,run.Parameters.Scenario,new TestCompanyCustomerReceiptScheduleInput(run.Parameters));
+  if(editing is Guid id&&rows.FirstOrDefault(x=>x.Id==id) is {} edit)sources.Add(new("edit:"+id,edit.Settings.Scenario,edit.Settings.Input));
+ }
+ protected override async Task RestoreAsync(CancellationToken ct){pending=await ReadAsync<TestCompanyScheduleIntent>(RecoveryKind,ct);}
+ private Task SaveScheduleAsync()=>MutateAsync(async ct=>{
+  if(Selected is not {} selected||pending is not null)return;
+  var settings=new TestCompanyScheduleSettings(selected.Identity,selected.Input,firstDate,localTime,everyDays,new(maximumOccurrences,maximumRecords,DateTime.SpecifyKind(starts,DateTimeKind.Utc),DateTime.SpecifyKind(ends,DateTimeKind.Utc)),maximumDaily);
+  pending=editing is Guid id?new("update",id,editVersion,Settings:settings):new("create",null,0,new(Guid.NewGuid().ToString("N"),settings));await SendPendingAsync(ct);
+ });
+ private Task CommandAsync(TestCompanyScheduleIntent intent)=>MutateAsync(async ct=>{pending=intent;await SendPendingAsync(ct);});
+ private Task StartAsync(TestCompanyScheduleDto s)=>CommandAsync(new("start",s.Id,s.Version));
+ private Task PauseAsync(TestCompanyScheduleDto s)=>CommandAsync(new("pause",s.Id,s.Version,CancelReserved:cancelReserved));
+ private Task RecoverAsync(TestCompanyScheduleDto s,TestCompanyScheduleOccurrenceDto o)=>CommandAsync(new("recover",s.Id,s.Version,OccurrenceId:o.Id));
+ private Task RetryAsync()=>MutateAsync(SendPendingAsync);
+ private async Task SendPendingAsync(CancellationToken ct){
+  if(pending is not {} p)return;var company=CompanyId;await SaveAsync(RecoveryKind,p,ct);
+  try{switch(p.Action){case "create":await Api.CreateScheduleAsync(company,p.Create!,ct);break;case "update":await Api.UpdateScheduleAsync(company,p.ScheduleId!.Value,new(p.ExpectedVersion,p.Settings!),ct);break;case "start":await Api.StartScheduleAsync(company,p.ScheduleId!.Value,new(p.ExpectedVersion),ct);break;case "pause":await Api.PauseScheduleAsync(company,p.ScheduleId!.Value,new(p.ExpectedVersion,p.CancelReserved),ct);break;case "recover":await Api.RecoverOccurrenceAsync(company,p.ScheduleId!.Value,p.OccurrenceId!.Value,ct);break;default:throw new TestCompanyApiException(Text["RecoveryInvalid"]);}
+   ct.ThrowIfCancellationRequested();await ClearAsync(RecoveryKind,ct);pending=null;editing=null;await LoadStateAsync(ct);
+  }catch(TestCompanyApiException ex)when(!ct.IsCancellationRequested&&(ex.Status is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict)){await ClearAsync(RecoveryKind,ct);pending=null;editing=null;await LoadStateAsync(ct);throw;}
+ }
+ private void Edit(TestCompanyScheduleDto s){editing=s.Id;editVersion=s.Version;sourceId="edit:"+s.Id;sources.Add(new(sourceId,s.Settings.Scenario,s.Settings.Input));firstDate=s.Settings.FirstDate;localTime=s.Settings.LocalTime;everyDays=s.Settings.EveryDays;starts=s.Settings.Limits.StartsUtc;ends=s.Settings.Limits.EndsUtc;maximumOccurrences=s.Settings.Limits.MaximumOccurrences;maximumRecords=s.Settings.Limits.MaximumRecordsPerOccurrence;maximumDaily=s.Settings.MaximumRecordsPerDay;}
+ private void CancelEdit(){editing=null;sourceId="";}
+ private string InputSummary(TestCompanyScheduleInput input)=>input switch{
+  TestCompanyCustomerScheduleInput(var p)=>$"{Text["Customer"]}: {p.CustomerId} · {Text["Records"]}: {p.Count} · {Text["Seed"]}: {p.Seed} · {p.Description} · {p.Quantity} × {p.UnitPrice} · {p.TaxRuleKey} · {p.TaxClassification} · {p.TaxEvidence} · {p.IssueDate:yyyy-MM-dd} — {p.DueDate:yyyy-MM-dd} · {State(p.StopAt)} · {p.RecipientEmail} · {Text["Sender"]}: {p.SenderConnectionId} · {Text["Series"]}: {p.SeriesId} · {Text["Period"]}: {p.FiscalPeriodId} · {p.VoucherSeriesCode}",
+  TestCompanySupplierScheduleInput(var p)=>$"{p.SupplierName} · {Text["Records"]}: {p.Count} · {Text["Seed"]}: {p.Seed} · {p.Currency} · {p.InvoiceDate:yyyy-MM-dd} — {p.DueDate:yyyy-MM-dd} · {p.SenderAddress??p.SenderConnectionId.ToString()} → {p.ReceivingAddress??p.ReceivingConnectionId.ToString()} · {p.BuyerName}",
+  TestCompanyCustomerReceiptScheduleInput(var p)=>$"{Text["Invoice"]}: {p.InvoiceId} · {Text["Generation"]}: {p.Generation} · {Text["Binding"]}: {p.BindingId} · {Text["OriginalDate"]}: {p.BusinessDate:yyyy-MM-dd} · {string.Join("; ",p.Receipts.Select(x=>$"{x.Amount} {x.Currency} · {x.Reference}"))}",_=>Text["RecoveryInvalid"]};
+}
+

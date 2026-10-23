@@ -22,6 +22,10 @@
                 <p class="finance-overview-subtitle">@FinanceText["InvoicesDescription"]</p>
             </div>
             <div class="finance-overview-header__actions">
+                @if (IsTestCompany)
+                {
+                    <a class="btn finance-overview-button finance-overview-button--primary" href="@CreateTestInvoiceHref">@FinanceText["CreateTestCustomerInvoice"]</a>
+                }
                 <a class="btn finance-overview-button finance-overview-button--primary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.InvoiceDraftNew, AccessState.CompanyId))">@FinanceText["NewInvoice"]</a>
                 <a class="btn finance-overview-button finance-overview-button--secondary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, AccessState.CompanyId))">@FinanceText["FinanceOverview"]</a>
                 <a class="btn finance-overview-button finance-overview-button--secondary" href="@DashboardHref">@FinanceText["CompanyDashboard"]</a>
@@ -64,7 +68,15 @@
                                 <span class="invoice-list-item__meta">
                                     <strong>@invoice.DisplayAmount</strong>
                                     <span class="@($"invoice-status-badge invoice-status-badge--{invoice.StatusTone}")">@invoice.FriendlyStatusLabel</span>
-                                    <span class="@($"invoice-status-badge invoice-status-badge--{invoice.AccountingStatusTone}")">Accounting: @invoice.AccountingStatusLabel</span>
+                                    @if (invoice.IsHistoricalTestSample)
+                                    {
+                                        <span class="invoice-status-badge invoice-status-badge--info">@FinanceText["HistoricalTestInvoice"]</span>
+                                        <span class="invoice-status-badge invoice-status-badge--success">@FinanceText["HistoricalInvoiceCompleted"]</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="@($"invoice-status-badge invoice-status-badge--{invoice.AccountingStatusTone}")">Accounting: @invoice.AccountingStatusLabel</span>
+                                    }
                                     @if (!string.IsNullOrWhiteSpace(invoice.ReviewBadgeLabel))
                                     {
                                         <span class="@($"invoice-status-badge invoice-status-badge--{invoice.ReviewBadgeTone}")">@invoice.ReviewBadgeLabel</span>
@@ -113,6 +125,16 @@
 
                         <div class="invoice-detail-panel__amount">@detail.DisplayAmount</div>
 
+                        @if (SelectedInvoice.IsHistoricalTestSample)
+                        {
+                            <section class="alert alert-info historical-invoice-info" aria-label="@FinanceText["HistoricalTestInvoice"]">
+                                <strong>@FinanceText["HistoricalTestInvoice"] · @FinanceText["HistoricalInvoiceCompleted"]</strong>
+                                <p>@FinanceText["HistoricalInvoiceExplanation"]</p>
+                                <p>@FinanceText["HistoricalInvoiceNextAction"]</p>
+                                <a class="btn btn-outline-primary" href="@CreateTestInvoiceHref">@FinanceText["CreateTestCustomerInvoice"]</a>
+                            </section>
+                        }
+
                         <dl class="invoice-detail-list">
                             <div><dt>@FinanceText["Customer"]</dt><dd>@detail.DisplayCustomerName</dd></div>
                             <div><dt>@FinanceText["IssuedDate"]</dt><dd>@detail.DisplayIssuedDate</dd></div>
@@ -130,6 +152,8 @@
                             <div><dt>@FinanceText["ApprovalStatus"]</dt><dd>@detail.ApprovalStatus</dd></div>
                         </dl>
 
+                        @if (!SelectedInvoice.IsHistoricalTestSample)
+                        {
                         <form class="invoice-detail-form" @onsubmit="HandleStatusSaveAsync" @onsubmit:preventDefault="true">
                             <label class="form-label" for="invoice-status-input">@FinanceText["UpdateStatus"]</label>
                             <select id="invoice-status-input" class="form-select" @bind="EditableStatus" disabled="@(!CanChangeInvoiceApprovalStatus || IsSavingStatus)">
@@ -155,6 +179,7 @@
                                 }
                             </div>
                         </form>
+                        }
                     </div>
 
                     @if (!string.IsNullOrWhiteSpace(StatusSaveMessage))
@@ -162,6 +187,8 @@
                         <div class="alert alert-success" role="status">@StatusSaveMessage</div>
                     }
 
+                    @if (!SelectedInvoice.IsHistoricalTestSample)
+                    {
                     <section class="invoice-detail-section invoice-accounting-card" aria-labelledby="invoice-accounting-heading">
                         <div class="invoice-accounting-card__header">
                             <div>
@@ -319,6 +346,7 @@
                         }
                     </section>
 
+                    }
                     <section class="invoice-detail-section">
                         <h3>@FinanceText["RelatedTransactions"]</h3>
                         @if (detail.RelatedTransactions.Count == 0)

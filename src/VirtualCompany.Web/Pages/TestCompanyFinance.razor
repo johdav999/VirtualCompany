@@ -1,0 +1,40 @@
+@page "/settings/test-company/finance"
+@rendermode InteractiveServer
+@inject OnboardingApiClient Onboarding
+@inject IStringLocalizer<TestCompanyFinanceResources> Text
+@implements IDisposable
+
+<PageTitle>@Text["Title"]</PageTitle>
+<section class="vc-page test-finance-page">
+    <header class="vc-page-header"><div><span class="vc-kicker">@CommonText["Settings"]</span><h1>@Text["Title"]</h1><p>@Text["Boundary"]</p></div></header>
+    @if (loading) { <p role="status">@CommonText["Loading"]</p> }
+    @if (error is not null) { <div role="alert" class="alert alert-danger">@error <button class="btn btn-link" @onclick="LoadAsync">@CommonText["Refresh"]</button></div> }
+    @if (denied) { <div role="alert" class="alert alert-danger">@CommonText["TestAccessDenied"]</div> @if (actor.HasValue && CompanyId.HasValue) { <TestCompanyAccessLossCleanup UserId="actor.Value" CompanyId="CompanyId.Value" /> } }
+    @if (!loading && !denied && error is null && actor is Guid user && CompanyId is Guid company)
+    {
+        <a href="@FinanceRoutes.WithCompanyContext("/settings/test-company", company)">@Text["Back"]</a>
+        <div class="finance-panels">
+            <TestCompanyFinanceSetup @key="(company,user,1)" CompanyId="company" UserId="user" AccessLost="LoseAccess" />
+            <TestCompanyCustomerScenarios @key="(company,user,2)" CompanyId="company" UserId="user" AccessLost="LoseAccess" />
+            <TestCompanyFinanceExecution @key="(company,user,3)" CompanyId="company" UserId="user" AccessLost="LoseAccess" />
+        </div>
+    }
+</section>
+@code {
+    [Parameter, SupplyParameterFromQuery(Name="companyId")] public Guid? CompanyId { get; set; }
+    private Guid? actor, loaded; private bool loading, denied; private string? error; private CancellationTokenSource lifetime = new();
+    protected override async Task OnParametersSetAsync() { if (loaded != CompanyId || actor is null) await LoadAsync(); }
+    private void LoseAccess() { denied = true; }
+    private async Task LoadAsync() {
+        lifetime.Cancel(); lifetime.Dispose(); lifetime = new(); var ct = lifetime.Token;
+        loaded = CompanyId; loading = true; denied = false; error = null;
+        try {
+            var context = await Onboarding.GetCurrentUserContextAsync(CompanyId, ct); ct.ThrowIfCancellationRequested();
+            actor = context?.User.Id;
+            denied = CompanyId is null || context?.Memberships.Any(x => x.CompanyId == CompanyId && x.Status == "active" && x.MembershipRole == "owner" && x.IsTestCompany) != true;
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (OnboardingApiException ex) { if (!ct.IsCancellationRequested) { error = ex.Message; denied = ex.StatusCode is 401 or 403; } }
+        finally { if (!ct.IsCancellationRequested) loading = false; }
+    }
+    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+}

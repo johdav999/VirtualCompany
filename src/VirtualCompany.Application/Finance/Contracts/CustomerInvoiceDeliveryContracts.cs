@@ -45,7 +45,7 @@ public static class CustomerInvoiceEmailRequestSources
     public const string PeppolFallback = "peppol_fallback";
 }
 public sealed record RequestCustomerInvoiceRenderCommand(Guid CompanyId, Guid InvoiceId, string Locale, string TemplateVersion, Guid ActorUserId, string? CorrelationId = null);
-public sealed record RequestCustomerInvoiceEmailDeliveryCommand(Guid CompanyId, Guid InvoiceId, Guid ArtifactId, string? RecipientEmail, string Reason, string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
+public sealed record RequestCustomerInvoiceEmailDeliveryCommand(Guid CompanyId, Guid InvoiceId, Guid ArtifactId, string? RecipientEmail, string Reason, string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null, Guid? SenderConnectionId = null);
 public sealed record RequestCustomerInvoicePreferredDeliveryCommand(Guid CompanyId, Guid InvoiceId, Guid ArtifactId, string? RecipientEmail, bool AllowEmailFallback, string Reason, string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
 public sealed record ResendCustomerInvoiceEmailCommand(Guid CompanyId, Guid DeliveryId, string Reason, string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
 public sealed record RequestCustomerInvoiceElectronicDeliveryCommand(Guid CompanyId, Guid InvoiceId, Guid ArtifactId, bool AllowEmailFallback, string? RecipientEmail, string Reason, string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);

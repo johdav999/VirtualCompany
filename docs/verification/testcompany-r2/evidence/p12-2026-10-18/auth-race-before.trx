@@ -1,0 +1,247 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="a699700c-738e-48c7-8943-ee89ed4e257c" name="Johan@DESKTOP-388F6FT 2026-10-18 11:59:47" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-18T11:59:47.0304370+02:00" queuing="2026-10-18T11:59:47.0304371+02:00" start="2026-10-18T11:59:38.2946377+02:00" finish="2026-10-18T11:59:48.8959022+02:00" />
+  <TestSettings name="default" id="c1806c35-98fb-4d14-b7d0-2d5b01996e55">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-18_11_59_47" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="8e601aa0-cc52-4ef6-b941-3928ffe87d2a" testId="5f03cb38-b6e0-d3b0-18a4-f48cd17f513d" testName="VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Identity_race_does_not_hide_other_pending_writes" computerName="DESKTOP-388F6FT" duration="00:00:07.2671344" startTime="2026-10-18T11:59:47.0176718+02:00" endTime="2026-10-18T11:59:47.0176806+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8e601aa0-cc52-4ef6-b941-3928ffe87d2a" />
+    <UnitTestResult executionId="6d15df5a-1465-450f-9cb2-055b96039fd1" testId="80731bf6-5a2d-e3ce-216f-7f0210f6bd14" testName="VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Concurrent_first_sign_in_recovers_the_committed_identity" computerName="DESKTOP-388F6FT" duration="00:00:01.8059229" startTime="2026-10-18T11:59:48.8299729+02:00" endTime="2026-10-18T11:59:48.8299731+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6d15df5a-1465-450f-9cb2-055b96039fd1">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ&#xD;
+Expected: OK&#xD;
+Actual:   InternalServerError</Message>
+          <StackTrace>   at VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.VerifyAsync(TestWebApplicationFactory factory, InsertWinner race) in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\AuthIdentityConcurrencyTests.cs:line 46&#xD;
+   at VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Concurrent_first_sign_in_recovers_the_committed_identity() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\AuthIdentityConcurrencyTests.cs:line 21&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Concurrent_first_sign_in_recovers_the_committed_identity" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="80731bf6-5a2d-e3ce-216f-7f0210f6bd14">
+      <Execution id="6d15df5a-1465-450f-9cb2-055b96039fd1" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests" name="Concurrent_first_sign_in_recovers_the_committed_identity" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Identity_race_does_not_hide_other_pending_writes" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="5f03cb38-b6e0-d3b0-18a4-f48cd17f513d">
+      <Execution id="8e601aa0-cc52-4ef6-b941-3928ffe87d2a" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests" name="Identity_race_does_not_hide_other_pending_writes" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="5f03cb38-b6e0-d3b0-18a4-f48cd17f513d" executionId="8e601aa0-cc52-4ef6-b941-3928ffe87d2a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="80731bf6-5a2d-e3ce-216f-7f0210f6bd14" executionId="6d15df5a-1465-450f-9cb2-055b96039fd1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="2" executed="2" passed="1" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.17]   Discovering: VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.49]   Discovered:  VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.49]   Starting:    VirtualCompany.Api.Tests&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-1f090b6618bb43318991d30ea193a4b5. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]&#xD;
+      Failed executing DbCommand (1ms) [Parameters=[@p0='?' (DbType = Guid), @p1='?' (Size = 10), @p2='?' (Size = 16), @p3='?' (DbType = DateTime), @p4='?' (Size = 5), @p5='?' (Size = 20), @p6='?' (DbType = DateTime)], CommandType='Text', CommandTimeout='30']&#xD;
+      INSERT INTO "users" ("Id", "AuthProvider", "AuthSubject", "CreatedUtc", "DisplayName", "Email", "UpdatedUtc")&#xD;
+      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6);&#xD;
+fail: Microsoft.EntityFrameworkCore.Update[10000]&#xD;
+      An exception occurred in the database while saving changes for context type 'VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext'.&#xD;
+      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.&#xD;
+       ---&gt; Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'UNIQUE constraint failed: users.AuthProvider, users.AuthSubject'.&#xD;
+         at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)&#xD;
+         at Microsoft.Data.Sqlite.SqliteDataReader.NextResult()&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReader(CommandBehavior behavior)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.&#xD;
+       ---&gt; Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'UNIQUE constraint failed: users.AuthProvider, users.AuthSubject'.&#xD;
+         at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)&#xD;
+         at Microsoft.Data.Sqlite.SqliteDataReader.NextResult()&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReader(CommandBehavior behavior)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-ea34f4f1f07d4015a80ac0193d4d570c. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]&#xD;
+      Failed executing DbCommand (0ms) [Parameters=[@p0='?' (DbType = Guid), @p1='?' (Size = 10), @p2='?' (Size = 16), @p3='?' (DbType = DateTime), @p4='?' (Size = 20), @p5='?' (Size = 20), @p6='?' (DbType = DateTime)], CommandType='Text', CommandTimeout='30']&#xD;
+      INSERT INTO "users" ("Id", "AuthProvider", "AuthSubject", "CreatedUtc", "DisplayName", "Email", "UpdatedUtc")&#xD;
+      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6);&#xD;
+fail: Microsoft.EntityFrameworkCore.Update[10000]&#xD;
+      An exception occurred in the database while saving changes for context type 'VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext'.&#xD;
+      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.&#xD;
+       ---&gt; Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'UNIQUE constraint failed: users.AuthProvider, users.AuthSubject'.&#xD;
+         at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)&#xD;
+         at Microsoft.Data.Sqlite.SqliteDataReader.NextResult()&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReader(CommandBehavior behavior)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.&#xD;
+       ---&gt; Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'UNIQUE constraint failed: users.AuthProvider, users.AuthSubject'.&#xD;
+         at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)&#xD;
+         at Microsoft.Data.Sqlite.SqliteDataReader.NextResult()&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReader(CommandBehavior behavior)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+fail: Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware[1]&#xD;
+      An unhandled exception has occurred while executing the request.&#xD;
+      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.&#xD;
+       ---&gt; Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'UNIQUE constraint failed: users.AuthProvider, users.AuthSubject'.&#xD;
+         at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)&#xD;
+         at Microsoft.Data.Sqlite.SqliteDataReader.NextResult()&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReader(CommandBehavior behavior)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.&lt;&gt;c__DisplayClass1314_0.&lt;&lt;SaveGenerationProtectedCoreAsync&gt;g__CommitAsync|4&gt;d.MoveNext() in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.TestCompanyExecution.cs:line 46&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.SaveGenerationProtectedCoreAsync(Func`1 save, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.TestCompanyExecution.cs:line 47&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.SaveGenerationProtectedCoreAsync(Func`1 save, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.TestCompanyExecution.cs:line 75&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.cs:line 705&#xD;
+         at VirtualCompany.Infrastructure.Auth.ExternalUserIdentityResolver.ResolveAsync(ExternalUserIdentity externalIdentity, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Platform\Auth\AuthInfrastructure.cs:line 233&#xD;
+         at VirtualCompany.Infrastructure.Auth.UserClaimsTransformation.TransformAsync(ClaimsPrincipal principal) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Platform\Auth\AuthInfrastructure.cs:line 349&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationService.AuthenticateAsync(HttpContext context, String scheme)&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationHandler`1.AuthenticateAsync()&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationService.AuthenticateAsync(HttpContext context, String scheme)&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)&#xD;
+         at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.&lt;Invoke&gt;g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)&#xD;
+fail: VirtualCompany.Infrastructure.Observability.GlobalExceptionHandler[0]&#xD;
+      Unhandled exception Microsoft.EntityFrameworkCore.DbUpdateException for HTTP GET /api/auth/me. TraceId: d1c0d65641ee4aa1bb90234135b26bec.&#xD;
+      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.&#xD;
+       ---&gt; Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'UNIQUE constraint failed: users.AuthProvider, users.AuthSubject'.&#xD;
+         at Microsoft.Data.Sqlite.SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)&#xD;
+         at Microsoft.Data.Sqlite.SqliteDataReader.NextResult()&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReader(CommandBehavior behavior)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Data.Sqlite.SqliteCommand.ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.&lt;&gt;c__DisplayClass1314_0.&lt;&lt;SaveGenerationProtectedCoreAsync&gt;g__CommitAsync|4&gt;d.MoveNext() in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.TestCompanyExecution.cs:line 46&#xD;
+      --- End of stack trace from previous location ---&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.SaveGenerationProtectedCoreAsync(Func`1 save, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.TestCompanyExecution.cs:line 47&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.SaveGenerationProtectedCoreAsync(Func`1 save, CancellationToken ct) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.TestCompanyExecution.cs:line 75&#xD;
+         at VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Persistence\Persistence\VirtualCompanyDbContext.cs:line 705&#xD;
+         at VirtualCompany.Infrastructure.Auth.ExternalUserIdentityResolver.ResolveAsync(ExternalUserIdentity externalIdentity, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Platform\Auth\AuthInfrastructure.cs:line 233&#xD;
+         at VirtualCompany.Infrastructure.Auth.UserClaimsTransformation.TransformAsync(ClaimsPrincipal principal) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Platform\Auth\AuthInfrastructure.cs:line 349&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationService.AuthenticateAsync(HttpContext context, String scheme)&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationHandler`1.AuthenticateAsync()&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationService.AuthenticateAsync(HttpContext context, String scheme)&#xD;
+         at Microsoft.AspNetCore.Authentication.AuthenticationMiddleware.Invoke(HttpContext context)&#xD;
+         at Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddlewareImpl.&lt;Invoke&gt;g__Awaited|10_0(ExceptionHandlerMiddlewareImpl middleware, HttpContext context, Task task)&#xD;
+[xUnit.net 00:00:09.59]       Assert.Equal() Failure: Values differ&#xD;
+[xUnit.net 00:00:09.59]       Expected: OK&#xD;
+[xUnit.net 00:00:09.59]       Actual:   InternalServerError&#xD;
+[xUnit.net 00:00:09.59]       Stack Trace:&#xD;
+[xUnit.net 00:00:09.59]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\AuthIdentityConcurrencyTests.cs(46,0): at VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.VerifyAsync(TestWebApplicationFactory factory, InsertWinner race)&#xD;
+[xUnit.net 00:00:09.59]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\AuthIdentityConcurrencyTests.cs(21,0): at VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Concurrent_first_sign_in_recovers_the_committed_identity()&#xD;
+[xUnit.net 00:00:09.59]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:09.59]   Finished:    VirtualCompany.Api.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-18T11:59:48.8288254+02:00">
+        <Text>[xUnit.net 00:00:09.59]     VirtualCompany.Api.Tests.AuthIdentityConcurrencyTests.Concurrent_first_sign_in_recovers_the_committed_identity [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

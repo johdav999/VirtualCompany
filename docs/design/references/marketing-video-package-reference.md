@@ -1,0 +1,6 @@
+# Campaign video package UI reference
+
+Generated before UI implementation. Use the three-format card structure only; the image invents a cafe identity that is not Prosa. The repository design system remains authoritative.
+
+Prompt:
+Create a polished desktop SaaS screenshot reference for Virtual Company Marketing content brief, local campaign video package. Follow Inter typography, light #F7F9FC background, white cards 12px radius 16px padding, blue #2563EB buttons. Left sidebar executive app navigation Overview, Agent team, Finance, Sales, Marketing selected, Support, Work. Main content Discover Prosa brief with Campaign video package card, small Local only badge. Duration select 12 seconds and Create three-format package button. Below three equal cards with format heading Portrait 9:16, Square 1:1, Landscape 16:9, video preview rectangles of respective proportions, Ready for review or Approved badges, independent Review version buttons. Show approved export panel with Download approved package button and text Exports only current approved versions, suggested post text preview, brief version 3 and checksum provenance note. Right slim column brief details. Elegant restrained existing SaaS product style, clear hierarchy, no charts. Layout reflows to one card per row on narrow screens. Generated reference only, not a static UI.

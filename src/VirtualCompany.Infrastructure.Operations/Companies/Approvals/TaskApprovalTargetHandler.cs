@@ -43,6 +43,15 @@ public sealed class TaskApprovalTargetHandler : IApprovalTargetHandler
         var artifactIds = artifacts.Select(x => x.Id).ToArray();
         var handoffs = await _dbContext.CollaborationArtifactHandoffs.AsNoTracking().Where(x => x.CompanyId == approval.CompanyId && artifactIds.Contains(x.ReceivingContributionId)).OrderBy(x => x.Id).Select(x => new { x.Id, x.InputContributionId, x.ReceivingContributionId, x.Passed, x.Reason }).ToListAsync(ct);
         var planningOrigin = await _dbContext.Set<DecisionWorkOrigin>().AsNoTracking().Where(x => x.CompanyId == approval.CompanyId && x.TaskId == task.Id).Select(x => new { x.OwnerUserId, x.DueUtc, x.Objective, x.AcceptanceOutcome, x.ProposedConstraints, x.SourceKind, x.SourceVersionId, x.SourceVersion, x.SourceFingerprint, x.PreviewChecksum }).SingleOrDefaultAsync(ct);
+        var output = task.OutputPayload;
+        if (approval.ApprovalType == "invoice_review" &&
+            (!output.TryGetValue("approvalRequestId", out var link) || link is null ||
+                Guid.TryParse(link.ToString(), out var linkedId) && linkedId == approval.Id))
+        {
+            // Linking this exact approval after creation changes navigation, not the
+            // invoice evidence. A foreign approval link still changes the material hash.
+            output = output.Where(x => x.Key != "approvalRequestId").ToDictionary(x => x.Key, x => x.Value);
+        }
         material = new
         {
             task.Title,
@@ -50,7 +59,7 @@ public sealed class TaskApprovalTargetHandler : IApprovalTargetHandler
             task.Type,
             task.AssignedAgentId,
             task.InputPayload,
-            task.OutputPayload,
+            OutputPayload = output,
             artifacts,
             handoffs
         };
@@ -62,7 +71,7 @@ public sealed class TaskApprovalTargetHandler : IApprovalTargetHandler
                 task.Type,
                 task.AssignedAgentId,
                 task.InputPayload,
-                task.OutputPayload,
+                OutputPayload = output,
                 artifacts,
                 handoffs,
                 planningOrigin

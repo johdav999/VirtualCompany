@@ -18,4 +18,7 @@ public interface IMailboxOAuthAccessTokenLeaseService
         Guid connectionId,
         IReadOnlyCollection<string> requiredScopes,
         CancellationToken cancellationToken);
+    Task<MailboxOAuthAccessTokenLease> AcquireReadAsync(Guid companyId, Guid connectionId,
+        IReadOnlyCollection<string> requiredScopes, CancellationToken cancellationToken) =>
+        AcquireAsync(companyId, connectionId, requiredScopes, cancellationToken);
 }

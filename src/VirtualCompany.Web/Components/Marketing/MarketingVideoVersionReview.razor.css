@@ -1,0 +1,13 @@
+.video-review { min-width: 0; }
+.video-review h4 { font-size: .95rem; font-weight: 600; margin: .75rem 0; }
+.video-review__comparison { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 1rem; }
+.video-review__comparison > div { min-width: 0; }
+.video-review video { width: 100%; display: block; max-height: 360px; background: #101a2e; border-radius: 8px; }
+.video-review pre { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+.video-review__checksum { font-size: .8rem; overflow-wrap: anywhere; margin-top: .75rem; }
+.video-review label { display: block; font-weight: 500; margin: .5rem 0; }
+.video-review input:not([type=checkbox]), .video-review textarea, .video-review select { display: block; width: 100%; max-width: 100%; padding: .5rem; border: 1px solid #dce3ed; border-radius: 6px; font: inherit; }
+.video-review__form { padding: 1rem; margin-top: 1rem; border: 1px solid #dce3ed; border-radius: 12px; }
+.video-review__actions, .video-review__settings { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.video-review__settings label { flex: 1 1 130px; }
+@media (max-width: 700px) { .video-review__comparison { grid-template-columns: 1fr; } }

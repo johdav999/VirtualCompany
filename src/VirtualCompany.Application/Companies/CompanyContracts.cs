@@ -22,7 +22,8 @@ public sealed record CompanyMembershipDto(
     CompanyMembershipStatus Status,
     DateTime? CompanyCreatedUtc = null,
     CompanyOnboardingStatus? OnboardingStatus = null,
-    CompanySizeBand CompanySize = CompanySizeBand.Unspecified);
+    CompanySizeBand CompanySize = CompanySizeBand.Unspecified,
+    bool IsTestCompany = false);
 
 public sealed record ResolvedCompanyContextDto(
     Guid MembershipId,
@@ -32,7 +33,8 @@ public sealed record ResolvedCompanyContextDto(
     CompanyMembershipStatus Status,
     string? Timezone = null,
     string? Currency = null,
-    CompanySizeBand CompanySize = CompanySizeBand.Unspecified);
+    CompanySizeBand CompanySize = CompanySizeBand.Unspecified,
+    bool IsTestCompany = false);
 
 public sealed record CurrentUserContextDto(
     CurrentUserDto User,
@@ -45,7 +47,8 @@ public sealed record CompanyAccessDto(
     string CompanyName,
     [property: JsonPropertyName("membershipRole")] CompanyMembershipRole MembershipRole,
     CompanyMembershipStatus Status,
-    CompanySizeBand CompanySize = CompanySizeBand.Unspecified);
+    CompanySizeBand CompanySize = CompanySizeBand.Unspecified,
+    bool IsTestCompany = false);
 
 public sealed record CompanyDashboardEntryDto(
     Guid CompanyId,

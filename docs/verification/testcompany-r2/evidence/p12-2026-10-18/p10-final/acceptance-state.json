@@ -1,0 +1,380 @@
+{
+  "company": "27239e52-268c-47bf-b6a2-9aa4a7afa861",
+  "execution": {
+    "id": "7a27c94a-e6fc-4509-bac0-ac452282fca2",
+    "batchId": "8c747af8-a0bb-4101-9e70-d30a236d6b6c",
+    "batchReference": "PB-20261018-8C747AF8",
+    "instructionSetVersion": 1,
+    "version": 4,
+    "providerKey": "test-company-simulated",
+    "providerDisplayName": "Simulated bank — no live funds",
+    "bankConnectionId": "17bc77c4-afe6-6ba2-fad8-be384aef7dd9",
+    "institutionName": "Simulated bank — no live funds",
+    "companyBankAccountId": "d3ebcced-855a-4c3a-b46d-e1c0d367d8ba",
+    "bankAccountName": "Payment simulation account",
+    "maskedBankAccount": "•••• 1930",
+    "status": "settled",
+    "providerPaymentId": "simulated-payment:7a27c94ae6fc4509bac0ac452282fca2",
+    "authorizationUri": null,
+    "providerStatus": "ACSC",
+    "requestHash": "ecfe98ad01962c74b79920a88ba8f9b47c18b1fd54d4baf24ad92882fdfc5163",
+    "businessIdempotencyKey": "2ad2466cf9554c5c913e2e486720f47d",
+    "updatesExpected": false,
+    "canCancelAtProvider": false,
+    "reasonCode": null,
+    "safeSummary": null,
+    "createdUtc": "2026-10-18T09:49:41.7906901",
+    "updatedUtc": "2026-11-17T12:00:02.2095663",
+    "providerAcceptedUtc": null,
+    "providerCompletedUtc": "2026-10-18T09:49:42.1572136",
+    "settledUtc": "2026-11-17T12:00:02.2095663",
+    "attempts": [
+      {
+        "id": "28bb44b9-bdb8-4c9e-9cbb-931e2a7bd8cb",
+        "attemptNumber": 1,
+        "operation": "submit",
+        "outcome": "succeeded",
+        "requestHash": "ecfe98ad01962c74b79920a88ba8f9b47c18b1fd54d4baf24ad92882fdfc5163",
+        "providerRequestId": "simulated-payment:7a27c94ae6fc4509bac0ac452282fca2",
+        "reasonCode": null,
+        "safeSummary": "Simulated result; no live funds moved.",
+        "retryClassification": "none",
+        "startedUtc": "2026-10-18T09:49:42.1207584",
+        "completedUtc": "2026-10-18T09:49:42.1572136"
+      }
+    ],
+    "acknowledgements": [
+      {
+        "id": "38fa26d6-7b2d-493d-9136-4a69a1d61bcd",
+        "source": "submission",
+        "providerStatus": "ACSC",
+        "normalizedStatus": "provider_completed",
+        "isFinal": true,
+        "updatesExpected": false,
+        "reasonCode": null,
+        "safeSummary": "Simulated result; no live funds moved.",
+        "evidenceHash": "00e86376c7e0f93832f3a37f3660de46d1a16de3d7b2876e902e957320fa6e13",
+        "acknowledgedUtc": "2026-10-18T09:49:42.1572136"
+      }
+    ],
+    "instructions": [
+      {
+        "id": "691ac921-872b-41d2-ab63-a8811549c585",
+        "paymentInstructionId": "26ed7e85-1a9c-4a55-b70e-9b935482e21a",
+        "sequence": 1,
+        "amount": 1250,
+        "currency": "SEK",
+        "beneficiaryName": "Fictional Consulting Ltd",
+        "maskedDestination": "•••• 567",
+        "providerTransactionId": "simulated-payment:7a27c94ae6fc4509bac0ac452282fca2",
+        "status": "ACSC",
+        "reasonCode": null,
+        "paymentId": "08ee424c-db5f-bf83-2a3c-14c967ba0e8c",
+        "paymentAllocationId": "217b6ffd-8d60-ff66-b267-da74ddd1739f"
+      }
+    ],
+    "remittances": [
+      {
+        "id": "de7c4fd0-ab28-48d5-87f3-c2e043dd1df4",
+        "paymentInstructionId": "26ed7e85-1a9c-4a55-b70e-9b935482e21a",
+        "beneficiaryName": "Fictional Consulting Ltd",
+        "recipientEmail": null,
+        "status": "blocked",
+        "contentHash": "c18bb51ad32d1d433410ecc2fbd1a9bb1227539bccc515d9f00b66edacb3d2d7",
+        "providerReference": null,
+        "reasonCode": "remittance_recipient_missing",
+        "safeSummary": "Add a supplier email address before delivering this remittance.",
+        "attemptCount": 0,
+        "createdUtc": "2026-10-18T09:49:42.1572136",
+        "acceptedUtc": null
+      }
+    ],
+    "settlement": {
+      "id": "29fdd0d2-e4d8-438c-85d5-b08d9b7eec50",
+      "bankTransactionId": "ae93bdb1-991a-434c-ab4b-6e625a60a08d",
+      "bankReference": "Simulated payment 7a27c94ae6fc4509bac0ac452282fca2",
+      "amount": 1250,
+      "currency": "SEK",
+      "paymentCount": 1,
+      "allocationCount": 1,
+      "ledgerEntryIds": [
+        "1004fcae-64da-44e3-94d0-3c40dc5a347d"
+      ],
+      "settledUtc": "2026-11-17T12:00:02.2095663"
+    },
+    "allowedActions": {
+      "canOpenBankAuthorization": false,
+      "canCancel": false,
+      "canRefreshStatus": false,
+      "canAttachProviderReference": false,
+      "canSettle": false,
+      "canRetryRemittance": false,
+      "blockingReasonCode": null,
+      "explanation": "Provider, payment, allocation, bank-row, and journal evidence are reconciled."
+    },
+    "isIdempotentReplay": false
+  },
+  "customers": [
+    {
+      "id": "f57fd7cc-b571-4a45-9bad-4b396e316834",
+      "companyId": "27239e52-268c-47bf-b6a2-9aa4a7afa861",
+      "generation": 0,
+      "parameters": {
+        "idempotencyKey": "1204099f495643bab0ac547d8c999643",
+        "generation": 0,
+        "scenario": "customer_overdue",
+        "invoiceId": "39779f35-a168-4b20-85d3-7d34f76d49cc",
+        "businessDate": "2026-10-18",
+        "bindingId": null,
+        "receipts": []
+      },
+      "status": "completed",
+      "remainingBalance": 1250,
+      "settlementStatus": "unpaid",
+      "steps": [
+        {
+          "key": "native_invoice",
+          "status": "completed",
+          "decision": "native_invoice_issued",
+          "explanation": null,
+          "records": [
+            {
+              "type": "finance_invoice",
+              "id": "39779f35-a168-4b20-85d3-7d34f76d49cc",
+              "path": "/finance/invoices/39779f35-a168-4b20-85d3-7d34f76d49cc"
+            },
+            {
+              "type": "customer_invoice_draft",
+              "id": "9766ef84-5294-45d8-95b8-abe462d40a91",
+              "path": "/finance/invoices/drafts/9766ef84-5294-45d8-95b8-abe462d40a91"
+            },
+            {
+              "type": "approval_request",
+              "id": "208c789e-4b36-467d-8e78-ac28815bba6e",
+              "path": "/approvals?approvalId=208c789e-4b36-467d-8e78-ac28815bba6e"
+            },
+            {
+              "type": "ledger_entry",
+              "id": "74a48592-774f-461e-b57c-ac76ba4b700e",
+              "path": "/finance/accounting/journal?journalId=74a48592-774f-461e-b57c-ac76ba4b700e"
+            }
+          ]
+        },
+        {
+          "key": "overdue_follow_up",
+          "status": "completed",
+          "decision": "follow_up_prepared",
+          "explanation": null,
+          "records": [
+            {
+              "type": "approval_request",
+              "id": "534e349e-3556-403c-a534-af5075b3d209",
+              "path": "/approvals?approvalId=534e349e-3556-403c-a534-af5075b3d209"
+            },
+            {
+              "type": "collection_case",
+              "id": "5c896f2b-959d-4f67-95fc-1f822ae48985",
+              "path": "/finance/invoices/39779f35-a168-4b20-85d3-7d34f76d49cc"
+            },
+            {
+              "type": "finance_invoice",
+              "id": "39779f35-a168-4b20-85d3-7d34f76d49cc",
+              "path": "/finance/invoices/39779f35-a168-4b20-85d3-7d34f76d49cc"
+            },
+            {
+              "type": "reminder_draft",
+              "id": "e79a481b-cf83-438a-b459-12825e24461d",
+              "path": "/finance/invoices/39779f35-a168-4b20-85d3-7d34f76d49cc"
+            }
+          ]
+        }
+      ],
+      "mode": "simulated"
+    },
+    {
+      "id": "afc25c2e-1a3a-4f61-a7a2-b3dd2e502919",
+      "companyId": "27239e52-268c-47bf-b6a2-9aa4a7afa861",
+      "generation": 0,
+      "parameters": {
+        "idempotencyKey": "1d1d063e546c4a60acb0767eafe9cc91",
+        "generation": 0,
+        "scenario": "customer_full_receipt",
+        "invoiceId": "6874483e-ae60-45ab-bea3-4ab0c4d0f32f",
+        "businessDate": "2026-10-18",
+        "bindingId": "65633f50-0791-3bf8-fd49-fe5839bdbfca",
+        "receipts": [
+          {
+            "amount": 1150,
+            "currency": "SEK",
+            "reference": "TEST-2026-000001"
+          }
+        ]
+      },
+      "status": "completed",
+      "remainingBalance": 0,
+      "settlementStatus": "paid",
+      "steps": [
+        {
+          "key": "native_invoice",
+          "status": "completed",
+          "decision": "native_invoice_issued",
+          "explanation": null,
+          "records": [
+            {
+              "type": "finance_invoice",
+              "id": "6874483e-ae60-45ab-bea3-4ab0c4d0f32f",
+              "path": "/finance/invoices/6874483e-ae60-45ab-bea3-4ab0c4d0f32f"
+            },
+            {
+              "type": "customer_invoice_draft",
+              "id": "ee62b25a-fcff-4619-8f66-61998e84839e",
+              "path": "/finance/invoices/drafts/ee62b25a-fcff-4619-8f66-61998e84839e"
+            },
+            {
+              "type": "approval_request",
+              "id": "cfc5bf98-c975-4c2c-8cb0-d5ff0d13507f",
+              "path": "/approvals?approvalId=cfc5bf98-c975-4c2c-8cb0-d5ff0d13507f"
+            },
+            {
+              "type": "ledger_entry",
+              "id": "9ffa0c24-22ad-44cf-b49e-2eef4c2b9dd4",
+              "path": "/finance/accounting/journal?journalId=9ffa0c24-22ad-44cf-b49e-2eef4c2b9dd4"
+            }
+          ]
+        },
+        {
+          "key": "receipt_0",
+          "status": "completed",
+          "decision": "receipt_reconciled",
+          "explanation": null,
+          "records": [
+            {
+              "type": "bank_transaction",
+              "id": "24a6899d-8330-4105-bd16-cf862bcf0ae1",
+              "path": "/finance/accounting/reconciliation/24a6899d-8330-4105-bd16-cf862bcf0ae1"
+            },
+            {
+              "type": "finance_invoice",
+              "id": "6874483e-ae60-45ab-bea3-4ab0c4d0f32f",
+              "path": "/finance/invoices/6874483e-ae60-45ab-bea3-4ab0c4d0f32f"
+            },
+            {
+              "type": "ledger_entry",
+              "id": "a257e701-2953-4f61-97fb-0b964d86588c",
+              "path": "/finance/accounting/journal?journalId=a257e701-2953-4f61-97fb-0b964d86588c"
+            },
+            {
+              "type": "payment",
+              "id": "e75b7041-73a9-4e01-8967-81b2cfa556d0",
+              "path": "/finance/payments/e75b7041-73a9-4e01-8967-81b2cfa556d0"
+            },
+            {
+              "type": "payment_allocation",
+              "id": "57b6ff7e-27d8-4f7e-84b1-4bf11c25dc35",
+              "path": "/finance/invoices/6874483e-ae60-45ab-bea3-4ab0c4d0f32f"
+            },
+            {
+              "type": "simulated_bank_transaction",
+              "id": "69c1b99b-59d1-ca41-d028-f5290870c806",
+              "path": null
+            }
+          ]
+        }
+      ],
+      "mode": "simulated"
+    },
+    {
+      "id": "f40774a2-24a6-4bbe-be56-584834e16bde",
+      "companyId": "27239e52-268c-47bf-b6a2-9aa4a7afa861",
+      "generation": 0,
+      "parameters": {
+        "idempotencyKey": "1793a7f47ec94255b63fcff75fa3b2eb",
+        "generation": 0,
+        "scenario": "customer_partial_receipt",
+        "invoiceId": "6874483e-ae60-45ab-bea3-4ab0c4d0f32f",
+        "businessDate": "2026-10-18",
+        "bindingId": "65633f50-0791-3bf8-fd49-fe5839bdbfca",
+        "receipts": [
+          {
+            "amount": 100,
+            "currency": "SEK",
+            "reference": "TEST-2026-000001"
+          }
+        ]
+      },
+      "status": "completed",
+      "remainingBalance": 0,
+      "settlementStatus": "paid",
+      "steps": [
+        {
+          "key": "native_invoice",
+          "status": "completed",
+          "decision": "native_invoice_issued",
+          "explanation": null,
+          "records": [
+            {
+              "type": "finance_invoice",
+              "id": "6874483e-ae60-45ab-bea3-4ab0c4d0f32f",
+              "path": "/finance/invoices/6874483e-ae60-45ab-bea3-4ab0c4d0f32f"
+            },
+            {
+              "type": "customer_invoice_draft",
+              "id": "ee62b25a-fcff-4619-8f66-61998e84839e",
+              "path": "/finance/invoices/drafts/ee62b25a-fcff-4619-8f66-61998e84839e"
+            },
+            {
+              "type": "approval_request",
+              "id": "cfc5bf98-c975-4c2c-8cb0-d5ff0d13507f",
+              "path": "/approvals?approvalId=cfc5bf98-c975-4c2c-8cb0-d5ff0d13507f"
+            },
+            {
+              "type": "ledger_entry",
+              "id": "9ffa0c24-22ad-44cf-b49e-2eef4c2b9dd4",
+              "path": "/finance/accounting/journal?journalId=9ffa0c24-22ad-44cf-b49e-2eef4c2b9dd4"
+            }
+          ]
+        },
+        {
+          "key": "receipt_0",
+          "status": "completed",
+          "decision": "receipt_reconciled",
+          "explanation": null,
+          "records": [
+            {
+              "type": "bank_transaction",
+              "id": "ba84c42e-23e6-4941-88ec-d9428876ac36",
+              "path": "/finance/accounting/reconciliation/ba84c42e-23e6-4941-88ec-d9428876ac36"
+            },
+            {
+              "type": "finance_invoice",
+              "id": "6874483e-ae60-45ab-bea3-4ab0c4d0f32f",
+              "path": "/finance/invoices/6874483e-ae60-45ab-bea3-4ab0c4d0f32f"
+            },
+            {
+              "type": "ledger_entry",
+              "id": "c915e0a8-d8a5-4a93-8720-7c737f13336b",
+              "path": "/finance/accounting/journal?journalId=c915e0a8-d8a5-4a93-8720-7c737f13336b"
+            },
+            {
+              "type": "payment",
+              "id": "f17d5023-f002-479d-bf7f-0f99c0056ab5",
+              "path": "/finance/payments/f17d5023-f002-479d-bf7f-0f99c0056ab5"
+            },
+            {
+              "type": "payment_allocation",
+              "id": "839a357c-84ff-4f9b-908e-e980e147893f",
+              "path": "/finance/invoices/6874483e-ae60-45ab-bea3-4ab0c4d0f32f"
+            },
+            {
+              "type": "simulated_bank_transaction",
+              "id": "75b87913-e991-5056-5bef-a526e5f68cd8",
+              "path": null
+            }
+          ]
+        }
+      ],
+      "mode": "simulated"
+    }
+  ],
+  "mode": "Real APIs/native approval/allocation/feed/posting; simulated bank; controlled local mailbox; explicitly advanced disposable clock; accounting provider unavailable; no live provider acceptance"
+}

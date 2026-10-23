@@ -116,6 +116,10 @@ else
             }
         </section>
 
+        @if (!Detail.Actions.IsActionable)
+        {
+            <p class="text-body-secondary" role="status">@FinanceText[Detail.RecommendedAction == "no_action" ? "InvoiceReviewNoApprovalRequired" : "InvoiceReviewActionsUnavailable"]</p>
+        }
         @if (Detail.Actions.IsActionable)
         {
             <div class="dashboard-actions">

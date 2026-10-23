@@ -137,6 +137,13 @@ public sealed partial class FinanceApiClient
 
     private async Task<FinanceApiException> CreateExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
+        var exception = await ReadProblemExceptionAsync(response, cancellationToken);
+        exception.StatusCode = response.StatusCode;
+        return exception;
+    }
+
+    private async Task<FinanceApiException> ReadProblemExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         var contentType = response.Content.Headers.ContentType?.MediaType;
         if (!string.Equals(contentType, "application/json", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(contentType, "application/problem+json", StringComparison.OrdinalIgnoreCase))
@@ -306,6 +313,7 @@ public sealed partial class FinanceApiClient
 
 public class FinanceApiException : Exception
 {
+    public HttpStatusCode? StatusCode { get; internal set; }
     public FinanceApiException(string message, string? reasonCode = null) : base(message)
     {
         ReasonCode = reasonCode;

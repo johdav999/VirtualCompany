@@ -29,11 +29,11 @@ public sealed class ApprovalTargetHandlerTests : IDisposable
                 ApprovalTargetEntityType.Action, ApprovalTargetEntityType.OperatingPlan,
                 ApprovalTargetEntityType.OperatingDecision, ApprovalTargetEntityType.AnnualPlanVersion],
             ["Sales"] = [ApprovalTargetEntityType.SalesMeetingInvitation, ApprovalTargetEntityType.SalesMeetingChangeRequest,
-                ApprovalTargetEntityType.SalesMeetingChangeProposal, ApprovalTargetEntityType.MarketingChannelAction],
+                ApprovalTargetEntityType.SalesMeetingChangeProposal, ApprovalTargetEntityType.MarketingChannelAction, ApprovalTargetEntityType.MarketingVideoReview],
             ["Finance"] = [ApprovalTargetEntityType.FinanceIntegrationWrite,
                 ApprovalTargetEntityType.AccountingProviderSwitchMappingDecision, ApprovalTargetEntityType.AccountingProviderSwitchCutoverPlan,
                 ApprovalTargetEntityType.AccountingProviderSwitchActivation, ApprovalTargetEntityType.AccountingProviderSwitchClosure,
-                ApprovalTargetEntityType.VatReturn, ApprovalTargetEntityType.TreasurySource]
+                ApprovalTargetEntityType.VatReturn, ApprovalTargetEntityType.TreasurySource, ApprovalTargetEntityType.CustomerInvoiceDraft]
         };
         var supported = owners.Values.SelectMany(x => x).ToHashSet();
         foreach (var (owner, targets) in owners)
@@ -46,7 +46,10 @@ public sealed class ApprovalTargetHandlerTests : IDisposable
             Assert.False(await handler.ExistsAsync(Guid.NewGuid(), Guid.NewGuid(), default));
         }
 
-        // These targets use their own module workflows; generic approval creation must not acquire authority over them.
+        // Native drafts expose review material but still require their own submission workflow for creation.
+        var nativeDraft = scope.ServiceProvider.GetRequiredKeyedService<IApprovalTargetHandler>(ApprovalTargetEntityType.CustomerInvoiceDraft);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => nativeDraft.ValidateCreationAsync(Guid.NewGuid(), null!, Guid.NewGuid(), default));
+        // Remaining targets use their own module workflows; generic creation must not acquire authority over them.
         foreach (var target in Enum.GetValues<ApprovalTargetEntityType>().Except(supported))
             Assert.Null(scope.ServiceProvider.GetKeyedService<IApprovalTargetHandler>(target));
         Assert.Null(scope.ServiceProvider.GetService<IApprovalTargetHandler>());
@@ -126,6 +129,33 @@ public sealed class ApprovalTargetHandlerTests : IDisposable
         var persisted = await independent.ServiceProvider.GetRequiredService<VirtualCompanyDbContext>()
             .WorkTasks.AsNoTracking().SingleAsync(x => x.Id == TaskId);
         Assert.Equal(WorkTaskStatus.AwaitingApproval, persisted.Status);
+    }
+
+    [Fact]
+    public async Task Invoice_review_material_preserves_evidence_binding_when_own_approval_link_is_added()
+    {
+        await SeedTaskAsync();
+        using var scope = _factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ICompanyContextAccessor>().SetCompanyId(CompanyId);
+        var hasher = scope.ServiceProvider.GetRequiredService<ApprovalReviewMaterialHasher>();
+        var approval = ApprovalRequest.CreateForTarget(Guid.NewGuid(), CompanyId, ApprovalTargetEntityType.Task,
+            TaskId, "user", Guid.NewGuid(), "invoice_review", new Dictionary<string, JsonNode?> { ["reason"] = JsonValue.Create("Review invoice evidence") }, "owner", null, []);
+        var original = await hasher.ComputeHashAsync(approval, default);
+        var db = scope.ServiceProvider.GetRequiredService<VirtualCompanyDbContext>();
+        var task = await db.WorkTasks.SingleAsync(x => x.Id == TaskId);
+        task.OutputPayload["approvalRequestId"] = JsonValue.Create(approval.Id);
+        db.Entry(task).Property(x => x.OutputPayload).IsModified = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(original, await hasher.ComputeHashAsync(approval, default));
+        task.OutputPayload["approvalRequestId"] = JsonValue.Create(Guid.NewGuid());
+        db.Entry(task).Property(x => x.OutputPayload).IsModified = true;
+        await db.SaveChangesAsync();
+        Assert.NotEqual(original, await hasher.ComputeHashAsync(approval, default));
+        task.OutputPayload["approvalRequestId"] = JsonValue.Create(approval.Id);
+        task.OutputPayload["amount"] = JsonValue.Create(999m);
+        db.Entry(task).Property(x => x.OutputPayload).IsModified = true;
+        await db.SaveChangesAsync();
+        Assert.NotEqual(original, await hasher.ComputeHashAsync(approval, default));
     }
 
     private Task SeedTaskAsync() => _factory.SeedAsync(db =>

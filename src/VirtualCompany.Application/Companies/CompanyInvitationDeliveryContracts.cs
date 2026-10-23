@@ -5,6 +5,8 @@ namespace VirtualCompany.Application.Companies;
 
 public static class CompanyOutboxTopics
 {
+    public const string TestCompanyPopulationRequested = "company.test_population.requested";
+    public const string TestCompanySupplierBillRequested = "company.test_supplier_bill.requested";
     public const string InvitationCreated = "company.invitation.created";
     public const string InvitationDeliveryRequested = "company.invitation.delivery_requested";
     public const string InvitationResent = "company.invitation.resent";

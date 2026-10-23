@@ -1,3 +1,4 @@
+using VirtualCompany.Application.Companies;
 using System.Data;
 using System.Security.Cryptography;
 using System.Text;
@@ -156,11 +157,13 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
     private readonly TimeProvider _clock;
     private readonly ILogger<BankFeedSynchronizationRunner> _logger;
 
+    private readonly ITestCompanyExecutionBoundary? _testBoundary;
     public BankFeedSynchronizationRunner(VirtualCompanyDbContext db, IBankConnectionService connections,
         IBankFeedProviderRegistry providers, IProtectedBankCredentialStore credentials,
         IFieldEncryptionService encryption, IOptions<BankFeedSynchronizationOptions> options,
-        BankFeedTelemetry telemetry, TimeProvider clock, ILogger<BankFeedSynchronizationRunner> logger)
+        BankFeedTelemetry telemetry, TimeProvider clock, ILogger<BankFeedSynchronizationRunner> logger, ITestCompanyExecutionBoundary? testBoundary = null)
     {
+        _testBoundary = testBoundary;
         _db = db; _connections = connections; _providers = providers; _credentials = credentials;
         _encryption = encryption; _options = options; _telemetry = telemetry; _clock = clock; _logger = logger;
     }
@@ -187,6 +190,7 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
             handled++;
             try { await ProcessAsync(claim, cancellationToken); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (TestCompanyException exception) { await HandleFailureAsync(claim, exception.Code, exception.Message, false, null, cancellationToken); }
             catch (BankProviderSafeException exception) { await HandleFailureAsync(claim, exception.ReasonCode, exception.SafeMessage, exception.IsTransient, exception.RetryAfter, cancellationToken); }
             catch (Exception exception)
             {
@@ -258,6 +262,16 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
 
     private async Task<Claim?> ClaimAsync(Guid companyId, Guid checkpointId, CancellationToken cancellationToken)
     {
+        var owner = $"bank-feed:{Environment.MachineName}:{Guid.NewGuid():N}";
+        return await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            _db.ChangeTracker.Clear();
+            return await ClaimCoreAsync(companyId, checkpointId, owner, cancellationToken);
+        });
+    }
+
+    private async Task<Claim?> ClaimCoreAsync(Guid companyId, Guid checkpointId, string owner, CancellationToken cancellationToken)
+    {
         var now = Now();
         await using var transaction = _db.Database.IsRelational()
             ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
@@ -266,7 +280,13 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
             var checkpoint = await _db.BankFeedCheckpoints.IgnoreQueryFilters().SingleOrDefaultAsync(
                 x => x.CompanyId == companyId && x.Id == checkpointId, cancellationToken);
             if (checkpoint is null) return null;
-            var owner = $"bank-feed:{Environment.MachineName}:{Guid.NewGuid():N}";
+            // A commit acknowledgement can be lost. Recover this same claim rather
+            // than reserving a second attempt or waiting for its lease to expire.
+            if (checkpoint.IsClaimedBy(owner, now) && checkpoint.SynchronizationRunId.HasValue)
+            {
+                if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+                return new Claim(companyId, checkpoint.Id, checkpoint.ConnectionId, owner, checkpoint.SynchronizationRunId.Value);
+            }
             if (!checkpoint.TryClaim(owner, now, TimeSpan.FromSeconds(Math.Clamp(_options.Value.LeaseSeconds, 30, 900)))) return null;
             await _db.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
@@ -277,6 +297,15 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
     }
 
     private async Task ProcessAsync(Claim claim, CancellationToken cancellationToken)
+    {
+        var binding = await _db.Set<SimulatedBankBinding>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == claim.CompanyId && x.Id == claim.ConnectionId, cancellationToken);
+        if (binding is null) { await ProcessCoreAsync(claim, cancellationToken); return; }
+        if (_testBoundary is null) throw new TestCompanyException("test_company_policy_unavailable", "The simulated feed generation boundary is unavailable.");
+        await _testBoundary.ExecuteAsync(new(claim.CompanyId, binding.Generation, Guid.Empty, "simulated-feed:" + claim.CheckpointId),
+            "inbox", ct => ProcessCoreAsync(claim, ct), cancellationToken);
+    }
+
+    private async Task ProcessCoreAsync(Claim claim, CancellationToken cancellationToken)
     {
         var access = await _connections.GetSynchronizationAccessAsync(claim.CompanyId, claim.ConnectionId, cancellationToken);
         if (!access.Allowed)
@@ -308,7 +337,7 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
             var result = await provider.GetTransactionsAsync(claim.CompanyId, consent.ProviderConsentId, credentials,
                 new BankFeedProviderPageRequest(checkpoint.ProviderAccountAccessReference, checkpoint.WindowFrom!.Value,
                     checkpoint.WindowTo!.Value, checkpoint.Phase, continuation), cancellationToken);
-            var completed = await PersistPageAsync(claim, result, cancellationToken);
+            var completed = await PersistPageAsync(claim, result, checkpoint.Phase, checkpoint.PageNumber, checkpoint.ContinuationTokenHash, cancellationToken);
             if (completed) return;
         }
         await MarkAttentionAsync(claim, BankFeedReasonCodes.CursorRegression,
@@ -335,6 +364,19 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
     }
 
     private async Task<bool> PersistPageAsync(Claim claim, BankFeedProviderPage page,
+        string expectedPhase, int expectedPageNumber, string? expectedCursorHash, CancellationToken cancellationToken)
+    {
+        // Provider reads stay outside the retriable database unit. A successful
+        // commit may advance the cursor even when its acknowledgement is lost.
+        return await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            _db.ChangeTracker.Clear();
+            return await PersistPageCoreAsync(claim, page, expectedPhase, expectedPageNumber, expectedCursorHash, cancellationToken);
+        });
+    }
+
+    private async Task<bool> PersistPageCoreAsync(Claim claim, BankFeedProviderPage page,
+        string expectedPhase, int expectedPageNumber, string? expectedCursorHash,
         CancellationToken cancellationToken)
     {
         var now = Now();
@@ -342,6 +384,8 @@ public sealed class BankFeedSynchronizationRunner : IBankFeedSynchronizationRunn
             ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
         var checkpoint = await _db.BankFeedCheckpoints.IgnoreQueryFilters().SingleAsync(x => x.CompanyId == claim.CompanyId && x.Id == claim.CheckpointId, cancellationToken);
         if (!checkpoint.IsClaimedBy(claim.Owner, now) || checkpoint.SynchronizationRunId != claim.RunId) return true;
+        if (checkpoint.Phase != expectedPhase || checkpoint.PageNumber != expectedPageNumber || checkpoint.ContinuationTokenHash != expectedCursorHash)
+            return false; // Already committed: fetch the next page from the retained checkpoint.
         var phase = checkpoint.Phase;
         var rawIdentity = $"{claim.RunId:N}:{phase}:{checkpoint.PageNumber}:{checkpoint.ContinuationTokenHash ?? "first"}";
         var raw = CreateRaw(checkpoint, "transactions", rawIdentity, page.SourceEvidence, page.ContentType, now);

@@ -45,14 +45,17 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
     private readonly EnableBankingOptions _options;
     private readonly TimeProvider _clock;
     private readonly ILogger<EnableBankingProvider> _logger;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
     public EnableBankingProvider(IHttpClientFactory httpClientFactory, IOptions<EnableBankingOptions> options,
-        TimeProvider clock, ILogger<EnableBankingProvider> logger)
+        TimeProvider clock, ILogger<EnableBankingProvider> logger,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _httpClientFactory = httpClientFactory;
         _options = options.Value;
         _clock = clock;
         _logger = logger;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public BankProviderDescriptor Descriptor => new(ProviderKeyValue, "Enable Banking", ProviderCapabilities(), IsConfigured());
@@ -77,6 +80,7 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
     public async Task<BankProviderConsentStartResult> StartConsentAsync(BankProviderConsentStartRequest request,
         CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, request.CompanyId, cancellationToken);
         EnsureConfigured();
         var (country, institution) = ParseInstitutionId(request.InstitutionId);
         var validUntil = _clock.GetUtcNow().UtcDateTime.AddDays(Math.Clamp(_options.ConsentValidityDays, 1, 180));
@@ -100,6 +104,7 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
     public async Task<BankProviderConsentResult> CompleteConsentAsync(BankProviderCallbackRequest request,
         CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, request.CompanyId, cancellationToken);
         EnsureConfigured();
         if (!string.IsNullOrWhiteSpace(request.ProviderError))
             throw new BankProviderSafeException("bank_authorization_declined", "Bank authorization was not completed.", false);
@@ -119,6 +124,7 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
     public async Task<IReadOnlyList<BankProviderDiscoveredAccount>> DiscoverAccountsAsync(Guid companyId,
         string providerConsentId, BankProviderCredentialBundle credentials, CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, companyId, cancellationToken);
         EnsureConfigured();
         using var sessionResponse = await SendAsync(HttpMethod.Get, $"sessions/{Uri.EscapeDataString(providerConsentId)}", null, cancellationToken);
         using var sessionDocument = JsonDocument.Parse(sessionResponse.Payload);
@@ -147,6 +153,7 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
     public async Task<BankProviderHealthResult> GetHealthAsync(Guid companyId, string providerConsentId,
         BankProviderCredentialBundle credentials, CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, companyId, cancellationToken);
         EnsureConfigured();
         using var response = await SendAsync(HttpMethod.Get, $"sessions/{Uri.EscapeDataString(providerConsentId)}", null, cancellationToken);
         using var document = JsonDocument.Parse(response.Payload);
@@ -160,6 +167,7 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
     public async Task RevokeConsentAsync(Guid companyId, string providerConsentId,
         BankProviderCredentialBundle credentials, CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, companyId, cancellationToken);
         EnsureConfigured();
         using var response = await SendAsync(HttpMethod.Delete, $"sessions/{Uri.EscapeDataString(providerConsentId)}", null, cancellationToken);
     }
@@ -168,6 +176,7 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
         BankProviderCredentialBundle credentials, string providerAccountAccessReference,
         CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, companyId, cancellationToken);
         EnsureConfigured();
         using var response = await SendAsync(HttpMethod.Get,
             $"accounts/{Uri.EscapeDataString(providerAccountAccessReference)}/balances", null, cancellationToken);
@@ -188,6 +197,7 @@ public sealed partial class EnableBankingProvider : IBankConnectionProvider, IBa
         BankProviderCredentialBundle credentials, BankFeedProviderPageRequest request,
         CancellationToken cancellationToken)
     {
+        await VirtualCompany.Application.Companies.TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(_testCompanyGuard, companyId, cancellationToken);
         EnsureConfigured();
         var providerStatus = request.TransactionStatus switch
         {

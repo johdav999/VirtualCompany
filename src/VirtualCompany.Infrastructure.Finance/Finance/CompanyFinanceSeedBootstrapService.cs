@@ -56,6 +56,9 @@ public sealed class CompanyFinanceSeedBootstrapService : IFinanceSeedBootstrapSe
         {
             throw new KeyNotFoundException($"Company '{command.CompanyId}' was not found.");
         }
+        if (await _dbContext.Companies.IgnoreQueryFilters().AnyAsync(x => x.Id == command.CompanyId && x.IsTestCompany, cancellationToken))
+            throw new TestCompanyException(VirtualCompany.Shared.Contracts.Companies.TestCompanyPopulationReasonCodes.Baseline,
+                "Legacy finance seeding cannot replace test company data. Use the owner population API and its durable run.");
         var bootstrapState = await LoadBootstrapStateAsync(command.CompanyId, cancellationToken);
 
         if (!command.ReplaceExisting && bootstrapState.HasExistingFinanceSeed && !bootstrapState.RequiresBankingBootstrap)

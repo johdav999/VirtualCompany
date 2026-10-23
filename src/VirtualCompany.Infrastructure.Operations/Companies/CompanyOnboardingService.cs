@@ -12,7 +12,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
-public sealed class CompanyOnboardingService : ICompanyOnboardingService
+public sealed class CompanyOnboardingService : ICompanyOnboardingService, ITestCompanyOnboardingService
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private const int CompanyNameMaxLength = 200;
@@ -66,9 +66,20 @@ public sealed class CompanyOnboardingService : ICompanyOnboardingService
         _responsibilities = responsibilities;
     }
 
-    public async Task<CreateCompanyResultDto> CreateCompanyAsync(
+    public Task<CreateCompanyResultDto> CreateCompanyAsync(
         CreateCompanyCommand command,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) => CreateCompanyCoreAsync(command, null, cancellationToken);
+
+    Task<CreateCompanyResultDto> ITestCompanyOnboardingService.CreateAsync(
+        CreateCompanyCommand command, Guid companyId, CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty || _dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Test company onboarding requires an atomic provisioning transaction.");
+        return CreateCompanyCoreAsync(command, companyId, cancellationToken);
+    }
+
+    private async Task<CreateCompanyResultDto> CreateCompanyCoreAsync(
+        CreateCompanyCommand command, Guid? testCompanyId, CancellationToken cancellationToken)
     {
         var userId = await RequireCurrentUserIdAsync(cancellationToken);
         await EnsureExplicitCreationAllowedAsync(userId, command.ExplicitNewCompany, cancellationToken);
@@ -90,7 +101,8 @@ public sealed class CompanyOnboardingService : ICompanyOnboardingService
 
         ValidateCompanyCreation(merged, selectedTemplateId);
 
-        var company = new Company(Guid.NewGuid(), merged.Name);
+        var company = new Company(testCompanyId ?? Guid.NewGuid(), merged.Name);
+        if (testCompanyId.HasValue) company.MarkAsTestCompany();
         var companySize = ResolveCompanySize(command.CompanySize, company.SizeBand);
         company.UpdateWorkspaceProfile(
             merged.Name,
@@ -1155,7 +1167,12 @@ public sealed class CompanyOnboardingService : ICompanyOnboardingService
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
-        AddOptionalLength(errors, "Branding.LogoUrl", branding?.LogoUrl, LogoUrlMaxLength);
+        if (branding?.LogoUrl?.Trim().StartsWith("data:", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            try { CompanyLogoImage.Validate(branding.LogoUrl.Trim()); }
+            catch (ArgumentException e) { AddError(errors, "Branding.LogoUrl", e.Message); }
+        }
+        else AddOptionalLength(errors, "Branding.LogoUrl", branding?.LogoUrl, LogoUrlMaxLength);
         AddOptionalLength(errors, "Branding.Theme", branding?.Theme, ThemeMaxLength);
         AddOptionalLength(errors, "Settings.Locale", settings?.Locale, LocaleMaxLength);
         AddOptionalLength(errors, "Settings.TemplateId", settings?.TemplateId, TemplateIdMaxLength);

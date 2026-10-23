@@ -61,7 +61,7 @@ public sealed class CompanyFinanceEntryService : IFinanceEntryService
         var seedingState = await _financeSeedingStateService.GetCompanyFinanceSeedingStateAsync(query.CompanyId, cancellationToken);
         var execution = await FindExecutionAsync(query.CompanyId, cancellationToken);
 
-        return CreateEntryState(
+        var result = CreateEntryState(
             company.Id,
             checkedAtUtc,
             seedingState.State,
@@ -70,11 +70,25 @@ public sealed class CompanyFinanceEntryService : IFinanceEntryService
             seedMode: FinanceSeedRequestModes.Normalize(query.SeedMode),
             dataAlreadyExists: seedingState.State == FinanceSeedingState.Seeded,
             fallbackTriggered: string.Equals(query.Source, FinanceEntrySources.FallbackRead, StringComparison.OrdinalIgnoreCase));
+        return company.IsTestCompany ? result with
+        {
+            CanGenerate = false, CanRetry = false, SeedEndpoint = null, SupportedModes = [],
+            Message = seedingState.State == FinanceSeedingState.Seeded ? result.Message : "Prepare this company through Test company population and inspect its durable run. Legacy finance seeding is disabled.",
+            RecommendedAction = "refresh", FallbackTriggered = false
+        } : result;
     }
 
     public async Task<FinanceEntryStateDto> RequestEntryStateAsync(GetFinanceEntryStateQuery query, CancellationToken cancellationToken)
     {
-        _ = await GetCompanyAsync(query.CompanyId, cancellationToken);
+        var company = await GetCompanyAsync(query.CompanyId, cancellationToken);
+        if (company.IsTestCompany)
+        {
+            if (query.ForceSeed)
+                throw new VirtualCompany.Application.Companies.TestCompanyException(
+                    VirtualCompany.Shared.Contracts.Companies.TestCompanyPopulationReasonCodes.Baseline,
+                    "Legacy finance seeding is disabled for test companies. Use the owner population API; existing data will be preserved.");
+            return await GetEntryStateAsync(query, cancellationToken);
+        }
         var checkedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
         var result = await EnsureSeedRequestedAsync(query, checkedAtUtc, cancellationToken);
 

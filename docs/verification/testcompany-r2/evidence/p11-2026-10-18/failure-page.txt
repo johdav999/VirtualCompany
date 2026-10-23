@@ -1,0 +1,267 @@
+Virtual Company
+Företag
+Ordinary UAT company
+P11 bounded activity · Testföretag
+P11 disposable reset practice · Testföretag
+P11 provider dependency · Testföretag
+Testföretag
+Översikt
+Agentteam
+Ekonomi
+Försäljning
+Marknadsföring
+Kundsupport
+Arbete
+PD
+P11 disposable reset practice
+Company
+BEGRÄNSADE VERKTYG
+Simuleringslabb
+System / Administration
+Historik
+Inställningar
+INSTÄLLNINGAR
+Aktivitet och återställning
+
+Kör begränsad fiktiv aktivitet, granska skapat arbete och återställ endast testdata som stöds.
+
+Tillbaka till testföretaget
+Ekonomiinställningar och inbetalningar
+Begränsad aktivitet
+Refresh
+
+Välj sparade scenarioindata, granska dem och spara ett pausat schema. Servern kontrollerar aktuella inställningar, godkännanden och behörigheter före start och körning.
+
+Företagets tidszon: UTC. Intervallet använder företagets lokala tid; körningsperioden anges i UTC. Missade tillfällen begränsas av totalgränser, körningsgränser, lokala dygnsgränser och företagets budget.
+
+Generation: 1 · Aktiv
+
+Scenario / version och sparade indata
+Välj
+Första lokala datum
+Lokal tid
+Intervall i dagar (1–30)
+Periodens start (UTC)
+Periodens slut (UTC, högst 90 dagar)
+Högsta antal tillfällen (1–90)
+Högsta antal poster per körning (1–5)
+Högsta antal poster per lokalt dygn (1–10)
+
+Inga sparade indata som stöds. Förbered först ett scenario i de ordinarie testkontrollerna. Förbered leverantörs-/kundscenario Ekonomiinställningar och inbetalningar
+
+Spara pausat schema
+
+Inga sparade scheman. Aktivitet startar inte när du sparar.
+
+Återställ hanterade testdata
+Uppdatera skrivskyddad förhandsgranskning
+
+Förhandsgranskning är skrivskyddad. Spara en aktuell förhandsgranskning som stöds innan borttagning och mallåterställning bekräftas medvetet.
+
+Extern historik kan inte återkallas. Återställning återkallar aldrig e-post eller leverantörsåtgärder, tar inte bort anslutningar och ger inga nya godkännanden.
+
+Generation 1 · Aktiv
+
+Körningsreservationer eller avstämning kan blockera återställning. Granska aktuella försök och eventuell sparad återställning. Arbetarna stoppas inte och e-post återkallas inte när sidan lämnas.
+Återställning blockerad
+
+Mall / version fictional-services/1 · Generation 1
+
+Grundkörning 911e9bc2-7020-400a-8f28-45ee96566537 · Definition D26AD6B4FB21BB64C4517EA19753A7B703EAC9EA059AD9D961669115692E4297
+
+Beroenden som förhindrar återställning
+
+outbox claim must drain
+Bokföringsberoenden och historik · Omfattning som stöds
+Hanterade poster / dokument
+
+Inga
+
+Bevarade poster / dokument
+accounting binding reviews
+provider exports and approvals
+external mappings and provider history
+finance.customer-receipts · Omfattning som stöds
+Hanterade poster / dokument
+
+Inga
+
+Bevarade poster / dokument
+Native issued invoices, receipt inputs, payment allocations, journal entries, reminder drafts and audit are preserved.
+Simulerade bankkopplingar och flödeshistorik · Omfattning som stöds
+Hanterade poster / dokument
+
+Inga
+
+Bevarade poster / dokument
+simulated input history
+native connections
+audit history
+Hanterade grunddata för ekonomi · Omfattning som stöds
+Hanterade poster / dokument
+accounting configuration:375c0d32-ac4d-6ced-ff75-4275df577bfb
+accounting role:5335c776-92c3-c7f3-f9f0-c54fa1dd6031
+accounting role:96df2132-2bd4-38b0-c27b-ebfd60cf0819
+accounting role:c12e9c50-3fec-1cbf-0557-9ba90ed88612
+accounting role:f74837a0-66d5-a94e-557c-3c7928107f14
+accounting role:fb0be973-e59b-0f32-9d36-b448ef0fc82f
+accounting role:ffba37f3-5740-4467-1e99-224c1173883b
+company statutory profile:36017e5f-86f2-bac7-8e12-f7cd066c2d7f
+customer billing profile version:61d0e571-95d4-2783-8992-2a55dfabd1e9
+customer billing profile version:85c32684-9b8c-dee3-4aa7-93560a0fd150
+customer billing profile:85068635-f177-7077-9b04-88e201793c9f
+customer billing profile:ca8c3807-f3e2-c109-abed-c3bfb567cfc0
+finance account:68182dc0-05be-89f0-6cbf-d9eaf8a98da5
+finance account:6dcc510a-dda4-d6fa-e697-ec09f26c5c33
+finance account:72d002b6-8ecd-ac3d-d3ba-f847c8be69d5
+finance account:811d9c42-8222-1bf9-d53b-c92a752a8a33
+finance account:a379d31c-33ff-5d60-da4d-275664532d47
+finance account:bfc83ff7-2319-bca4-7cc8-5971f7c74ee3
+finance balance:20543e05-69f9-af41-f585-9c355594a795
+finance balance:45dd9f3c-a3f6-067d-d577-18b9dce9a763
+finance balance:4cb0d05e-60b7-ec59-d31b-2a08b3353f4b
+finance balance:9046c265-f0b1-2b24-022c-55f0c9974fdd
+finance balance:b32eb635-f660-4ecb-6f85-f9d06befe248
+finance balance:d00cc453-e8f7-a604-72cd-daa63e33e3d3
+finance balance:e91cae85-968b-b5ae-d2fc-0704e27b0840
+finance bill:2f049aa6-a86b-305a-5655-0feb64771bb0
+finance bill:45315b54-119b-75a4-4bff-ada852720292
+finance bill:466357e6-5af0-41af-5a14-abafb1c182e8
+finance bill:b1e7a3ae-2fea-c323-9638-75955b128a6e
+finance bill:e9c30285-97b7-e992-168f-1098f73b84e1
+finance counterparty:b189d2e4-32b7-f6c2-3dff-930a9bacfb76
+finance counterparty:b35c9d7b-9a86-16b1-3536-384da0ac95b0
+finance counterparty:d6877528-c753-be86-2ec4-cce2109e1e2c
+finance counterparty:ee527e1f-22e9-2820-0e50-fb3b0313fab7
+finance invoice:1acd439a-95b6-2645-42a0-e914ee5ff0ad
+finance invoice:2aa0a18b-a453-1c40-4ebb-34b5f3953c66
+finance invoice:8eee7110-9089-ea4e-0641-c1d356c093b6
+finance invoice:c00f361e-7325-a888-1515-1fe29d313e4a
+finance invoice:e8b7ee31-7e68-151d-f5f1-68ce2911d90f
+finance policy configuration:2bb3d1bb-6744-6f68-8668-3ef5e91e75fc
+finance transaction:66af8269-8f9f-13ad-3dd5-3c21d37c5363
+finance transaction:b773344f-f93a-8b7a-1b9f-51e96c0bf724
+finance transaction:bca5a454-490e-d5a1-5f58-6d26ca623ca7
+finance transaction:ecb12488-ccf4-ceef-8dc2-3ed639e1f1ae
+finance transaction:f6388a14-5a6d-a1fd-7d94-20c094db09ff
+fiscal period:0cb5d19b-5730-da30-b9d3-b82e7b4ba488
+statutory document series:0d3a8d49-fcda-9f66-fc23-205ee238d3f0
+Bevarade poster / dokument
+Prior run provenance, approvals, audit and external history are retained. Unchanged completed invoice samples can reset; native, altered or unowned records block reset.
+Brevlådeisolering och inläsningshistorik · Omfattning som stöds
+Hanterade poster / dokument
+
+Inga
+
+Bevarade poster / dokument
+Mailbox connections, cursor/UID validity, credentials and all provider messages. A reset requires a new isolated physical receiving mailbox for future ingestion.
+Hanterade företagsdokument · Omfattning som stöds
+Hanterade poster / dokument
+company knowledge document:8376b59e-797a-21f9-f899-35ffb835034e
+Bevarade poster / dokument
+Original catalogue bytes remain at their immutable generation-qualified storage keys as retained reset/audit evidence; old application document records are retired.
+supplier-scenario-history · Omfattning som stöds
+Hanterade poster / dokument
+
+Inga
+
+Bevarade poster / dokument
+
+Inga
+
+Återställning av låst mall · Omfattning som stöds
+Hanterade poster / dokument
+accounting configuration:375c0d32-ac4d-6ced-ff75-4275df577bfb
+accounting role:5335c776-92c3-c7f3-f9f0-c54fa1dd6031
+accounting role:96df2132-2bd4-38b0-c27b-ebfd60cf0819
+accounting role:c12e9c50-3fec-1cbf-0557-9ba90ed88612
+accounting role:f74837a0-66d5-a94e-557c-3c7928107f14
+accounting role:fb0be973-e59b-0f32-9d36-b448ef0fc82f
+accounting role:ffba37f3-5740-4467-1e99-224c1173883b
+company knowledge document:8376b59e-797a-21f9-f899-35ffb835034e
+company statutory profile:36017e5f-86f2-bac7-8e12-f7cd066c2d7f
+customer billing profile:85068635-f177-7077-9b04-88e201793c9f
+customer billing profile:ca8c3807-f3e2-c109-abed-c3bfb567cfc0
+customer billing profile version:61d0e571-95d4-2783-8992-2a55dfabd1e9
+customer billing profile version:85c32684-9b8c-dee3-4aa7-93560a0fd150
+finance account:68182dc0-05be-89f0-6cbf-d9eaf8a98da5
+finance account:6dcc510a-dda4-d6fa-e697-ec09f26c5c33
+finance account:72d002b6-8ecd-ac3d-d3ba-f847c8be69d5
+finance account:811d9c42-8222-1bf9-d53b-c92a752a8a33
+finance account:a379d31c-33ff-5d60-da4d-275664532d47
+finance account:bfc83ff7-2319-bca4-7cc8-5971f7c74ee3
+finance balance:20543e05-69f9-af41-f585-9c355594a795
+finance balance:45dd9f3c-a3f6-067d-d577-18b9dce9a763
+finance balance:4cb0d05e-60b7-ec59-d31b-2a08b3353f4b
+finance balance:9046c265-f0b1-2b24-022c-55f0c9974fdd
+finance balance:b32eb635-f660-4ecb-6f85-f9d06befe248
+finance balance:d00cc453-e8f7-a604-72cd-daa63e33e3d3
+finance balance:e91cae85-968b-b5ae-d2fc-0704e27b0840
+finance bill:2f049aa6-a86b-305a-5655-0feb64771bb0
+finance bill:45315b54-119b-75a4-4bff-ada852720292
+finance bill:466357e6-5af0-41af-5a14-abafb1c182e8
+finance bill:b1e7a3ae-2fea-c323-9638-75955b128a6e
+finance bill:e9c30285-97b7-e992-168f-1098f73b84e1
+finance counterparty:b189d2e4-32b7-f6c2-3dff-930a9bacfb76
+finance counterparty:b35c9d7b-9a86-16b1-3536-384da0ac95b0
+finance counterparty:d6877528-c753-be86-2ec4-cce2109e1e2c
+finance counterparty:ee527e1f-22e9-2820-0e50-fb3b0313fab7
+finance invoice:1acd439a-95b6-2645-42a0-e914ee5ff0ad
+finance invoice:2aa0a18b-a453-1c40-4ebb-34b5f3953c66
+finance invoice:8eee7110-9089-ea4e-0641-c1d356c093b6
+finance invoice:c00f361e-7325-a888-1515-1fe29d313e4a
+finance invoice:e8b7ee31-7e68-151d-f5f1-68ce2911d90f
+finance policy configuration:2bb3d1bb-6744-6f68-8668-3ef5e91e75fc
+finance transaction:66af8269-8f9f-13ad-3dd5-3c21d37c5363
+finance transaction:b773344f-f93a-8b7a-1b9f-51e96c0bf724
+finance transaction:bca5a454-490e-d5a1-5f58-6d26ca623ca7
+finance transaction:ecb12488-ccf4-ceef-8dc2-3ed639e1f1ae
+finance transaction:f6388a14-5a6d-a1fd-7d94-20c094db09ff
+fiscal period:0cb5d19b-5730-da30-b9d3-b82e7b4ba488
+statutory document series:0d3a8d49-fcda-9f66-fc23-205ee238d3f0
+Bevarade poster / dokument
+Population/fresh runs, step provenance and audit; deletion eligibility for Finance/mailbox/provider records belongs to their owning participants.
+Scheman och tillfälleshistorik · Omfattning som stöds
+Hanterade poster / dokument
+
+Inga
+
+Bevarade poster / dokument
+
+Inga
+
+Beroenden inom hanterad omfattning · Återställning blockerad
+Hanterade poster / dokument
+invalidate pending outbox:43a97460-1cbd-42f7-8c5f-26cb8955007b
+invalidate pending outbox:9cfc6335-2e64-4e73-8aad-f5c6db9c801a
+invalidate pending outbox:c432e59e-6361-405d-9255-38fc69e4359a
+invalidate pending outbox:f7b911c2-2948-4478-8d54-13b65fb2d730
+Bevarade poster / dokument
+Agent:4
+CompanyOutboxMessage:8
+CompanyResponsibilityAssignment:6
+TestCompanyActionPolicy:1
+TestCompanyExecutionAttempt:7
+TestCompanyProfile:1
+TestCompanyRun:3
+TestCompanyRunRecord:97
+TestCompanyRunStep:11
+outbox claim must drain
+Skapa ett nytt företag istället
+Återställningens steg · Slutförd
+
+6d87d660-d87e-4f27-a91e-956d08a48437 · 0 → 1 · fictional-services/1
+
+Slutförda steg 6 / 6
+
+Pausa aktivitet och avsluta tidigare körning · Slutfört
+Ta bort hanterade fiktiva grunddata · Slutfört
+Avsluta hanterade dokument · Slutfört
+Öka körningsgeneration · Slutfört
+Återställ den låsta mallen · Slutfört
+Frigör återställningens spärr · Slutfört
+
+Återställningen är klar. Schemahistoriken förblir pausad och tidigare brevlådeinläsningar avslutade; ny aktivitet kräver aktuella inställningar.
+
+Granska återställningshistorik
+Ordinarie granskningshistorik

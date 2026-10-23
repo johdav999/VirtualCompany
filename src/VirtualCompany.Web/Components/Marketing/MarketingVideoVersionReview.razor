@@ -1,0 +1,119 @@
+@using VirtualCompany.Shared.Contracts.Marketing
+@using VirtualCompany.Web.Services
+@inject MarketingApiClient Api
+
+<section class="video-review" aria-label="Video version review">
+    <p><strong>@ApprovalLabel</strong>@if (Job.ApprovedUtc is DateTime at) { <span> · Reviewed @at.ToLocalTime().ToString("g")</span> }</p>
+    @if (!string.IsNullOrEmpty(Job.Feedback)) { <p><strong>Requested changes:</strong> @Job.Feedback</p> }
+    @if (OtherVersions.Any())
+    {
+        <label>Compare with<select @bind="compareId"><option value="">No comparison</option>@foreach (var version in OtherVersions) { <option value="@version.Id">Version @version.VersionNumber</option> }</select></label>
+    }
+    <div class="video-review__comparison">
+        @if (Compared is { } before)
+        {
+            <div><h4>Version @before.VersionNumber · Previous</h4><video controls preload="metadata" src="@MarketingApiClient.VideoUrl(CompanyId, before.Id)" aria-label="Previous video version"></video><details><summary>Previous QA findings</summary><pre>@before.QaJson</pre></details></div>
+        }
+        <div><h4>Version @Job.VersionNumber · @(Job.IsLatest ? "Latest" : "Previous")</h4><video controls preload="metadata" src="@MarketingApiClient.VideoUrl(CompanyId, Job.Id)" aria-label="Draft video preview"></video><details><summary>QA findings and production evidence</summary><pre>@Job.QaJson</pre></details></div>
+    </div>
+    <p>Technical checks passed. @(Job.IsApproved ? "Creative approval is recorded for this exact version. Publication remains separate." : "Draft asset — human review required.")</p>
+    <a href="@MarketingApiClient.VideoUrl(CompanyId, Job.Id)" download="video.mp4">Download video</a>
+    <p class="video-review__checksum">SHA-256: <code>@Job.OutputSha256</code></p>
+    @if (Job.IsLatest && Job.BriefVersion == CurrentBriefVersion)
+    {
+        <div class="video-review__actions">
+            <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="BeginRevision">Request changes</button>
+            @if (!Job.IsApproved) { <button class="btn btn-sm btn-primary" disabled="@busy" @onclick="ReviewAsync">Review for approval</button> }
+        </div>
+    }
+    @if (revisionSource is not null)
+    {
+        <div class="video-review__form">
+            <h4>Request changes to version @revisionSource.VersionNumber</h4>
+            <label>Feedback<textarea @bind="feedback" @bind:event="oninput" maxlength="2000" rows="3"></textarea></label>
+            @if (revisionSource.Workflow == "template")
+            {
+                <p>Local templates apply the text and settings below. Feedback is saved for review.</p>
+                <label>Headline<input @bind="headline" @bind:event="oninput" maxlength="72" /></label>
+                <label>Message<input @bind="message" @bind:event="oninput" maxlength="160" /></label>
+                <label>Call to action<input @bind="callToAction" @bind:event="oninput" maxlength="48" /></label>
+            }
+            else { <p>Feedback guides a new AI production. Provider charges apply.</p> }
+            <div class="video-review__settings"><label>Revised duration<select @bind="duration"><option value="6">6 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label><label>Revised format<select @bind="format" disabled="@LockFormat"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select></label></div>
+            <p>The previous video is preserved. Approval does not carry to a new version.</p>
+            <button class="btn btn-sm btn-primary" disabled="@busy" @onclick="ReviseAsync">Create revised video</button>
+            <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => revisionSource = null">Close changes</button>
+        </div>
+    }
+    @if (review is not null)
+    {
+        <div class="video-review__form" aria-label="Exact version approval">
+            <h4>Approve version @review.VersionNumber</h4>
+            <p>@review.Summary</p><p>Reviewer: @review.Reviewer</p>
+            <p class="video-review__checksum">SHA-256: <code>@review.Checksum</code></p>
+            @if (!review.CanApprove || review.ProposalChanged) { <p role="status">This review is no longer available. Refresh and review the current version.</p> }
+            <label><input type="checkbox" @bind="reviewed" /> I reviewed picture and sound</label>
+            <button class="btn btn-sm btn-primary" disabled="@(busy || !reviewed || !review.CanApprove || review.ProposalChanged)" @onclick="ApproveAsync">Approve version @review.VersionNumber</button>
+            <p>Approval applies only to this version. Revisions require a new review.</p>
+        </div>
+    }
+    @if (!LocalOnly && Job.IsApproved && Job.IsLatest) { <MarketingVideoPublication CompanyId="CompanyId" Job="Job" /> }
+    @if (error is not null) { <p role="alert">@error</p> }
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public MarketingVideoDto Job { get; set; } = null!;
+    [Parameter] public IReadOnlyList<MarketingVideoDto> Versions { get; set; } = [];
+    [Parameter] public bool LockFormat { get; set; }
+    [Parameter] public bool LocalOnly { get; set; }
+    [Parameter] public int CurrentBriefVersion { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+    private string compareId = "";
+    private bool initialized, busy, reviewed;
+    private string? error;
+    private MarketingVideoDto? revisionSource;
+    private MarketingVideoApprovalReview? review;
+    private Guid decisionRequestId;
+    private string feedback = "", headline = "", message = "", callToAction = "", format = "portrait";
+    private int duration = 12;
+    private IEnumerable<MarketingVideoDto> OtherVersions => Versions.Where(x => x.State == "ready" && x.Id != Job.Id && x.FamilyId == Job.FamilyId);
+    private MarketingVideoDto? Compared => OtherVersions.FirstOrDefault(x => x.Id.ToString() == compareId);
+    private string ApprovalLabel => Job.IsApproved ? "Approved for this version" : Job.ApprovalState switch
+    { "superseded" => Job.ApprovedUtc.HasValue ? "Approval superseded — a newer version requires review" : "Previous version — a newer version requires review", "stale" => "Approval invalid — video or brief changed", "pending" => "Awaiting version approval", "rejected" => "Review rejected", "changes_requested" => "Changes requested", _ => "Ready for review" };
+    protected override void OnParametersSet()
+    {
+        if (!initialized) { compareId = Job.ParentProductionId?.ToString() ?? ""; initialized = true; }
+        if (review is not null && (!Job.IsLatest || Job.OutputSha256 != review.Checksum || Job.IsApproved))
+        { review = null; reviewed = false; }
+    }
+    private void BeginRevision()
+    {
+        revisionSource = Job; feedback = headline = message = callToAction = ""; duration = Job.DurationSeconds; format = Job.Format;
+        review = null; error = null;
+    }
+    private Task ReviseAsync() => ExecuteAsync(async () =>
+    {
+        var source = revisionSource!;
+        await Api.ReviseVideoAsync(CompanyId, source.Id, new(source.ReviewVersion, source.OutputSha256, feedback,
+            headline, message, callToAction, duration, format));
+        revisionSource = null;
+    });
+    private Task ReviewAsync() => ExecuteAsync(async () =>
+    {
+        review = await Api.ReviewVideoAsync(CompanyId, Job.Id, new(Job.ReviewVersion, Job.OutputSha256));
+        reviewed = false; decisionRequestId = Guid.NewGuid();
+    });
+    private Task ApproveAsync() => ExecuteAsync(async () =>
+    {
+        await Api.ApproveVideoAsync(CompanyId, Job.Id, new(review!.ApprovalId, review.Token, decisionRequestId, reviewed));
+        review = null; reviewed = false;
+    });
+    private async Task ExecuteAsync(Func<Task> action)
+    {
+        busy = true; error = null;
+        try { await action(); await Changed.InvokeAsync(); }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { error = e.Message; }
+        finally { busy = false; }
+    }
+}

@@ -1,0 +1,174 @@
+@using VirtualCompany.Shared.Contracts.Companies
+@inject TestCompanyApiClient Api
+@inject IJSRuntime JS
+@inject IStringLocalizer<TestCompanyScenariosResources> Text
+@implements IAsyncDisposable
+
+<section class="vc-panel supplier-controls" data-testid="supplier-controls">
+    <header><h2>@Text["ScenarioTitle"]</h2><button class="btn btn-outline-primary" disabled="@busy" @onclick="LoadAsync">@Text["Refresh"]</button></header>
+    <p>@CommonText["TestSupplierIntro"]</p>
+    @if (error is not null) { <div role="alert" class="alert alert-danger">@error</div> }
+    @if (notice is not null) { <p role="status" class="alert alert-info">@notice</p> }
+    @if (loading) { <p role="status">@CommonText["Loading"]</p> }
+    @if (denied) { <TestCompanyAccessLossCleanup UserId="UserId" CompanyId="CompanyId" /> }
+    else if (setup is not null && !denied)
+    {
+        <form @onsubmit="SendAsync" @onsubmit:preventDefault><fieldset disabled="@(busy || !storageReady || HasPending)">
+            <div class="supplier-scenario"><label for="supplier-scenario">@Text["Scenario"]</label><select id="supplier-scenario" class="form-select" @bind="scenario" @bind:after="ScenarioChanged" required>
+                @foreach (var definition in definitions) { <option value="@ScenarioKey(definition.Identity)">@Text["Scenario_" + ScenarioKey(definition.Identity)] · @definition.Identity.Version</option> }
+            </select>
+            @if (SelectedDefinition is { } selected) { <p>@Text["Prerequisite_" + scenario]</p><p>@Text["Expected"]: @Outcome(selected.ExpectedOutcome)</p> }
+            <p class="supplier-reference">@Text["Generation"]: @execution?.Generation</p>
+            <p>@Text["ScenarioLimits"]</p>
+            @if (pending is not null) { <p>@Text["LegacyRun"]</p> }
+            </div>
+            <div class="supplier-inputs">
+                <div><label for="supplier-net">@Text["NetAmount"]</label><input id="supplier-net" class="form-control" type="number" min="@(SelectedDefinition?.MinimumNetAmount ?? 1)" max="@(SelectedDefinition?.MaximumNetAmount ?? 1000000)" step="0.01" required @bind="netAmount" /></div>
+                @if (scenario != "missing-reference") { <div><label for="supplier-reference">@Text["PurchaseReference"]</label><input id="supplier-reference" class="form-control" maxlength="48" pattern="[A-Za-z0-9-]{1,48}" required @bind="purchaseReference" /></div> }
+                @if (scenario == "credit-note") { <div><label for="supplier-original">@Text["OriginalBill"]</label><input id="supplier-original" class="form-control" required @bind="originalBill" /></div> }
+            </div>
+            <div class="supplier-mailboxes"><div><label for="supplier-sender">@CommonText["TestSupplierSender"]</label><select id="supplier-sender" class="form-select" required @bind="sender"><option value="@Guid.Empty">@CommonText["TestSupplierSelect"]</option>@foreach (var m in setup.Mailboxes.Where(x => x.CanSend)) { <option value="@m.Id">@m.Address</option> }</select></div>
+            <div><label for="supplier-receiver">@CommonText["TestSupplierReceiver"]</label><select id="supplier-receiver" class="form-select" required @bind="receiver"><option value="@Guid.Empty">@CommonText["TestSupplierSelect"]</option>@foreach (var m in setup.Mailboxes.Where(x => x.CanReceive)) { <option value="@m.Id">@m.Address</option> }</select></div></div>
+            <div class="supplier-inputs"><div><label for="supplier-name">@CommonText["TestSupplierName"]</label><input id="supplier-name" class="form-control" required maxlength="60" @bind="supplierName" /></div>
+            <div><label for="supplier-count">@Text["InvoiceCount", SelectedDefinition?.MaximumCount ?? 1]</label><input id="supplier-count" class="form-control" type="number" min="1" max="@(SelectedDefinition?.MaximumCount ?? 1)" required @bind="count" /></div>
+            <div><label for="supplier-seed">@CommonText["TestSeed"]</label><input id="supplier-seed" class="form-control" type="number" @bind="seed" /></div>
+            <div><label for="supplier-invoice-date">@CommonText["TestSupplierInvoiceDate"]</label><input id="supplier-invoice-date" class="form-control" type="date" min="2000-01-01" max="2100-12-31" required @bind="invoiceDate" /></div>
+            <div><label for="supplier-due-date">@CommonText["TestSupplierDueDate"]</label><input id="supplier-due-date" class="form-control" type="date" min="2000-01-01" max="2100-12-31" required @bind="dueDate" /></div>
+            <div><label for="supplier-currency">@CommonText["TestSupplierCurrency"]</label><input id="supplier-currency" class="form-control" readonly value="@setup.Currency" /></div></div>
+        </fieldset>
+        @if (HasPending) { <p class="alert alert-warning">@CommonText["TestPendingRequest"]</p> }
+        @if (execution?.Lifecycle != "active") { <p class="alert alert-warning" role="status">@Text["GenerationBlocked"]</p> }
+        <button class="btn btn-primary" type="submit" disabled="@(busy || !storageReady || SelectedDefinition is null || (!HasPending && execution?.Lifecycle != "active") || !setup.Mailboxes.Any(x => x.CanSend) || !setup.Mailboxes.Any(x => x.CanReceive))">@(HasPending ? CommonText["TestRetryRequest"] : Text["RunScenario"])</button>
+        </form>
+        <aside class="alert alert-info supplier-setup"><h3>@CommonText["TestSetupRequired"]</h3><p>@CommonText["TestSupplierSetup"]</p><a href="@Scoped("/agents/mailboxes/connect")">@CommonText["TestSetupMailbox"]</a></aside>
+        <h3>@CommonText["TestSupplierRuns"]</h3>
+        @if (runs.Count == 0) { <p>@CommonText["TestSupplierEmpty"]</p> }
+        @foreach (var run in runs)
+        {
+            <details class="supplier-run" open="@(runs.First().Id == run.Id)"><summary>@run.Parameters.SupplierName · @LocalDateTime.DateTime(run.CreatedUtc) · @CommonText["TestStatus_" + run.Status]</summary>
+                @if (scenarioRuns.FirstOrDefault(x => x.Run.Id == run.Id) is { } scenarioRun)
+                {
+                    <p>@Text["Scenario_" + scenarioRun.Parameters.Scenario] · @scenarioRun.Identity.Version<br />@Text["Expected"]: @Outcome(scenarioRun.ExpectedOutcome)<br />@Text["Observed"]: @Outcome(scenarioRun.ObservedOutcome)</p>
+                    <p class="supplier-reference">@Text["Definition"]: @scenarioRun.Identity.Key/@scenarioRun.Identity.Version · @scenarioRun.Identity.DefinitionHash<br />@Text["Generation"]: @scenarioRun.Generation · @Text["PinnedInputs"]: @scenarioRun.Parameters.Input.Seed · @scenarioRun.Parameters.NetAmount.ToString("N2") @run.Parameters.Currency · @scenarioRun.Parameters.PurchaseReference · @scenarioRun.Parameters.Input.InvoiceDate.ToString("yyyy-MM-dd") – @scenarioRun.Parameters.Input.DueDate.ToString("yyyy-MM-dd")</p>
+                    @if (scenarioRun.Parameters.OriginalBillId is Guid originalId) { <p><a href="@Scoped($"/finance/bills/{originalId:D}")">@Text["OriginalBill"] · @originalId</a></p> }
+                    @if (scenarioRun.ObservedOutcome == "expected_exception_observed") { <p class="alert alert-info">@Text["ReviewBoundary"]</p> }
+                }
+                <p>@CommonText["TestSupplierCompletion"]</p><button class="btn btn-outline-primary" disabled="@busy" @onclick="() => ObserveAsync(run.Id)">@CommonText["TestSupplierObserve"]</button>
+                @foreach (var step in run.Steps)
+                {
+                    <div class="supplier-step"><h4>@(step.Key == "observation" ? CommonText["TestSupplierObservation"] : CommonText["TestSupplierInput", step.Key[5..]]) · @CommonText["TestStatus_" + step.Status]</h4>
+                        @if (step.MessageId is not null) { <p class="supplier-reference">@CommonText["TestSupplierMessage"]: @step.MessageId</p> }
+                        @if (step.ProviderReference is not null) { <p class="supplier-reference">@CommonText["TestSupplierProvider"]: @step.ProviderReference</p> }
+                        @if (step.WaitingCondition is not null) { <p role="status">@Waiting(step.WaitingCondition)</p> }
+                        @if (step.FailureMessage is not null) { <p class="alert alert-warning">@step.FailureMessage</p> }
+                        @if (step.Records.Any(x => x.RecordType == "company_knowledge_document")) { <button class="btn btn-link" disabled="@busy" @onclick="() => PdfAsync(run.Id, step.Key)">@CommonText["TestSupplierPdf"]</button> }
+                        <ul>@foreach (var record in step.Records.Where(x => x.RecordType != "company_knowledge_document"))
+                        { <li>@if (Link(step, record) is string href) { <a href="@href">@RecordName(record.RecordType) · @record.RecordId</a> } else { <span>@RecordName(record.RecordType) · @record.RecordId</span> }</li> }</ul>
+                    </div>
+                }
+            </details>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid UserId { get; set; }
+    private TestCompanySupplierBillSetupDto? setup;
+    private IReadOnlyList<TestCompanySupplierBillRunDto> runs = [];
+    private IReadOnlyList<TestCompanySupplierScenarioRunDto> scenarioRuns = [];
+    private IReadOnlyList<TestCompanySupplierScenarioDefinitionDto> definitions = [];
+    private TestCompanyExecutionDiagnosticsDto? execution;
+    private SendTestCompanySupplierBillsRequest? pending;
+    private RunTestCompanySupplierScenarioRequest? pendingScenario;
+    private Guid sender, receiver, loadedCompany, loadedUser;
+    private string scenario = "normal", purchaseReference = "PO-TEST-1", originalBill = "";
+    private decimal netAmount = 100;
+    private bool HasPending => pending is not null || pendingScenario is not null;
+    private TestCompanySupplierScenarioDefinitionDto? SelectedDefinition => definitions.FirstOrDefault(x => ScenarioKey(x.Identity) == scenario);
+    private string supplierName = "Fictional Consulting Ltd";
+    private int count = 1, seed = 73;
+    private DateOnly invoiceDate = DateOnly.FromDateTime(DateTime.UtcNow), dueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+    private bool loading, busy, denied, storageReady, recovering;
+    private string? error, notice;
+    private IJSObjectReference? module;
+    private CancellationTokenSource lifetime = new();
+    protected override async Task OnParametersSetAsync() { if (loadedCompany != CompanyId || loadedUser != UserId) await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        lifetime.Cancel(); lifetime.Dispose(); lifetime = new(); var ct = lifetime.Token;
+        if (loadedCompany != CompanyId || loadedUser != UserId) {
+            supplierName = "Fictional Consulting Ltd"; scenario = "normal"; purchaseReference = "PO-TEST-1"; originalBill = "";
+            netAmount = 100; count = 1; seed = 73; invoiceDate = DateOnly.FromDateTime(DateTime.UtcNow); dueDate = invoiceDate.AddDays(30);
+        }
+        var company = CompanyId; loadedCompany = company; loadedUser = UserId; setup = null; runs = []; scenarioRuns = []; definitions = []; execution = null; pending = null; pendingScenario = null; sender = receiver = Guid.Empty; denied = false; loading = true; error = notice = null; storageReady = false;
+        try { var ready = await Api.SupplierSetupAsync(company, ct); var history = await Api.SupplierRunsAsync(company, ct); var capabilities = await Api.SupplierScenariosAsync(company, ct); var scenarios = await Api.SupplierScenarioRunsAsync(company, ct); var diagnostics = await Api.ExecutionAsync(company, ct); ct.ThrowIfCancellationRequested(); setup = ready; runs = history; definitions = capabilities; scenarioRuns = scenarios; execution = diagnostics; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) { if (!ct.IsCancellationRequested) Handle(ex); }
+        finally { if (!ct.IsCancellationRequested) loading = false; }
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (setup is null || loading || storageReady || recovering || denied) return;
+        recovering = true; var ct = lifetime.Token;
+        try {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/test-company-controls.js");
+            var retained = await module.InvokeAsync<SendTestCompanySupplierBillsRequest?>("read", UserId, CompanyId, "supplier"); ct.ThrowIfCancellationRequested(); pending = retained;
+            var retainedScenario = await module.InvokeAsync<RunTestCompanySupplierScenarioRequest?>("read", UserId, CompanyId, "supplier-scenario"); ct.ThrowIfCancellationRequested(); pendingScenario = retainedScenario;
+            if (pending is null && pendingScenario is { } s) { retained = s.Input; scenario = s.Scenario; netAmount = s.NetAmount; purchaseReference = s.PurchaseReference ?? ""; originalBill = s.OriginalBillId?.ToString() ?? ""; }
+            if (retained is { } p) { sender = p.SenderConnectionId; receiver = p.ReceivingConnectionId; supplierName = p.SupplierName; count = p.Count; seed = p.Seed; invoiceDate = p.InvoiceDate; dueDate = p.DueDate; }
+            storageReady = true;
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (JSException) { error = CommonText["TestStorageUnavailable"]; }
+        finally { recovering = false; if (!ct.IsCancellationRequested) StateHasChanged(); }
+    }
+    private async Task SendAsync()
+    {
+        if (!storageReady || setup is null || sender == Guid.Empty || receiver == Guid.Empty || SelectedDefinition is null || execution is null) { error = CommonText["TestSupplierSelect"]; return; }
+        if (pending is null && pendingScenario is null && scenario == "credit-note" && (!Guid.TryParse(originalBill, out var original) || original == Guid.Empty)) { error = Text["Prerequisite_credit-note"]; return; }
+        await Mutate(async ct => {
+            var company = CompanyId;
+            if (pending is not null) {
+                await Api.SendSupplierBillsAsync(company, pending, ct); ct.ThrowIfCancellationRequested();
+                await module!.InvokeVoidAsync("clear", UserId, company, "supplier"); pending = null;
+            } else {
+                pendingScenario ??= new(scenario, SelectedDefinition.Identity.Version, execution.Generation,
+                    new(Guid.NewGuid().ToString("N"), sender, receiver, supplierName, count, seed, invoiceDate, dueDate, setup.Currency),
+                    netAmount, scenario == "missing-reference" ? null : purchaseReference, scenario == "credit-note" ? Guid.Parse(originalBill) : null);
+                await module!.InvokeVoidAsync("save", UserId, company, "supplier-scenario", pendingScenario);
+                await Api.RunSupplierScenarioAsync(company, pendingScenario, ct); ct.ThrowIfCancellationRequested();
+                await module.InvokeVoidAsync("clear", UserId, company, "supplier-scenario"); pendingScenario = null;
+            }
+            await ReloadHistoryAsync(company, ct); notice = CommonText["TestSupplierQueued"];
+        }, true);
+    }
+    private Task ObserveAsync(Guid runId) => Mutate(async ct => { var company = CompanyId; await Api.ObserveSupplierRunAsync(company, runId, ct); await ReloadHistoryAsync(company, ct); notice = CommonText["TestSupplierObservationQueued"]; });
+    private async Task ReloadHistoryAsync(Guid company, CancellationToken ct) { var history = await Api.SupplierRunsAsync(company, ct); var scenarios = await Api.SupplierScenarioRunsAsync(company, ct); ct.ThrowIfCancellationRequested(); runs = history; scenarioRuns = scenarios; }
+    private static string ScenarioKey(TestCompanyDefinitionIdentity identity) => identity.Key.StartsWith("supplier-", StringComparison.Ordinal) ? identity.Key[9..] : identity.Key;
+    private void ScenarioChanged() { count = Math.Min(count, SelectedDefinition?.MaximumCount ?? 1); }
+    private string Outcome(string key) { var value = Text["Outcome_" + key]; return value.ResourceNotFound ? CommonText["TestStatus_" + key] : value; }
+    private string Waiting(string key) => key is "duplicate_review" or "missing_purchase_reference" or "high_value_review" ? Outcome(key) : CommonText["TestWait_" + key];
+    private string RecordName(string key) => key is "bill_duplicate_check" or "original_finance_bill" ? Text["Record_" + key] : CommonText["TestRecord_" + key];
+    private Task PdfAsync(Guid runId, string key) => Mutate(async ct => { var pdf = await Api.SupplierPdfAsync(CompanyId, runId, key, ct); ct.ThrowIfCancellationRequested(); await module!.InvokeVoidAsync("download", Convert.ToBase64String(pdf), $"supplier-{runId:N}-{key}.pdf"); });
+    private async Task Mutate(Func<CancellationToken, Task> action, bool submitting = false)
+    {
+        if (busy || loading || denied) return; var ct = lifetime.Token; busy = true; error = notice = null;
+        try { await action(ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) {
+            if (ct.IsCancellationRequested) return; Handle(ex);
+            if (submitting && ex is TestCompanyApiException { Status: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict })
+            { await module!.InvokeVoidAsync("clear", UserId, CompanyId, pending is null ? "supplier-scenario" : "supplier"); pending = null; pendingScenario = null; }
+        } finally { if (!ct.IsCancellationRequested) busy = false; }
+    }
+    private void Handle(Exception ex) { error = ex is TestCompanyApiException ? ex.Message : CommonText["TestLoadError"]; if (ex is TestCompanyApiException { Status: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized }) { denied = true; setup = null; runs = []; scenarioRuns = []; definitions = []; execution = null; pending = null; pendingScenario = null; sender = receiver = Guid.Empty; supplierName = purchaseReference = originalBill = ""; } }
+    private string Scoped(string path) => FinanceRoutes.WithCompanyContext(path, CompanyId) +
+        (path.StartsWith("/finance/", StringComparison.Ordinal) ? "&financeSource=operational" : "");
+    private string? Link(TestCompanySupplierBillStepDto step, TestCompanyRunRecordDto r) => r.RecordType switch {
+        "detected_bill" => Scoped($"/finance/bill-inbox/{r.RecordId:D}"), "finance_bill" => Scoped($"/finance/bills/{r.RecordId:D}"),
+        "work_task" => Scoped("/tasks") + $"&taskId={r.RecordId:D}", "approval_request" => Scoped("/approvals") + $"&approvalId={r.RecordId:D}",
+        "original_finance_bill" => Scoped($"/finance/bills/{r.RecordId:D}"),
+        "finance_bill_review" or "finance_bill_review_action" or "email_message" or "email_attachment" or "bill_extraction" or "bill_duplicate_check" =>
+            step.Records.FirstOrDefault(x => x.RecordType == "detected_bill") is { } bill ? Scoped($"/finance/bill-inbox/{bill.RecordId:D}") : null, _ => null };
+    public async ValueTask DisposeAsync() { lifetime.Cancel(); lifetime.Dispose(); if (module is not null) try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+}

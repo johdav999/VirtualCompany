@@ -13,10 +13,12 @@ function Invoke-DockerCommand
         [Parameter(Mandatory = $true)]
         [string]$Activity,
 
-        [int]$TimeoutSeconds = $dockerCommandTimeoutSeconds
+        [int]$TimeoutSeconds = $dockerCommandTimeoutSeconds,
+
+        [switch]$Quiet
     )
 
-    Write-Host "$Activity..."
+    if (-not $Quiet) { Write-Host "$Activity..." }
     $standardOutputPath = [System.IO.Path]::GetTempFileName()
     $standardErrorPath = [System.IO.Path]::GetTempFileName()
     $process = $null
@@ -29,7 +31,8 @@ function Invoke-DockerCommand
             -NoNewWindow `
             -PassThru `
             -RedirectStandardOutput $standardOutputPath `
-            -RedirectStandardError $standardErrorPath
+            -RedirectStandardError $standardErrorPath `
+            -ErrorAction Stop
 
         if (-not $process.WaitForExit([Math]::Max(1, $TimeoutSeconds) * 1000))
         {
@@ -40,25 +43,108 @@ function Invoke-DockerCommand
 
         $standardOutput = Get-Content -LiteralPath $standardOutputPath -Raw -ErrorAction SilentlyContinue
         $standardError = Get-Content -LiteralPath $standardErrorPath -Raw -ErrorAction SilentlyContinue
-        if (-not [string]::IsNullOrWhiteSpace($standardOutput))
+        if (-not $Quiet -and -not [string]::IsNullOrWhiteSpace($standardOutput))
         {
             Write-Host $standardOutput.TrimEnd()
         }
 
-        if (-not [string]::IsNullOrWhiteSpace($standardError))
+        if (-not $Quiet -and -not [string]::IsNullOrWhiteSpace($standardError))
         {
             Write-Host $standardError.TrimEnd()
         }
 
         if ($process.ExitCode -ne 0)
         {
-            throw "$Activity failed with exit code $($process.ExitCode)."
+            $detail = if ([string]::IsNullOrWhiteSpace($standardError)) { $standardOutput } else { $standardError }
+            if (-not [string]::IsNullOrWhiteSpace($detail)) { $detail = $detail.Trim() }
+            throw "$Activity failed with exit code $($process.ExitCode). $detail"
         }
     }
     finally
     {
+        if ($null -ne $process) { $process.Dispose() }
         Remove-Item -LiteralPath $standardOutputPath, $standardErrorPath -Force -ErrorAction SilentlyContinue
     }
+}
+
+function Start-DockerDesktop
+{
+    param([int]$TimeoutSeconds = 10)
+
+    try
+    {
+        # Request startup even if GUI/backend processes exist: they may still be
+        # initializing, or Desktop may be stopped while its background helpers remain.
+        Invoke-DockerCommand -Arguments "desktop start --detach --timeout $TimeoutSeconds" `
+            -Activity "Requesting Docker Desktop startup" -TimeoutSeconds $TimeoutSeconds -Quiet
+        return
+    }
+    catch
+    {
+        Write-Host "Docker Desktop startup command was unavailable or failed; trying the installed application. $($_.Exception.Message)"
+    }
+
+    $desktopPaths = @(
+        "${env:ProgramFiles}\Docker\Docker\Docker Desktop.exe"
+        "${env:LOCALAPPDATA}\Programs\DockerDesktop\Docker Desktop.exe"
+    )
+    $cliCommand = Get-Command $docker -ErrorAction SilentlyContinue
+    if ($cliCommand -and $cliCommand.Source)
+    {
+        $desktopPaths += Join-Path (Split-Path $cliCommand.Source) "..\..\Docker Desktop.exe"
+    }
+
+    $desktopPath = $desktopPaths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $desktopPath)
+    {
+        throw "Docker is not ready and Docker Desktop could not be found. Install or start Docker Desktop, then run server.ps1 again."
+    }
+
+    Start-Process -FilePath $desktopPath -WindowStyle Hidden -ErrorAction Stop | Out-Null
+}
+
+function Wait-DockerReady
+{
+    param([ValidateRange(1, 3600)][int]$TimeoutSeconds = 300)
+
+    Write-Host "Checking Docker engine readiness (up to $TimeoutSeconds seconds)..."
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    $startupRequested = $false
+    $lastDockerError = "Docker engine did not respond."
+    while ($timer.Elapsed.TotalSeconds -lt $TimeoutSeconds)
+    {
+        $remainingSeconds = [int][Math]::Ceiling($TimeoutSeconds - $timer.Elapsed.TotalSeconds)
+        try
+        {
+            # Server.Version requires a response from the engine. Unlike full
+            # docker info, it doesn't collect client plugin diagnostics on every poll.
+            Invoke-DockerCommand -Arguments 'version --format "{{.Server.Version}}"' -Activity "Checking Docker engine" `
+                -TimeoutSeconds ([Math]::Min(3, $remainingSeconds)) -Quiet
+            Write-Host "Docker is ready. Continuing server startup."
+            return
+        }
+        catch
+        {
+            $lastDockerError = $_.Exception.Message
+        }
+
+        $remainingSeconds = [int][Math]::Ceiling($TimeoutSeconds - $timer.Elapsed.TotalSeconds)
+        if (-not $startupRequested -and $remainingSeconds -gt 0)
+        {
+            Write-Host "Docker engine is unavailable. Requesting Docker Desktop startup..."
+            Start-DockerDesktop -TimeoutSeconds ([Math]::Min(10, $remainingSeconds))
+            $startupRequested = $true
+        }
+
+        $remainingMilliseconds = [int][Math]::Max(0, ($TimeoutSeconds * 1000) - $timer.ElapsedMilliseconds)
+        if ($remainingMilliseconds -gt 0)
+        {
+            Write-Host ("Waiting for Docker engine: {0:N0}/{1} seconds. Desktop processes alone do not indicate readiness." -f $timer.Elapsed.TotalSeconds, $TimeoutSeconds)
+            Start-Sleep -Milliseconds ([Math]::Min(2000, $remainingMilliseconds))
+        }
+    }
+
+    throw "Docker engine did not become ready within $TimeoutSeconds seconds. Open Docker Desktop and check its engine/WSL status. Server startup was stopped. Last Docker error: $lastDockerError"
 }
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue))
@@ -74,7 +160,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue))
     }
 }
 
-Invoke-DockerCommand -Arguments "info" -Activity "Checking Docker Desktop"
+Wait-DockerReady
 
 $escapedComposeFile = '"' + $composeFile.Replace('"', '\"') + '"'
 Invoke-DockerCommand `

@@ -1,0 +1,88 @@
+@page "/settings/test-company"
+@page "/test-companies/new"
+@rendermode InteractiveServer
+@using VirtualCompany.Shared.Contracts.Companies
+@inject TestCompanyApiClient Api
+@inject OnboardingApiClient Onboarding
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>@CommonText["TestControlsTitle"]</PageTitle>
+<section class="vc-page test-controls" data-testid="test-company-controls">
+    <header class="vc-page-header"><div><span class="vc-kicker">@CommonText["Settings"]</span><h1>@CommonText["TestControlsTitle"]</h1><p>@CommonText["TestControlsIntro"]</p></div>
+        <button class="btn btn-outline-primary" @onclick="RefreshAsync" disabled="@(loading || busy)">@CommonText["Refresh"]</button></header>
+    @if (loading) { <p role="status">@CommonText["Loading"]</p> }
+    @if (denied) { <div class="alert alert-danger" role="alert">@CommonText["TestAccessDenied"]</div> }
+    @if (error is not null) { <div class="alert alert-danger" role="alert">@error <button class="btn btn-link" @onclick="RefreshAsync">@CommonText["Refresh"]</button></div> }
+    @if (notice is not null) { <div class="alert alert-success" role="status">@notice</div> }
+    @if (!loading && !denied && user is not null)
+    {
+        <div class="test-grid">
+            <section class="vc-panel test-create"><h2>@CommonText["TestCreateTitle"]</h2><p>@CommonText["TestCreateDescription"]</p>
+                <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+                    <fieldset disabled="@(busy || !storageReady || pendingCreation is not null)"><label for="test-name">@CommonText["TestCompanyName"]</label><input id="test-name" class="form-control" maxlength="200" required @bind="name" />
+                    <label class="test-check"><input type="checkbox" required @bind="confirmed" /> @CommonText["TestSyntheticConfirm"]</label></fieldset>
+                    @if (pendingCreation is not null) { <p class="alert alert-warning">@CommonText["TestPendingRequest"]</p> }
+                    <button class="btn btn-primary" type="submit" disabled="@(busy || !storageReady)">@CommonText[pendingCreation is null ? "TestCreateSelect" : "TestRetryRequest"]</button>
+                </form>
+            </section>
+            @if (profile is not null && policy is not null && CompanyId is Guid company)
+            {
+                <section class="vc-panel test-policy"><h2>@profile.CompanyName <span class="test-badge">@CommonText["TestCompanyBadge"]</span></h2>
+                    <p>@CommonText["TestEmailDescription"]</p>
+                    <div class="test-policy-grid"><form @onsubmit="SavePolicyAsync" @onsubmit:preventDefault><fieldset disabled="@busy">
+                        <legend>@CommonText["TestEmailPermissions"]</legend>
+                        <label class="test-check"><input type="checkbox" @bind="send" /> @CommonText["TestAllowSend"]</label>
+                        <label class="test-check"><input type="checkbox" @bind="draft" /> @CommonText["TestAllowDraft"]</label>
+                        <label for="test-recipients">@CommonText["TestRecipients"]</label><textarea id="test-recipients" class="form-control" rows="4" @bind="recipients"></textarea><p class="test-help">@CommonText["TestRecipientHelp"]</p>
+                        <legend>@CommonText["TestSenders"]</legend>
+                        @foreach (var connection in policy.AvailableConnections ?? [])
+                        { <label class="test-check"><input type="checkbox" checked="@selectedConnections.Contains(connection.ConnectionId)" @onchange="e => ToggleConnection(connection.ConnectionId, e)" /> @connection.SenderAddress · @ProviderName(connection.Provider)</label> }
+                        @foreach (var stale in policy.ApprovedConnections.Where(x => !x.BindingCurrent))
+                        { <p class="alert alert-warning">@stale.SenderAddress: @CommonText["TestBindingChanged"]</p> }
+                        @if (policy.AvailableConnections?.Count is not > 0) { <p class="alert alert-warning">@CommonText["TestNoMailbox"]</p> }
+                        <button type="submit" class="btn btn-primary">@CommonText["TestSavePermissions"]</button>
+                    </fieldset></form><aside class="test-readiness"><h3>@CommonText["TestReadiness"]</h3><p>@policy.Explanation</p>
+                        <a href="@Scoped("/agents/mailboxes/connect")">@CommonText["TestSetupMailbox"]</a>
+                        <h3>@CommonText["TestSetupRequired"]</h3>
+                        @if (selectedRun is not null) { <ul>@foreach (var requirement in selectedRun.SetupRequirements) { <li>@requirement</li> }</ul> }
+                        <a href="@Scoped("/finance/accounting/setup")">@CommonText["TestReviewAccounting"]</a>
+                        <h3>@CommonText["TestBlockedTitle"]</h3><p>@CommonText["TestBlockedDescription"]</p>
+                    </aside></div>
+                </section>
+                <section class="vc-panel test-populate"><h2>@CommonText["TestPopulate"]</h2><p>@CommonText["TestPopulateDescription"]</p>
+                    <form @onsubmit="PopulateAsync" @onsubmit:preventDefault><fieldset class="test-input-grid" disabled="@(busy || pendingPopulation is not null)">
+                        <div><label for="test-template">@CommonText["TestTemplate"]</label><input id="test-template" class="form-control" readonly value="@CommonText["TestTemplateName"]" /></div>
+                        <div><label for="test-size">@CommonText["TestSize"]</label><select id="test-size" class="form-select" @bind="size"><option value="small">@CommonText["TestSmall"]</option><option value="medium">@CommonText["TestMedium"]</option><option value="large">@CommonText["TestLarge"]</option></select></div>
+                        <div><label for="test-seed">@CommonText["TestSeed"]</label><input id="test-seed" class="form-control" type="number" min="-2147483648" max="2147483647" @bind="seed" /></div>
+                        <div><label for="test-start">@CommonText["TestStart"]</label><input id="test-start" class="form-control" type="date" min="2000-01-01" max="2100-12-31" @bind="start" /></div>
+                        <div><label for="test-end">@CommonText["TestEnd"]</label><input id="test-end" class="form-control" type="date" min="2000-01-01" max="2100-12-31" @bind="end" /></div>
+                    </fieldset><label class="test-check"><input type="checkbox" @bind="additional" disabled="@(busy || pendingPopulation is not null)" /> @CommonText["TestAdditional"]</label>
+                    <p class="test-help">@CommonText["TestDateLimits"]</p>
+                    @if (pendingPopulation is not null) { <p class="alert alert-warning">@CommonText["TestPendingRequest"]</p> }
+                    <button class="btn btn-primary" disabled="@(busy || !storageReady)" type="submit">@CommonText[pendingPopulation is null ? "TestPopulate" : "TestRetryRequest"]</button></form>
+                </section>
+                <TestCompanySupplierControls @key="company" CompanyId="company" UserId="user.User.Id" />
+                <TestCompanyCustomerInvoiceControls @key="(company, 6)" CompanyId="company" UserId="user.User.Id" />
+                <TestCompanyFreshControls @key="(company, 7)" CompanyId="company" UserId="user.User.Id" />
+                <section class="vc-panel test-runs"><h2>@CommonText["TestRuns"]</h2>
+                    @if (runs.Count == 0) { <p>@CommonText["TestNoRuns"]</p> }
+                    else { <div class="test-table"><table><thead><tr><th>@CommonText["TestCreated"]</th><th>@CommonText["TestSize"]</th><th>@CommonText["TestPeriod"]</th><th>@CommonText["TestStatus"]</th><th>@CommonText["TestDetails"]</th></tr></thead><tbody>
+                    @foreach (var run in runs) { <tr><td>@LocalDateTime.DateTime(run.CreatedUtc)</td><td>@CommonText["Test" + char.ToUpperInvariant(run.Parameters.Size[0]) + run.Parameters.Size[1..]]</td><td>@LocalDateTime.Date(run.Parameters.StartDate) – @LocalDateTime.Date(run.Parameters.EndDate)</td><td><span class="test-state">@StatusName(run.Status)</span></td><td><button class="btn btn-link" @onclick="() => SelectRun(run)">@CommonText["TestViewRun"]</button></td></tr> }
+                    </tbody></table></div> }
+                    @if (selectedRun is not null) { <section class="test-run-detail" aria-live="polite"><h3>@CommonText["TestRunDetails"] · @StatusName(selectedRun.Status)</h3><p>@CommonText["TestFixtureBoundary"]</p>
+                        @foreach (var step in selectedRun.Steps.OrderBy(x => x.Order)) { <div class="test-step"><h4>@StepName(step.Key) <span class="test-state">@StatusName(step.Status)</span></h4><p>@CommonText["TestAttempts", step.Attempts]</p>
+                            @if (step.WaitingCondition is not null) { <p role="status">@WaitingName(step.WaitingCondition)</p> }
+                            @if (step.FailureMessage is not null) { <p class="alert alert-danger">@step.FailureMessage</p> }
+                            @foreach (var group in step.Records.GroupBy(x => x.RecordType)) { <details><summary>@RecordName(group.Key) (@group.Count())</summary><ul>
+                                @foreach (var record in group) { <li>@if (RecordLink(record) is string href) { <a href="@href">@RecordName(record.RecordType) · @record.RecordId.ToString("D")</a> } else { <span>@RecordName(record.RecordType) · @record.RecordId.ToString("D")</span> }</li> }
+                            </ul></details> }
+                        </div> }
+                    </section> }
+                </section>
+            }
+            else if (!CreationRoute) { <section class="vc-panel"><p>@CommonText["TestSelectCompany"]</p></section> }
+        </div>
+    }
+</section>

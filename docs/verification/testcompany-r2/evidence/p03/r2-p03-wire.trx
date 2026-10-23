@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="b35b32d9-7e76-4fec-b01f-ef1602eef499" name="Johan@DESKTOP-388F6FT 2026-10-14 08:55:52" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T08:55:53.0014520+02:00" queuing="2026-10-14T08:55:53.0014523+02:00" start="2026-10-14T08:55:40.0172417+02:00" finish="2026-10-14T08:55:53.0039755+02:00" />
+  <TestSettings name="default" id="565f6f5f-cf12-4bdb-bcd7-2673c8ac0c34">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_08_55_52" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="7252f96e-e788-454c-af1a-f39d93aae6f8" testId="39148c93-4b42-252d-a6b1-c689e1f1c162" testName="VirtualCompany.Web.Contract.Tests.TestCompanyControlsWireContractTests.Real_wire_preserves_test_marker_policy_population_and_supplier_setup_and_empty_runs" computerName="DESKTOP-388F6FT" duration="00:00:10.8870922" startTime="2026-10-14T08:55:52.9290755+02:00" endTime="2026-10-14T08:55:52.9290907+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7252f96e-e788-454c-af1a-f39d93aae6f8" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Web.Contract.Tests.TestCompanyControlsWireContractTests.Real_wire_preserves_test_marker_policy_population_and_supplier_setup_and_empty_runs" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p03-build\bin\virtualcompany.web.contract.tests\debug\virtualcompany.web.contract.tests.dll" id="39148c93-4b42-252d-a6b1-c689e1f1c162">
+      <Execution id="7252f96e-e788-454c-af1a-f39d93aae6f8" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p03-build\bin\VirtualCompany.Web.Contract.Tests\debug\VirtualCompany.Web.Contract.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Web.Contract.Tests.TestCompanyControlsWireContractTests" name="Real_wire_preserves_test_marker_policy_population_and_supplier_setup_and_empty_runs" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="39148c93-4b42-252d-a6b1-c689e1f1c162" executionId="7252f96e-e788-454c-af1a-f39d93aae6f8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:01.00]   Discovering: VirtualCompany.Web.Contract.Tests&#xD;
+[xUnit.net 00:00:01.34]   Discovered:  VirtualCompany.Web.Contract.Tests&#xD;
+[xUnit.net 00:00:01.35]   Starting:    VirtualCompany.Web.Contract.Tests&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-a294f3bd523a412a9a28fe83e3e3fab7. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e2bee239-2ce9-4d1a-9546-959c3916cd7e from trigger direct; lag 1.1249 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e2bee239-2ce9-4d1a-9546-959c3916cd7e from trigger direct; lag 0.014 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e2bee239-2ce9-4d1a-9546-959c3916cd7e from trigger direct; lag 0.0025 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company e2bee239-2ce9-4d1a-9546-959c3916cd7e.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 737f62da-d587-4012-baf0-e4f5918ee67b from trigger direct; lag 0.0044 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 737f62da-d587-4012-baf0-e4f5918ee67b from trigger direct; lag 0.0037 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 737f62da-d587-4012-baf0-e4f5918ee67b from trigger direct; lag 0.0006 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 737f62da-d587-4012-baf0-e4f5918ee67b.&#xD;
+[xUnit.net 00:00:12.30]   Finished:    VirtualCompany.Web.Contract.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

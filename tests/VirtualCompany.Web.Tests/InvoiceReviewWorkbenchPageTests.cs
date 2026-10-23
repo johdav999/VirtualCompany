@@ -12,6 +12,72 @@ namespace VirtualCompany.Api.Tests;
 
 public sealed class InvoiceReviewWorkbenchPageTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Historical_sample_provenance_controls_guidance_and_actions_without_using_invoice_number_prefix(bool historical)
+    {
+        var company = Guid.NewGuid(); var invoice = Guid.NewGuid();
+        using var harness = CreateInvoicesHarness(company,
+            [new FinanceInvoiceResponse { Id = invoice, InvoiceNumber = "FIX-I-SAMPLE-1", Currency = "SEK", Status = "paid", SettlementStatus = "paid", IsHistoricalTestSample = historical }],
+            new FinanceInvoiceDetailResponse { Id = invoice, InvoiceNumber = "FIX-I-SAMPLE-1", Currency = "SEK", Status = "paid", SettlementStatus = "paid", IsHistoricalTestSample = historical },
+            isTestCompany: true);
+        harness.Navigation.NavigateTo($"/finance/invoices/{invoice:D}?companyId={company:D}");
+        var cut = harness.Context.RenderComponent<InvoicesPage>(p => p.Add(x => x.CompanyId, company).Add(x => x.InvoiceId, invoice));
+        cut.WaitForElement(".invoice-detail-panel");
+        if (historical)
+        {
+            Assert.Contains("Historical test invoice", cut.Find(".invoice-list").TextContent);
+            Assert.Contains("Completed", cut.Find(".historical-invoice-info").TextContent);
+            Assert.Contains("No action is needed", cut.Find(".historical-invoice-info").TextContent);
+            Assert.Empty(cut.FindAll(".invoice-detail-form, .invoice-accounting-card"));
+            Assert.Equal($"/settings/test-company?companyId={company:D}#test-customer-invoices", cut.Find(".historical-invoice-info a").GetAttribute("href"));
+        }
+        else
+        {
+            Assert.Empty(cut.FindAll(".historical-invoice-info"));
+            Assert.NotNull(cut.Find(".invoice-detail-form"));
+            Assert.NotNull(cut.Find(".invoice-accounting-card"));
+        }
+    }
+
+    [Fact]
+    public void Completed_review_panel_explains_no_approval_and_links_to_the_operational_source_invoice()
+    {
+        var company = Guid.NewGuid(); var invoice = Guid.NewGuid();
+        using var harness = CreateInvoiceReviewsHarness(company, [CreateReviewListItem(invoice)], reviewDetail: CreateReviewDetail(invoice, isActionable: false));
+        harness.Navigation.NavigateTo($"/finance/reviews?companyId={company:D}");
+        var cut = RenderInvoiceReviewsPage(harness, company);
+        cut.WaitForElement(".invoice-review-row__primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("does not currently require approval", cut.Find(".invoice-review-detail-panel").TextContent));
+        var link = cut.Find(".invoice-review-support-item a");
+        Assert.Equal("Open source invoice", link.TextContent);
+        var query = HttpUtility.ParseQueryString(new Uri("http://localhost" + link.GetAttribute("href")).Query);
+        Assert.Equal(company.ToString(), query["companyId"]); Assert.Equal("operational", query["financeSource"]);
+        Assert.Contains($"/finance/invoices/{invoice:D}", link.GetAttribute("href"));
+        Assert.Empty(cut.FindAll(".invoice-review-detail-panel__actions button"));
+    }
+
+    [Theory]
+    [InlineData(true, null, "operational")]
+    [InlineData(false, null, "fortnox")]
+    [InlineData(true, "fortnox", "fortnox")]
+    [InlineData(false, "operational", "operational")]
+    public void Invoice_list_and_detail_use_test_company_source_without_overriding_explicit_filters(bool testCompany, string? explicitSource, string expectedSource)
+    {
+        var company = Guid.NewGuid(); var invoice = Guid.NewGuid(); var requests = new List<Uri>();
+        using var harness = CreateInvoicesHarness(company,
+            [new FinanceInvoiceResponse { Id = invoice, InvoiceNumber = "LOCAL-TEST-1", CounterpartyName = "Fictional customer", Currency = "SEK", Status = "draft" }],
+            new FinanceInvoiceDetailResponse { Id = invoice, InvoiceNumber = "LOCAL-TEST-1", CounterpartyName = "Fictional customer", Currency = "SEK", Status = "draft" },
+            isTestCompany: testCompany, configuredSourceFilter: "fortnox", requests: requests);
+        harness.Navigation.NavigateTo($"/finance/invoices/{invoice:D}?companyId={company:D}" + (explicitSource is null ? "" : $"&financeSource={explicitSource}"));
+        var cut = harness.Context.RenderComponent<InvoicesPage>(p => p.Add(x => x.CompanyId, company).Add(x => x.InvoiceId, invoice));
+        cut.WaitForAssertion(() => Assert.Contains("LOCAL-TEST-1", cut.Markup));
+        var invoiceReads = requests.Where(x => x.AbsolutePath == $"/internal/companies/{company:D}/finance/invoices" || x.AbsolutePath.EndsWith($"/invoices/{invoice:D}")).ToArray();
+        Assert.Equal(2, invoiceReads.Length);
+        Assert.All(invoiceReads, uri => Assert.Equal(expectedSource, HttpUtility.ParseQueryString(uri.Query)["source"]));
+    }
+
     [Fact]
     public void Invoice_reviews_route_loads_review_rows_from_finance_api()
     {
@@ -536,7 +602,7 @@ public sealed class InvoiceReviewWorkbenchPageTests
         Guid companyId,
         IReadOnlyList<FinanceInvoiceResponse> invoices,
         FinanceInvoiceDetailResponse detail,
-        string membershipRole = "owner")
+        string membershipRole = "owner", bool isTestCompany = false, string? configuredSourceFilter = null, List<Uri>? requests = null)
     {
         var context = new TestContext().AddVirtualCompanyWebPresentationServices();
 
@@ -545,13 +611,14 @@ public sealed class InvoiceReviewWorkbenchPageTests
         {
             return Task.FromResult(request.RequestUri?.AbsolutePath switch
             {
-                "/api/auth/me" => CreateJsonResponse(CreateCurrentUserContext(companyId, membershipRole)),
+                "/api/auth/me" => CreateJsonResponse(CreateCurrentUserContext(companyId, membershipRole, isTestCompany)),
                 _ => CreateNotFoundResponse()
             });
         })) { BaseAddress = new Uri("http://localhost/") }));
 
         context.Services.AddSingleton(new FinanceApiClient(new HttpClient(new AsyncStubHttpMessageHandler((request, _) =>
         {
+            requests?.Add(request.RequestUri!);
             if (request.Method == HttpMethod.Get &&
                 request.RequestUri?.AbsolutePath == $"/internal/companies/{companyId:D}/finance/invoices")
             {
@@ -565,7 +632,7 @@ public sealed class InvoiceReviewWorkbenchPageTests
             }
 
             return Task.FromResult(CreateNotFoundResponse());
-        })) { BaseAddress = new Uri("http://localhost/") }));
+        })) { BaseAddress = new Uri("http://localhost/") }, financeDataSourceFilter: configuredSourceFilter));
 
         return new InvoiceReviewDetailHarness(context, context.Services.GetRequiredService<FakeNavigationManager>());
     }
@@ -612,7 +679,7 @@ public sealed class InvoiceReviewWorkbenchPageTests
             }
         };
 
-    private static CurrentUserContextViewModel CreateCurrentUserContext(Guid companyId, string membershipRole) =>
+    private static CurrentUserContextViewModel CreateCurrentUserContext(Guid companyId, string membershipRole, bool isTestCompany = false) =>
         new()
         {
             Memberships =
@@ -623,7 +690,7 @@ public sealed class InvoiceReviewWorkbenchPageTests
                     CompanyId = companyId,
                     CompanyName = "Contoso Finance",
                     MembershipRole = membershipRole,
-                    Status = "active"
+                    Status = "active", IsTestCompany = isTestCompany
                 }
             ],
             ActiveCompany = new ResolvedCompanyContextViewModel

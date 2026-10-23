@@ -46,7 +46,8 @@ public sealed record ResolvedCompanyMembershipContext(
     CompanyMembershipStatus Status,
     string? Timezone = null,
     string? Currency = null,
-    CompanySizeBand CompanySize = CompanySizeBand.Unspecified);
+    CompanySizeBand CompanySize = CompanySizeBand.Unspecified,
+    bool IsTestCompany = false);
 
 public interface ICurrentUserAccessor
 {

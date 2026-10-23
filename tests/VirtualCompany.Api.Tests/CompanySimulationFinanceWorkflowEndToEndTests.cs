@@ -200,15 +200,18 @@ public sealed class CompanySimulationFinanceWorkflowEndToEndTests
                 approval.CurrentActionableStep!.Id);
         });
 
+        var approvalReview = await GetObjectAsync(approverClient, $"/api/companies/{seed.CompanyId}/approvals/{approvalStep.ApprovalId}");
+        Assert.True(GetRequiredBool(approvalReview["review"]!.AsObject(), "canDecide"));
         var decisionResponse = await approverClient.PostAsJsonAsync(
             $"/api/companies/{seed.CompanyId}/approvals/{approvalStep.ApprovalId}/decisions",
             new
             {
                 decision = "approve",
+                reviewToken = GetRequiredString(approvalReview["review"]!.AsObject(), "token"),
                 stepId = approvalStep.StepId,
                 comment = "Approved from deterministic finance simulation coverage."
             });
-        Assert.Equal(HttpStatusCode.OK, decisionResponse.StatusCode);
+        Assert.True(decisionResponse.StatusCode == HttpStatusCode.OK, await decisionResponse.Content.ReadAsStringAsync());
 
         var approvalStatus = await factory.ExecuteDbContextAsync(async dbContext =>
         {

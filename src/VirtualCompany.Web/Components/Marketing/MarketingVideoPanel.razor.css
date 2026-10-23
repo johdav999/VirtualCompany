@@ -1,0 +1,30 @@
+.marketing-video { margin-top: 1rem; padding: 1rem; border: 1px solid var(--vc-border, #dce3ed); border-radius: 12px; min-width: 0; }
+.marketing-video h3 { font-size: 1rem; font-weight: 600; }
+.marketing-video label { display: block; margin: .5rem 0; }
+.marketing-video select { display: block; width: 100%; max-width: 100%; padding: .6rem .75rem; margin-top: .4rem; border: 1px solid #ccd7e5; border-radius: 7px; background: white; color: #24384f; font-size: .9rem; }
+.marketing-video .marketing-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.marketing-video label { font-size: .85rem; color: #40536b; }
+.marketing-video__notice { font-size: .85rem; }
+.marketing-video .marketing-video__job { display: block; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--vc-border, #dce3ed); }
+.marketing-video__job video { display: block; width: 100%; max-height: 360px; margin-top: .75rem; background: #101a2e; border-radius: 8px; }
+.marketing-video__job pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; font-size: .8rem; }
+.marketing-video__job progress { width: min(100%, 240px); }
+@media (max-width: 700px) { .marketing-video .marketing-form__row { display: block; } }
+
+.video-copy { border:0; border-top:1px solid #dce3ed; padding:16px 0; margin-top:16px; min-width:0; }
+.video-copy legend { font-size:.95rem; font-weight:600; padding-top:12px; }
+.video-copy input, .marketing-video textarea { display:block; width:100%; box-sizing:border-box; border:1px solid #ccd7e5; border-radius:7px; padding:10px; margin-top:6px; }
+.marketing-video textarea { resize:vertical; }
+
+.video-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+.video-heading h3 { margin:0; }
+.video-modes { display:flex; padding:3px; background:#edf2f8; border-radius:8px; gap:3px; }
+.video-modes button { border:0; padding:7px 12px; border-radius:6px; color:#52647b; background:transparent; font-size:.85rem; }
+.video-modes button.selected { color:#1d4ed8; background:white; box-shadow:0 1px 3px #142f5114; }
+.marketing-video [hidden] { display:none !important; }
+.marketing-video ::deep .video-review__comparison video { max-height:360px; }
+.video-setup-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; align-items:start; }
+.video-setup-grid .video-copy { margin:0; padding:0; border:0; }
+.video-setup-grid .video-copy legend { padding:0; margin-bottom:12px; }
+.video-setup-grid > div { min-width:0; }
+@media(max-width:1150px) { .video-setup-grid { grid-template-columns:1fr; gap:12px; } }

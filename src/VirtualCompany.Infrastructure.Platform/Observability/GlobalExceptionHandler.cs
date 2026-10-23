@@ -114,6 +114,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     private static ExceptionHandlingResult MapException(Exception exception) =>
         exception switch
         {
+            TestCompanyException policyException => new ExceptionHandlingResult(
+                StatusCodes.Status403Forbidden, "Test company action blocked", policyException.Message, Code: policyException.Code),
             CompanyOnboardingValidationException validationException => ValidationFailure(validationException.Errors),
             CompanyDocumentValidationException validationException => ValidationFailure(validationException.Errors),
             CompanyDocumentOperationException operationException => new ExceptionHandlingResult(

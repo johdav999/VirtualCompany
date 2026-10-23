@@ -64,7 +64,7 @@ public sealed class CompanyTodayWorkspaceLensResolver : ITodayWorkspaceLensResol
     {
         var m = await _db.CompanyMemberships.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.UserId == userId && x.Status == CompanyMembershipStatus.Active)
-            .Select(x => new ResolvedCompanyMembershipContext(x.Id, companyId, userId, x.Company.Name, x.Role, x.Status, x.Company.Timezone, x.Company.Currency, x.Company.SizeBand))
+            .Select(x => new ResolvedCompanyMembershipContext(x.Id, companyId, userId, x.Company.Name, x.Role, x.Status, x.Company.Timezone, x.Company.Currency, x.Company.SizeBand, x.Company.IsTestCompany))
             .SingleOrDefaultAsync(ct) ?? throw new UnauthorizedAccessException();
         if (m.MembershipRole == CompanyMembershipRole.Accountant && !await _db.AccountantCompanyGrants.IgnoreQueryFilters().AnyAsync(x =>
             x.CompanyId == companyId && x.AccountantUserId == userId && x.MembershipId == m.MembershipId && x.Status == AccountantGrantStatuses.Active &&

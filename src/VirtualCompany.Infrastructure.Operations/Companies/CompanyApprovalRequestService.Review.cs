@@ -43,7 +43,7 @@ public sealed partial class CompanyApprovalRequestService
         if (membership.MembershipRole is not (CompanyMembershipRole.Owner or CompanyMembershipRole.Admin) &&
             !IsInitiatingUser(approval, membership.UserId) && !approval.Steps.Any(step => CanDecide(step, membership))) return false;
         var finance = approval.TargetEntityType is not ("task" or "workflow" or "action" or "operating_plan" or "operating_decision" or
-            "sales_meeting_invitation" or "sales_meeting_change_request" or "sales_meeting_change_proposal" or "marketing_channel_action") ||
+            "sales_meeting_invitation" or "sales_meeting_change_request" or "sales_meeting_change_proposal" or "marketing_channel_action" or "marketing_video_review") ||
             approval.ApprovalType.StartsWith("finance", StringComparison.Ordinal) || RequiresIndependentFinanceReview(approval);
         if (approval.TargetEntityType == "task")
             finance |= await _dbContext.WorkTasks.Where(x => x.CompanyId == approval.CompanyId && x.Id == approval.TargetEntityId)

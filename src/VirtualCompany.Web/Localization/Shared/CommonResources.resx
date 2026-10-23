@@ -572,4 +572,435 @@
   <data name="HealthNextAction" xml:space="preserve"><value>Next action</value></data>
   <data name="HealthNoDepartmentPriority" xml:space="preserve"><value>No priority recorded in this summary.</value></data>
   <data name="HealthPartialCoverage" xml:space="preserve"><value>Some Finance source evidence is missing.</value></data>
+<data name="TestCompanyBadge" xml:space="preserve">
+    <value>Test company</value>
+  </data>
+<data name="TestControlsTitle" xml:space="preserve">
+    <value>Demo &amp; test controls</value>
+  </data>
+<data name="TestControlsIntro" xml:space="preserve">
+    <value>Create and prepare isolated companies with synthetic data. External actions need explicit permission.</value>
+  </data>
+<data name="TestCreateTitle" xml:space="preserve">
+    <value>Create a test company</value>
+  </data>
+<data name="TestCreateDescription" xml:space="preserve">
+    <value>A new workspace with fictional data only. Your existing companies are preserved.</value>
+  </data>
+<data name="TestSyntheticConfirm" xml:space="preserve">
+    <value>I confirm this is a new company for synthetic test data only.</value>
+  </data>
+<data name="TestCreateSelect" xml:space="preserve">
+    <value>Create and select</value>
+  </data>
+<data name="TestPendingRequest" xml:space="preserve">
+    <value>A request may already be recorded. Retry the same request to recover its result.</value>
+  </data>
+<data name="TestRetryRequest" xml:space="preserve">
+    <value>Retry the same request</value>
+  </data>
+<data name="TestAccessDenied" xml:space="preserve">
+    <value>Active owner access to a test company is required. Choose an eligible company or return to Settings.</value>
+  </data>
+<data name="TestEmailDescription" xml:space="preserve">
+    <value>Only approved recipients and sender connections can be used. Ordinary approvals still apply.</value>
+  </data>
+<data name="TestEmailPermissions" xml:space="preserve">
+    <value>Email permissions</value>
+  </data>
+<data name="TestAllowSend" xml:space="preserve">
+    <value>Allow sending test emails</value>
+  </data>
+<data name="TestAllowDraft" xml:space="preserve">
+    <value>Allow provider drafts</value>
+  </data>
+<data name="TestRecipients" xml:space="preserve">
+    <value>Approved recipient email addresses</value>
+  </data>
+<data name="TestRecipientHelp" xml:space="preserve">
+    <value>One exact address per line. No wildcard destinations.</value>
+  </data>
+<data name="TestSenders" xml:space="preserve">
+    <value>Approved sender connections</value>
+  </data>
+<data name="TestBindingChanged" xml:space="preserve">
+    <value>This sender changed or is unavailable. Reconnect it and approve the current binding.</value>
+  </data>
+<data name="TestNoMailbox" xml:space="preserve">
+    <value>No eligible sender is connected. Set up a mailbox before enabling email.</value>
+  </data>
+<data name="TestSavePermissions" xml:space="preserve">
+    <value>Save permissions</value>
+  </data>
+<data name="TestReadiness" xml:space="preserve">
+    <value>Email readiness</value>
+  </data>
+<data name="TestSetupMailbox" xml:space="preserve">
+    <value>Set up a mailbox</value>
+  </data>
+<data name="TestSetupRequired" xml:space="preserve">
+    <value>Setup still required</value>
+  </data>
+<data name="TestReviewAccounting" xml:space="preserve">
+    <value>Review accounting setup</value>
+  </data>
+<data name="TestBlockedTitle" xml:space="preserve">
+    <value>Blocked financial capabilities</value>
+  </data>
+<data name="TestBlockedDescription" xml:space="preserve">
+    <value>Payments, accounting-provider writes, electronic delivery, calendar writes and Teams actions remain blocked.</value>
+  </data>
+<data name="TestPopulate" xml:space="preserve">
+    <value>Populate company</value>
+  </data>
+<data name="TestPopulateDescription" xml:space="preserve">
+    <value>Create reproducible starting records and historical activity. This never resets the company.</value>
+  </data>
+<data name="TestTemplate" xml:space="preserve">
+    <value>Template</value>
+  </data>
+<data name="TestTemplateName" xml:space="preserve">
+    <value>Fictional services v1</value>
+  </data>
+<data name="TestSize" xml:space="preserve">
+    <value>Dataset size</value>
+  </data>
+<data name="TestSmall" xml:space="preserve">
+    <value>Small</value>
+  </data>
+<data name="TestMedium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+<data name="TestLarge" xml:space="preserve">
+    <value>Large</value>
+  </data>
+<data name="TestSeed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+<data name="TestStart" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+<data name="TestEnd" xml:space="preserve">
+    <value>End date</value>
+  </data>
+<data name="TestAdditional" xml:space="preserve">
+    <value>I deliberately request additional history after the existing population.</value>
+  </data>
+<data name="TestInitialPopulationHelp" xml:space="preserve">
+    <value>This company has no population yet. Leave additional history off and choose Populate company to create its starting data.</value>
+  </data>
+<data name="TestPopulationSubmitting" xml:space="preserve">
+    <value>Requesting population…</value>
+  </data>
+<data name="TestDateLimits" xml:space="preserve">
+    <value>Use explicit dates in 2000–2100, at most 366 days. Additional history must keep the seed and size and start after earlier runs.</value>
+  </data>
+<data name="TestRuns" xml:space="preserve">
+    <value>Run history</value>
+  </data>
+<data name="TestNoRuns" xml:space="preserve">
+    <value>No population runs yet. Choose the dates and populate this company to begin.</value>
+  </data>
+<data name="TestCreated" xml:space="preserve">
+    <value>Created</value>
+  </data>
+<data name="TestPeriod" xml:space="preserve">
+    <value>Business period</value>
+  </data>
+<data name="TestStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+<data name="TestDetails" xml:space="preserve">
+    <value>Details</value>
+  </data>
+<data name="TestViewRun" xml:space="preserve">
+    <value>View run</value>
+  </data>
+<data name="TestRunDetails" xml:space="preserve">
+    <value>Run details</value>
+  </data>
+<data name="TestFixtureBoundary" xml:space="preserve">
+    <value>Historical preparation is separate from live invoice processing and delivery. Refresh to see recorded progress.</value>
+  </data>
+<data name="TestAttempts" xml:space="preserve">
+    <value>Attempts: {0}</value>
+  </data>
+<data name="TestSelectCompany" xml:space="preserve">
+    <value>Choose a test company to inspect its controls.</value>
+  </data>
+<data name="TestStorageUnavailable" xml:space="preserve">
+    <value>Request recovery storage is unavailable. Enable session storage and refresh before submitting.</value>
+  </data>
+<data name="TestCreationValidation" xml:space="preserve">
+    <value>Enter a company name and confirm synthetic data only.</value>
+  </data>
+<data name="TestPolicySaved" xml:space="preserve">
+    <value>Permissions saved. Execution still checks approvals, credentials and destinations.</value>
+  </data>
+<data name="TestPopulationQueued" xml:space="preserve">
+    <value>Population is recorded. Refresh to follow the persisted steps.</value>
+  </data>
+<data name="TestLoadError" xml:space="preserve">
+    <value>Could not load test company controls. Refresh and check your company access.</value>
+  </data>
+<data name="TestStandardMailbox" xml:space="preserve">
+    <value>Standard email</value>
+  </data>
+<data name="TestDocumentTitle" xml:space="preserve">
+    <value>Company document</value>
+  </data>
+<data name="TestOpenWorkspace" xml:space="preserve">
+    <value>Open company workspace</value>
+  </data>
+<data name="TestDocumentRecorded" xml:space="preserve">
+    <value>This is the actual stored document record. Processing and indexing are separate from population completion.</value>
+  </data>
+<data name="TestStatus_queued" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+<data name="TestStatus_running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+<data name="TestStatus_completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+<data name="TestStatus_failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+<data name="TestStatus_retry_scheduled" xml:space="preserve">
+    <value>Retry scheduled</value>
+  </data>
+<data name="TestStatus_awaiting_approval" xml:space="preserve">
+    <value>Waiting for approval</value>
+  </data>
+<data name="TestStep_finance_setup" xml:space="preserve">
+    <value>Accounting setup</value>
+  </data>
+<data name="TestStep_master_data" xml:space="preserve">
+    <value>Customers and suppliers</value>
+  </data>
+<data name="TestStep_product_catalog" xml:space="preserve">
+    <value>Product catalog</value>
+  </data>
+<data name="TestStep_history" xml:space="preserve">
+    <value>Historical activity</value>
+  </data>
+<data name="TestWait_previous_step" xml:space="preserve">
+    <value>Waiting for the preceding step.</value>
+  </data>
+<data name="TestWait_worker_dispatch" xml:space="preserve">
+    <value>Waiting for background processing.</value>
+  </data>
+<data name="TestWait_outbox_retry" xml:space="preserve">
+    <value>A safe retry is scheduled. Refresh to see the next attempt.</value>
+  </data>
+<data name="TestWait_operator_review" xml:space="preserve">
+    <value>This run needs review. Its completed records are preserved; no reset or blind retry is available.</value>
+  </data>
+<data name="TestRecord_finance_invoice" xml:space="preserve">
+    <value>Customer invoice</value>
+  </data>
+<data name="TestRecord_finance_bill" xml:space="preserve">
+    <value>Supplier bill</value>
+  </data>
+<data name="TestRecord_finance_transaction" xml:space="preserve">
+    <value>Cash transaction</value>
+  </data>
+<data name="TestRecord_finance_account" xml:space="preserve">
+    <value>Finance account</value>
+  </data>
+<data name="TestRecord_accounting_role" xml:space="preserve">
+    <value>Account role</value>
+  </data>
+<data name="TestRecord_accounting_configuration" xml:space="preserve">
+    <value>Accounting configuration</value>
+  </data>
+<data name="TestRecord_finance_policy_configuration" xml:space="preserve">
+    <value>Finance policy</value>
+  </data>
+<data name="TestRecord_finance_balance" xml:space="preserve">
+    <value>Balance snapshot</value>
+  </data>
+<data name="TestRecord_fiscal_period" xml:space="preserve">
+    <value>Accounting period</value>
+  </data>
+<data name="TestRecord_statutory_document_series" xml:space="preserve">
+    <value>Invoice numbering</value>
+  </data>
+<data name="TestRecord_company_statutory_profile" xml:space="preserve">
+    <value>Company identity</value>
+  </data>
+<data name="TestRecord_finance_counterparty" xml:space="preserve">
+    <value>Customer or supplier</value>
+  </data>
+<data name="TestRecord_customer_billing_profile" xml:space="preserve">
+    <value>Customer billing profile</value>
+  </data>
+<data name="TestRecord_customer_billing_profile_version" xml:space="preserve">
+    <value>Billing profile history</value>
+  </data>
+<data name="TestRecord_company_knowledge_document" xml:space="preserve">
+    <value>Product catalog document</value>
+  </data>
+<data name="TestSupplierInput" xml:space="preserve">
+    <value>Supplier bill {0}</value>
+  </data>
+<data name="TestSupplierName" xml:space="preserve">
+    <value>Fictional supplier name</value>
+  </data>
+<data name="TestRecord_work_task" xml:space="preserve">
+    <value>Inbox task</value>
+  </data>
+<data name="TestWait_observation_timeout" xml:space="preserve">
+    <value>Automatic observation paused. Observe again after checking the inbox or making a review decision.</value>
+  </data>
+<data name="TestSupplierIntro" xml:space="preserve">
+    <value>Generate real fictional PDFs, send from a separate controlled supplier and observe ordinary inbox extraction and human review.</value>
+  </data>
+<data name="TestSupplierReceiver" xml:space="preserve">
+    <value>Finance receiving mailbox</value>
+  </data>
+<data name="TestSupplierCount" xml:space="preserve">
+    <value>Number of bills (1–5)</value>
+  </data>
+<data name="TestSupplierRuns" xml:space="preserve">
+    <value>Supplier bill runs</value>
+  </data>
+<data name="TestSupplierMessage" xml:space="preserve">
+    <value>Outgoing message reference</value>
+  </data>
+<data name="TestRecord_finance_bill_review" xml:space="preserve">
+    <value>Bill review</value>
+  </data>
+<data name="TestSupplierPdf" xml:space="preserve">
+    <value>Download retained PDF</value>
+  </data>
+<data name="TestWait_receipt" xml:space="preserve">
+    <value>Waiting for verified receiving message and matching PDF.</value>
+  </data>
+<data name="TestSupplierTitle" xml:space="preserve">
+    <value>Send supplier bills</value>
+  </data>
+<data name="TestSupplierQueued" xml:space="preserve">
+    <value>Supplier inputs are queued. Refresh to inspect the durable results.</value>
+  </data>
+<data name="TestStatus_ambiguous" xml:space="preserve">
+    <value>Submission uncertain</value>
+  </data>
+<data name="TestRecord_detected_bill" xml:space="preserve">
+    <value>Review bill in inbox</value>
+  </data>
+<data name="TestSupplierObserve" xml:space="preserve">
+    <value>Observe again</value>
+  </data>
+<data name="TestWait_submission_reconciliation" xml:space="preserve">
+    <value>Submission is uncertain. Check sent mail and receiving inbox. Observe again to reconcile; this run never automatically resends.</value>
+  </data>
+<data name="TestRecord_email_attachment" xml:space="preserve">
+    <value>Received attachment</value>
+  </data>
+<data name="TestSupplierCompletion" xml:space="preserve">
+    <value>Completion requires verified receipt, matching extracted totals and approval through the ordinary bill inbox. A send alone is not completion.</value>
+  </data>
+<data name="TestRecord_finance_bill_review_action" xml:space="preserve">
+    <value>Authorised review decision</value>
+  </data>
+<data name="TestRecord_bill_extraction" xml:space="preserve">
+    <value>Ordinary extraction</value>
+  </data>
+<data name="TestSupplierEmpty" xml:space="preserve">
+    <value>No supplier bills have been requested for this company.</value>
+  </data>
+<data name="TestSupplierProvider" xml:space="preserve">
+    <value>Provider submission reference</value>
+  </data>
+<data name="TestSupplierSender" xml:space="preserve">
+    <value>Controlled supplier sender</value>
+  </data>
+<data name="TestRecord_email_message" xml:space="preserve">
+    <value>Received message</value>
+  </data>
+<data name="TestSupplierInvoiceDate" xml:space="preserve">
+    <value>Invoice date</value>
+  </data>
+<data name="TestSupplierSelect" xml:space="preserve">
+    <value>Select both mailbox connections</value>
+  </data>
+<data name="TestSupplierDueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+<data name="TestSupplierObservation" xml:space="preserve">
+    <value>Ordinary inbox observation</value>
+  </data>
+<data name="TestSupplierCurrency" xml:space="preserve">
+    <value>Company currency</value>
+  </data>
+<data name="TestWait_ordinary_ingestion" xml:space="preserve">
+    <value>Observing receipt, extraction and ordinary review.</value>
+  </data>
+<data name="TestWait_extraction" xml:space="preserve">
+    <value>Received PDF verified; waiting for ordinary bill extraction.</value>
+  </data>
+<data name="TestSupplierObservationQueued" xml:space="preserve">
+    <value>Observation is queued. Refresh after the worker checks the ordinary inbox.</value>
+  </data>
+<data name="TestWait_bill_review" xml:space="preserve">
+    <value>Awaiting an authorised decision in the ordinary bill inbox.</value>
+  </data>
+<data name="TestSupplierSetup" xml:space="preserve">
+    <value>Connect the supplier separately through Standard Email with Sales purpose. Keep the company Finance sender intact. Approve the supplier connection and the isolated receiving address above. The PDF is a review input with no payment account; no transfer is authorised.</value>
+  </data>
+<data name="TestRecord_approval_request" xml:space="preserve">
+    <value>Approval request</value>
+  </data>
+<data name="TestWait_receipt_timeout" xml:space="preserve">
+    <value>Receipt timed out. Repair the mailbox and observe again; do not resend an uncertain attempt.</value>
+  </data>
+<data name="TestStatus_waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+<data name="TestCompanyName" xml:space="preserve"><value>Company name</value></data>
+<data name="TestWait_approval" xml:space="preserve"><value>Waiting for the linked ordinary approval.</value></data>
+<data name="TestFileName" xml:space="preserve"><value>File name</value></data><data name="TestDownload" xml:space="preserve"><value>Download</value></data>
+<data name="TestCustomerInvoices" xml:space="preserve"><value>Customer invoices</value></data>
+<data name="TestCustomerInvoiceIntro" xml:space="preserve"><value>Create fictional invoices through normal calculation and approval. Choose drafts only or continue to issue, PDF and approved email delivery.</value></data>
+<data name="TestInvoiceCustomer" xml:space="preserve"><value>Customer</value></data>
+<data name="TestInvoiceSelect" xml:space="preserve"><value>Select…</value></data>
+<data name="TestInvoiceStopAt" xml:space="preserve"><value>Stopping point</value></data>
+<data name="TestInvoiceDraftsOnly" xml:space="preserve"><value>Drafts only</value></data>
+<data name="TestInvoiceDeliveryMode" xml:space="preserve"><value>Deliver after approval</value></data>
+<data name="TestInvoiceDescription" xml:space="preserve"><value>Line description</value></data>
+<data name="TestInvoiceQuantity" xml:space="preserve"><value>Quantity</value></data>
+<data name="TestInvoiceUnitPrice" xml:space="preserve"><value>Unit price</value></data>
+<data name="TestInvoiceTaxRule" xml:space="preserve"><value>Tax rule</value></data>
+<data name="TestInvoiceTaxClassification" xml:space="preserve"><value>Tax classification</value></data>
+<data name="TestInvoiceApprovalNeeded" xml:space="preserve"><value>Complete normal accounting setup and review each invoice through its ordinary approval before issuance.</value></data>
+<data name="TestInvoiceAccountingSetup" xml:space="preserve"><value>Accounting setup</value></data>
+<data name="TestInvoiceRecipient" xml:space="preserve"><value>Approved recipient</value></data>
+<data name="TestInvoiceSender" xml:space="preserve"><value>Finance sender</value></data>
+<data name="TestInvoiceSeries" xml:space="preserve"><value>Document series</value></data>
+<data name="TestInvoicePeriod" xml:space="preserve"><value>Accounting period</value></data>
+<data name="TestInvoiceVoucher" xml:space="preserve"><value>Voucher series</value></data>
+<data name="TestInvoiceGenerate" xml:space="preserve"><value>Create customer invoices</value></data>
+<data name="TestInvoiceResume" xml:space="preserve"><value>Resume original run</value></data>
+<data name="TestInvoicePdf" xml:space="preserve"><value>Download issued PDF</value></data>
+<data name="TestInvoiceReceiptBoundary" xml:space="preserve"><value>A completed delivery run means the provider accepted the message. Recipient receipt has not been verified.</value></data>
+<data name="TestInvoiceQueued" xml:space="preserve"><value>Invoice work queued. Refresh to inspect progress, resolve ordinary blockers and resume this same run.</value></data>
+<data name="TestRecord_customer_invoice_draft" xml:space="preserve"><value>Invoice draft</value></data>
+<data name="TestRecord_invoice_artifact" xml:space="preserve"><value>Invoice PDF</value></data>
+<data name="TestRecord_invoice_delivery" xml:space="preserve"><value>Email delivery</value></data>
+<data name="TestRecord_issued_document" xml:space="preserve"><value>Issued document</value></data>
+<data name="TestRecord_ledger_entry" xml:space="preserve"><value>Ledger entry</value></data>
+<data name="TestInvoiceStep" xml:space="preserve"><value>Customer invoice {0}</value></data>
+<data name="TestInvoiceTaxEvidence" xml:space="preserve"><value>Tax evidence classifications (comma separated)</value></data>
+<data name="TestInvoiceCount" xml:space="preserve"><value>Number of invoices (1–5)</value></data>
+<data name="TestFreshTitle" xml:space="preserve"><value>Create a fresh demo</value></data>
+<data name="TestFreshIntro" xml:space="preserve"><value>Create another company from the built-in template. Existing records, connections, approvals and sent emails are preserved. Credentials and permissions are not copied.</value></data>
+<data name="TestFreshName" xml:space="preserve"><value>New company name</value></data>
+<data name="TestFreshConfirm" xml:space="preserve"><value>I confirm this creates another company and does not retract previous emails.</value></data>
+<data name="TestFreshCreate" xml:space="preserve"><value>Create fresh company</value></data>
+<data name="TestFreshResume" xml:space="preserve"><value>Resume original operation</value></data>
+<data name="TestFreshSelect" xml:space="preserve"><value>Select and inspect new company</value></data>
+<data name="TestFreshMailbox" xml:space="preserve"><value>Set up its mailbox</value></data>
+<data name="TestFreshConnections" xml:space="preserve"><value>New connections and exact approved test destinations are required. Use an isolated receiving mailbox; aliases of a shared inbox are insufficient.</value></data>
 </root>

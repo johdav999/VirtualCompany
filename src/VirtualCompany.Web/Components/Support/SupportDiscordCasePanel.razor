@@ -1,0 +1,53 @@
+@using VirtualCompany.Shared.Contracts.Support
+@using VirtualCompany.Web.Localization.Shared
+@inject SupportApiClient Api
+@inject IStringLocalizer<SupportDiscordResources> Text
+@implements IDisposable
+
+<section class="border rounded bg-white p-3 mb-4" data-testid="discord-case-panel">
+    <h2 class="h5">@Text["Conversation"] <span class="badge text-bg-light">Discord</span></h2>
+    @if (loading) { <p role="status">@Text["Loading"]</p> }
+    @if (error is not null) { <p class="alert alert-warning" role="alert">@error</p> }
+    @if (ticket is not null)
+    {
+        <p>@StateLabel</p>
+        @if (ticket.ConversationUrl is { } url) { <p><a href="@url" target="_blank" rel="noopener noreferrer">@Text["OpenConversation"]</a></p> }
+        <p class="text-body-secondary">@Text["ReplyHint"]</p>
+        @if (ticket.FailureSummary is { } failure) { <p class="alert alert-warning">@failure</p> }
+        @if (ticket.DeliveryFailure is { } deliveryFailure) { <p class="alert alert-warning">@deliveryFailure</p> }
+        @if (ticket.DeliveryState == "failed") { <p>@Text["KnownFailure"]</p> }
+        @if (ticket.CanRetryCreation || ticket.CanReconcile) { <button class="btn btn-outline-primary" @onclick="RecoverAsync" disabled="@busy">@(ticket.CanRetryCreation ? Text["RetryTicket"] : Text["Reconcile"])</button> }
+    }
+    <button class="btn btn-link" @onclick="LoadAsync" disabled="@busy">@Text["Reload"]</button>
+    <p class="small text-body-secondary mb-0">@Text["Privacy"]</p>
+</section>
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid CaseId { get; set; }
+    [Parameter] public EventCallback OnRecovered { get; set; }
+    private SupportDiscordTicketDto? ticket;
+    private string? error;
+    private bool loading, busy;
+    private long generation;
+    private CancellationTokenSource lifetime = new();
+    private string StateLabel => Text[ticket?.State switch { "ready" => "TicketReady", "blocked" => "TicketBlocked", "attempting" or "reconciliation_required" => "TicketUncertain", _ => "TicketPreparing" }];
+    protected override Task OnParametersSetAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        lifetime.Cancel(); lifetime.Dispose(); lifetime = new(); var ct = lifetime.Token; var read = ++generation;
+        var company = CompanyId; var supportCase = CaseId; ticket = null; error = null; loading = true; busy = false;
+        try { var result = await Api.GetDiscordTicketAsync(company, supportCase, ct); if (read == generation) ticket = result; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (SupportApiException ex) { if (read == generation) error = ex.Message; }
+        finally { if (read == generation) loading = false; }
+    }
+    private async Task RecoverAsync()
+    {
+        if (busy) return; var read = generation; var ct = lifetime.Token; busy = true; error = null;
+        try { var result = await Api.RecoverDiscordTicketAsync(CompanyId, CaseId, ct); if (read == generation) { ticket = result; await OnRecovered.InvokeAsync(); } }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (SupportApiException ex) { if (read == generation) error = ex.Message; }
+        finally { if (read == generation) busy = false; }
+    }
+    public void Dispose() { ++generation; lifetime.Cancel(); lifetime.Dispose(); }
+}

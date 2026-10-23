@@ -1,0 +1,531 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="20a4e36d-f2fa-49aa-a132-3f1c4259d0aa" name="Johan@DESKTOP-388F6FT 2026-10-13 12:38:20" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-13T12:38:20.3949065+02:00" queuing="2026-10-13T12:38:20.3949066+02:00" start="2026-10-13T12:38:11.0277133+02:00" finish="2026-10-13T12:38:29.5212503+02:00" />
+  <TestSettings name="default" id="e027e5f0-3062-442b-8c99-4c42afba4669">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-13_12_38_20" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="370940d2-1ca3-489d-baba-0bc8afe9d10f" testId="8f5224ea-acdc-ab37-3838-ada5fc50ce23" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Lost_submission_response_is_reconciled_without_resend(receipt: True)" computerName="DESKTOP-388F6FT" duration="00:00:01.6930519" startTime="2026-10-13T12:38:26.4656922+02:00" endTime="2026-10-13T12:38:26.4656923+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="370940d2-1ca3-489d-baba-0bc8afe9d10f" />
+    <UnitTestResult executionId="aa6f47b3-8377-4c03-a32c-954aa4f06be0" testId="6ba8a25a-5294-4e44-e56a-50c0b003926a" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Real_pdf_goes_through_ordinary_ingestion_then_authorised_review_promotes_the_bill" computerName="DESKTOP-388F6FT" duration="00:00:01.1776150" startTime="2026-10-13T12:38:27.6435355+02:00" endTime="2026-10-13T12:38:27.6435355+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="aa6f47b3-8377-4c03-a32c-954aa4f06be0" />
+    <UnitTestResult executionId="455295e3-c357-433c-928e-5a0f0492edb1" testId="a15f58de-b7ba-1335-3755-24d8ae1a3fae" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Foreign_mailboxes_and_non_owner_reads_and_mutations_are_rejected" computerName="DESKTOP-388F6FT" duration="00:00:08.2677000" startTime="2026-10-13T12:38:20.3819559+02:00" endTime="2026-10-13T12:38:20.3819638+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="455295e3-c357-433c-928e-5a0f0492edb1">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ&#xD;
+Expected: Forbidden&#xD;
+Actual:   BadRequest</Message>
+          <StackTrace>   at VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Foreign_mailboxes_and_non_owner_reads_and_mutations_are_rejected() in C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\TestCompanySupplierBillTests.cs:line 128&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="957b7829-c7cd-4004-b697-d1017fc14819" testId="0928d4ec-7015-140e-0965-9445dfefe275" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Policy_revoked_after_queue_stops_the_actual_send" computerName="DESKTOP-388F6FT" duration="00:00:00.8565933" startTime="2026-10-13T12:38:28.5003625+02:00" endTime="2026-10-13T12:38:28.5003626+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="957b7829-c7cd-4004-b697-d1017fc14819" />
+    <UnitTestResult executionId="546acb68-770e-449f-8586-69ce37f917a4" testId="906f97de-3ea9-007d-8931-120e3ca6d3e9" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Bounded_input_is_rejected_before_enqueue(count: 0)" computerName="DESKTOP-388F6FT" duration="00:00:01.2923865" startTime="2026-10-13T12:38:23.4261014+02:00" endTime="2026-10-13T12:38:23.4261015+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="546acb68-770e-449f-8586-69ce37f917a4" />
+    <UnitTestResult executionId="5f58b13b-1679-4e1c-9c6c-6d2182c22c42" testId="fa03f32c-87fe-6e61-b0bd-df86fef92f77" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Bounded_input_is_rejected_before_enqueue(count: 6)" computerName="DESKTOP-388F6FT" duration="00:00:01.7520613" startTime="2026-10-13T12:38:22.1327770+02:00" endTime="2026-10-13T12:38:22.1327771+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5f58b13b-1679-4e1c-9c6c-6d2182c22c42" />
+    <UnitTestResult executionId="51f7679c-212a-4627-bf09-2040f22b930e" testId="0fd7db3c-8042-ba8f-37b4-488ffe3fd74c" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Ordinary_extraction_failure_never_creates_a_replacement_finance_bill" computerName="DESKTOP-388F6FT" duration="00:00:00.9345185" startTime="2026-10-13T12:38:29.4351453+02:00" endTime="2026-10-13T12:38:29.4351455+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="51f7679c-212a-4627-bf09-2040f22b930e" />
+    <UnitTestResult executionId="80a8dc4b-2b04-4fd3-b555-d7b63497ef69" testId="8db24ed8-8465-cd68-a104-29797cc473a4" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Lost_submission_response_is_reconciled_without_resend(receipt: False)" computerName="DESKTOP-388F6FT" duration="00:00:01.3461307" startTime="2026-10-13T12:38:24.7724255+02:00" endTime="2026-10-13T12:38:24.7724256+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="80a8dc4b-2b04-4fd3-b555-d7b63497ef69" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Bounded_input_is_rejected_before_enqueue(count: 6)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="fa03f32c-87fe-6e61-b0bd-df86fef92f77">
+      <Execution id="5f58b13b-1679-4e1c-9c6c-6d2182c22c42" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Bounded_input_is_rejected_before_enqueue" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Policy_revoked_after_queue_stops_the_actual_send" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="0928d4ec-7015-140e-0965-9445dfefe275">
+      <Execution id="957b7829-c7cd-4004-b697-d1017fc14819" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Policy_revoked_after_queue_stops_the_actual_send" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Foreign_mailboxes_and_non_owner_reads_and_mutations_are_rejected" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="a15f58de-b7ba-1335-3755-24d8ae1a3fae">
+      <Execution id="455295e3-c357-433c-928e-5a0f0492edb1" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Foreign_mailboxes_and_non_owner_reads_and_mutations_are_rejected" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Lost_submission_response_is_reconciled_without_resend(receipt: False)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="8db24ed8-8465-cd68-a104-29797cc473a4">
+      <Execution id="80a8dc4b-2b04-4fd3-b555-d7b63497ef69" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Lost_submission_response_is_reconciled_without_resend" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Ordinary_extraction_failure_never_creates_a_replacement_finance_bill" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="0fd7db3c-8042-ba8f-37b4-488ffe3fd74c">
+      <Execution id="51f7679c-212a-4627-bf09-2040f22b930e" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Ordinary_extraction_failure_never_creates_a_replacement_finance_bill" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Real_pdf_goes_through_ordinary_ingestion_then_authorised_review_promotes_the_bill" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="6ba8a25a-5294-4e44-e56a-50c0b003926a">
+      <Execution id="aa6f47b3-8377-4c03-a32c-954aa4f06be0" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Real_pdf_goes_through_ordinary_ingestion_then_authorised_review_promotes_the_bill" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Lost_submission_response_is_reconciled_without_resend(receipt: True)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="8f5224ea-acdc-ab37-3838-ada5fc50ce23">
+      <Execution id="370940d2-1ca3-489d-baba-0bc8afe9d10f" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Lost_submission_response_is_reconciled_without_resend" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Bounded_input_is_rejected_before_enqueue(count: 0)" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="906f97de-3ea9-007d-8931-120e3ca6d3e9">
+      <Execution id="546acb68-770e-449f-8586-69ce37f917a4" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillTests" name="Bounded_input_is_rejected_before_enqueue" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="8f5224ea-acdc-ab37-3838-ada5fc50ce23" executionId="370940d2-1ca3-489d-baba-0bc8afe9d10f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6ba8a25a-5294-4e44-e56a-50c0b003926a" executionId="aa6f47b3-8377-4c03-a32c-954aa4f06be0" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a15f58de-b7ba-1335-3755-24d8ae1a3fae" executionId="455295e3-c357-433c-928e-5a0f0492edb1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0928d4ec-7015-140e-0965-9445dfefe275" executionId="957b7829-c7cd-4004-b697-d1017fc14819" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="906f97de-3ea9-007d-8931-120e3ca6d3e9" executionId="546acb68-770e-449f-8586-69ce37f917a4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fa03f32c-87fe-6e61-b0bd-df86fef92f77" executionId="5f58b13b-1679-4e1c-9c6c-6d2182c22c42" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0fd7db3c-8042-ba8f-37b4-488ffe3fd74c" executionId="51f7679c-212a-4627-bf09-2040f22b930e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="8db24ed8-8465-cd68-a104-29797cc473a4" executionId="80a8dc4b-2b04-4fd3-b555-d7b63497ef69" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="8" executed="8" passed="7" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.21]   Discovering: VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.55]   Discovered:  VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.55]   Starting:    VirtualCompany.Api.Tests&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-88f15cbcd0ad4a629f542bf56536937c. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company be057213-1937-400c-b667-5a8d1da43ebd from trigger direct; lag 1.1301 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company be057213-1937-400c-b667-5a8d1da43ebd from trigger direct; lag 0.0181 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company be057213-1937-400c-b667-5a8d1da43ebd from trigger direct; lag 0.0022 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {6c9c50c2-a44c-4531-957b-b1eba4aa0804} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company be057213-1937-400c-b667-5a8d1da43ebd from trigger direct; lag 0.004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company be057213-1937-400c-b667-5a8d1da43ebd from trigger direct; lag 0.0022 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 3e71cdd5-9aec-46db-bc1c-f889250ff9de from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 3e71cdd5-9aec-46db-bc1c-f889250ff9de from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 3e71cdd5-9aec-46db-bc1c-f889250ff9de from trigger direct; lag 0.0007 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 3e71cdd5-9aec-46db-bc1c-f889250ff9de from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company be057213-1937-400c-b667-5a8d1da43ebd.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+[xUnit.net 00:00:08.85]       Assert.Equal() Failure: Values differ&#xD;
+[xUnit.net 00:00:08.85]       Expected: Forbidden&#xD;
+[xUnit.net 00:00:08.85]       Actual:   BadRequest&#xD;
+[xUnit.net 00:00:08.85]       Stack Trace:&#xD;
+[xUnit.net 00:00:08.85]         C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\TestCompanySupplierBillTests.cs(128,0): at VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Foreign_mailboxes_and_non_owner_reads_and_mutations_are_rejected()&#xD;
+[xUnit.net 00:00:08.85]         --- End of stack trace from previous location ---&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-c95762fc9cf945cf845df20bf1552151. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2b7fd0e1-aaf2-4d13-bfcb-49b5d3c2f688 from trigger direct; lag 0.0092 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2b7fd0e1-aaf2-4d13-bfcb-49b5d3c2f688 from trigger direct; lag 0.0033 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2b7fd0e1-aaf2-4d13-bfcb-49b5d3c2f688 from trigger direct; lag 0.0026 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {e2d581f3-5b1b-49ff-b7d9-239944443f9c} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2b7fd0e1-aaf2-4d13-bfcb-49b5d3c2f688 from trigger direct; lag 0.0065 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 2b7fd0e1-aaf2-4d13-bfcb-49b5d3c2f688 from trigger direct; lag 0.0036 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-422c2b677f0b407cbd4e42065d22ebcd. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company cbc5d103-485c-48ea-b5ae-75f0db986813 from trigger direct; lag 0.0035 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company cbc5d103-485c-48ea-b5ae-75f0db986813 from trigger direct; lag 0.0031 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company cbc5d103-485c-48ea-b5ae-75f0db986813 from trigger direct; lag 0.0006 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {431a5eab-b597-4215-92d5-1c300ae83f7a} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company cbc5d103-485c-48ea-b5ae-75f0db986813 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company cbc5d103-485c-48ea-b5ae-75f0db986813 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-345ecfd503d141b0a7a972a57aa3f36f. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0006 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {b04d202c-d8cf-449a-bea1-5462a6d5ef36} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0028 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 931b8dfd-0cfd-4071-85ee-0756b942a69b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: 3ad2ad28-4448-41d6-bc05-88b964021e0a. TaskId: 2cc72f08-a60b-4816-835f-0a7cba2875a8.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 0 message(s). CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: 3ad2ad28-4448-41d6-bc05-88b964021e0a. ScanFromUtc: 09/13/2026 10:38:24. ScanToUtc: 10/13/2026 10:38:24. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0028 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: 3ad2ad28-4448-41d6-bc05-88b964021e0a. Scanned: 0. Candidates: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: 3ad2ad28-4448-41d6-bc05-88b964021e0a. TaskId: 2cc72f08-a60b-4816-835f-0a7cba2875a8. Status: Completed. Scanned: 0. Candidates: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 931b8dfd-0cfd-4071-85ee-0756b942a69b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: cedad52a-88b6-4384-8ecd-3b9d21363d73. TaskId: af9a456a-30e5-4b5e-8dbf-262b9ff3ba6c.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 0 message(s). CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: cedad52a-88b6-4384-8ecd-3b9d21363d73. ScanFromUtc: 09/13/2026 10:38:24. ScanToUtc: 10/13/2026 10:38:24. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0013 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: cedad52a-88b6-4384-8ecd-3b9d21363d73. Scanned: 0. Candidates: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 931b8dfd-0cfd-4071-85ee-0756b942a69b from trigger direct; lag 0.0014 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: 931b8dfd-0cfd-4071-85ee-0756b942a69b. Provider: StandardEmail. ConnectionId: 3bbc4a0f-06ed-4136-b59c-1bc510638299. RunId: cedad52a-88b6-4384-8ecd-3b9d21363d73. TaskId: af9a456a-30e5-4b5e-8dbf-262b9ff3ba6c. Status: Completed. Scanned: 0. Candidates: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 931b8dfd-0cfd-4071-85ee-0756b942a69b.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-8317130af3c740e286f3c5c08d910904. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0033 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0016 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {fb8dd5bd-8134-475f-ba35-6904caa11565} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company a31083d6-fec3-4883-8de7-becb5da2e745.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 4ba63fa8-77fe-47ad-99d1-d5e327833fd2. TaskId: 2072d516-0be4-4a09-b37e-64d2c468a932.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 1 message(s). CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 4ba63fa8-77fe-47ad-99d1-d5e327833fd2. ScanFromUtc: 09/13/2026 10:38:25. ScanToUtc: 10/13/2026 10:38:25. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Finance mailbox message classified. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. MessageId: INBOX.1~1. Domain: finance. Intent: invoice. Confidence: 0.90. Action: route_to_finance_review. UsedAi: False.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan evaluated message. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 4ba63fa8-77fe-47ad-99d1-d5e327833fd2. MessageId: INBOX.1~1. ReceivedUtc: 10/13/2026 10:38:24. SenderDomain: example.invalid. Folder: INBOX. SubjectPresent: True. SnippetLength: 99. BodyPreviewLength: 99. AttachmentCount: 1. Candidate: True. MatchedRules: KeywordMatch, AttachmentPresent. SourceTypes: PdfAttachment. Reason: Matched deterministic bill detection rules: keyword, supported_attachment..&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan extracted attachment text. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. MessageId: INBOX.1~1. AttachmentId: 1. FileName: TEST-32248746819741dd8f9f9c2b-01.pdf. SourceType: PdfAttachment. TextLength: 565.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0045 ms.&#xD;
+info: VirtualCompany.Infrastructure.Finance.SupplierSubscriptionDocumentClassifier[0]&#xD;
+      Supplier subscription document classification completed. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. MessageId: 9c39ed73-2027-4ec9-b658-a825d4200766. Proposals: 0. ReceiptEvidence: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 4ba63fa8-77fe-47ad-99d1-d5e327833fd2. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 4ba63fa8-77fe-47ad-99d1-d5e327833fd2. TaskId: 2072d516-0be4-4a09-b37e-64d2c468a932. Status: Completed. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company a31083d6-fec3-4883-8de7-becb5da2e745.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0024 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 742f68ca-af04-4b67-8c7b-ce358ff07988. TaskId: 7416b881-fe7a-47cd-88cf-0c862bbfb291.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 1 message(s). CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 742f68ca-af04-4b67-8c7b-ce358ff07988. ScanFromUtc: 09/13/2026 10:38:26. ScanToUtc: 10/13/2026 10:38:26. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Finance mailbox message classified. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. MessageId: INBOX.1~1. Domain: finance. Intent: invoice. Confidence: 0.90. Action: route_to_finance_review. UsedAi: False.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan evaluated message. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 742f68ca-af04-4b67-8c7b-ce358ff07988. MessageId: INBOX.1~1. ReceivedUtc: 10/13/2026 10:38:24. SenderDomain: example.invalid. Folder: INBOX. SubjectPresent: True. SnippetLength: 99. BodyPreviewLength: 99. AttachmentCount: 1. Candidate: True. MatchedRules: KeywordMatch, AttachmentPresent. SourceTypes: PdfAttachment. Reason: Matched deterministic bill detection rules: keyword, supported_attachment..&#xD;
+info: System.Net.Http.HttpClient.finance-pdf-ocr.LogicalHandler[100]&#xD;
+      Start processing HTTP request POST https://api.openai.com/v1/responses&#xD;
+info: System.Net.Http.HttpClient.finance-pdf-ocr.ClientHandler[100]&#xD;
+      Sending HTTP request POST https://api.openai.com/v1/responses&#xD;
+warn: VirtualCompany.Infrastructure.Finance.OpenAiPdfOcrTextExtractor[0]&#xD;
+      OpenAI document OCR failed and bill extraction will continue without OCR. SourceDocumentName: TEST-32248746819741dd8f9f9c2b-01.pdf. InputType: Pdf.&#xD;
+      System.Net.Http.HttpRequestException: An attempt was made to access a socket in a way forbidden by its access permissions. (api.openai.com:443)&#xD;
+       ---&gt; System.Net.Sockets.SocketException (10013): An attempt was made to access a socket in a way forbidden by its access permissions.&#xD;
+         at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)&#xD;
+         at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)&#xD;
+         at System.Net.Sockets.Socket.&lt;ConnectAsync&gt;g__WaitForConnectWithCancellation|285_0(AwaitableSocketAsyncEventArgs saea, ValueTask connectTask, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.ConnectToTcpHostAsync(String host, Int32 port, HttpRequestMessage initialRequest, Boolean async, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at System.Net.Http.HttpConnectionPool.ConnectToTcpHostAsync(String host, Int32 port, HttpRequestMessage initialRequest, Boolean async, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.ConnectAsync(HttpRequestMessage request, Boolean async, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.CreateHttp11ConnectionAsync(HttpRequestMessage request, Boolean async, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.InjectNewHttp11ConnectionAsync(QueueItem queueItem)&#xD;
+         at System.Threading.Tasks.TaskCompletionSourceWithCancellation`1.WaitWithCancellationAsync(CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.SendWithVersionDetectionAndRetryAsync(HttpRequestMessage request, Boolean async, Boolean doRequestAuth, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.RedirectHandler.SendAsync(HttpRequestMessage request, Boolean async, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Extensions.Http.Logging.LoggingHttpMessageHandler.&lt;SendCoreAsync&gt;g__Core|4_0(HttpRequestMessage request, Boolean useAsync, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Extensions.Http.Logging.LoggingScopeHttpMessageHandler.&lt;SendCoreAsync&gt;g__Core|4_0(HttpRequestMessage request, Boolean useAsync, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpClient.&lt;SendAsync&gt;g__Core|83_0(HttpRequestMessage request, HttpCompletionOption completionOption, CancellationTokenSource cts, Boolean disposeCts, CancellationTokenSource pendingRequestsCts, CancellationToken originalCancellationToken)&#xD;
+         at VirtualCompany.Infrastructure.Finance.OpenAiPdfOcrTextExtractor.ExtractWithResponsesApiAsync(Byte[] documentBytes, String sourceDocumentName, BillDocumentInputType inputType, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Finance\Finance\DocumentTextExtractors.cs:line 231&#xD;
+         at VirtualCompany.Infrastructure.Finance.OpenAiPdfOcrTextExtractor.ExtractAsync(Stream content, String sourceDocumentName, BillDocumentInputType inputType, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Finance\Finance\DocumentTextExtractors.cs:line 164&#xD;
+info: VirtualCompany.Infrastructure.Finance.SupplierSubscriptionDocumentClassifier[0]&#xD;
+      Supplier subscription document classification completed. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. MessageId: 9c39ed73-2027-4ec9-b658-a825d4200766. Proposals: 0. ReceiptEvidence: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 742f68ca-af04-4b67-8c7b-ce358ff07988. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company a31083d6-fec3-4883-8de7-becb5da2e745 from trigger direct; lag 0.0029 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: a31083d6-fec3-4883-8de7-becb5da2e745. Provider: StandardEmail. ConnectionId: 3fd6f42c-128d-4cc6-9c20-030fb542de23. RunId: 742f68ca-af04-4b67-8c7b-ce358ff07988. TaskId: 7416b881-fe7a-47cd-88cf-0c862bbfb291. Status: Completed. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company a31083d6-fec3-4883-8de7-becb5da2e745.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-28f2374ab12b48cbb138f178627d6b3c. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0017 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0004 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {a96ab723-000c-4580-8be7-fdc79def6a2e} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0029 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0017 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: 9b20284a-e069-4224-88d1-9abcd687396e. TaskId: 35751776-2511-4295-a6b2-4bc21c0d0267.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 1 message(s). CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: 9b20284a-e069-4224-88d1-9abcd687396e. ScanFromUtc: 09/13/2026 10:38:27. ScanToUtc: 10/13/2026 10:38:27. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Finance mailbox message classified. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. MessageId: INBOX.1~1. Domain: finance. Intent: invoice. Confidence: 0.90. Action: route_to_finance_review. UsedAi: False.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan evaluated message. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: 9b20284a-e069-4224-88d1-9abcd687396e. MessageId: INBOX.1~1. ReceivedUtc: 10/13/2026 10:38:26. SenderDomain: example.invalid. Folder: INBOX. SubjectPresent: True. SnippetLength: 99. BodyPreviewLength: 99. AttachmentCount: 1. Candidate: True. MatchedRules: KeywordMatch, AttachmentPresent. SourceTypes: PdfAttachment. Reason: Matched deterministic bill detection rules: keyword, supported_attachment..&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan extracted attachment text. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. MessageId: INBOX.1~1. AttachmentId: 1. FileName: TEST-4a2ca4085c4b4e6387558ca1-01.pdf. SourceType: PdfAttachment. TextLength: 565.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0013 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0013 ms.&#xD;
+info: VirtualCompany.Infrastructure.Finance.SupplierSubscriptionDocumentClassifier[0]&#xD;
+      Supplier subscription document classification completed. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. MessageId: 7b145d50-2658-4021-bc75-1152bc5c0713. Proposals: 0. ReceiptEvidence: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0012 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: 9b20284a-e069-4224-88d1-9abcd687396e. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0011 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: 9b20284a-e069-4224-88d1-9abcd687396e. TaskId: 35751776-2511-4295-a6b2-4bc21c0d0267. Status: Completed. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution fa5f6146-4566-48fb-8a15-f13509600aac for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0014 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: d67e5d37-818b-4afd-bd87-8b92050eccc8. TaskId: 41983d6c-c8c0-4fce-840b-0256b69f9d41.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 1 message(s). CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: d67e5d37-818b-4afd-bd87-8b92050eccc8. ScanFromUtc: 09/13/2026 10:38:27. ScanToUtc: 10/13/2026 10:38:27. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Finance mailbox message classified. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. MessageId: INBOX.1~1. Domain: finance. Intent: invoice. Confidence: 0.90. Action: route_to_finance_review. UsedAi: False.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan evaluated message. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: d67e5d37-818b-4afd-bd87-8b92050eccc8. MessageId: INBOX.1~1. ReceivedUtc: 10/13/2026 10:38:26. SenderDomain: example.invalid. Folder: INBOX. SubjectPresent: True. SnippetLength: 99. BodyPreviewLength: 99. AttachmentCount: 1. Candidate: True. MatchedRules: KeywordMatch, AttachmentPresent. SourceTypes: PdfAttachment. Reason: Matched deterministic bill detection rules: keyword, supported_attachment..&#xD;
+info: System.Net.Http.HttpClient.finance-pdf-ocr.LogicalHandler[100]&#xD;
+      Start processing HTTP request POST https://api.openai.com/v1/responses&#xD;
+info: System.Net.Http.HttpClient.finance-pdf-ocr.ClientHandler[100]&#xD;
+      Sending HTTP request POST https://api.openai.com/v1/responses&#xD;
+warn: VirtualCompany.Infrastructure.Finance.OpenAiPdfOcrTextExtractor[0]&#xD;
+      OpenAI document OCR failed and bill extraction will continue without OCR. SourceDocumentName: TEST-4a2ca4085c4b4e6387558ca1-01.pdf. InputType: Pdf.&#xD;
+      System.Net.Http.HttpRequestException: An attempt was made to access a socket in a way forbidden by its access permissions. (api.openai.com:443)&#xD;
+       ---&gt; System.Net.Sockets.SocketException (10013): An attempt was made to access a socket in a way forbidden by its access permissions.&#xD;
+         at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)&#xD;
+         at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)&#xD;
+         at System.Net.Sockets.Socket.&lt;ConnectAsync&gt;g__WaitForConnectWithCancellation|285_0(AwaitableSocketAsyncEventArgs saea, ValueTask connectTask, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.ConnectToTcpHostAsync(String host, Int32 port, HttpRequestMessage initialRequest, Boolean async, CancellationToken cancellationToken)&#xD;
+         --- End of inner exception stack trace ---&#xD;
+         at System.Net.Http.HttpConnectionPool.ConnectToTcpHostAsync(String host, Int32 port, HttpRequestMessage initialRequest, Boolean async, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.ConnectAsync(HttpRequestMessage request, Boolean async, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.CreateHttp11ConnectionAsync(HttpRequestMessage request, Boolean async, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.InjectNewHttp11ConnectionAsync(QueueItem queueItem)&#xD;
+         at System.Threading.Tasks.TaskCompletionSourceWithCancellation`1.WaitWithCancellationAsync(CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpConnectionPool.SendWithVersionDetectionAndRetryAsync(HttpRequestMessage request, Boolean async, Boolean doRequestAuth, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.RedirectHandler.SendAsync(HttpRequestMessage request, Boolean async, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Extensions.Http.Logging.LoggingHttpMessageHandler.&lt;SendCoreAsync&gt;g__Core|4_0(HttpRequestMessage request, Boolean useAsync, CancellationToken cancellationToken)&#xD;
+         at Microsoft.Extensions.Http.Logging.LoggingScopeHttpMessageHandler.&lt;SendCoreAsync&gt;g__Core|4_0(HttpRequestMessage request, Boolean useAsync, CancellationToken cancellationToken)&#xD;
+         at System.Net.Http.HttpClient.&lt;SendAsync&gt;g__Core|83_0(HttpRequestMessage request, HttpCompletionOption completionOption, CancellationTokenSource cts, Boolean disposeCts, CancellationTokenSource pendingRequestsCts, CancellationToken originalCancellationToken)&#xD;
+         at VirtualCompany.Infrastructure.Finance.OpenAiPdfOcrTextExtractor.ExtractWithResponsesApiAsync(Byte[] documentBytes, String sourceDocumentName, BillDocumentInputType inputType, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Finance\Finance\DocumentTextExtractors.cs:line 231&#xD;
+         at VirtualCompany.Infrastructure.Finance.OpenAiPdfOcrTextExtractor.ExtractAsync(Stream content, String sourceDocumentName, BillDocumentInputType inputType, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Finance\Finance\DocumentTextExtractors.cs:line 164&#xD;
+info: VirtualCompany.Infrastructure.Finance.SupplierSubscriptionDocumentClassifier[0]&#xD;
+      Supplier subscription document classification completed. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. MessageId: 7b145d50-2658-4021-bc75-1152bc5c0713. Proposals: 0. ReceiptEvidence: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0014 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: d67e5d37-818b-4afd-bd87-8b92050eccc8. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34 from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: 55c4bb1c-317f-4429-a4f2-a6c8e87a0a34. Provider: StandardEmail. ConnectionId: 96b91123-e48c-4ff6-91ad-476db5a27e12. RunId: d67e5d37-818b-4afd-bd87-8b92050eccc8. TaskId: 41983d6c-c8c0-4fce-840b-0256b69f9d41. Status: Completed. Scanned: 1. Candidates: 1.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-eb653c9f5a4b4b3d886aacc7b89c8fd6. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 96d5ca41-ad81-4bd8-8c65-5eee8d37cb38 from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 96d5ca41-ad81-4bd8-8c65-5eee8d37cb38 from trigger direct; lag 0.0015 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 96d5ca41-ad81-4bd8-8c65-5eee8d37cb38 from trigger direct; lag 0.0004 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {8ad719e0-c7e8-4d83-a6ff-4cc594e17bb3} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 96d5ca41-ad81-4bd8-8c65-5eee8d37cb38 from trigger direct; lag 0.0028 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 96d5ca41-ad81-4bd8-8c65-5eee8d37cb38 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 96d5ca41-ad81-4bd8-8c65-5eee8d37cb38.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-7cb4a02937ff4c668aafc0f6ee8fd0e7. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0004 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {72ebd83a-8ac4-42bd-a315-61f1bea353f7} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0043 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 558742e1-b5b0-48f5-a122-7e338af6efc3.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: ea21353c-ce4a-442c-b46d-228b09238bac. TaskId: 0ea87ff9-4c89-48aa-84e7-5b9d7bb7d974.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 1 message(s). CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: ea21353c-ce4a-442c-b46d-228b09238bac. ScanFromUtc: 09/13/2026 10:38:29. ScanToUtc: 10/13/2026 10:38:29. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Finance mailbox message classified. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. MessageId: INBOX.1~1. Domain: finance. Intent: invoice. Confidence: 0.90. Action: route_to_finance_review. UsedAi: False.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan evaluated message. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: ea21353c-ce4a-442c-b46d-228b09238bac. MessageId: INBOX.1~1. ReceivedUtc: 10/13/2026 10:38:28. SenderDomain: example.invalid. Folder: INBOX. SubjectPresent: True. SnippetLength: 99. BodyPreviewLength: 99. AttachmentCount: 1. Candidate: True. MatchedRules: KeywordMatch, AttachmentPresent. SourceTypes: PdfAttachment. Reason: Matched deterministic bill detection rules: keyword, supported_attachment..&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Finance.SupplierSubscriptionDocumentClassifier[0]&#xD;
+      Supplier subscription document classification completed. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. MessageId: 967bcc8e-3e24-475f-96d4-d679f8ebd33e. Proposals: 0. ReceiptEvidence: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: ea21353c-ce4a-442c-b46d-228b09238bac. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0012 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: ea21353c-ce4a-442c-b46d-228b09238bac. TaskId: 0ea87ff9-4c89-48aa-84e7-5b9d7bb7d974. Status: Completed. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 558742e1-b5b0-48f5-a122-7e338af6efc3.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0035 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: 10279149-aeea-41aa-8632-9880e82de1f7. TaskId: deeaf4bb-9298-4cc0-8aea-4e54f65a5528.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 1 message(s). CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: 10279149-aeea-41aa-8632-9880e82de1f7. ScanFromUtc: 09/13/2026 10:38:29. ScanToUtc: 10/13/2026 10:38:29. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Finance mailbox message classified. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. MessageId: INBOX.1~1. Domain: finance. Intent: invoice. Confidence: 0.90. Action: route_to_finance_review. UsedAi: False.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan evaluated message. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: 10279149-aeea-41aa-8632-9880e82de1f7. MessageId: INBOX.1~1. ReceivedUtc: 10/13/2026 10:38:28. SenderDomain: example.invalid. Folder: INBOX. SubjectPresent: True. SnippetLength: 99. BodyPreviewLength: 99. AttachmentCount: 1. Candidate: True. MatchedRules: KeywordMatch, AttachmentPresent. SourceTypes: PdfAttachment. Reason: Matched deterministic bill detection rules: keyword, supported_attachment..&#xD;
+info: VirtualCompany.Infrastructure.Finance.SupplierSubscriptionDocumentClassifier[0]&#xD;
+      Supplier subscription document classification completed. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. MessageId: 967bcc8e-3e24-475f-96d4-d679f8ebd33e. Proposals: 0. ReceiptEvidence: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: 10279149-aeea-41aa-8632-9880e82de1f7. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 558742e1-b5b0-48f5-a122-7e338af6efc3 from trigger direct; lag 0.0033 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: 558742e1-b5b0-48f5-a122-7e338af6efc3. Provider: StandardEmail. ConnectionId: 084db7dd-5151-432f-8d90-aa8eb8b2ac0e. RunId: 10279149-aeea-41aa-8632-9880e82de1f7. TaskId: deeaf4bb-9298-4cc0-8aea-4e54f65a5528. Status: Completed. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 558742e1-b5b0-48f5-a122-7e338af6efc3.&#xD;
+[xUnit.net 00:00:17.90]   Finished:    VirtualCompany.Api.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-13T12:38:20.3806258+02:00">
+        <Text>[xUnit.net 00:00:08.85]     VirtualCompany.Api.Tests.TestCompanySupplierBillTests.Foreign_mailboxes_and_non_owner_reads_and_mutations_are_rejected [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

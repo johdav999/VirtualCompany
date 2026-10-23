@@ -1,0 +1,130 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="a86d9a93-5ca8-4dfd-89f0-891e0dbd4513" name="Johan@DESKTOP-388F6FT 2026-10-13 13:44:26" runUser="DESKTOP-388F6FT\Johan" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-13T13:44:26.9321875+02:00" queuing="2026-10-13T13:44:26.9321878+02:00" start="2026-10-13T13:43:13.3459865+02:00" finish="2026-10-13T13:44:26.9346979+02:00" />
+  <TestSettings name="default" id="497a8919-63a9-438a-9344-538a3d3284bc">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-13_13_44_26" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="329f3111-18cf-4116-98f7-f9f2b6976573" testId="61eea44f-5d0c-faa8-1dd6-d9d5a6b8c6a0" testName="VirtualCompany.Api.Tests.TestCompanySupplierBillSqlServerTests.P03_upgrade_retains_runs_and_concurrent_restart_recovery_never_resends_an_ambiguous_attempt" computerName="DESKTOP-388F6FT" duration="00:01:12.7894744" startTime="2026-10-13T13:44:26.7870220+02:00" endTime="2026-10-13T13:44:26.7870306+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="329f3111-18cf-4116-98f7-f9f2b6976573" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySupplierBillSqlServerTests.P03_upgrade_retains_runs_and_concurrent_restart_recovery_never_resends_an_ambiguous_attempt" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="61eea44f-5d0c-faa8-1dd6-d9d5a6b8c6a0">
+      <Execution id="329f3111-18cf-4116-98f7-f9f2b6976573" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySupplierBillSqlServerTests" name="P03_upgrade_retains_runs_and_concurrent_restart_recovery_never_resends_an_ambiguous_attempt" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="61eea44f-5d0c-faa8-1dd6-d9d5a6b8c6a0" executionId="329f3111-18cf-4116-98f7-f9f2b6976573" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.14]   Discovering: VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.42]   Discovered:  VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.42]   Starting:    VirtualCompany.Api.Tests&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-6c492c9c0b3e4048a05475b89a7ebee3. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+info: Microsoft.EntityFrameworkCore.Migrations[20411]&#xD;
+      Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.&#xD;
+info: Microsoft.EntityFrameworkCore.Migrations[20405]&#xD;
+      No migrations were applied. The database is already up to date.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 1.147 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0106 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0028 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {c5cf933d-5795-4acc-b5b8-ff2dd125951f} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0045 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0026 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.005 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: c3caa0a6-e22c-49fb-975f-1d6d837f1c4e. Provider: StandardEmail. ConnectionId: b0e01e7f-7750-4b44-ba0c-41816a0c6c10. RunId: 1f43d30e-92d0-4fe2-85a6-0149e4fbf9db. TaskId: 319aaf9c-0609-400e-a599-01d26baa1d45.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 0 message(s). CompanyId: c3caa0a6-e22c-49fb-975f-1d6d837f1c4e. Provider: StandardEmail. ConnectionId: b0e01e7f-7750-4b44-ba0c-41816a0c6c10. RunId: 1f43d30e-92d0-4fe2-85a6-0149e4fbf9db. ScanFromUtc: 09/13/2026 11:44:25. ScanToUtc: 10/13/2026 11:44:25. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: c3caa0a6-e22c-49fb-975f-1d6d837f1c4e. Provider: StandardEmail. ConnectionId: b0e01e7f-7750-4b44-ba0c-41816a0c6c10. RunId: 1f43d30e-92d0-4fe2-85a6-0149e4fbf9db. Scanned: 0. Candidates: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0037 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: c3caa0a6-e22c-49fb-975f-1d6d837f1c4e. Provider: StandardEmail. ConnectionId: b0e01e7f-7750-4b44-ba0c-41816a0c6c10. RunId: 1f43d30e-92d0-4fe2-85a6-0149e4fbf9db. TaskId: 319aaf9c-0609-400e-a599-01d26baa1d45. Status: Completed. Scanned: 0. Candidates: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-4fe5935c4508446db4b0a859118eaab8. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+info: Microsoft.EntityFrameworkCore.Migrations[20411]&#xD;
+      Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.&#xD;
+info: Microsoft.EntityFrameworkCore.Migrations[20405]&#xD;
+      No migrations were applied. The database is already up to date.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0059 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: c3caa0a6-e22c-49fb-975f-1d6d837f1c4e. Provider: StandardEmail. ConnectionId: b0e01e7f-7750-4b44-ba0c-41816a0c6c10. RunId: ba5ae30f-8ad9-444d-b835-c6c0155e4f4f. TaskId: 2f192023-c697-40e6-b434-7ab09c951e0c.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {01c0b6d4-364a-4307-8830-4938214ab1bc} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0048 ms.&#xD;
+warn: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan failed. CompanyId: c3caa0a6-e22c-49fb-975f-1d6d837f1c4e. Provider: StandardEmail. ConnectionId: b0e01e7f-7750-4b44-ba0c-41816a0c6c10. RunId: ba5ae30f-8ad9-444d-b835-c6c0155e4f4f.&#xD;
+      System.Security.Cryptography.CryptographicException: The key {c5cf933d-5795-4acc-b5b8-ff2dd125951f} was not found in the key ring. For more information go to https://aka.ms/aspnet/dataprotectionwarning&#xD;
+         at Microsoft.AspNetCore.DataProtection.KeyManagement.KeyRingBasedDataProtector.UnprotectCore(Byte[] protectedData, Boolean allowOperationsOnRevokedKeys, UnprotectStatus&amp; status)&#xD;
+         at Microsoft.AspNetCore.DataProtection.KeyManagement.KeyRingBasedDataProtector.Unprotect(Byte[] protectedData)&#xD;
+         at Microsoft.AspNetCore.DataProtection.DataProtectionCommonExtensions.Unprotect(IDataProtector protector, String protectedData)&#xD;
+         at VirtualCompany.Infrastructure.Security.DataProtectionFieldEncryptionService.Decrypt(Guid companyId, String purpose, String ciphertext) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Platform\Security\FieldEncryptionService.cs:line 52&#xD;
+         at VirtualCompany.Application.Mailbox.StandardMailboxSessionCodec.Create(MailboxConnection connection, IFieldEncryptionService fieldEncryption) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Application\Mailbox\MailboxCredentialConventions.cs:line 70&#xD;
+         at VirtualCompany.Infrastructure.Mailbox.MailboxOAuthAccessTokenLeaseService.AcquireCoreAsync(Guid companyId, Guid connectionId, IReadOnlyCollection`1 requiredScopes, Boolean sending, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Mailbox\Mailbox\MailboxOAuthAccessTokenLeaseService.cs:line 53&#xD;
+         at VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator.ExecuteManualScanAsync(ManualInboxBillScanJob job, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\src\VirtualCompany.Infrastructure.Mailbox\Mailbox\ManualInboxBillScanOrchestration.cs:line 147&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e from trigger direct; lag 0.0041 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: c3caa0a6-e22c-49fb-975f-1d6d837f1c4e. Provider: StandardEmail. ConnectionId: b0e01e7f-7750-4b44-ba0c-41816a0c6c10. RunId: ba5ae30f-8ad9-444d-b835-c6c0155e4f4f. TaskId: 2f192023-c697-40e6-b434-7ab09c951e0c. Status: Failed. Scanned: 0. Candidates: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company c3caa0a6-e22c-49fb-975f-1d6d837f1c4e.&#xD;
+[xUnit.net 00:01:13.23]   Finished:    VirtualCompany.Api.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

@@ -1,3 +1,4 @@
+using VirtualCompany.Application.Companies;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,6 +67,7 @@ public sealed class ScopedManualInboxBillScanJobScheduler : IManualInboxBillScan
 public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillScanOrchestrator
 {
     private readonly VirtualCompanyDbContext _dbContext;
+    private readonly ITestCompanyExecutionBoundary? _execution;
     private readonly IServiceScopeFactory? _scopeFactory;
     private readonly IMailboxProviderRegistry _providerRegistry;
     private readonly IBillDetectionService _billDetectionService;
@@ -88,8 +90,8 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
         ILogger<CompanyManualInboxBillScanOrchestrator> logger,
         IEnumerable<IDocumentTextExtractor>? documentTextExtractors = null,
         ISupplierSubscriptionDocumentClassifier? subscriptionDocumentClassifier = null,
-        IEmailClassificationService? emailClassifier = null)
-        : this(dbContext, providerRegistry, billDetectionService, documentExtractionService, tokenLeaseService, timeProvider, logger, documentTextExtractors, subscriptionDocumentClassifier, emailClassifier)
+        IEmailClassificationService? emailClassifier = null, ITestCompanyExecutionBoundary? execution = null)
+        : this(dbContext, providerRegistry, billDetectionService, documentExtractionService, tokenLeaseService, timeProvider, logger, documentTextExtractors, subscriptionDocumentClassifier, emailClassifier, execution)
     {
         _scopeFactory = scopeFactory;
     }
@@ -104,9 +106,10 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
         ILogger<CompanyManualInboxBillScanOrchestrator> logger,
         IEnumerable<IDocumentTextExtractor>? documentTextExtractors = null,
         ISupplierSubscriptionDocumentClassifier? subscriptionDocumentClassifier = null,
-        IEmailClassificationService? emailClassifier = null)
+        IEmailClassificationService? emailClassifier = null, ITestCompanyExecutionBoundary? execution = null)
     {
         _dbContext = dbContext;
+        _execution = execution;
         _providerRegistry = providerRegistry;
         _billDetectionService = billDetectionService;
         _documentExtractionService = documentExtractionService;
@@ -119,6 +122,13 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
     }
 
     public async Task ExecuteManualScanAsync(ManualInboxBillScanJob job, CancellationToken cancellationToken)
+    {
+        if (_execution is null) await ExecuteManualScanAsyncCoreAsync(job, cancellationToken);
+        else await _execution.ExecuteAsync(new(job.CompanyId, job.ExecutionGeneration, Guid.Empty, "inbox:ExecuteManualScanAsync:" + job.MailboxConnectionId),
+            "inbox", token => ExecuteManualScanAsyncCoreAsync(job, token), cancellationToken);
+    }
+
+    private async Task ExecuteManualScanAsyncCoreAsync(ManualInboxBillScanJob job, CancellationToken cancellationToken)
     {
         var run = await _dbContext.EmailIngestionRuns
             .SingleAsync(x => x.CompanyId == job.CompanyId && x.Id == job.EmailIngestionRunId, cancellationToken);
@@ -144,7 +154,8 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
             }
 
             var provider = _providerRegistry.Resolve(connection.Provider);
-            var accessToken = (await _tokenLeaseService.AcquireAsync(
+            await TestCompanyReceivingMailboxIsolation.EnsureAsync(_dbContext,connection,cancellationToken);
+            var accessToken = (await _tokenLeaseService.AcquireReadAsync(
                 job.CompanyId, connection.Id, provider.ReadRequiredScopes, cancellationToken)).AccessToken;
 
             var messages = await provider.ListMessagesAsync(

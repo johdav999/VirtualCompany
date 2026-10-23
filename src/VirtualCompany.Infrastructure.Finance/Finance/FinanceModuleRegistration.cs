@@ -24,6 +24,7 @@ public static class FinanceModuleRegistration
         services.AddKeyedScoped<IApprovalTargetHandler, AccountingProviderSwitchActivationApprovalTargetHandler>(ApprovalTargetEntityType.AccountingProviderSwitchActivation);
         services.AddKeyedScoped<IApprovalTargetHandler, AccountingProviderSwitchClosureApprovalTargetHandler>(ApprovalTargetEntityType.AccountingProviderSwitchClosure);
         services.AddKeyedScoped<IApprovalTargetHandler, VatReturnApprovalTargetHandler>(ApprovalTargetEntityType.VatReturn);
+        services.AddKeyedScoped<IApprovalTargetHandler, CustomerInvoiceDraftApprovalTargetHandler>(ApprovalTargetEntityType.CustomerInvoiceDraft);
         services.AddKeyedScoped<IApprovalTargetHandler, TreasurySourceApprovalTargetHandler>(ApprovalTargetEntityType.TreasurySource);
         services.AddSingleton<IAccountingPolicyPack, CountryNeutralAccountingPolicyPack>();
         services.AddSingleton<IAccountingPolicyPack, CountryNeutralBankingAccountingPolicyPack>();
@@ -39,6 +40,24 @@ public static class FinanceModuleRegistration
             services.AddSingleton(evidence);
         services.AddSingleton<IAccountingPolicyPackValidationRegistry, AccountingPolicyPackValidationRegistry>();
         services.AddHostedService<AccountingPolicyPackCatalogStartupValidator>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyFixtureService, TestCompanyFixtureService>();
+        services.AddScoped<TestCompanyCustomerInvoiceService>();
+        services.AddScoped<TestCompanyCustomerScenarioService>();
+        services.AddScoped<ITestCompanyCustomerScenarioService>(sp => sp.GetRequiredService<TestCompanyCustomerScenarioService>());
+        services.AddScoped<ITestCompanyCustomerScenarioDispatcher, TestCompanyCustomerScenarioDispatcher>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyResetParticipant, TestCompanyCustomerScenarioResetParticipant>();
+        foreach (var customerScenario in TestCompanyCustomerScenarioService.Scenarios)
+        {
+            services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyScenarioDescriptor>(sp => new TestCompanyCustomerReceiptScenario(customerScenario, sp.GetRequiredService<TestCompanyCustomerScenarioService>(), sp.GetRequiredService<TimeProvider>()));
+            services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyScheduledScenario>(sp => new TestCompanyCustomerReceiptScenario(customerScenario, sp.GetRequiredService<TestCompanyCustomerScenarioService>(), sp.GetRequiredService<TimeProvider>()));
+            services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyScenarioExecutor<VirtualCompany.Shared.Contracts.Finance.RunTestCompanyCustomerScenarioRequest, VirtualCompany.Shared.Contracts.Finance.TestCompanyCustomerScenarioRunDto>>(sp => new TestCompanyCustomerReceiptScenario(customerScenario, sp.GetRequiredService<TestCompanyCustomerScenarioService>(), sp.GetRequiredService<TimeProvider>()));
+        }
+        services.AddScoped<TestCompanyR1CustomerScenario>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyScheduledScenario, TestCompanyCustomerScheduledScenario>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyScenarioExecutor<VirtualCompany.Shared.Contracts.Companies.GenerateTestCompanyCustomerInvoicesRequest, VirtualCompany.Shared.Contracts.Companies.TestCompanyCustomerInvoiceRunDto>>(sp => sp.GetRequiredService<TestCompanyR1CustomerScenario>());
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyScenarioDescriptor>(sp => sp.GetRequiredService<TestCompanyR1CustomerScenario>());
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyCustomerInvoiceService>(sp => sp.GetRequiredService<TestCompanyCustomerInvoiceService>());
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyCustomerInvoiceDispatcher, TestCompanyCustomerInvoiceDispatcher>();
         services.AddScoped<IAccountingConfigurationService, AccountingConfigurationService>();
         services.AddScoped<ICompanyStatutoryProfileService, CompanyStatutoryProfileService>();
         services.AddSingleton<CustomerBillingTelemetry>();
@@ -200,6 +219,16 @@ public static class FinanceModuleRegistration
             client.BaseAddress = new Uri(baseUri.EndsWith('/') ? baseUri : baseUri + "/", UriKind.Absolute);
             client.Timeout = TimeSpan.FromSeconds(Math.Clamp(section.GetValue("RequestTimeoutSeconds", 45), 5, 120));
         });
+        services.AddScoped<SimulatedBankBindingGuard>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyProviderBindingVerifier>(sp => sp.GetRequiredService<SimulatedBankBindingGuard>());
+        services.AddScoped<ITestCompanyPaymentRouteGuard>(sp => sp.GetRequiredService<SimulatedBankBindingGuard>());
+        services.AddScoped<ITestCompanyFinancialDispatchPolicy>(sp => sp.GetRequiredService<SimulatedBankBindingGuard>());
+        services.AddScoped<ITestCompanyBankService, SimulatedBankService>();
+        services.AddScoped<SimulatedBankProvider>();
+        services.AddScoped<IBankFeedProvider>(sp => sp.GetRequiredService<SimulatedBankProvider>());
+        services.AddScoped<IPaymentInitiationProvider>(sp => sp.GetRequiredService<SimulatedBankProvider>());
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyResetParticipant, SimulatedBankResetParticipant>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyResetParticipant, TestCompanyBaselineResetParticipant>();
         services.AddScoped<EnableBankingProvider>();
         services.AddScoped<IBankConnectionProvider>(provider => provider.GetRequiredService<EnableBankingProvider>());
         services.AddScoped<IBankFeedProvider>(provider => provider.GetRequiredService<EnableBankingProvider>());
@@ -448,9 +477,11 @@ public static class FinanceModuleRegistration
         services.AddHostedService<CompanySimulationProgressionBackgroundService>();
         services.AddScoped<IDashboardFinanceSnapshotService, CompanyDashboardFinanceSnapshotService>();
         services.AddScoped<ICompanyOperatingSnapshotContributor, FinanceOperatingSnapshotContributor>();
+        services.AddScoped<IBillIntakeReviewPolicy, BillIntakeReviewPolicy>();
         services.AddScoped<IBillDuplicateCheckRepository, BillDuplicateCheckRepository>();
         services.AddScoped<IBillExtractionPersistenceRepository, BillExtractionPersistenceRepository>();
         services.AddScoped<IDocumentTextExtractor, PdfDocumentTextExtractor>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanySupplierInvoiceRenderer, TestCompanySupplierInvoiceRenderer>();
         services.AddScoped<IDocumentTextExtractor, OpenAiPdfOcrTextExtractor>();
         services.AddScoped<IDocumentTextExtractor, DocxDocumentTextExtractor>();
         services.AddScoped<IDocumentTextExtractor, EmailBodyTextExtractor>();
@@ -515,12 +546,22 @@ public static class FinanceModuleRegistration
             provider => provider.GetRequiredService<FinanceIntegrationApplicationManagementService>());
         services.AddScoped<IFinanceIntegrationRuntimeSettingsProvider>(
             provider => provider.GetRequiredService<FinanceIntegrationApplicationManagementService>());
+        services.Configure<TestCompanyAccountingOptions>(configuration.GetSection(TestCompanyAccountingOptions.SectionName));
+        services.AddHttpClient(TestCompanyAccountingPolicy.MetadataClient, client => client.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<TestCompanyAccountingPolicy>();
+        services.AddScoped<ITestCompanyAccountingGate>(sp => sp.GetRequiredService<TestCompanyAccountingPolicy>());
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyProviderBindingVerifier>(sp => sp.GetRequiredService<TestCompanyAccountingPolicy>());
+        services.AddScoped<ITestCompanyAccountingService, TestCompanyAccountingService>();
+        services.AddScoped<ITestCompanyAccountingDispatcher, TestCompanyAccountingDispatcher>();
+        services.AddScoped<ITestCompanyAccountingExecutionQueue, TestCompanyAccountingExecutionQueue>();
+        services.AddScoped<VirtualCompany.Application.Companies.ITestCompanyResetParticipant, TestCompanyAccountingResetParticipant>();
         services.AddHttpClient(FortnoxOAuthClient.ClientName);
         services.AddHttpClient<IFortnoxApiClient, FortnoxApiClient>((provider, client) =>
         {
             var options = provider.GetRequiredService<IOptionsMonitor<FortnoxOptions>>().CurrentValue;
             client.BaseAddress = FortnoxApiClient.NormalizeBaseAddress(options.ApiBaseUrl);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IFortnoxOAuthStateProtector, DataProtectionFortnoxOAuthStateProtector>();
         services.AddScoped<IFortnoxOAuthSessionStore, EfFortnoxOAuthSessionStore>();
         services.AddScoped<FortnoxOAuthService>();

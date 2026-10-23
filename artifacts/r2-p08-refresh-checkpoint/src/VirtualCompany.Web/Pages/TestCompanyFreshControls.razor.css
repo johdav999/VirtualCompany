@@ -1,0 +1,15 @@
+.fresh-controls { grid-column: 1 / -1; min-width: 0; padding: 20px; border: 1px solid var(--vc-border,#e2e8f0); border-radius: 12px; background: var(--vc-surface,#fff); }
+.fresh-controls header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.fresh-controls h2 { font-size: 1.15rem; font-weight: 600; }
+.fresh-controls h3 { font-size: 1rem; font-weight: 600; }
+.fresh-controls fieldset { border: 0; padding: 0; }
+.fresh-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-bottom: 1rem; }
+.fresh-fields > div { min-width: 0; }
+.fresh-template{grid-column:1/-1}.fresh-controls select:focus-visible,.fresh-controls input:focus-visible,.fresh-controls button:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+.fresh-fields label { display: block; font-weight: 600; margin-bottom: .4rem; }
+.fresh-confirm { display: block; margin-bottom: 1rem; }
+.fresh-operation { margin-top: 1rem; padding: 1rem; border: 1px solid var(--vc-border,#e2e8f0); border-radius: 12px; }
+.fresh-operation p, .fresh-reference { overflow-wrap: anywhere; }
+.fresh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+@media(max-width:640px) { .fresh-fields { grid-template-columns: minmax(0,1fr); } }
+@media(max-width:640px){.fresh-controls header{flex-wrap:wrap;align-items:flex-start}.fresh-controls header h2{margin-bottom:0}}

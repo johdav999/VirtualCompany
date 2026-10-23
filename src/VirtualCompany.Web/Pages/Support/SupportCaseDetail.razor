@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @inherits SupportPageBase
 @using System.Globalization
+@inject IStringLocalizer<SupportDiscordResources> DiscordText
 
 <PageTitle>@SupportText["SupportCase"]</PageTitle>
 
@@ -23,6 +24,7 @@
                     <div>
                         <span class="dashboard-kicker">@SupportText["SupportCase"] @supportCase.CaseNumber</span>
                         <h1>@supportCase.Subject</h1>
+                        @if (IsDiscordCase) { <span class="badge text-bg-light">Discord</span> }
                         <p class="text-body-secondary mb-0">@supportCase.Summary</p>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
@@ -143,8 +145,16 @@
                                     }
                                 }
                             </div>
-                            <label class="form-label mt-3" for="support-reply-to">@SupportText["ReplyTo"]</label>
-                <input id="support-reply-to" class="form-control" type="email" @bind="replyToEmail" placeholder="@SupportText["CustomerEmailPlaceholder"]" disabled="@isBusy" />
+                            @if (IsDiscordCase)
+                            {
+                                <VirtualCompany.Web.Components.Support.SupportDiscordCasePanel CompanyId="ResolvedCompanyId!.Value" CaseId="CaseId" OnRecovered="LoadAsync" />
+                                <p class="text-body-secondary">@DiscordText["DiscordReplyTarget"]</p>
+                            }
+                            else
+                            {
+                                <label class="form-label mt-3" for="support-reply-to">@SupportText["ReplyTo"]</label>
+                                <input id="support-reply-to" class="form-control" type="email" @bind="replyToEmail" placeholder="@SupportText["CustomerEmailPlaceholder"]" disabled="@isBusy" />
+                            }
 
                             @if (ActiveReplyDrafts.Count == 0)
                             {
@@ -552,7 +562,8 @@
     private static string AssigneeKey(SupportAssigneeOptionDto option) => $"{option.Type}:{option.Id:D}";
 
     private bool DraftDirty(SupportReplyDraftDto draft) => DraftBody(draft) != draft.DraftBody || DraftTone(draft) != draft.Tone;
-    private static string DeliveryLabel(SupportReplyDraftDto draft) => draft.SentUtc.HasValue ? "Provider confirmed delivery."
+    private bool IsDiscordCase => string.Equals(supportCase?.Source, "Discord", StringComparison.OrdinalIgnoreCase);
+    private string DeliveryLabel(SupportReplyDraftDto draft) => draft.SentUtc.HasValue ? IsDiscordCase ? DiscordText["Posted"].Value : "Provider confirmed delivery."
         : draft.DeliveryStatus == "reconciliation_required" ? "Delivery uncertain. Reconcile the provider outcome before retry."
         : draft.DeliveryStatus == "failed" ? "Delivery failed. Review the failure and the existing delivery request before retry."
         : draft.DeliveryRequested ? "Delivery requested; confirmation is pending. This does not resolve the case."
@@ -650,7 +661,7 @@
             companyId,
             draftId,
             resolveAfterSend,
-            toEmail: FirstNonBlank(replyToEmail, supportCase?.ContactEmail, latestInbound?.Sender),
+            toEmail: IsDiscordCase ? null : FirstNonBlank(replyToEmail, supportCase?.ContactEmail, latestInbound?.Sender),
             toDisplayName: supportCase?.ContactName,
             subject: supportCase is null ? null : $"Re: {supportCase.Subject}",
             originalMessageId: latestInbound?.ProviderMessageId,

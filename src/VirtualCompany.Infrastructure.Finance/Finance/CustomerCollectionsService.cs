@@ -551,6 +551,14 @@ public sealed class CustomerCollectionsService(
         if (row is not null) return row; row = new(Guid.NewGuid(), invoice.CompanyId, invoice.CounterpartyId, invoice.Id, DateTime.UtcNow); db.CustomerCollectionCases.Add(row); return row;
     }
 
+    public async Task<decimal> GetOpenBalanceAsync(Guid companyId, Guid invoiceId, DateTime cutoffExclusiveUtc, CancellationToken ct)
+    {
+        EnsureCompany(companyId);
+        if (cutoffExclusiveUtc.Kind != DateTimeKind.Utc) throw Error(CustomerCollectionReasonCodes.StaleEvidence, "Use an explicit UTC balance cutoff.");
+        var invoice = await RequireInvoiceAsync(companyId, invoiceId, ct);
+        return (await LiveEvidenceAsync(invoice, cutoffExclusiveUtc, ct)).OpenAmount;
+    }
+
     private async Task<LiveEvidence> LiveEvidenceAsync(FinanceInvoice invoice, DateTime cutoffExclusive, CancellationToken ct)
     {
         var allocations = await EffectiveAllocationsAsync(invoice.CompanyId, [invoice.Id], cutoffExclusive, ct);

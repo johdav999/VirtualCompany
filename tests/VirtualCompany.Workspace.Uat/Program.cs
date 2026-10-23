@@ -4,6 +4,12 @@ using VirtualCompany.Api.Tests;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 
+if (Environment.GetEnvironmentVariable("SUPPORT_DISCORD_UAT") == "1") { await SupportDiscordUatHost.RunAsync(args); return; }
+
+if (Environment.GetEnvironmentVariable("VIDEO_PRODUCTION_UAT") == "1") { await VideoProductionUatHost.RunAsync(args); return; }
+
+if (Environment.GetEnvironmentVariable("TESTCOMPANY_UAT") == "1") { await TestCompanyUatHost.RunAsync(args); return; }
+
 // Browser adapter for the real composed API test host. No production configuration is changed.
 using var factory = new BrowserApiFactory();
 var companyA = Guid.Parse("11111111-1111-1111-1111-111111111111");

@@ -19,12 +19,14 @@ internal sealed class PaymentExecutionAuthorityValidator(
     IPaymentInitiationProviderRegistry providers,
     IProtectedBankCredentialStore credentials,
     IOptions<PaymentExecutionOptions> options,
-    TimeProvider time)
+    TimeProvider time,
+    ITestCompanyPaymentRouteGuard? routeGuard = null)
 {
     public async Task<PaymentExecutionAuthoritySnapshot> ValidateAsync(Guid companyId, Guid batchId,
         long? expectedBatchVersion, Guid bankConnectionId, Guid companyBankAccountId,
         CancellationToken cancellationToken)
     {
+        if (routeGuard is not null) await routeGuard.CheckAsync(companyId, bankConnectionId, companyBankAccountId, cancellationToken);
         var now = time.GetUtcNow().UtcDateTime;
         var batch = await db.PaymentBatches.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == batchId, cancellationToken)
@@ -111,9 +113,9 @@ internal sealed class PaymentExecutionAuthorityValidator(
         var credentialBundle = await credentials.GetAsync(companyId, connection.Id, cancellationToken)
             ?? throw Error(PaymentExecutionReasonCodes.ConsentUnavailable,
                 "Protected bank credentials are unavailable. Renew the bank connection before sending payments.");
-        if (!Uri.TryCreate(options.Value.RedirectUri, UriKind.Absolute, out var redirectUri) ||
+        if (connection.ProviderKey != SimulatedBankBindingGuard.ProviderKey && (!Uri.TryCreate(options.Value.RedirectUri, UriKind.Absolute, out var redirectUri) ||
             !Uri.TryCreate(options.Value.WebhookUri, UriKind.Absolute, out var webhookUri) ||
-            redirectUri.Scheme != Uri.UriSchemeHttps || webhookUri.Scheme != Uri.UriSchemeHttps)
+            redirectUri.Scheme != Uri.UriSchemeHttps || webhookUri.Scheme != Uri.UriSchemeHttps))
             throw Error(PaymentExecutionReasonCodes.ProviderNotConfigured,
                 "Configure HTTPS payment redirect and webhook addresses before enabling payment initiation.");
         return new(batch, approval, connection, consent, bankAccount, mapping, credentialBundle, provider, instructions);

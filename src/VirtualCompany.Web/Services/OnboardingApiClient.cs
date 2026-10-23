@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Net.Http.Json;
 using System.Text.Json;
 using VirtualCompany.Web.Localization.Formatting;
@@ -588,6 +589,7 @@ public sealed class OnboardingApiClient
                     Progress = new OnboardingProgressViewModel
                     {
                         CompanyId = companyId,
+                        Branding = request.Branding?.DeepClone().AsObject() ?? _draft?.Progress.Branding?.DeepClone().AsObject(),
                         Name = companyName,
                         Industry = request.Industry ?? string.Empty,
                         BusinessType = request.BusinessType ?? string.Empty,
@@ -644,6 +646,7 @@ public sealed class OnboardingApiClient
                     request.SelectedTemplateId,
                     request.CompanySize);
 
+                _draft.Progress.Branding = request.Branding?.DeepClone().AsObject();
                 return CloneProgress(_draft.Progress);
             }
         }
@@ -666,6 +669,7 @@ public sealed class OnboardingApiClient
                     request.SelectedTemplateId,
                     request.CompanySize);
 
+                _draft.Progress.Branding = request.Branding?.DeepClone().AsObject();
                 return CloneProgress(_draft.Progress);
             }
         }
@@ -705,6 +709,7 @@ public sealed class OnboardingApiClient
                     Progress = new OnboardingProgressViewModel
                     {
                         CompanyId = companyId,
+                        Branding = request.Branding?.DeepClone().AsObject() ?? _draft?.Progress.Branding?.DeepClone().AsObject(),
                         Name = companyName,
                         Industry = request.Industry,
                         BusinessType = request.BusinessType,
@@ -830,6 +835,7 @@ public sealed class OnboardingApiClient
             new()
             {
                 CompanyId = progress.CompanyId,
+                Branding = progress.Branding?.DeepClone().AsObject(),
                 Name = progress.Name,
                 Industry = progress.Industry,
                 BusinessType = progress.BusinessType,
@@ -919,6 +925,7 @@ public sealed class OnboardingTemplateRecommendationViewModel
 
 public sealed class OnboardingProgressViewModel
 {
+    public JsonObject? Branding { get; set; }
     public Guid? CompanyId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Industry { get; set; } = string.Empty;
@@ -951,6 +958,7 @@ public sealed class OnboardingWorkshopBootstrapViewModel
 
 public sealed class CreateCompanyRequest
 {
+    public JsonObject? Branding { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Industry { get; set; } = string.Empty;
     public string BusinessType { get; set; } = string.Empty;
@@ -965,6 +973,7 @@ public sealed class CreateCompanyRequest
 
 public sealed class SaveOnboardingRequest
 {
+    public JsonObject? Branding { get; set; }
     public Guid? CompanyId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Industry { get; set; } = string.Empty;
@@ -982,6 +991,7 @@ public sealed class SaveOnboardingRequest
         new()
         {
             CompanyId = CompanyId,
+            Branding = Branding?.DeepClone().AsObject(),
             Name = Name,
             Industry = Industry,
             BusinessType = BusinessType,
@@ -998,6 +1008,7 @@ public sealed class SaveOnboardingRequest
 
 public sealed class CreateWorkspaceRequest
 {
+    public JsonObject? Branding { get; set; }
     public Guid? CompanyId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Industry { get; set; } = string.Empty;
@@ -1014,6 +1025,7 @@ public sealed class CreateWorkspaceRequest
 
 public sealed class CompleteOnboardingRequest
 {
+    public JsonObject? Branding { get; set; }
     public Guid CompanyId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Industry { get; set; } = string.Empty;
@@ -1163,6 +1175,7 @@ public sealed class UpdateUserPreferenceRequest
 
 public sealed class CompanyMembershipViewModel
 {
+    public bool IsTestCompany { get; set; }
     public Guid MembershipId { get; set; }
     public Guid CompanyId { get; set; }
     public string CompanyName { get; set; } = string.Empty;
@@ -1174,6 +1187,7 @@ public sealed class CompanyMembershipViewModel
 
 public sealed class ResolvedCompanyContextViewModel
 {
+    public bool IsTestCompany { get; set; }
     public Guid MembershipId { get; set; }
     public Guid CompanyId { get; set; }
     public string CompanyName { get; set; } = string.Empty;

@@ -1,0 +1,20 @@
+const {chromium}=require('C:/Users/Johan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+const evidence=path.resolve(process.env.TESTCOMPANY_UAT_EVIDENCE),api='http://localhost:5260',web='http://localhost:5259';
+let browser;
+(async()=>{
+ browser=await chromium.launch({channel:'chrome',headless:true});
+ const owner=await browser.newContext({viewport:{width:1440,height:1000}}),page=await owner.newPage();
+ await page.goto(web+'/test-companies/new');await page.locator('#test-name').fill('P12 identity concurrency');
+ await page.locator('.test-create input[type=checkbox]').check();await page.locator('.test-create button[type=submit]').click();await page.waitForURL('**/settings/test-company?companyId=*');
+ const company=new URL(page.url()).searchParams.get('companyId');
+ const headers={'X-Dev-Auth-Subject':'p12-parallel-api-member','X-Dev-Auth-Email':'parallel-api@example.invalid'};
+ const identities=await Promise.all(Array.from({length:12},async()=>{const r=await owner.request.get(api+'/api/auth/me',{headers});assert.equal(r.status(),200);const body=await r.json();assert.equal(body.memberships.length,0);return body.user.id;}));
+ assert.equal(new Set(identities).size,1);
+ const member=await browser.newContext({extraHTTPHeaders:{'X-Dev-Auth-Subject':'p12-parallel-browser-member','X-Dev-Auth-Email':'parallel-browser@example.invalid'},viewport:{width:1440,height:1000}});
+ const pages=await Promise.all([member.newPage(),member.newPage()]);
+ await Promise.all(pages.map(async p=>{await p.goto(`${web}/settings/test-company?companyId=${company}`);await p.getByRole('alert').filter({hasText:'Active owner access'}).waitFor();assert.equal(await p.locator('[data-testid=test-company-controls] form').count(),0);}));
+ await pages[0].screenshot({path:path.join(evidence,'parallel-new-member-denied.png')});
+ fs.writeFileSync(path.join(evidence,'auth-browser-state.json'),JSON.stringify({company,parallelRequests:12,allReturned200:true,oneResolvedIdentity:identities[0],parallelBrowserPages:2,foreignOwnerAccessDenied:true,mode:'Fresh disposable backend; real Web/API authentication; no external provider calls'},null,2));
+ await browser.close();console.log('P12 parallel first-sign-in and foreign-owner browser refusal passed');
+})().catch(async error=>{fs.writeFileSync(path.join(evidence,'failure.log'),error.stack);if(browser)await browser.close();console.error(error);process.exitCode=1;});

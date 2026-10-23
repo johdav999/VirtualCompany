@@ -109,6 +109,7 @@ public sealed class Company
     public DateTime CreatedUtc { get; private set; }
     public DateTime UpdatedUtc { get; private set; }
     public bool IsDemoTenant { get; private set; }
+    public bool IsTestCompany { get; private set; }
     public string? DemoScenarioKey { get; private set; }
     public int? DemoScenarioVersion { get; private set; }
     public ICollection<CompanyMembership> Memberships { get; } = new List<CompanyMembership>();
@@ -184,7 +185,7 @@ public sealed class Company
 
     public void MarkAsDemoTenant(string scenarioKey, int scenarioVersion)
     {
-        if (IsDemoTenant)
+        if (IsDemoTenant || IsTestCompany)
         {
             throw new InvalidOperationException("The company is already marked as a demo tenant.");
         }
@@ -197,6 +198,14 @@ public sealed class Company
         IsDemoTenant = true;
         DemoScenarioKey = NormalizeRequired(scenarioKey, nameof(scenarioKey), 100).ToLowerInvariant();
         DemoScenarioVersion = scenarioVersion;
+        UpdatedUtc = DateTime.UtcNow;
+    }
+
+    public void MarkAsTestCompany()
+    {
+        if (IsDemoTenant || IsTestCompany)
+            throw new InvalidOperationException("Test identity must be established on a new ordinary company.");
+        IsTestCompany = true;
         UpdatedUtc = DateTime.UtcNow;
     }
 

@@ -117,6 +117,7 @@ public sealed class InternalFinanceInvoicesController : InternalFinanceControlle
             foreach (var invoice in invoices)
             {
                 var review = await _invoiceReviewWorkflowService.GetLatestByInvoiceAsync(companyId, invoice.Id, cancellationToken, source);
+                if (!FinanceInvoiceReviewQueuePolicy.Includes(invoice.Status, review?.ReviewTaskStatus)) continue;
                 var item = MapInvoiceReviewListItem(invoice, review);
                 if (MatchesReviewFilters(item, normalizedStatus, normalizedSupplier, normalizedRiskLevel, normalizedOutcome))
                 {
@@ -251,7 +252,7 @@ public sealed class InternalFinanceInvoicesController : InternalFinanceControlle
                 detail.DocumentKind,
                 detail.ProviderStatus,
                 accounting,
-                detail.Source));
+                detail.Source) { IsHistoricalTestSample = detail.IsHistoricalTestSample });
         }
         catch (UnauthorizedAccessException)
         {

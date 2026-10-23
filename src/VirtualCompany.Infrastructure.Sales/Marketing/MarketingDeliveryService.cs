@@ -29,7 +29,7 @@ public sealed class MarketingDeliveryService(
     IMarketingPolicyService policies,
     IAuditEventWriter audit,
     IMarketingJourneyRuleEvaluator journeyRules,
-    IEnumerable<IMarketingChannelAdapter> adapters) : IMarketingDeliveryService
+    IEnumerable<IMarketingChannelAdapter> adapters, MarketingVideoPublicationGuard videoPublications) : IMarketingDeliveryService
 {
     public async Task<IReadOnlyList<MarketingChannelConnectionDto>> ListConnectionsAsync(Guid companyId, CancellationToken ct) =>
         await db.MarketingChannelConnections.AsNoTracking().Where(x => x.CompanyId == companyId).OrderBy(x => x.Provider)
@@ -61,6 +61,7 @@ public sealed class MarketingDeliveryService(
 
     public async Task<MarketingChannelActionDto> PrepareActionAsync(Guid companyId, PrepareMarketingChannelActionRequest request, CancellationToken ct)
     {
+        request = request with { ActionType = request.ActionType.Trim().ToLowerInvariant() };
         var connection = await db.MarketingChannelConnections.AsNoTracking().SingleOrDefaultAsync(x =>
             x.CompanyId == companyId && x.Id == request.ConnectionId && x.Status == "connected", ct)
             ?? throw new InvalidOperationException("Channel connection is unavailable.");
@@ -69,6 +70,12 @@ public sealed class MarketingDeliveryService(
             x.CompanyId == companyId && x.MarketingChannelConnectionId == connection.Id).ToListAsync(ct);
         var destination = destinations.SingleOrDefault(x => x.ProviderReference == request.DestinationReference && x.Status == "active");
         if (destinations.Count > 0 && destination is null) throw new InvalidOperationException("The selected destination is no longer manageable by this connection.");
+        if (request.ActionType == MarketingVideoPublicationGuard.Action)
+        {
+            var video = await videoPublications.ReadAsync(companyId, request.PayloadJson, ct);
+            if (connection.Provider != "meta" || destination?.DestinationType != "facebook_page" || request.ContentBriefId != video.Video.BriefId)
+                throw new InvalidOperationException("Video destination or content brief does not match this publication.");
+        }
         var validation = Adapter(connection.Provider).Validate(request.ActionType, request.PayloadJson,
             destination?.CapabilitiesJson ?? connection.CapabilitiesJson);
         if (!validation.Allowed) throw new InvalidOperationException(validation.Explanation);
@@ -100,6 +107,7 @@ public sealed class MarketingDeliveryService(
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         var action = await db.MarketingChannelActions.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == actionId, ct);
         if (action is null) return null;
+        if (action.ActionType == MarketingVideoPublicationGuard.Action) await videoPublications.ReadAsync(companyId, action.PayloadJson, ct);
         if (action.Status == "awaiting_approval" && action.ApprovalRequestId.HasValue) return Map(action);
         if (action.Status != "proposed") throw new InvalidOperationException("Only a proposed delivery can request launch approval.");
         var approval = await approvals.CreateAsync(companyId, new CreateApprovalRequestCommand(
@@ -127,6 +135,7 @@ public sealed class MarketingDeliveryService(
             var decision = policies.Evaluate(new MarketingPolicyRequest(MarketingPolicyActions.ContentPublication,
                 "marketing_channel_action", action.Id, action.Version, hasEvidence, ApprovalCompleted: true));
             if (!decision.Allowed) throw new InvalidOperationException(decision.Explanation);
+            if (action.ActionType == MarketingVideoPublicationGuard.Action) await videoPublications.ReadAsync(companyId, action.PayloadJson, ct);
             action.Queue();
         }
         else if (approval.Status is "rejected" or "expired" or "cancelled") action.Cancel();
@@ -526,23 +535,25 @@ public sealed class MarketingDeliveryService(
     {
         var asset = await db.MarketingCreativeAssets.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == assetId, ct);
         if (asset is null) return null;
+        var maximumBytes = asset.MediaType == "video/mp4" ? 128 * 1024 * 1024 : 25 * 1024 * 1024;
+        var sizeMessage = $"The stored creative must be between 1 byte and {maximumBytes / (1024 * 1024)} MiB before it can be scanned.";
         await using var source = await documentStorage.OpenReadAsync(asset.StorageReference, ct);
         await using var buffer = new MemoryStream();
         var chunk = new byte[81_920];
         int bytesRead;
         while ((bytesRead = await source.ReadAsync(chunk, ct)) > 0)
         {
-            if (buffer.Length + bytesRead > 26_214_400)
-                throw new InvalidOperationException("The stored creative must be between 1 byte and 25 MB before it can be scanned.");
+            if (buffer.Length + bytesRead > maximumBytes)
+                throw new InvalidOperationException(sizeMessage);
             await buffer.WriteAsync(chunk.AsMemory(0, bytesRead), ct);
         }
         if (buffer.Length == 0)
-            throw new InvalidOperationException("The stored creative must be between 1 byte and 25 MB before it can be scanned.");
+            throw new InvalidOperationException(sizeMessage);
         var bytes = buffer.ToArray();
         var checksum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (!checksum.Equals(asset.Checksum, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The stored creative checksum no longer matches its immutable asset record.");
-        var fileName = $"{asset.Name}{asset.MediaType switch { "image/jpeg" => ".jpg", "image/webp" => ".webp", _ => ".png" }}";
+        var fileName = $"{asset.Name}{asset.MediaType switch { "video/mp4" => ".mp4", "image/jpeg" => ".jpg", "image/webp" => ".webp", _ => ".png" }}";
         var result = await SafeScanAsync(new MarketingAssetScanRequest(companyId, asset.Id, fileName,
             asset.MediaType, bytes, checksum), ct);
         var scan = ToScan(companyId, asset.Id, result);
@@ -849,6 +860,6 @@ public abstract class BoundedSocialChannelAdapter(string provider, int maximumTe
 public sealed class LinkedInMarketingChannelAdapter() : BoundedSocialChannelAdapter("linkedin", 3000,
     new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "publish_post" });
 public sealed class MetaMarketingChannelAdapter() : BoundedSocialChannelAdapter("meta", 2200,
-    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "publish_facebook_post", "publish_instagram_media" });
+    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "publish_facebook_post", "publish_instagram_media", "publish_facebook_video" });
 public sealed class XMarketingChannelAdapter() : BoundedSocialChannelAdapter("x", 280,
     new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "publish_post" });

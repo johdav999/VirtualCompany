@@ -1,0 +1,218 @@
+@using VirtualCompany.Shared.Contracts.Marketing
+@using VirtualCompany.Web.Services
+@implements IAsyncDisposable
+@inject MarketingApiClient Api
+
+<section class="marketing-video" aria-label="Video production">
+    <header class="video-heading"><h3>Video production</h3><div class="video-modes" aria-label="Video workspace"><button type="button" class="@(showVersions ? "" : "selected")" aria-pressed="@(!showVersions)" @onclick="() => showVersions = false">New video</button><button type="button" class="@(showVersions ? "selected" : "")" aria-pressed="@showVersions" @onclick="() => showVersions = true">Versions (@jobs.Count)</button></div></header>
+    <div hidden="@showVersions">
+    @if (configuration is null) { <p role="status">Loading video production…</p> }
+    else if (!configuration.Enabled) { <p>Video production is disabled on this installation.</p> }
+    else
+    {
+        <div class="video-setup-grid"><div>
+        <div class="marketing-form__row">
+            <label>Duration<select @bind="duration" disabled="@busy"><option value="6">6 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label>
+            <label>Format<select @bind="format" disabled="@busy"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select></label>
+            <label>Production<select @bind="workflow" disabled="@busy"><option value="template">Local template</option>@if (configuration.AiEnabled) { <option value="cinetic-ai">AI image animation (paid)</option> }</select></label>
+        </div>
+        <label class="d-block">Video prompt<textarea class="form-control" rows="6" maxlength="2000" @bind="videoPrompt" @bind:event="oninput" disabled="@busy" /></label>
+        <p class="marketing-video__notice">@videoPrompt.Length / 2,000 characters. This is the creative direction for this video. The brief’s separate Key message is not added. Spoken script and production details are included separately.</p>
+        @if (workflow == "cinetic-ai") { <p class="marketing-video__notice">This mode animates generated still images. It does not generate motion footage or native 4K. Footage generation is not connected on this installation.</p> }
+        </div>
+        <fieldset class="video-copy" disabled="@busy">
+            <legend>Picture and sound</legend>
+            @if (workflow == "template")
+            {
+                <p class="marketing-video__notice">These three fields are the text shown in the video. The creative brief is not used as captions.</p>
+                <label>On-screen headline<input maxlength="72" @bind="headline" /></label>
+                <label>On-screen message<input maxlength="160" @bind="onScreenMessage" /></label>
+                <label>On-screen call to action<input maxlength="48" @bind="onScreenCallToAction" /></label>
+            }
+            <label>Music generation<select @bind="musicProvider" disabled="@(busy || workflow == "template")"><option value="cinetic">Cinetic composed score</option><option value="elevenlabs">ElevenLabs generated music (paid)</option></select></label>
+            <label>Voice-over generation<select @bind="voiceProvider" @bind:after="LoadVoicesAsync" disabled="@(busy || workflow == "template")"><option value="none">No voice-over</option><option value="openai">OpenAI voice-over (paid)</option><option value="elevenlabs">ElevenLabs voice-over (paid)</option></select></label>
+            @if (workflow == "cinetic-ai" && voiceProvider != "none")
+            {
+                <label>Voice<select @bind="voiceId" disabled="@(busy || loadingVoices)"><option value="">Choose a voice</option>@foreach (var voice in voices) { <option value="@voice.Id">@voice.Name</option> }</select></label>
+                @if (loadingVoices) { <p role="status">Loading voices…</p> }
+                @if (voiceError is not null) { <p role="alert">@voiceError <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadVoicesAsync">Retry loading voices</button></p> }
+                <label>Spoken script<textarea rows="6" maxlength="2000" @bind="voiceoverScript" @bind:event="oninput" placeholder="Only the words that should be spoken." /></label>
+                <p class="marketing-video__notice" aria-live="polite">@MarketingVoiceoverTiming.WordCount(voiceoverScript) words · estimated @MarketingVoiceoverTiming.EstimatedSeconds(voiceoverScript) seconds · budget @MarketingVoiceoverTiming.WordBudget(duration) words. This is an estimate; actual voice timing may vary.</p>
+                @if (TimingError is string warning) { <p role="alert">@warning</p> }
+                <p class="marketing-video__notice">Review the extracted voice-over before creating. A spoken script is required for the timing check before paid production.</p>
+            }
+            @if (workflow == "template") { <p class="marketing-video__notice">Local templates use the composed score and do not synthesize speech. Choose AI production for generated music and voice-over.</p> }
+            @if (!configuration.AiEnabled) { <p class="marketing-video__notice">AI production is disabled on this installation. An operator must enable it and configure provider credentials before paid music or voice-over can run.</p> }
+        </fieldset></div>
+        <p class="marketing-video__notice">@(workflow == "template" ? "A local three-scene text video. No AI charges." : "The brief is sent to configured AI providers. Provider charges apply.") Human review is required.</p>
+        <button class="btn btn-sm btn-primary" disabled="@(busy || TimingError is not null || VoiceMissing)" @onclick="CreateAsync">Create video</button>
+    }
+    </div>
+    @if (error is not null) { <p role="alert">@error <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="RefreshAsync">Refresh status</button></p> }
+    <div hidden="@(!showVersions)">
+    @if (jobs.Count == 0) { <p class="marketing-video__notice">No video versions yet. Choose New video to create one.</p> }
+    else { <label>Video version<select value="@SelectedJobId" @onchange="SelectJob">@foreach (var version in jobs) { <option value="@version.Id">Version @version.VersionNumber · @version.DurationSeconds seconds · @version.Format · brief v@(version.BriefVersion) · @Label(version.State)</option> }</select></label> }
+    @foreach (var job in jobs.Where(x => x.Id == SelectedJobId))
+    {
+        <div class="marketing-video__job" @key="job.Id">
+            <strong>Version @job.VersionNumber · @Label(job.State)</strong><span> · @job.DurationSeconds seconds · @job.Format · brief v@(job.BriefVersion)</span>
+            @if (job.BriefVersion != BriefVersion) { <p>This video uses an earlier brief version.</p> }
+            @if (job.State == "ready")
+            {
+                <MarketingVideoVersionReview CompanyId="CompanyId" Job="job" Versions="jobs" CurrentBriefVersion="BriefVersion" Changed="RefreshAsync" />
+            }
+            else if (job.State is not ("failed" or "cancelled"))
+            {
+                <div role="status"><progress max="100" value="@job.Progress">@job.Progress%</progress> @job.Progress%</div>
+                <button class="btn btn-sm btn-outline-danger" disabled="@(busy || job.State == "cancelling")" @onclick="() => CancelAsync(job.Id)">Cancel</button>
+            }
+            @if (job.State is "ready" or "failed" or "cancelled")
+            {
+                @if (deleting == job.Id)
+                {
+                    <div role="alert">
+                        <p>Delete version @job.VersionNumber (@job.Format, @job.DurationSeconds seconds)? It will disappear from this view. Audit records and files are retained.</p>
+                        <button class="btn btn-sm btn-danger" disabled="@busy" @onclick="() => DeleteAsync(job.Id)">Confirm delete</button>
+                        <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => deleting = null">Keep version</button>
+                    </div>
+                }
+                else { <button class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="() => deleting = job.Id">Delete version</button> }
+            }
+            @if (job.FailureSummary is not null) { <p role="status">@job.FailureSummary</p> }
+        </div>
+    }
+    </div>
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid BriefId { get; set; }
+    [Parameter] public int BriefVersion { get; set; }
+    private MarketingVideoConfiguration? configuration;
+    private IReadOnlyList<MarketingVideoDto> jobs = [];
+    private readonly CancellationTokenSource lifetime = new();
+    private Task? polling;
+    private Guid loadedCompany, loadedBrief;
+    private int loadedBriefVersion;
+    private int duration = 12;
+    private string format = "portrait", workflow = "template";
+    private bool busy;
+    [Parameter] public string BriefPurpose { get; set; } = "";
+    [Parameter] public string BriefTitle { get; set; } = "";
+    [Parameter] public string BriefCallToAction { get; set; } = "";
+    private string videoPrompt = "";
+    private string headline = "", onScreenMessage = "", onScreenCallToAction = "";
+    private string musicProvider = "cinetic", voiceProvider = "none", voiceoverScript = "";
+    private string? error;
+    private Guid? deleting;
+    private bool showVersions;
+    private Guid? selectedJobId;
+    private Guid? SelectedJobId => jobs.Any(x => x.Id == selectedJobId) ? selectedJobId : jobs.FirstOrDefault()?.Id;
+    private void SelectJob(ChangeEventArgs args) { if (Guid.TryParse(args.Value?.ToString(), out var id)) selectedJobId = id; }
+    private string voiceId = "";
+    private string? voiceError;
+    private bool loadingVoices;
+    private int voiceLoad;
+    private IReadOnlyList<MarketingNarrationVoice> voices = [];
+    private bool VoiceMissing => workflow == "cinetic-ai" && voiceProvider != "none" && (loadingVoices || !voices.Any(v => v.Id == voiceId));
+    private async Task LoadVoicesAsync()
+    {
+        var version = ++voiceLoad;
+        voices = []; voiceId = ""; voiceError = null; loadingVoices = voiceProvider != "none";
+        if (!loadingVoices) return;
+        try
+        {
+            var loaded = await Api.GetVideoVoicesAsync(CompanyId, voiceProvider, lifetime.Token);
+            if (version != voiceLoad) return;
+            voices = loaded;
+            voiceId = voices.FirstOrDefault(v => v.Id == "coral")?.Id ?? voices.FirstOrDefault()?.Id ?? "";
+            if (voices.Count == 0) voiceError = "No voices are available. Add voices in your provider account, then retry.";
+        }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { if (version == voiceLoad) voiceError = e.Message; }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally { if (version == voiceLoad) loadingVoices = false; }
+    }
+    private string? TimingError => workflow == "cinetic-ai" && voiceProvider != "none"
+        ? MarketingVoiceoverTiming.Validate(voiceoverScript, duration) : null;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (CompanyId == Guid.Empty || BriefId == Guid.Empty || (CompanyId == loadedCompany && BriefId == loadedBrief && BriefVersion == loadedBriefVersion)) return;
+        loadedCompany = CompanyId; loadedBrief = BriefId;
+        loadedBriefVersion = BriefVersion;
+        (duration, format) = MarketingVideoBriefSettings.Read(BriefPurpose);
+        videoPrompt = BriefPurpose;
+        headline = BriefTitle.Length <= 72 ? BriefTitle : "";
+        onScreenMessage = BriefTitle.Length <= 160 ? BriefTitle : "";
+        onScreenCallToAction = BriefCallToAction.Length <= 48 ? BriefCallToAction : "";
+        voiceoverScript = string.Join(" ", System.Text.RegularExpressions.Regex.Matches(BriefPurpose,
+            "(?im)^\\s*(?:\\*\\*)?(?:voice[ -]?over|narration|spoken text)(?:\\*\\*)?\\s*:\\s*(?:\\*\\*)?(.+)$")
+            .Select(m => m.Groups[1].Value.Trim().Trim('"', '“', '”')));
+        await RefreshAsync();
+        showVersions = jobs.Count > 0;
+        if (configuration?.AiEnabled == true)
+        {
+            workflow = "cinetic-ai";
+            if (!string.IsNullOrWhiteSpace(voiceoverScript)) voiceProvider = "openai";
+        }
+        if (voiceProvider != "none") await LoadVoicesAsync();
+        polling ??= PollAsync();
+    }
+    private Task RefreshAsync() => ReadStatusAsync(true);
+    private async Task ReadStatusAsync(bool clearError)
+    {
+        try
+        {
+            configuration = await Api.GetVideoConfigurationAsync(CompanyId, lifetime.Token);
+            jobs = await Api.GetVideosAsync(CompanyId, BriefId, lifetime.Token);
+            if (clearError) error = null;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { error = e.Message; }
+    }
+    private async Task CreateAsync()
+    {
+        if (VoiceMissing) { error = "Choose an available voice before creating a video."; return; }
+        if (TimingError is string timingError) { error = timingError; return; }
+        busy = true;
+        try { await Api.CreateVideoAsync(CompanyId, BriefId, new(BriefVersion, duration, format, workflow, voiceProvider != "none" && workflow == "cinetic-ai", workflow == "template" ? "cinetic" : musicProvider, voiceProvider == "none" ? "openai" : voiceProvider, workflow == "cinetic-ai" && voiceProvider != "none" ? voiceoverScript : null, string.IsNullOrWhiteSpace(headline) ? null : headline, string.IsNullOrWhiteSpace(onScreenMessage) ? null : onScreenMessage, string.IsNullOrWhiteSpace(onScreenCallToAction) ? null : onScreenCallToAction, workflow == "cinetic-ai" && voiceProvider != "none" ? voiceId : null, videoPrompt), lifetime.Token); await RefreshAsync(); selectedJobId = jobs.FirstOrDefault()?.Id; showVersions = true; }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { error = e.Message; }
+        finally { busy = false; }
+    }
+    private async Task DeleteAsync(Guid id)
+    {
+        busy = true;
+        try { await Api.DeleteVideoAsync(CompanyId, id, lifetime.Token); deleting = null; await RefreshAsync(); }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { error = e.Message; }
+        finally { busy = false; }
+    }
+    private async Task CancelAsync(Guid id)
+    {
+        busy = true;
+        try { await Api.CancelVideoAsync(CompanyId, id, lifetime.Token); await RefreshAsync(); }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException) { error = e.Message; }
+        finally { busy = false; }
+    }
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(lifetime.Token))
+                if (!busy && (jobs.Count > 0 || error is not null))
+                    await InvokeAsync(async () => { await ReadStatusAsync(false); StateHasChanged(); });
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
+    private static string Label(string state) => state switch
+    {
+        "ready" => "Draft video ready for review", "queued" => "Queued", "failed" => "Production failed", "cancelled" => "Cancelled",
+        "planning" => "Planning", "visuals" => "Creating visuals", "sound" => "Creating sound", "rendering" => "Rendering",
+        "verifying" => "Checking video", "reviewing" => "Reviewing", "cancelling" => "Cancelling", _ => "Preparing"
+    };
+    public async ValueTask DisposeAsync()
+    {
+        await lifetime.CancelAsync();
+        if (polling is not null) await polling;
+        lifetime.Dispose();
+    }
+}

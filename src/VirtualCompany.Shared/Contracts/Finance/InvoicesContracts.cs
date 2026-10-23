@@ -30,6 +30,7 @@ public sealed record FinanceInvoiceWorkflowContextDto(Guid? WorkflowInstanceId, 
 
 public sealed record FinanceInvoiceDetailDto(Guid Id, Guid CounterpartyId, string CounterpartyName, string InvoiceNumber, DateTime IssuedUtc, DateTime DueUtc, decimal Amount, string Currency, string Status, FinanceInvoiceWorkflowContextDto? WorkflowContext, FinanceActionPermissionsDto Permissions, FinanceLinkedDocumentAccessDto LinkedDocument, IReadOnlyList<NormalizedFinanceInsightDto> AgentInsights, string PostingStatus = "booked", string SettlementStatus = "unpaid", string DueStatus = "not_due", string DocumentKind = "invoice", string? ProviderStatus = null, string ProcessingStatus = "none", FinanceTransactionPaymentContextDto? PaymentContext = null, IReadOnlyList<FinanceInvoiceRelatedTransactionDto>? RelatedTransactions = null, CustomerInvoiceAccountingStateDto? Accounting = null, string Source = "manual")
 {
+    public bool IsHistoricalTestSample { get; set; }
     public FinanceInvoiceDetailDto() : this(default !, default !, string.Empty, string.Empty, default !, default !, default !, string.Empty, string.Empty, default !, new(), new(), [], string.Empty, string.Empty, string.Empty, string.Empty, default !, string.Empty, default !, [], default !, string.Empty)
     {
     }
@@ -52,6 +53,7 @@ public sealed record FinanceInvoiceRelatedTransactionDto(Guid Id, DateTime Trans
 
 public sealed record FinanceInvoiceDto(Guid Id, Guid CounterpartyId, string CounterpartyName, string InvoiceNumber, DateTime IssuedUtc, DateTime DueUtc, decimal Amount, string Currency, string Status, FinanceLinkedDocumentDto? LinkedDocument, string Source = "simulation", string PostingStatus = "booked", string SettlementStatus = "unpaid", string DueStatus = "not_due", string DocumentKind = "invoice", string? ProviderStatus = null, string ProcessingStatus = "none", FinanceTransactionPaymentContextDto? PaymentContext = null, string AccountingStatus = "not_ready", string AccountingStatusLabel = "Not ready", Guid? AccountingLedgerEntryId = null)
 {
+    public bool IsHistoricalTestSample { get; set; }
     public Guid Id { get; set; } = Id;
     public Guid CounterpartyId { get; set; } = CounterpartyId;
     public string CounterpartyName { get; set; } = CounterpartyName;

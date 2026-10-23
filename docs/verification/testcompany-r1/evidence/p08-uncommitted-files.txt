@@ -1,0 +1,183 @@
+ M src/VirtualCompany.Api/appsettings.json
+ M src/VirtualCompany.Application/Auth/AuthAbstractions.cs
+ M src/VirtualCompany.Application/Companies/CompanyContracts.cs
+ M src/VirtualCompany.Application/Companies/CompanyInvitationDeliveryContracts.cs
+ M src/VirtualCompany.Application/Finance/Contracts/CustomerInvoiceDeliveryContracts.cs
+ M src/VirtualCompany.Application/Mailbox/MailboxConnectionContracts.cs
+ M src/VirtualCompany.Application/Mailbox/MailboxOAuthTokenLeaseContracts.cs
+ M src/VirtualCompany.Domain/Entities/CustomerInvoiceDelivery.cs
+ M src/VirtualCompany.Domain/Entities/TenantEntities.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/B2BRouterCustomerInvoiceElectronicDeliveryProvider.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CompanyFinanceEntryService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CompanyFinanceReadService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CompanyFinanceSeedBackgroundService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CompanyFinanceSeedBootstrapService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CompanyInvoiceReviewWorkflowService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CustomerBillingProfileService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CustomerInvoiceAccountingService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CustomerInvoiceDeliveryService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CustomerInvoiceDraftService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/CustomerReminderDeliveryService.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/EnableBankingProvider.PaymentInitiation.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/EnableBankingProvider.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/FinanceModuleRegistration.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/FortnoxApiClient.cs
+ M src/VirtualCompany.Infrastructure.Finance/Finance/PaymentBatchExecutionDispatcher.cs
+ M src/VirtualCompany.Infrastructure.Mailbox/Mailbox/ConnectedMailboxInboxScanOrchestration.cs
+ M src/VirtualCompany.Infrastructure.Mailbox/Mailbox/MailKitMailboxTransport.cs
+ M src/VirtualCompany.Infrastructure.Mailbox/Mailbox/MailboxModuleRegistration.cs
+ M src/VirtualCompany.Infrastructure.Mailbox/Mailbox/MailboxOAuthAccessTokenLeaseService.cs
+ M src/VirtualCompany.Infrastructure.Mailbox/Mailbox/MailboxProviderClients.cs
+ M src/VirtualCompany.Infrastructure.Mailbox/Mailbox/ManualInboxBillScanOrchestration.cs
+ M src/VirtualCompany.Infrastructure.Mailbox/Mailbox/StandardMailboxProviderAdapter.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/Approvals/TaskApprovalTargetHandler.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/CompanyOnboardingService.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/CompanyOutboxInfrastructure.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/CompanyQueryService.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/CompanySelectionService.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/CompanyTodayWorkspaceLensResolver.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/FinanceAgentAuthorizationService.cs
+ M src/VirtualCompany.Infrastructure.Operations/Companies/OperationsModuleRegistration.cs
+ M src/VirtualCompany.Infrastructure.Platform/BackgroundJobs/BackgroundJobExecution.cs
+ M src/VirtualCompany.Infrastructure.Platform/Observability/GlobalExceptionHandler.cs
+ M src/VirtualCompany.Infrastructure.Platform/Platform/PlatformModuleRegistration.cs
+ M src/VirtualCompany.Infrastructure.Platform/Tenancy/CompanyMembershipContextResolver.cs
+ M src/VirtualCompany.Infrastructure.Sales/Sales/CalendarProviderClients.cs
+ M src/VirtualCompany.Infrastructure.Sales/Sales/DemoTenantExternalSideEffectPolicy.cs
+ M src/VirtualCompany.Infrastructure.Sales/Sales/OutboundCampaignService.cs
+ M src/VirtualCompany.Infrastructure.Sales/Sales/TeamsTenantRegistrationService.cs
+ M src/VirtualCompany.Infrastructure.Support/Support/SupportMailboxOutboundEmailSender.cs
+ M src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/VirtualCompanyDbContextModelSnapshot.cs
+ M src/VirtualCompany.Persistence/Persistence/Configurations/CompanyConfiguration.cs
+ M src/VirtualCompany.Persistence/Persistence/Configurations/CustomerInvoiceDeliveryConfiguration.cs
+ M src/VirtualCompany.Persistence/Persistence/VirtualCompanyDbContext.cs
+ M src/VirtualCompany.Web/Layout/NavMenu.razor
+ M src/VirtualCompany.Web/Layout/NavMenu.razor.css
+ M src/VirtualCompany.Web/Localization/Shared/CommonResources.resx
+ M src/VirtualCompany.Web/Localization/Shared/CommonResources.sv-SE.resx
+ M src/VirtualCompany.Web/Pages/Finance/CounterpartiesPage.razor.cs
+ M src/VirtualCompany.Web/Pages/SettingsHub.razor
+ M src/VirtualCompany.Web/Services/ApprovalPresentationFormatter.cs
+ M src/VirtualCompany.Web/Services/OnboardingApiClient.cs
+ M src/VirtualCompany.Web/Services/WebApiClientRegistration.cs
+ M testcompany-r1-prompts.md
+ M testcompany-releaseplan.md
+ M tests/VirtualCompany.Api.Tests/ApprovalTargetHandlerTests.cs
+ M tests/VirtualCompany.Api.Tests/CompanySimulationFinanceWorkflowEndToEndTests.cs
+ M tests/VirtualCompany.TestSupport/TestWebApplicationFactory.cs
+ M tests/VirtualCompany.Workspace.Uat/Program.cs
+?? docs/design/references/test-company-controls-reference-prompt.md
+?? docs/design/references/test-company-controls-reference.png
+?? docs/design/references/test-company-customer-invoices-reference-prompt.md
+?? docs/design/references/test-company-customer-invoices-reference.png
+?? docs/design/references/test-company-fresh-reference-prompt.md
+?? docs/design/references/test-company-fresh-reference.png
+?? docs/design/references/test-company-supplier-controls-reference-prompt.md
+?? docs/design/references/test-company-supplier-controls-reference.png
+?? docs/testcompany-r1-operations.md
+?? docs/verification/testcompany-r1/p01-flow-verification.md
+?? docs/verification/testcompany-r1/p02-execution-boundaries.md
+?? docs/verification/testcompany-r1/p03-population.md
+?? docs/verification/testcompany-r1/p04-controls.md
+?? docs/verification/testcompany-r1/p05-supplier-bills.md
+?? docs/verification/testcompany-r1/p06-customer-invoices.md
+?? docs/verification/testcompany-r1/p07-fresh-company.md
+?? docs/verification/testcompany-r1/p08-integrated-acceptance.md
+?? docs/verification/testcompany-r1/release2-handoff.md
+?? docs/verification/testcompany-r1/status.md
+?? scripts/start-testcompany-uat.ps1
+?? scripts/testcompany-bill-approval-uat.cjs
+?? scripts/testcompany-controls-uat.cjs
+?? scripts/testcompany-customer-invoices-final-captures.cjs
+?? scripts/testcompany-customer-invoices-uat.cjs
+?? scripts/testcompany-final-controls-uat.cjs
+?? scripts/testcompany-fresh-uat.cjs
+?? scripts/testcompany-release1-uat.cjs
+?? src/VirtualCompany.Api/Controllers/TestCompaniesController.cs
+?? src/VirtualCompany.Api/Controllers/TestCompanyCustomerInvoicesController.cs
+?? src/VirtualCompany.Api/Controllers/TestCompanyFreshController.cs
+?? src/VirtualCompany.Api/Controllers/TestCompanyPoliciesController.cs
+?? src/VirtualCompany.Api/Controllers/TestCompanyPopulationController.cs
+?? src/VirtualCompany.Api/Controllers/TestCompanySupplierBillsController.cs
+?? src/VirtualCompany.Application/Companies/ITestCompanyExternalActionGuard.cs
+?? src/VirtualCompany.Application/Companies/TestCompanyContracts.cs
+?? src/VirtualCompany.Application/Companies/TestCompanyCustomerInvoiceContracts.cs
+?? src/VirtualCompany.Application/Companies/TestCompanyExecutionProtection.cs
+?? src/VirtualCompany.Application/Companies/TestCompanyFreshContracts.cs
+?? src/VirtualCompany.Application/Companies/TestCompanyMailboxBinding.cs
+?? src/VirtualCompany.Application/Companies/TestCompanyPolicyContracts.cs
+?? src/VirtualCompany.Application/Companies/TestCompanyPopulationContracts.cs
+?? src/VirtualCompany.Application/Companies/TestCompanySupplierBillContracts.cs
+?? src/VirtualCompany.Domain/Entities/TestCompanyActionPolicy.cs
+?? src/VirtualCompany.Domain/Entities/TestCompanyProfile.cs
+?? src/VirtualCompany.Domain/Entities/TestCompanyRun.cs
+?? src/VirtualCompany.Domain/Entities/TestCompanyRunRecord.cs
+?? src/VirtualCompany.Domain/Entities/TestCompanyRunStep.cs
+?? src/VirtualCompany.Infrastructure.Finance/Finance/Approvals/CustomerInvoiceDraftApprovalTargetHandler.cs
+?? src/VirtualCompany.Infrastructure.Finance/Finance/TestCompanyCustomerInvoiceService.cs
+?? src/VirtualCompany.Infrastructure.Finance/Finance/TestCompanyFixtureService.cs
+?? src/VirtualCompany.Infrastructure.Finance/Finance/TestCompanySupplierInvoiceRenderer.cs
+?? src/VirtualCompany.Infrastructure.Mailbox/Mailbox/TestCompanyMailboxProtection.cs
+?? src/VirtualCompany.Infrastructure.Mailbox/Mailbox/TestCompanyReceivingMailboxIsolation.cs
+?? src/VirtualCompany.Infrastructure.Mailbox/Mailbox/TestCompanySupplierMailboxGateway.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanyFreshService.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanyOutboxBoundary.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanyPolicyMutationLock.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanyPolicyService.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanyPopulationService.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanyProvisioningLock.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanyService.cs
+?? src/VirtualCompany.Infrastructure.Operations/Companies/TestCompanySupplierBillService.cs
+?? src/VirtualCompany.Infrastructure.Platform/Tenancy/TestCompanyExternalActionGuard.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013072755_AddPersistentTestCompanyP01.Designer.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013072755_AddPersistentTestCompanyP01.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013080546_AddTestCompanyExecutionPolicyP02.Designer.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013080546_AddTestCompanyExecutionPolicyP02.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013090922_AddTestCompanyPopulationP03.Designer.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013090922_AddTestCompanyPopulationP03.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013102609_AddTestCompanySupplierSubmissionP05.Designer.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013102609_AddTestCompanySupplierSubmissionP05.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013122016_BindCustomerInvoiceSenderP06.Designer.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013122016_BindCustomerInvoiceSenderP06.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013133042_AddPopulationRecoveryP07.Designer.cs
+?? src/VirtualCompany.Persistence.Migrations/Persistence/Migrations/20261013133042_AddPopulationRecoveryP07.cs
+?? src/VirtualCompany.Persistence/Persistence/Configurations/TestCompanyActionPolicyConfiguration.cs
+?? src/VirtualCompany.Persistence/Persistence/Configurations/TestCompanyProfileConfiguration.cs
+?? src/VirtualCompany.Persistence/Persistence/Configurations/TestCompanyRunConfiguration.cs
+?? src/VirtualCompany.Shared/Contracts/Companies/TestCompanyContracts.cs
+?? src/VirtualCompany.Shared/Contracts/Companies/TestCompanyCustomerInvoiceContracts.cs
+?? src/VirtualCompany.Shared/Contracts/Companies/TestCompanyFreshContracts.cs
+?? src/VirtualCompany.Shared/Contracts/Companies/TestCompanyPolicyContracts.cs
+?? src/VirtualCompany.Shared/Contracts/Companies/TestCompanyPopulationContracts.cs
+?? src/VirtualCompany.Shared/Contracts/Companies/TestCompanySupplierBillContracts.cs
+?? src/VirtualCompany.Web/Pages/CompanyDocumentRecord.razor
+?? src/VirtualCompany.Web/Pages/TestCompanyControls.razor
+?? src/VirtualCompany.Web/Pages/TestCompanyControls.razor.cs
+?? src/VirtualCompany.Web/Pages/TestCompanyControls.razor.css
+?? src/VirtualCompany.Web/Pages/TestCompanyCustomerInvoiceControls.razor
+?? src/VirtualCompany.Web/Pages/TestCompanyCustomerInvoiceControls.razor.css
+?? src/VirtualCompany.Web/Pages/TestCompanyFreshControls.razor
+?? src/VirtualCompany.Web/Pages/TestCompanyFreshControls.razor.css
+?? src/VirtualCompany.Web/Pages/TestCompanySupplierControls.razor
+?? src/VirtualCompany.Web/Pages/TestCompanySupplierControls.razor.css
+?? src/VirtualCompany.Web/Services/CompanyDocumentApiClient.cs
+?? src/VirtualCompany.Web/Services/TestCompanyApiClient.cs
+?? src/VirtualCompany.Web/wwwroot/js/test-company-controls.js
+?? tests/VirtualCompany.Api.Tests/TestCompanyCustomerInvoiceSqlServerTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyCustomerInvoiceTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyFreshSqlServerTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyFreshTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyPolicySqlServerTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyPolicyTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyPopulationSqlServerTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyPopulationTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanyProvisioningTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanySqlServerTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanySupplierBillSqlServerTests.cs
+?? tests/VirtualCompany.Api.Tests/TestCompanySupplierBillTests.cs
+?? tests/VirtualCompany.TestSupport/SupplierBillTransport.cs
+?? tests/VirtualCompany.Web.Contract.Tests/TestCompanyControlsWireContractTests.cs
+?? tests/VirtualCompany.Web.Tests/TestCompanyControlsTests.cs
+?? tests/VirtualCompany.Web.Tests/TestCompanyCustomerInvoiceControlsTests.cs
+?? tests/VirtualCompany.Web.Tests/TestCompanyFreshControlsTests.cs
+?? tests/VirtualCompany.Workspace.Uat/TestCompanyUatHost.cs

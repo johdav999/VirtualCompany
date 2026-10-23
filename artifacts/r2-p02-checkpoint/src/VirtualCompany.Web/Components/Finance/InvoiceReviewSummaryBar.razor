@@ -1,0 +1,58 @@
+@using System.Globalization
+
+<section class="invoice-review-summary-bar">
+    <div class="invoice-review-summary-metrics">
+        <article class="invoice-review-summary-card">
+            <span class="invoice-review-summary-card__label">@FinanceText["PendingReview"]</span>
+            <strong class="invoice-review-summary-card__value">@PendingCount</strong>
+            <span class="invoice-review-summary-card__meta">@FinanceText["WorkbenchInvoices"]</span>
+        </article>
+
+        <article class="invoice-review-summary-card invoice-review-summary-card--risk">
+            <span class="invoice-review-summary-card__label">@FinanceText["HighRisk"]</span>
+            <strong class="invoice-review-summary-card__value">@HighRiskCount</strong>
+            <span class="invoice-review-summary-card__meta">@FinanceText["HighCriticalRecommendations"]</span>
+        </article>
+
+        <article class="invoice-review-summary-card">
+            <span class="invoice-review-summary-card__label">@FinanceText["TotalAmountPending"]</span>
+            <strong class="invoice-review-summary-card__value">@FormatAmount(TotalAmountPending, CurrencyLabel)</strong>
+            <span class="invoice-review-summary-card__meta">@FinanceText["VisibleWorkloadValue"]</span>
+        </article>
+
+        <article class="invoice-review-summary-card invoice-review-summary-card--attention">
+            <span class="invoice-review-summary-card__label">@FinanceText["NeedAttention"]</span>
+            <strong class="invoice-review-summary-card__value">@NeedsAttentionCount</strong>
+            <span class="invoice-review-summary-card__meta">@FinanceText["AttentionMeta"]</span>
+        </article>
+    </div>
+
+    <div class="invoice-review-summary-actions">
+        <button class="btn btn-primary" type="button" disabled="@(!CanReviewNextHighRisk || IsBusy)" @onclick="OnReviewNextHighRisk">
+            @FinanceText["ReviewNextHighRisk"]
+        </button>
+        <button class="btn btn-outline-primary" type="button" disabled="@(!CanRunReview || IsBusy)" @onclick="OnRunReview">
+            @FinanceText["RunReview"]
+        </button>
+        <button class="btn btn-outline-secondary" type="button" disabled="@IsBusy" @onclick="OnRefreshAnalysis">
+            @FinanceText["RefreshAnalysis"]
+        </button>
+    </div>
+</section>
+
+@code {
+    [Parameter] public int PendingCount { get; set; }
+    [Parameter] public int HighRiskCount { get; set; }
+    [Parameter] public decimal TotalAmountPending { get; set; }
+    [Parameter] public int NeedsAttentionCount { get; set; }
+    [Parameter] public string CurrencyLabel { get; set; } = "USD";
+    [Parameter] public bool CanReviewNextHighRisk { get; set; }
+    [Parameter] public bool CanRunReview { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public EventCallback OnReviewNextHighRisk { get; set; }
+    [Parameter] public EventCallback OnRunReview { get; set; }
+    [Parameter] public EventCallback OnRefreshAnalysis { get; set; }
+
+    private string FormatAmount(decimal amount, string currency) =>
+        string.IsNullOrWhiteSpace(currency) ? LocalNumber.Decimal(amount) : LocalMoney.Format(amount, currency);
+}

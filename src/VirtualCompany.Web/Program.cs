@@ -117,6 +117,7 @@ app.MapRazorComponents<App>()
         "'self' https://teams.microsoft.com https://*.teams.microsoft.com https://*.cloud.microsoft");
 
 app.MapSalesNarrationPreview();
+app.MapMarketingVideoPreview();
 app.MapSalesPresentationPresetCover();
 app.Run();
 

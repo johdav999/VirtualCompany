@@ -50,7 +50,7 @@ internal sealed class TeamsTenantRegistrationService(
         var company = await db.Companies.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == command.CompanyId, cancellationToken)
             ?? throw new KeyNotFoundException("The company was not found.");
-        if (company.IsDemoTenant)
+        if (company.IsDemoTenant || company.IsTestCompany)
             throw new TeamsIdentityException(TeamsIdentityFailureCodes.TenantDisabled, "External Teams integration is disabled for demo companies.");
 
         var existingCompanyRegistration = await db.TeamsTenantRegistrations.IgnoreQueryFilters()

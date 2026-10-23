@@ -1,0 +1,97 @@
+@using System.Text.Json
+@using VirtualCompany.Shared.Contracts.Marketing
+@using VirtualCompany.Web.Services
+@inject MarketingApiClient Api
+
+<section class="video-publication" aria-label="Publish approved video">
+    <h4>Publish video</h4>
+    <p>Choose a Facebook Page, add a caption, and request separate publishing approval.</p>
+    @if (loading) { <p role="status">Loading publishing destinations…</p> }
+    else
+    {
+        @if (destinations.Count == 0) { <p>No Facebook Page with video publishing permission is available. Connect or refresh Meta in Marketing channels.</p> }
+        <div class="video-publication__fields">
+            <label>Facebook Page<select @bind="destinationId"><option value="">Select a Page</option>@foreach (var d in destinations) { <option value="@d.Id">@d.DisplayName</option> }</select></label>
+            <label>Publish time (UTC, optional)<input type="datetime-local" value="@schedule" @onchange="e => schedule = e.Value?.ToString() ?? string.Empty" /></label>
+        </div>
+        <label>Caption<textarea @bind="caption" @bind:event="oninput" maxlength="2200" rows="3"></textarea></label>
+        <p role="status">Safety scan: @scanState. A passed scan and an approved content brief are required before publishing approval.</p>
+        @if (Job.AssetId.HasValue) { <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="ScanAsync">Rescan video</button> }
+        <button class="btn btn-sm btn-primary" disabled="@(busy || !Job.IsApproved || string.IsNullOrWhiteSpace(destinationId) || string.IsNullOrWhiteSpace(caption) || scanState != "passed")" @onclick="RequestAsync">Request publishing approval</button>
+        <h4>Publication queue</h4>
+        <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="RefreshAsync">Refresh publishing status</button>
+        @if (actions.Count == 0) { <p>No publishing request for this video version.</p> }
+        @foreach (var action in actions)
+        {
+            <article class="video-publication__action">
+                <strong>@Status(action.Status) · Version @Job.VersionNumber</strong>
+                <span>@(destinations.FirstOrDefault(x => x.ProviderReference == action.DestinationReference)?.DisplayName ?? action.DestinationReference)</span>
+                <p>@Caption(action.PayloadJson)</p>
+                <small>@(action.ScheduledUtc.HasValue ? action.ScheduledUtc.Value.ToString("yyyy-MM-dd HH:mm") + " UTC" : "Publish after approval") · Attempts: @action.AttemptCount</small>
+                @if (action.FailureCode is not null) { <p role="status">@Failure(action.FailureCode)</p> }
+                @if (action.Status == "failed" && action.ProviderReference is null && action.FailureCode is "connection_unavailable" or "reauthorization_required")
+                {
+                    <a href="@($"/marketing?companyId={CompanyId:D}&section=Channels")">Repair connection</a>
+                    <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="() => RunAsync(() => Api.ResumeVideoPublicationAsync(CompanyId, action.Id))">Resume after reconnecting</button>
+                }
+                @if (action.Status == "ambiguous" && action.ProviderReference is null) { <p>Check the provider account for this caption and video. No provider ID was retained, so automatic verification and resend are unavailable. Keep this request for investigation.</p> }
+                @if (action.ApprovalRequestId is Guid approval) { <a href="@($"/work?companyId={CompanyId:D}&tab=approvals&itemId={approval:D}")">View publishing approval</a> }
+                @if (action.Status == "awaiting_approval") { <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="() => RunAsync(() => Api.SynchronizeChannelActionAsync(CompanyId, action.Id))">Check approval</button> }
+                @if (action.Status is "ambiguous" or "dispatched" && action.ProviderReference is not null) { <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="() => RunAsync(() => Api.ReconcileChannelActionAsync(CompanyId, action.Id))">Verify publication</button> }
+                @if (action.Status is "proposed" or "awaiting_approval" or "queued" or "retry_scheduled") { <button class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="() => RunAsync(() => Api.CancelChannelActionAsync(CompanyId, action.Id))">Cancel publication</button> }
+                @if (action.ProviderReference is string reference)
+                {
+                    <small>Provider ID: @reference</small>
+                    @if (action.Status == "delivered") { <a href="@($"https://www.facebook.com/{Uri.EscapeDataString(reference)}")" target="_blank" rel="noopener noreferrer">Open published video</a> }
+                }
+            </article>
+        }
+    }
+    @if (error is not null) { <p role="alert">@error</p> }
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public MarketingVideoDto Job { get; set; } = null!;
+    private IReadOnlyList<MarketingChannelDestinationViewModel> destinations = [];
+    private IReadOnlyList<MarketingChannelActionViewModel> actions = [];
+    private string destinationId = "", caption = "", schedule = "", scanState = "pending";
+    private bool busy, loading = true;
+    private string? error;
+    protected override async Task OnInitializedAsync() { await RunAsync(LoadAsync); loading = false; }
+    private async Task LoadAsync()
+    {
+        var connections = await Api.GetChannelConnectionsAsync(CompanyId);
+        var available = await Api.GetChannelDestinationsAsync(CompanyId);
+        destinations = available.Where(x => x.Status == "active" && x.DestinationType == "facebook_page" && SupportsVideo(x.CapabilitiesJson) &&
+            connections.Any(c => c.Id == x.ConnectionId && c.Provider == "meta" && c.Status == "connected" && c.HealthStatus != "reauthorization_required")).ToArray();
+        actions = (await Api.GetChannelActionsAsync(CompanyId)).Where(x => x.ActionType == "publish_facebook_video" && ForVideo(x.PayloadJson)).ToArray();
+        if (Job.AssetId is Guid asset) scanState = (await Api.GetCreativeAssetScansAsync(CompanyId, asset)).OrderByDescending(x => x.ScannedUtc).FirstOrDefault()?.Result ?? "pending";
+    }
+    private static bool SupportsVideo(string json) { try { using var d = JsonDocument.Parse(json); return d.RootElement.GetProperty("actions").EnumerateArray().Any(x => x.GetString() == "publish_facebook_video"); } catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return false; } }
+    private bool ForVideo(string json) { try { using var d = JsonDocument.Parse(json); return d.RootElement.GetProperty("videoId").GetGuid() == Job.Id; } catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException) { return false; } }
+    private static string Caption(string json) { using var d = JsonDocument.Parse(json); return d.RootElement.GetProperty("text").GetString() ?? ""; }
+    private Task RefreshAsync() => RunAsync(LoadAsync);
+    private Task ScanAsync() => RunAsync(async () => { await Api.RescanCreativeAssetAsync(CompanyId, Job.AssetId!.Value); });
+    private Task RequestAsync() => RunAsync(async () =>
+    {
+        var destination = destinations.Single(x => x.Id.ToString() == destinationId);
+        DateTime? time = string.IsNullOrWhiteSpace(schedule) ? null : DateTime.SpecifyKind(DateTime.Parse(schedule, System.Globalization.CultureInfo.InvariantCulture), DateTimeKind.Utc);
+        await Api.PublishVideoAsync(CompanyId, Job.Id, new(destination.ConnectionId, destination.ProviderReference, caption, Job.OutputSha256, time));
+    });
+    private async Task RunAsync(Func<Task> work)
+    {
+        busy = true; error = null;
+        try { await work(); if (work != LoadAsync) await LoadAsync(); }
+        catch (Exception e) when (e is MarketingApiException or HttpRequestException or FormatException) { error = e.Message; }
+        finally { busy = false; }
+    }
+    private static string Status(string s) => s switch { "awaiting_approval" => "Awaiting publishing approval", "queued" => "Scheduled for publishing", "dispatching" => "Uploading video", "dispatched" => "Provider processing — verify publication", "delivered" => "Published", "ambiguous" => "Outcome uncertain — verify before retrying", "retry_scheduled" => "Rate limited — retry scheduled", "failed" => "Publishing stopped", "cancelled" => "Cancelled", _ => "Publishing request prepared" };
+    private static string Failure(string s) => s switch {
+        "connection_unavailable" => "Delivery stopped before upload. Repair or reconnect the channel, then resume this same request. Its approval, schedule and attempt count are retained.",
+        "retry_limit_reached" => "Automatic retries have stopped at the attempt limit. Inspect the provider rate limit and keep this request for investigation; it will not be resent automatically.",
+        "video_processing" => "The provider has the video but has not confirmed publication. Verify again later; do not resend.",
+        "video_verification_pending" => "Provider verification is unavailable. The retained provider ID will be checked again; no upload will be repeated.",
+        "provider_not_found" => "The provider did not confirm this publication. Check the retained provider ID before proposing another publication.",
+        "destination_unavailable" => "The destination is no longer available. Refresh channel accounts and review a new publishing proposal.", "video_approval_or_safety_changed" => "Video approval, file, or safety evidence changed. Review the current version before publishing.", "rate_limited" => "Provider rate limit reached. A delayed retry is scheduled.", "reauthorization_required" => "Renew the Meta connection in Marketing channels. If a provider ID is retained, verify publication after reconnecting; do not upload again.", "provider_outcome_unknown" or "worker_interrupted_verify_provider" or "provider_reference_missing" => "The provider may have received this video. Verify it in Facebook; this request will not be resent automatically.", _ => "Publishing needs attention. Review the channel queue and connection before continuing." };
+}

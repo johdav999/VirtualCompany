@@ -115,6 +115,9 @@ public sealed class SupplierBillAccountingPolicy : ISupplierBillAccountingPolicy
             : $"blocked:{rateLookup.ReasonCode}";
 
         var payable = FindRole(configuration, "accounts_payable", issues);
+        var intakeOriginalId = await SupplierCreditIntake.OriginalAsync(_dbContext, bill, cancellationToken);
+        if (intakeOriginalId is Guid originalId && !await _dbContext.SupplierBillAccountingProfiles.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == bill.CompanyId && x.BillId == originalId && x.LedgerEntryId != null, cancellationToken))
+            Add(issues, SupplierBillAccountingReasonCodes.CreditNoteInvalid, "Post the original supplier invoice before posting its ingested credit note.");
         var isCredit = string.Equals(bill.DocumentKind, FinanceDocumentKinds.SupplierCreditNote, StringComparison.OrdinalIgnoreCase);
         if (pack is not null && !pack.Definition.InvoicePolicy.SupportedDocumentTypes.Contains(
                 isCredit ? "credit_note" : "invoice", StringComparer.OrdinalIgnoreCase))
@@ -284,7 +287,7 @@ public sealed class SupplierBillAccountingPolicy : ISupplierBillAccountingPolicy
             : "mixed";
         var payloadHash = ComputeHash(bill, input.FiscalPeriodId, seriesCode, exchangeRate, rateDate,
             ratePurpose, rateIdentity, calculated,
-            configuration?.PolicyPackKey, configuration?.PolicyPackVersion, documentHash, existing?.OriginalBillId);
+            configuration?.PolicyPackKey, configuration?.PolicyPackVersion, documentHash, existing?.OriginalBillId ?? intakeOriginalId);
         var sourceVersion = existing is null ? 1 : string.Equals(existing.PayloadHash, payloadHash, StringComparison.OrdinalIgnoreCase)
             ? existing.Version
             : existing.Version + 1;

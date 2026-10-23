@@ -1,0 +1,56 @@
+@page "/settings/company-logo"
+@rendermode InteractiveServer
+@using VirtualCompany.Shared.Contracts.Companies
+@using VirtualCompany.Web.Components
+@inject CompanyLogoApiClient Logos
+@inject OnboardingApiClient Onboarding
+<PageTitle>Company logo</PageTitle>
+<section class="vc-page">
+    <header class="vc-page-header"><div><span class="vc-kicker">Company settings</span><h1>Company logo</h1><p>Upload once. Reuse in local marketing videos.</p></div></header>
+    <section class="vc-panel company-logo-settings">
+        @if(loading) {<p role="status">Loading company logo…</p>}
+        else if(company is Guid id)
+        {
+            <CompanyLogoUpload Value="@value" ValueChanged="Changed" Disabled="@(busy || !canEdit)" />
+            @if (value is null && checksum.Length > 0 && !dirty)
+            { <p>An existing logo reference is saved. Upload a PNG to make it available to local videos.</p>
+              <button class="btn btn-sm btn-outline-secondary" disabled="@(busy || !canEdit)" @onclick="() => Changed(null)">Remove existing logo reference</button> }
+            @if(!canEdit) {<p>Only company owners and admins can change the logo.</p>}
+            <button class="btn btn-primary" disabled="@(busy || !canEdit || !dirty)" @onclick="Save">Save logo</button>
+            <p>Existing videos retain their original logo. New local template videos use the latest saved logo.</p>
+            <a href="@($"/settings?companyId={id:D}")">Back to settings</a>
+        }
+        else {<p>Choose a company to manage its logo.</p>}
+        @if(error is not null) {<p role="alert">@error</p>}
+        @if(message is not null) {<p role="status">@message</p>}
+    </section>
+</section>
+@code {
+    [SupplyParameterFromQuery(Name="companyId")] public Guid? CompanyId {get;set;}
+    private Guid? company; private string? value,error,message; private string checksum="";
+    private bool loading=true,busy,dirty,canEdit;
+    protected override async Task OnParametersSetAsync()
+    {
+        loading=true;error=null;message=null;
+        try
+        {
+            var context=await Onboarding.GetCurrentUserContextAsync(CompanyId);
+            company=CompanyId??context?.ActiveCompany?.CompanyId;
+            if(company is Guid id)
+            {
+                canEdit=context?.Memberships.Any(x=>x.CompanyId==id && x.Status=="active" && x.MembershipRole is "owner" or "admin")==true;
+                var logo=await Logos.GetAsync(id);value=logo.DataUrl;checksum=logo.Checksum;dirty=false;
+            }
+        }
+        catch(Exception e) when(e is HttpRequestException or InvalidOperationException or OnboardingApiException) {error=e.Message;}
+        finally {loading=false;}
+    }
+    private void Changed(string? next) {value=next;dirty=true;error=null;message=null;}
+    private async Task Save()
+    {
+        if(company is not Guid id)return;busy=true;error=null;message=null;
+        try {var logo=await Logos.SaveAsync(id,new(value,checksum));value=logo.DataUrl;checksum=logo.Checksum;dirty=false;message=value is null?"Company logo removed.":"Company logo saved.";}
+        catch(Exception e) when(e is HttpRequestException or InvalidOperationException) {error=e.Message;}
+        finally {busy=false;}
+    }
+}

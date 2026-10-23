@@ -1,0 +1,182 @@
+@using System.Globalization
+@using VirtualCompany.Web.Services
+
+@if (IsLoading)
+{
+    <FinanceLoadingState Title="@FinanceText["LoadingInvoiceReview"]" Message="@FinanceText["LoadingInvoiceReviewDescription"]" />
+}
+else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+{
+    <FinanceErrorState Title="@FinanceText["InvoiceReviewUnavailable"]" Message="@(ErrorMessage!)" RetryText="@CommonText["Retry"]" OnRetry="@OnRetry" />
+}
+else if (Detail is null)
+{
+    <FinanceEmptyState Title="@FinanceText["NoReviewResult"]" Message="@FinanceText["NoReviewResultDescription"]" />
+}
+else
+{
+    <div class="invoice-review-detail">
+        <div class="invoice-review-detail__header">
+            <div>
+                <h2 class="h4 mb-1">@Detail.InvoiceNumber</h2>
+                <p class="text-body-secondary mb-0">@Detail.SupplierName</p>
+            </div>
+            <div class="text-end">
+                <div class="fw-semibold">@FormatCurrency(Detail.Amount, Detail.Currency)</div>
+                <div class="small text-body-secondary">@FinanceText["UpdatedAt", FormatDateTime(Detail.LastUpdatedUtc)]</div>
+            </div>
+        </div>
+
+        <div class="dashboard-actions">
+            <a class="btn btn-outline-secondary" href="@BackToListHref">@FinanceText["BackReviewList"]</a>
+            @if (!string.IsNullOrWhiteSpace(SourceInvoiceHref))
+            {
+                <a class="btn btn-outline-primary" href="@SourceInvoiceHref">@FinanceText["OpenSourceInvoice"]</a>
+            }
+            @if (!string.IsNullOrWhiteSpace(RelatedApprovalHref))
+            {
+                <a class="btn btn-outline-primary" href="@RelatedApprovalHref">@FinanceText["OpenRelatedApproval"]</a>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(StatusMessage))
+        {
+            <div class="alert alert-success mb-0" role="status">@StatusMessage</div>
+        }
+
+        @if (ShowAgentWork && CompanyId.HasValue)
+        { <BusinessAgentWorkPanel CompanyId="CompanyId" RecordKind="invoice" RecordId="Detail.Id" RecordSnapshot="Detail" /> }
+
+        <section class="mt-4" aria-label="@FinanceText["RecommendationDetails"]">
+            <h3 class="h5">@FinanceText["RecommendationDetails"]</h3>
+            @if (InvoiceWorkflowPresentation.ResolveRecommendationDetails(Detail) is { } recommendationDetails)
+            {
+                <dl class="kv-list mb-0">
+                    <dt>@FinanceText["Classification"]</dt>
+                    <dd>@FormatLabel(recommendationDetails.Classification)</dd>
+                    <dt>@FinanceText["Risk"]</dt>
+                    <dd>@FormatLabel(recommendationDetails.Risk)</dd>
+                    <dt>@FinanceText["RationaleSummary"]</dt>
+                    <dd>@recommendationDetails.RationaleSummary</dd>
+                    <dt>@FinanceText["Confidence"]</dt>
+                    <dd>@FormatConfidence(recommendationDetails.Confidence)</dd>
+                    <dt>@FinanceText["RecommendedAction"]</dt>
+                    <dd>@FormatLabel(recommendationDetails.RecommendedAction)</dd>
+                    <dt>@FinanceText["WorkflowStatus"]</dt>
+                    <dd>@FormatLabel(recommendationDetails.CurrentWorkflowStatus)</dd>
+                </dl>
+            }
+            else
+            {
+                <p class="text-body-secondary mb-0">@FinanceText["NoRecommendationDetails"]</p>
+            }
+        </section>
+
+        <section class="mt-4" aria-label="@FinanceText["WorkflowHistory"]">
+            <h3 class="h5">@FinanceText["WorkflowHistory"]</h3>
+            @if (InvoiceWorkflowPresentation.NormalizeWorkflowHistory(Detail.WorkflowHistory) is { Count: > 0 } workflowHistory)
+            {
+                <div class="list-group list-group-flush">
+                        @foreach (var entry in workflowHistory)
+                        {
+                            var auditHref = BuildAuditHref(entry.RelatedAuditId);
+                            var approvalHref = BuildApprovalHref(entry.RelatedApprovalId);
+                            <div class="list-group-item px-0">
+                                <div class="d-flex justify-content-between gap-3">
+                                    <div>
+                                    <div class="fw-semibold">@entry.EventType</div>
+                                    <div class="small text-body-secondary">@FormatActorOrSource(entry.ActorOrSourceDisplayName)</div>
+                                </div>
+                                <div class="small text-body-secondary text-end">@FormatDateTime(entry.OccurredAtUtc)</div>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(auditHref) || !string.IsNullOrWhiteSpace(approvalHref))
+                            {
+                                <div class="small mt-2">
+                                    @if (!string.IsNullOrWhiteSpace(auditHref))
+                                    {
+                                        <a href="@auditHref">@FinanceText["AuditDetail"]</a>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(auditHref) && !string.IsNullOrWhiteSpace(approvalHref))
+                                    {
+                                        <span class="text-body-secondary"> | </span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(approvalHref))
+                                    {
+                                        <a href="@approvalHref">@FinanceText["ApprovalDetail"]</a>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="text-body-secondary mb-0">@FinanceText["NoWorkflowHistory"]</p>
+            }
+        </section>
+
+        @if (Detail.Actions.IsActionable)
+        {
+            <div class="dashboard-actions">
+                @if (Detail.Actions.CanApprove)
+                {
+                    <button class="btn btn-primary" type="button" disabled="@IsSubmitting" @onclick="OnApprove">@FinanceText["Approve"]</button>
+                }
+                @if (Detail.Actions.CanReject)
+                {
+                    <button class="btn btn-outline-secondary" type="button" disabled="@IsSubmitting" @onclick="OnReject">@FinanceText["Reject"]</button>
+                }
+                @if (Detail.Actions.CanSendForFollowUp)
+                {
+                    <button class="btn btn-outline-secondary" type="button" disabled="@IsSubmitting" @onclick="OnSendForFollowUp">@FinanceText["SendFollowUp"]</button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public bool ShowAgentWork { get; set; }
+
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public bool IsSubmitting { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public string? StatusMessage { get; set; }
+    [Parameter] public FinanceInvoiceReviewDetailResponse? Detail { get; set; }
+    [Parameter] public Guid? CompanyId { get; set; }
+    [Parameter] public string BackToListHref { get; set; } = string.Empty;
+    [Parameter] public string? SourceInvoiceHref { get; set; }
+    [Parameter] public string? RelatedApprovalHref { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnApprove { get; set; }
+    [Parameter] public EventCallback OnReject { get; set; }
+    [Parameter] public EventCallback OnSendForFollowUp { get; set; }
+
+    private string FormatCurrency(decimal amount, string currency) => LocalMoney.Format(amount, currency);
+
+    private string FormatDateTime(DateTime value) =>
+        value == default
+            ? FinanceText["UnknownTime"]
+            : LocalDateTime.DateTime(value);
+
+    private string FormatConfidence(decimal confidence) => LocalNumber.Percentage(Math.Clamp(confidence, 0m, 1m));
+
+    private string FormatLabel(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? FinanceText["NotAvailable"]
+            : FinanceStatusPresenter.Present(value, FinanceText, CommonText);
+
+    private string FormatActorOrSource(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? FinanceText["SystemActor"] : value.Trim();
+
+    private string? BuildAuditHref(Guid? auditEventId) =>
+        CompanyId is Guid companyId && auditEventId is Guid resolvedAuditEventId
+            ? $"/audit/{resolvedAuditEventId:D}?companyId={companyId:D}"
+            : null;
+
+    private string? BuildApprovalHref(Guid? approvalId) =>
+        CompanyId is Guid companyId && approvalId is Guid resolvedApprovalId
+            ? $"/approvals?companyId={companyId:D}&approvalId={resolvedApprovalId:D}"
+            : null;
+}

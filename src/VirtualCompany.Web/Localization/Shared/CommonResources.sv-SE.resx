@@ -572,4 +572,435 @@
   <data name="HealthNextAction" xml:space="preserve"><value>Nästa åtgärd</value></data>
   <data name="HealthNoDepartmentPriority" xml:space="preserve"><value>Ingen prioritet registrerad i denna sammanfattning.</value></data>
   <data name="HealthPartialCoverage" xml:space="preserve"><value>Vissa källunderlag för ekonomi saknas.</value></data>
+<data name="TestCompanyBadge" xml:space="preserve">
+    <value>Testföretag</value>
+  </data>
+<data name="TestControlsTitle" xml:space="preserve">
+    <value>Demo- och testkontroller</value>
+  </data>
+<data name="TestControlsIntro" xml:space="preserve">
+    <value>Skapa och förbered isolerade företag med syntetiska data. Externa åtgärder kräver uttryckligt tillstånd.</value>
+  </data>
+<data name="TestCreateTitle" xml:space="preserve">
+    <value>Skapa ett testföretag</value>
+  </data>
+<data name="TestCreateDescription" xml:space="preserve">
+    <value>En ny arbetsyta endast för fiktiva data. Dina befintliga företag bevaras.</value>
+  </data>
+<data name="TestSyntheticConfirm" xml:space="preserve">
+    <value>Jag bekräftar att detta är ett nytt företag endast för syntetiska testdata.</value>
+  </data>
+<data name="TestCreateSelect" xml:space="preserve">
+    <value>Skapa och välj</value>
+  </data>
+<data name="TestPendingRequest" xml:space="preserve">
+    <value>En begäran kan redan vara registrerad. Försök igen med samma begäran för att hämta resultatet.</value>
+  </data>
+<data name="TestRetryRequest" xml:space="preserve">
+    <value>Försök igen med samma begäran</value>
+  </data>
+<data name="TestAccessDenied" xml:space="preserve">
+    <value>Aktiv ägarbehörighet till ett testföretag krävs. Välj ett behörigt företag eller återgå till Inställningar.</value>
+  </data>
+<data name="TestEmailDescription" xml:space="preserve">
+    <value>Endast godkända mottagare och avsändaranslutningar kan användas. Vanliga godkännanden gäller fortfarande.</value>
+  </data>
+<data name="TestEmailPermissions" xml:space="preserve">
+    <value>E-postbehörigheter</value>
+  </data>
+<data name="TestAllowSend" xml:space="preserve">
+    <value>Tillåt att testmeddelanden skickas</value>
+  </data>
+<data name="TestAllowDraft" xml:space="preserve">
+    <value>Tillåt utkast hos e-postleverantören</value>
+  </data>
+<data name="TestRecipients" xml:space="preserve">
+    <value>Godkända mottagares e-postadresser</value>
+  </data>
+<data name="TestRecipientHelp" xml:space="preserve">
+    <value>En exakt adress per rad. Inga jokertecken.</value>
+  </data>
+<data name="TestSenders" xml:space="preserve">
+    <value>Godkända avsändaranslutningar</value>
+  </data>
+<data name="TestBindingChanged" xml:space="preserve">
+    <value>Den här avsändaren har ändrats eller är inte tillgänglig. Anslut igen och godkänn den aktuella kopplingen.</value>
+  </data>
+<data name="TestNoMailbox" xml:space="preserve">
+    <value>Ingen behörig avsändare är ansluten. Anslut en brevlåda innan du aktiverar e-post.</value>
+  </data>
+<data name="TestSavePermissions" xml:space="preserve">
+    <value>Spara behörigheter</value>
+  </data>
+<data name="TestReadiness" xml:space="preserve">
+    <value>E-postberedskap</value>
+  </data>
+<data name="TestSetupMailbox" xml:space="preserve">
+    <value>Anslut en brevlåda</value>
+  </data>
+<data name="TestSetupRequired" xml:space="preserve">
+    <value>Återstående konfiguration</value>
+  </data>
+<data name="TestReviewAccounting" xml:space="preserve">
+    <value>Granska redovisningsinställningar</value>
+  </data>
+<data name="TestBlockedTitle" xml:space="preserve">
+    <value>Spärrade finansiella funktioner</value>
+  </data>
+<data name="TestBlockedDescription" xml:space="preserve">
+    <value>Betalningar, skrivning till redovisningsleverantörer, elektronisk leverans, kalenderändringar och Teams-åtgärder är fortsatt spärrade.</value>
+  </data>
+<data name="TestPopulate" xml:space="preserve">
+    <value>Fyll företaget med data</value>
+  </data>
+<data name="TestPopulateDescription" xml:space="preserve">
+    <value>Skapa reproducerbara startposter och historisk aktivitet. Företaget återställs aldrig.</value>
+  </data>
+<data name="TestTemplate" xml:space="preserve">
+    <value>Mall</value>
+  </data>
+<data name="TestTemplateName" xml:space="preserve">
+    <value>Fiktiva tjänster v1</value>
+  </data>
+<data name="TestSize" xml:space="preserve">
+    <value>Datamängd</value>
+  </data>
+<data name="TestSmall" xml:space="preserve">
+    <value>Liten</value>
+  </data>
+<data name="TestMedium" xml:space="preserve">
+    <value>Mellan</value>
+  </data>
+<data name="TestLarge" xml:space="preserve">
+    <value>Stor</value>
+  </data>
+<data name="TestSeed" xml:space="preserve">
+    <value>Slumptalsfrö</value>
+  </data>
+<data name="TestStart" xml:space="preserve">
+    <value>Startdatum</value>
+  </data>
+<data name="TestEnd" xml:space="preserve">
+    <value>Slutdatum</value>
+  </data>
+<data name="TestAdditional" xml:space="preserve">
+    <value>Jag begär uttryckligen ytterligare historik efter befintliga data.</value>
+  </data>
+<data name="TestInitialPopulationHelp" xml:space="preserve">
+    <value>Företaget har inga startdata ännu. Låt ytterligare historik vara avmarkerad och välj Fyll företaget med data för att skapa startdata.</value>
+  </data>
+<data name="TestPopulationSubmitting" xml:space="preserve">
+    <value>Begär datafyllning…</value>
+  </data>
+<data name="TestDateLimits" xml:space="preserve">
+    <value>Ange datum inom 2000–2100, högst 366 dagar. Ytterligare historik måste använda samma frö och storlek och börja efter tidigare körningar.</value>
+  </data>
+<data name="TestRuns" xml:space="preserve">
+    <value>Körningshistorik</value>
+  </data>
+<data name="TestNoRuns" xml:space="preserve">
+    <value>Inga körningar ännu. Välj datum och fyll företaget med data för att börja.</value>
+  </data>
+<data name="TestCreated" xml:space="preserve">
+    <value>Skapad</value>
+  </data>
+<data name="TestPeriod" xml:space="preserve">
+    <value>Verksamhetsperiod</value>
+  </data>
+<data name="TestStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+<data name="TestDetails" xml:space="preserve">
+    <value>Detaljer</value>
+  </data>
+<data name="TestViewRun" xml:space="preserve">
+    <value>Visa körning</value>
+  </data>
+<data name="TestRunDetails" xml:space="preserve">
+    <value>Körningsdetaljer</value>
+  </data>
+<data name="TestFixtureBoundary" xml:space="preserve">
+    <value>Historiska förberedelser är åtskilda från faktisk fakturahantering och leverans. Uppdatera för att se registrerade framsteg.</value>
+  </data>
+<data name="TestAttempts" xml:space="preserve">
+    <value>Försök: {0}</value>
+  </data>
+<data name="TestSelectCompany" xml:space="preserve">
+    <value>Välj ett testföretag för att se dess kontroller.</value>
+  </data>
+<data name="TestStorageUnavailable" xml:space="preserve">
+    <value>Lagring för återhämtning är inte tillgänglig. Aktivera sessionslagring och uppdatera innan du skickar.</value>
+  </data>
+<data name="TestCreationValidation" xml:space="preserve">
+    <value>Ange ett företagsnamn och bekräfta att endast syntetiska data ska användas.</value>
+  </data>
+<data name="TestPolicySaved" xml:space="preserve">
+    <value>Behörigheter sparade. Körningen kontrollerar fortfarande godkännanden, inloggning och mottagare.</value>
+  </data>
+<data name="TestPopulationQueued" xml:space="preserve">
+    <value>Begäran är registrerad. Uppdatera för att följa de sparade stegen.</value>
+  </data>
+<data name="TestLoadError" xml:space="preserve">
+    <value>Testkontrollerna kunde inte läsas in. Uppdatera och kontrollera företagets behörigheter.</value>
+  </data>
+<data name="TestStandardMailbox" xml:space="preserve">
+    <value>Standard-e-post</value>
+  </data>
+<data name="TestDocumentTitle" xml:space="preserve">
+    <value>Företagsdokument</value>
+  </data>
+<data name="TestOpenWorkspace" xml:space="preserve">
+    <value>Öppna företagets arbetsyta</value>
+  </data>
+<data name="TestDocumentRecorded" xml:space="preserve">
+    <value>Detta är den sparade dokumentposten. Bearbetning och indexering är åtskilda från datakörningens slutförande.</value>
+  </data>
+<data name="TestStatus_queued" xml:space="preserve">
+    <value>I kö</value>
+  </data>
+<data name="TestStatus_running" xml:space="preserve">
+    <value>Pågår</value>
+  </data>
+<data name="TestStatus_completed" xml:space="preserve">
+    <value>Slutförd</value>
+  </data>
+<data name="TestStatus_failed" xml:space="preserve">
+    <value>Misslyckad</value>
+  </data>
+<data name="TestStatus_retry_scheduled" xml:space="preserve">
+    <value>Nytt försök planerat</value>
+  </data>
+<data name="TestStatus_awaiting_approval" xml:space="preserve">
+    <value>Väntar på godkännande</value>
+  </data>
+<data name="TestStep_finance_setup" xml:space="preserve">
+    <value>Redovisningsinställningar</value>
+  </data>
+<data name="TestStep_master_data" xml:space="preserve">
+    <value>Kunder och leverantörer</value>
+  </data>
+<data name="TestStep_product_catalog" xml:space="preserve">
+    <value>Produktkatalog</value>
+  </data>
+<data name="TestStep_history" xml:space="preserve">
+    <value>Historisk aktivitet</value>
+  </data>
+<data name="TestWait_previous_step" xml:space="preserve">
+    <value>Väntar på föregående steg.</value>
+  </data>
+<data name="TestWait_worker_dispatch" xml:space="preserve">
+    <value>Väntar på bakgrundsbearbetning.</value>
+  </data>
+<data name="TestWait_outbox_retry" xml:space="preserve">
+    <value>Ett säkert nytt försök är planerat. Uppdatera för att se nästa försök.</value>
+  </data>
+<data name="TestWait_operator_review" xml:space="preserve">
+    <value>Den här körningen behöver granskas. Slutförda poster bevaras; återställning och blinda återförsök är inte tillgängliga.</value>
+  </data>
+<data name="TestRecord_finance_invoice" xml:space="preserve">
+    <value>Kundfaktura</value>
+  </data>
+<data name="TestRecord_finance_bill" xml:space="preserve">
+    <value>Leverantörsfaktura</value>
+  </data>
+<data name="TestRecord_finance_transaction" xml:space="preserve">
+    <value>Likviditetstransaktion</value>
+  </data>
+<data name="TestRecord_finance_account" xml:space="preserve">
+    <value>Redovisningskonto</value>
+  </data>
+<data name="TestRecord_accounting_role" xml:space="preserve">
+    <value>Kontoroll</value>
+  </data>
+<data name="TestRecord_accounting_configuration" xml:space="preserve">
+    <value>Redovisningsinställningar</value>
+  </data>
+<data name="TestRecord_finance_policy_configuration" xml:space="preserve">
+    <value>Finanspolicy</value>
+  </data>
+<data name="TestRecord_finance_balance" xml:space="preserve">
+    <value>Saldopost</value>
+  </data>
+<data name="TestRecord_fiscal_period" xml:space="preserve">
+    <value>Redovisningsperiod</value>
+  </data>
+<data name="TestRecord_statutory_document_series" xml:space="preserve">
+    <value>Fakturanumrering</value>
+  </data>
+<data name="TestRecord_company_statutory_profile" xml:space="preserve">
+    <value>Företagsidentitet</value>
+  </data>
+<data name="TestRecord_finance_counterparty" xml:space="preserve">
+    <value>Kund eller leverantör</value>
+  </data>
+<data name="TestRecord_customer_billing_profile" xml:space="preserve">
+    <value>Kundens faktureringsprofil</value>
+  </data>
+<data name="TestRecord_customer_billing_profile_version" xml:space="preserve">
+    <value>Faktureringsprofilens historik</value>
+  </data>
+<data name="TestRecord_company_knowledge_document" xml:space="preserve">
+    <value>Produktkatalogdokument</value>
+  </data>
+<data name="TestSupplierInput" xml:space="preserve">
+    <value>Leverantörsfaktura {0}</value>
+  </data>
+<data name="TestSupplierName" xml:space="preserve">
+    <value>Fiktivt leverantörsnamn</value>
+  </data>
+<data name="TestRecord_work_task" xml:space="preserve">
+    <value>Inkorgsuppgift</value>
+  </data>
+<data name="TestWait_observation_timeout" xml:space="preserve">
+    <value>Automatisk uppföljning pausad. Följ upp igen efter inkorgskontroll eller granskningsbeslut.</value>
+  </data>
+<data name="TestSupplierIntro" xml:space="preserve">
+    <value>Skapa riktiga fiktiva PDF-fakturor, skicka från en separat kontrollerad leverantör och följ vanlig inkorgstolkning och granskning.</value>
+  </data>
+<data name="TestSupplierReceiver" xml:space="preserve">
+    <value>Mottagande ekonomibrevlåda</value>
+  </data>
+<data name="TestSupplierCount" xml:space="preserve">
+    <value>Antal fakturor (1–5)</value>
+  </data>
+<data name="TestSupplierRuns" xml:space="preserve">
+    <value>Körningar för leverantörsfakturor</value>
+  </data>
+<data name="TestSupplierMessage" xml:space="preserve">
+    <value>Referens för utgående meddelande</value>
+  </data>
+<data name="TestRecord_finance_bill_review" xml:space="preserve">
+    <value>Fakturagranskning</value>
+  </data>
+<data name="TestSupplierPdf" xml:space="preserve">
+    <value>Hämta sparad PDF</value>
+  </data>
+<data name="TestWait_receipt" xml:space="preserve">
+    <value>Väntar på bekräftat mottaget meddelande och överensstämmande PDF.</value>
+  </data>
+<data name="TestSupplierTitle" xml:space="preserve">
+    <value>Skicka leverantörsfakturor</value>
+  </data>
+<data name="TestSupplierQueued" xml:space="preserve">
+    <value>Leverantörsunderlagen har köats. Uppdatera för att granska sparade resultat.</value>
+  </data>
+<data name="TestStatus_ambiguous" xml:space="preserve">
+    <value>Osäker sändning</value>
+  </data>
+<data name="TestRecord_detected_bill" xml:space="preserve">
+    <value>Granska faktura i inkorg</value>
+  </data>
+<data name="TestSupplierObserve" xml:space="preserve">
+    <value>Följ upp igen</value>
+  </data>
+<data name="TestWait_submission_reconciliation" xml:space="preserve">
+    <value>Sändningen är osäker. Kontrollera skickat-mappen och mottagarens inkorg. Följ upp igen för avstämning; körningen skickar aldrig automatiskt på nytt.</value>
+  </data>
+<data name="TestRecord_email_attachment" xml:space="preserve">
+    <value>Mottagen bilaga</value>
+  </data>
+<data name="TestSupplierCompletion" xml:space="preserve">
+    <value>Slutförande kräver bekräftad mottagning, överensstämmande tolkade belopp och godkännande i den vanliga fakturainkorgen. Enbart skickandet slutför inte körningen.</value>
+  </data>
+<data name="TestRecord_finance_bill_review_action" xml:space="preserve">
+    <value>Behörigt granskningsbeslut</value>
+  </data>
+<data name="TestRecord_bill_extraction" xml:space="preserve">
+    <value>Vanlig tolkning</value>
+  </data>
+<data name="TestSupplierEmpty" xml:space="preserve">
+    <value>Inga leverantörsfakturor har begärts för detta företag.</value>
+  </data>
+<data name="TestSupplierProvider" xml:space="preserve">
+    <value>Leverantörens sändningsreferens</value>
+  </data>
+<data name="TestSupplierSender" xml:space="preserve">
+    <value>Kontrollerad leverantörsav­sändare</value>
+  </data>
+<data name="TestRecord_email_message" xml:space="preserve">
+    <value>Mottaget meddelande</value>
+  </data>
+<data name="TestSupplierInvoiceDate" xml:space="preserve">
+    <value>Fakturadatum</value>
+  </data>
+<data name="TestSupplierSelect" xml:space="preserve">
+    <value>Välj båda brevlådeanslutningarna</value>
+  </data>
+<data name="TestSupplierDueDate" xml:space="preserve">
+    <value>Förfallodatum</value>
+  </data>
+<data name="TestSupplierObservation" xml:space="preserve">
+    <value>Uppföljning av vanlig inkorg</value>
+  </data>
+<data name="TestSupplierCurrency" xml:space="preserve">
+    <value>Företagets valuta</value>
+  </data>
+<data name="TestWait_ordinary_ingestion" xml:space="preserve">
+    <value>Följer mottagning, tolkning och vanlig granskning.</value>
+  </data>
+<data name="TestWait_extraction" xml:space="preserve">
+    <value>Mottagen PDF bekräftad; väntar på vanlig fakturatolkning.</value>
+  </data>
+<data name="TestSupplierObservationQueued" xml:space="preserve">
+    <value>Uppföljningen har köats. Uppdatera när bakgrundsarbetet har kontrollerat inkorgen.</value>
+  </data>
+<data name="TestWait_bill_review" xml:space="preserve">
+    <value>Väntar på ett behörigt beslut i den vanliga fakturainkorgen.</value>
+  </data>
+<data name="TestSupplierSetup" xml:space="preserve">
+    <value>Anslut leverantören separat med Standard Email för försäljning. Behåll företagets ekonomiav­sändare. Godkänn leverantörsanslutningen och den isolerade mottagaradressen ovan. PDF-filen är ett granskningsunderlag utan betalkonto; ingen överföring är godkänd.</value>
+  </data>
+<data name="TestRecord_approval_request" xml:space="preserve">
+    <value>Godkännandebegäran</value>
+  </data>
+<data name="TestWait_receipt_timeout" xml:space="preserve">
+    <value>Mottagningen kunde inte bekräftas i tid. Åtgärda brevlådan och följ upp igen; skicka inte ett osäkert försök på nytt.</value>
+  </data>
+<data name="TestStatus_waiting" xml:space="preserve">
+    <value>Väntar</value>
+  </data>
+<data name="TestCompanyName" xml:space="preserve"><value>Företagsnamn</value></data>
+<data name="TestWait_approval" xml:space="preserve"><value>Väntar på det kopplade vanliga godkännandet.</value></data>
+<data name="TestFileName" xml:space="preserve"><value>Filnamn</value></data><data name="TestDownload" xml:space="preserve"><value>Hämta</value></data>
+<data name="TestCustomerInvoices" xml:space="preserve"><value>Kundfakturor</value></data>
+<data name="TestCustomerInvoiceIntro" xml:space="preserve"><value>Skapa fiktiva fakturor genom ordinarie beräkning och godkännande. Välj endast utkast eller fortsätt till utfärdande, PDF och godkänd e-post.</value></data>
+<data name="TestInvoiceCustomer" xml:space="preserve"><value>Kund</value></data>
+<data name="TestInvoiceSelect" xml:space="preserve"><value>Välj…</value></data>
+<data name="TestInvoiceStopAt" xml:space="preserve"><value>Slutsteg</value></data>
+<data name="TestInvoiceDraftsOnly" xml:space="preserve"><value>Endast utkast</value></data>
+<data name="TestInvoiceDeliveryMode" xml:space="preserve"><value>Leverera efter godkännande</value></data>
+<data name="TestInvoiceDescription" xml:space="preserve"><value>Radbeskrivning</value></data>
+<data name="TestInvoiceQuantity" xml:space="preserve"><value>Antal</value></data>
+<data name="TestInvoiceUnitPrice" xml:space="preserve"><value>Enhetspris</value></data>
+<data name="TestInvoiceTaxRule" xml:space="preserve"><value>Momsregel</value></data>
+<data name="TestInvoiceTaxClassification" xml:space="preserve"><value>Momsklassificering</value></data>
+<data name="TestInvoiceApprovalNeeded" xml:space="preserve"><value>Slutför ordinarie redovisningsinställningar och godkänn varje faktura innan den utfärdas.</value></data>
+<data name="TestInvoiceAccountingSetup" xml:space="preserve"><value>Redovisningsinställningar</value></data>
+<data name="TestInvoiceRecipient" xml:space="preserve"><value>Godkänd mottagare</value></data>
+<data name="TestInvoiceSender" xml:space="preserve"><value>Ekonomiavdelningens avsändare</value></data>
+<data name="TestInvoiceSeries" xml:space="preserve"><value>Dokumentserie</value></data>
+<data name="TestInvoicePeriod" xml:space="preserve"><value>Redovisningsperiod</value></data>
+<data name="TestInvoiceVoucher" xml:space="preserve"><value>Verifikationsserie</value></data>
+<data name="TestInvoiceGenerate" xml:space="preserve"><value>Skapa kundfakturor</value></data>
+<data name="TestInvoiceResume" xml:space="preserve"><value>Återuppta ursprunglig körning</value></data>
+<data name="TestInvoicePdf" xml:space="preserve"><value>Hämta utfärdad PDF</value></data>
+<data name="TestInvoiceReceiptBoundary" xml:space="preserve"><value>En slutförd leveranskörning betyder att leverantören tog emot meddelandet. Mottagarens mottagande har inte verifierats.</value></data>
+<data name="TestInvoiceQueued" xml:space="preserve"><value>Fakturaarbete köat. Uppdatera för att se förloppet, åtgärda hinder och återuppta samma körning.</value></data>
+<data name="TestRecord_customer_invoice_draft" xml:space="preserve"><value>Fakturautkast</value></data>
+<data name="TestRecord_invoice_artifact" xml:space="preserve"><value>Faktura-PDF</value></data>
+<data name="TestRecord_invoice_delivery" xml:space="preserve"><value>E-postleverans</value></data>
+<data name="TestRecord_issued_document" xml:space="preserve"><value>Utfärdat dokument</value></data>
+<data name="TestRecord_ledger_entry" xml:space="preserve"><value>Bokföringspost</value></data>
+<data name="TestInvoiceStep" xml:space="preserve"><value>Kundfaktura {0}</value></data>
+<data name="TestInvoiceTaxEvidence" xml:space="preserve"><value>Momsklassificering som underlag (kommaseparerad)</value></data>
+<data name="TestInvoiceCount" xml:space="preserve"><value>Antal fakturor (1–5)</value></data>
+<data name="TestFreshTitle" xml:space="preserve"><value>Skapa ett nytt demo</value></data>
+<data name="TestFreshIntro" xml:space="preserve"><value>Skapa ett nytt företag från den inbyggda mallen. Befintliga poster, anslutningar, godkännanden och skickade e-postmeddelanden bevaras. Inloggningsuppgifter och behörigheter kopieras inte.</value></data>
+<data name="TestFreshName" xml:space="preserve"><value>Nytt företagsnamn</value></data>
+<data name="TestFreshConfirm" xml:space="preserve"><value>Jag bekräftar att detta skapar ett nytt företag och inte återkallar tidigare e-postmeddelanden.</value></data>
+<data name="TestFreshCreate" xml:space="preserve"><value>Skapa nytt företag</value></data>
+<data name="TestFreshResume" xml:space="preserve"><value>Återuppta ursprunglig åtgärd</value></data>
+<data name="TestFreshSelect" xml:space="preserve"><value>Välj och granska nytt företag</value></data>
+<data name="TestFreshMailbox" xml:space="preserve"><value>Ställ in dess e-post</value></data>
+<data name="TestFreshConnections" xml:space="preserve"><value>Nya anslutningar och exakt godkända testmottagare krävs. Använd en isolerad mottagarbrevlåda; alias till en delad inkorg räcker inte.</value></data>
 </root>

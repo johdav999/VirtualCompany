@@ -273,11 +273,40 @@ public partial class MarketingDashboard
         catch (Exception ex) { plansState.PlanActionMessage = SafeMessage(ex); }
         finally { isSaving = false; }
     }
-    private Task CreateContentAsync() => ExecuteAndReloadAsync(async id => await MarketingApi.CreateContentAsync(id,
+    private async Task CreateContentAsync()
+    {
+        if (resolvedCompanyId is not Guid id) return;
+        isSaving = true; contentState.SaveError = null;
+        try
+        {
+            if (contentState.EditingBriefId is Guid editingId)
+            {
+                var f = contentState.ContentForm;
+                var updated = await MarketingApi.UpdateContentAsync(id, editingId,
+                    new(contentState.EditingVersion, f.Title, f.Purpose, f.Audience, f.Channel, f.Language,
+                        f.CallToAction, f.MeasurableObjective, f.FunnelStage, f.KeyMessage, f.Offer));
+                contentState.SelectedBriefId = updated.Id;
+                contentState.SaveNotice = $"Saved brief v{updated.Version}. Existing videos keep their original brief version. Review the updated brief before producing new content.";
+            }
+            else
+            {
+            var created = await MarketingApi.CreateContentAsync(id,
         new(null, null, contentState.ContentForm.Title, contentState.ContentForm.Purpose, contentState.ContentForm.Audience, contentState.ContentForm.Channel, contentState.ContentForm.Language, "Clear and helpful", contentState.ContentForm.CallToAction, DateTime.UtcNow.AddDays(7),
             null, contentState.ContentForm.MeasurableObjective, contentState.ContentForm.FunnelStage, null, contentState.ContentForm.KeyMessage,
             "[]", contentState.ContentForm.Offer, "[]", "[]", "{}", "Not specified", $"[\"{contentState.ContentForm.Channel}\"]",
-            "{\"count\":3}", "{\"citationsRequired\":true}", "{\"managerReviewRequired\":true}")));
+            "{\"count\":3}", "{\"citationsRequired\":true}", "{\"managerReviewRequired\":true}"));
+                contentState.SelectedBriefId = created.Id;
+                contentState.SaveNotice = "Brief created. Choose Video to start production.";
+            }
+            contentState.EditorOpen = false;
+            contentState.EditingBriefId = null;
+            contentState.ContentPreflight = null;
+            contentState.ContentForm = new();
+            await LoadAsync();
+        }
+        catch (MarketingApiException ex) { contentState.SaveError = ex.Message; }
+        finally { isSaving = false; }
+    }
     private Task CreateExperimentAsync() => ExecuteAndReloadAsync(async id => await MarketingApi.CreateExperimentAsync(id,
         new(null, experimentsState.ExperimentForm.Name, experimentsState.ExperimentForm.Hypothesis, experimentsState.ExperimentForm.PrimaryMetric, experimentsState.ExperimentForm.GuardrailMetric, experimentsState.ExperimentForm.MinimumSampleSize, DateTime.UtcNow.Date, DateTime.UtcNow.Date.AddDays(30))));
     private Task CreateQualificationAsync() => ExecuteAndReloadAsync(async id => await MarketingApi.CreateQualificationDefinitionAsync(id,
@@ -369,7 +398,20 @@ public partial class MarketingDashboard
     }
 
     private static string SafeMessage(Exception ex) => ex is MarketingApiException ? ex.Message : "Marketing could not complete that request. Refresh and try again.";
-    private Task SubmitContentAsync(Guid id) => ExecuteAndReloadAsync(companyId => MarketingApi.SubmitContentAsync(companyId, id));
+    private async Task SubmitContentAsync(Guid id)
+    {
+        if (resolvedCompanyId is not Guid companyId) return;
+        isSaving = true; contentState.ActionError = null;
+        try
+        {
+            contentState.ContentPreflight = await MarketingApi.PreflightContentAsync(companyId, id);
+            if (!contentState.ContentPreflight.ReadyForReview) return;
+            await MarketingApi.SubmitContentAsync(companyId, id);
+            await LoadAsync();
+        }
+        catch (MarketingApiException ex) { contentState.ActionError = ex.Message; }
+        finally { isSaving = false; }
+    }
     private async Task PreflightContentAsync(Guid id)
     {
         if (resolvedCompanyId is not Guid companyId) return;

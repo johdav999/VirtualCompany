@@ -83,9 +83,12 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
         return await GetAsync(new(command.CompanyId, draft.Id), cancellationToken);
     }
 
-    public async Task<CustomerInvoiceDraftDto> UpdateAsync(UpdateCustomerInvoiceDraftCommand command,
+    public Task<CustomerInvoiceDraftDto> UpdateAsync(UpdateCustomerInvoiceDraftCommand command, CancellationToken cancellationToken) =>
+        _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(() => UpdateCoreAsync(command, cancellationToken));
+    private async Task<CustomerInvoiceDraftDto> UpdateCoreAsync(UpdateCustomerInvoiceDraftCommand command,
         CancellationToken cancellationToken)
     {
+        _dbContext.ChangeTracker.Clear();
         ValidateCommand(command.CompanyId, command.ActorUserId, command.IdempotencyKey);
         ValidateInput(command.Draft);
         var requestHash = HashInput(command.Draft);
@@ -212,9 +215,12 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
         return await _readinessPolicy.EvaluateAsync(query.CompanyId, draft, cancellationToken);
     }
 
-    public async Task<CustomerInvoiceDraftSubmissionResult> SubmitAsync(
+    public Task<CustomerInvoiceDraftSubmissionResult> SubmitAsync(SubmitCustomerInvoiceDraftForApprovalCommand command, CancellationToken cancellationToken) =>
+        _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(() => SubmitCoreAsync(command, cancellationToken));
+    private async Task<CustomerInvoiceDraftSubmissionResult> SubmitCoreAsync(
         SubmitCustomerInvoiceDraftForApprovalCommand command, CancellationToken cancellationToken)
     {
+        _dbContext.ChangeTracker.Clear();
         ValidateCommand(command.CompanyId, command.ActorUserId, command.IdempotencyKey);
         var draft = await LoadDraftAsync(command.CompanyId, command.DraftId, cancellationToken);
         EnsureVersion(draft, command.ExpectedVersion);
@@ -265,7 +271,8 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
                 ["exchangeRatePurpose"] = JsonValue.Create(approvalCurrencyFacts.ExchangeRatePurpose),
                 ["exchangeRateIdentity"] = JsonValue.Create(approvalCurrencyFacts.ExchangeRateIdentity),
                 ["approvalThreshold"] = JsonValue.Create(readiness.ApprovalThreshold),
-                ["policyPack"] = JsonValue.Create($"{draft.PolicyPackKey}@{draft.PolicyPackVersion}")
+                ["policyPack"] = JsonValue.Create($"{draft.PolicyPackKey}@{draft.PolicyPackVersion}"),
+                ["reason"] = JsonValue.Create("Review the saved customer invoice calculation and identity before issue. This approval does not authorise payment or establish delivery.")
             }, null, null, [new ApprovalStepDefinition(1, ApprovalStepApproverType.Role, "finance_approver")]);
         _dbContext.ApprovalRequests.Add(approval);
         var now = UtcNow();
@@ -283,9 +290,12 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
         return new(await MapAsync(draft, cancellationToken), submittedReadiness, approval.Id, false);
     }
 
-    public async Task<CustomerInvoiceDraftIssueResult> IssueAsync(IssueCustomerInvoiceDraftCommand command,
+    public Task<CustomerInvoiceDraftIssueResult> IssueAsync(IssueCustomerInvoiceDraftCommand command, CancellationToken cancellationToken) =>
+        _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(() => IssueCoreAsync(command, cancellationToken));
+    private async Task<CustomerInvoiceDraftIssueResult> IssueCoreAsync(IssueCustomerInvoiceDraftCommand command,
         CancellationToken cancellationToken)
     {
+        _dbContext.ChangeTracker.Clear();
         ValidateCommand(command.CompanyId, command.ActorUserId, command.IdempotencyKey);
         if (command.SeriesId == Guid.Empty || command.FiscalPeriodId == Guid.Empty ||
             string.IsNullOrWhiteSpace(command.VoucherSeriesCode) || string.IsNullOrWhiteSpace(command.ExpectedResultHash))
@@ -431,7 +441,18 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
                         line.NetAmount, line.TaxAmount, line.GrossAmount,
                         DocumentCurrencyFacts.Round(line.NetAmount * currencyFacts.ExchangeRate, configuration.RoundingPrecision, configuration.RoundingMode),
                         DocumentCurrencyFacts.Round(line.TaxAmount * currencyFacts.ExchangeRate, configuration.RoundingPrecision, configuration.RoundingMode),
-                        line.TaxAmount == 0m ? null : accounts.Tax.Id, line.TaxEvidenceJson));
+                        line.TaxAmount == 0m ? null : accounts.Tax.Id, JsonSerializer.Serialize(new Dictionary<string,string> {
+                            ["schemaVersion"] = "2.0", ["policyPackKey"] = draft.PolicyPackKey,
+                            ["policyPackVersion"] = draft.PolicyPackVersion, ["policyDefinitionHash"] = draft.PolicyDefinitionHash,
+                            ["taxRuleKey"] = line.TaxRuleKey, ["taxRuleVersion"] = line.TaxRuleVersion,
+                            ["lineClassification"] = line.TaxClassification, ["counterpartyJurisdiction"] = profile.BillingCountryCode,
+                            ["direction"] = "sales", ["documentType"] = draft.DocumentType, ["documentCurrency"] = draft.Currency,
+                            ["taxMethod"] = "exclusive", ["taxRate"] = line.TaxRate.ToString(CultureInfo.InvariantCulture),
+                            ["taxableBasis"] = line.NetAmount.ToString(CultureInfo.InvariantCulture), ["taxAmount"] = line.TaxAmount.ToString(CultureInfo.InvariantCulture),
+                            ["grossAmount"] = line.GrossAmount.ToString(CultureInfo.InvariantCulture), ["liabilityAccountRole"] = line.TaxAccountRoleKey ?? "none",
+                            ["vatBoxes"] = string.Join(',', Deserialize<List<string>>(line.VatBoxMappingsJson) ?? []),
+                            ["evidence"] = JsonSerializer.Serialize((Deserialize<List<CustomerInvoiceDraftTaxEvidenceInput>>(line.TaxEvidenceJson) ?? []).Select(x => new AccountingTaxEvidenceInput(x.Classification,x.SourceReference))),
+                            ["evidenceAttestedByUserId"] = command.ActorUserId.ToString("N") } )));
                 _dbContext.CustomerInvoiceAccountingProfiles.Add(accountingProfile);
                 await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -611,7 +632,10 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
             string.Equals(x.RoleKey, key, StringComparison.OrdinalIgnoreCase))?.FinanceAccount
             ?? throw new CustomerInvoiceDraftException(CustomerInvoiceDraftReasonCodes.PostingBlocked,
                 $"Accounting setup is missing the {key.Replace('_', ' ')} account.");
-        return (Resolve("accounts_receivable"), Resolve("revenue"), Resolve("tax_payable"));
+        var taxRoles = draft.Lines.Where(x => x.TaxAmount != 0m).Select(x => x.TaxAccountRoleKey ?? "tax_payable").Distinct(StringComparer.Ordinal).ToArray();
+        if (taxRoles.Length > 1) throw new CustomerInvoiceDraftException(CustomerInvoiceDraftReasonCodes.PostingBlocked,
+            "Native invoice issue currently requires a single output tax account role.");
+        return (Resolve("accounts_receivable"), Resolve("revenue"), taxRoles.Length == 0 ? Resolve("revenue") : Resolve(taxRoles[0]));
     }
 
     private async Task<ApprovalCurrencyFacts> LookupCurrencyFactsAsync(Guid companyId,
@@ -896,9 +920,9 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
     }
     private static void EnsureEditable(CustomerInvoiceDraft draft)
     {
-        if (draft.Status == CustomerInvoiceDraftStatusValues.Discarded)
+        if (draft.Status is CustomerInvoiceDraftStatusValues.Discarded or CustomerInvoiceDraftStatusValues.Issued)
             throw new CustomerInvoiceDraftException(CustomerInvoiceDraftReasonCodes.NotEditable,
-                "A discarded customer invoice draft cannot be changed.");
+                "A discarded or issued customer invoice draft cannot be changed.");
     }
     private static bool ApprovalMatches(ApprovalRequest approval, CustomerInvoiceDraft draft) =>
         draft.ApprovalDraftVersion == draft.Version && draft.ApprovalResultHash == draft.ResultHash &&

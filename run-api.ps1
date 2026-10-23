@@ -210,10 +210,11 @@ Write-Host "Runtime output: $standardOutputLog"
 Write-Host "Runtime errors: $standardErrorLog"
 Write-Host "The launcher remains attached while the API is running."
 
+$apiExitCode = 0
 try
 {
     $apiProcess.WaitForExit()
-    exit $apiProcess.ExitCode
+    $apiExitCode = $apiProcess.ExitCode
 }
 finally
 {
@@ -238,3 +239,12 @@ finally
     $standardOutputStream.Dispose()
     $standardErrorStream.Dispose()
 }
+
+if ($apiExitCode -ne 0)
+{
+    Write-Host "Virtual Company API exited with code $apiExitCode. Runtime failure details:" -ForegroundColor Red
+    Get-Content -LiteralPath $standardErrorLog -Tail 35 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
+    Get-Content -LiteralPath $standardOutputLog -Tail 25 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
+    Write-Host "Full logs: $standardOutputLog and $standardErrorLog"
+}
+exit $apiExitCode

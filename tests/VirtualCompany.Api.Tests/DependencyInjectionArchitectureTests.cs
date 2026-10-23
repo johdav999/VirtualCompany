@@ -125,6 +125,7 @@ public sealed class DependencyInjectionArchitectureTests
         "MarketingChannelDispatchBackgroundService",
         "MarketingEventScannerBackgroundService",
         "MarketingJourneyBackgroundService",
+        "MarketingVideoBackgroundService",
         "OperatingWorkDispatchBackgroundService",
         "PipelineRiskScoringBackgroundService",
         "ProspectingRunBackgroundService",
@@ -135,6 +136,8 @@ public sealed class DependencyInjectionArchitectureTests
         "SequenceExecutionBackgroundService",
         "StandardMailboxInboundSyncBackgroundService",
         "SupportOperationsBackgroundService",
+        "SupportDiscordBackgroundService",
+        "SupportDiscordGatewayService",
         "TeamsMediaHostLifecycleService",
         "TeamsPresenterStartupValidationService",
         "TriggerEvaluationBackgroundService",
@@ -199,7 +202,7 @@ public sealed class DependencyInjectionArchitectureTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(actualTypes.Length,actualTypes.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(ExpectedHostedServiceTypes.Concat(new[]{"SalesRoomAgentCoordinator","SalesNarrationBackgroundService","SalesPresentationPresetBackgroundService","SalesRoomCaptureRetentionWorker",
+        Assert.Equal(ExpectedHostedServiceTypes.Concat(new[]{"TestCompanyScheduleWorker","SalesRoomAgentCoordinator","SalesNarrationBackgroundService","SalesPresentationPresetBackgroundService","SalesRoomCaptureRetentionWorker",
             "Microsoft365DocumentOnboardingDevelopmentSecretBootstrapper","DocumentRepositoryOnboardingExpiryWorker","DocumentRepositoryProvisioningWorker",
             "CompanyDocumentRepositoryImportBackgroundService","CompanyDocumentRepositorySynchronizationBackgroundService","DocumentRepositoryRetentionBackgroundService"})
             .OrderBy(x=>x,StringComparer.Ordinal), actualTypes);

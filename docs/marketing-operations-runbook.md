@@ -4,6 +4,8 @@ Provider permissions, supported actions, OAuth requirements, limitations, and of
 
 OAuth is disabled by default. For each enabled provider, configure its client ID, protected client-secret reference where required, access tier, and an exact HTTPS `AllowedRedirectUris` allowlist under `Marketing:ChannelOAuth`. Register that identical callback with the provider. An empty allowlist intentionally blocks authorization. Do not enable the delivery worker until destination discovery, approval policy, secret-store writes, and reconciliation have been exercised in the target environment.
 
+When Web and API use different public origins, set Web's `Marketing:ChannelOAuth:CallbackUri` to the API's public HTTPS `/api/marketing/channel-oauth/callback` endpoint. The Web-origin default requires a reverse proxy routing that path to the API. For local HTTPS API testing, use `https://localhost:7120/api/marketing/channel-oauth/callback` in Web, the API allowlist, and Meta. Start the API with its HTTPS launch profile and a trusted development certificate. For a Facebook-only app, set API `Marketing:ChannelOAuth:Meta:IncludeInstagram` to `false`; this removes Instagram scopes and linked-account discovery. The default remains `true` for existing combined Facebook/Instagram connections.
+
 This runbook covers Maya's governed Marketing strategy, segmentation, content, channels, measurement, events, and independent operating loop.
 
 ## Safe operating model
@@ -59,7 +61,7 @@ Governed creative generation uses the configured OpenAI image model only when `C
 
 Every generated or uploaded file is sent to the deployment-owned HTTPS scanner configured under `Marketing:AssetSafety`. Its API key is resolved from `IPlatformSecretStore`. The bounded scanner response persists provider, immutable provider reference, scanner version, time, result, reason, checksum-linked evidence, malware/content-safety/privacy/prohibited-content findings, and a safe details reference. `pending`, `failed`, `error`, missing, disabled, invalid, or unreachable scanner states quarantine the asset and block submission, approval, download, and publication. File storage, MIME/signature checks, and an image provider's generation safety string are not treated as authoritative malware scanning. Configure the scanner, correct its health/credential, and create a new scan before release.
 
-A company manager can request that new scan through `POST /api/marketing/creative-assets/{assetId}/rescan` or the Marketing workspace. Rescanning reads the company-scoped stored object through a 25 MB bounded stream, verifies its immutable checksum, persists every scanner attempt, and writes an audit event. It never replaces prior scan evidence or changes the asset bytes.
+A company manager can request that new scan through `POST /api/marketing/creative-assets/{assetId}/rescan` or the Marketing workspace. Rescanning reads the company-scoped stored object through a bounded stream: 25 MiB for images and 128 MiB for MP4 videos, matching the video publication limit. The scanner must support this video size and receives an `.mp4` filename and `video/mp4` content type. Rescanning verifies the immutable checksum, persists every scanner attempt, and writes an audit event. It never replaces prior scan evidence or changes the asset bytes.
 
 Relational tables store only company-scoped storage keys, checksums, scanner evidence, provider references, and immutable asset family/version metadata. Operators can request changes on a submitted version; an approved version is never overwritten.
 

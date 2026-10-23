@@ -1,0 +1,24 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+@if (storageFailed) { <p class="alert alert-warning" role="alert">@CommonText["TestStorageUnavailable"]</p> }
+@code {
+    [Parameter] public Guid UserId { get; set; }
+    [Parameter] public Guid CompanyId { get; set; }
+    private IJSObjectReference? module;
+    private (Guid, Guid)? cleared;
+    private bool storageFailed;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (UserId == Guid.Empty || CompanyId == Guid.Empty || cleared == (UserId, CompanyId)) return;
+        cleared = (UserId, CompanyId);
+        try {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/test-company-controls.js");
+            await module.InvokeVoidAsync("clearScope", UserId, CompanyId);
+        }
+        catch (JSException) { storageFailed = true; StateHasChanged(); }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null) try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

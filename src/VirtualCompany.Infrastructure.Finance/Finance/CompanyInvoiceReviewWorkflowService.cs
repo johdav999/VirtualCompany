@@ -86,6 +86,13 @@ public sealed class CompanyInvoiceReviewWorkflowService : IInvoiceReviewWorkflow
 
         if (review.RequiresHumanApproval)
         {
+            if (!existingApprovalId.HasValue)
+            {
+                // Bind the approval to the final review evidence, rather than the task's
+                // preliminary simulation output that this workflow is about to replace.
+                task.UpdateStatus(WorkTaskStatus.AwaitingApproval, outputPayload, review.Rationale, review.ConfidenceScore);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
             approval = existingApprovalId.HasValue
                 ? await TryLoadApprovalAsync(command.CompanyId, existingApprovalId.Value, cancellationToken)
                 : await CreateApprovalRequestAsync(command, invoice, policy, paymentContext, review, task.Id, reviewAgentId, cancellationToken);

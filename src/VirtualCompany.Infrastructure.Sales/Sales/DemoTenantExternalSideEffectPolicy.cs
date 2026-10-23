@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Infrastructure.Persistence;
+using VirtualCompany.Shared.Contracts.Companies;
 
 namespace VirtualCompany.Infrastructure.Sales;
 
@@ -15,12 +16,15 @@ public sealed class DemoTenantExternalSideEffectPolicy(VirtualCompanyDbContext d
         if (companyId == Guid.Empty) throw new ArgumentException("CompanyId is required.", nameof(companyId));
         if (string.IsNullOrWhiteSpace(actionType)) throw new ArgumentException("ActionType is required.", nameof(actionType));
 
-        var isDemo = await dbContext.Companies.IgnoreQueryFilters().AsNoTracking()
+        var company = await dbContext.Companies.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.Id == companyId)
-            .Select(x => x.IsDemoTenant)
+            .Select(x => new { x.IsDemoTenant, x.IsTestCompany })
             .SingleOrDefaultAsync(cancellationToken);
 
-        return isDemo
+        if (company?.IsTestCompany == true)
+            return new(false, TestCompanyReasonCodes.ExternalActionsDisabled, "External actions are disabled for this test company.");
+
+        return company?.IsDemoTenant == true
             ? new DemoExternalSideEffectDecision(
                 false,
                 DemoScenarioProblemCodes.ExternalSideEffectBlocked,

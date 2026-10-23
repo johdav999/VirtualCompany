@@ -1,0 +1,31 @@
+@page "/company-documents/{DocumentId:guid}"
+@rendermode InteractiveServer
+@inject CompanyDocumentApiClient Documents
+@inject OnboardingApiClient Onboarding
+@using VirtualCompany.Application.Documents
+<PageTitle>@CommonText["TestDocumentTitle"]</PageTitle>
+<section class="vc-page"><header class="vc-page-header"><h1>@CommonText["TestDocumentTitle"]</h1></header>
+    @if (loading) { <p role="status">@CommonText["Loading"]</p> }
+    @if (failed) { <p class="alert alert-danger" role="alert">@CommonText["TestLoadError"]</p> }
+    @if (document is not null) { <section class="vc-panel"><h2>@document.Title</h2><p>@CommonText["TestDocumentRecorded"]</p><dl><dt>@CommonText["TestCreated"]</dt><dd>@LocalDateTime.DateTime(document.CreatedUtc)</dd><dt>@CommonText["TestFileName"]</dt><dd>@document.OriginalFileName</dd></dl>
+        @if (document.StorageUrl is string url && Uri.TryCreate(url, UriKind.Absolute, out var target) && target.Scheme == "https") { <a href="@url">@CommonText["TestDownload"]</a> }
+    </section> }
+    @if (CompanyId is Guid company) { <a href="@DashboardRoutes.BuildTodayPath(company)">@CommonText["TestOpenWorkspace"]</a> }
+</section>
+@code {
+    [Parameter] public Guid DocumentId { get; set; }
+    [SupplyParameterFromQuery(Name = "companyId")] public Guid? CompanyId { get; set; }
+    private CompanyKnowledgeDocumentDto? document; private bool loading, failed; private int version;
+    protected override async Task OnParametersSetAsync()
+    {
+        var requestVersion = ++version; loading = true; failed = false; document = null;
+        try {
+            if (CompanyId is not Guid id) throw new InvalidOperationException();
+            var context = await Onboarding.GetCurrentUserContextAsync(id);
+            if (context?.Memberships.Any(x => x.CompanyId == id && x.Status == "active") != true) throw new InvalidOperationException();
+            var loaded = await Documents.GetAsync(id, DocumentId);
+            if (version == requestVersion) document = loaded;
+        } catch { if (version == requestVersion) failed = true; }
+        finally { if (version == requestVersion) loading = false; }
+    }
+}

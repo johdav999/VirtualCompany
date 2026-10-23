@@ -100,8 +100,24 @@ public sealed class MarketingController : ControllerBase
         _marketing.ListContentAsync(CompanyId(), ct);
     [HttpPost("content")]
     [Authorize(Policy = CompanyPolicies.CompanyManager)]
-    public async Task<ActionResult<MarketingContentBriefDto>> CreateContentAsync(CreateMarketingContentBriefRequest request, CancellationToken ct) =>
-        Ok(await _marketing.CreateContentBriefAsync(CompanyId(), UserId(), request, ct));
+    public async Task<ActionResult<MarketingContentBriefDto>> CreateContentAsync(CreateMarketingContentBriefRequest request, CancellationToken ct)
+    {
+        try { return Ok(await _marketing.CreateContentBriefAsync(CompanyId(), UserId(), request, ct)); }
+        catch (ArgumentException e) { return Problem(statusCode: 400, title: "Check the content brief", detail: e.Message); }
+    }
+    [HttpPut("content/{briefId:guid}")]
+    [Authorize(Policy = CompanyPolicies.CompanyManager)]
+    public async Task<ActionResult<MarketingContentBriefDto>> UpdateContentAsync(Guid briefId,
+        VirtualCompany.Shared.Contracts.Marketing.UpdateMarketingContentBriefRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _marketing.UpdateContentBriefAsync(CompanyId(), UserId(), briefId, request, ct);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (ArgumentException e) { return Problem(statusCode: 400, title: "Check the content brief", detail: e.Message); }
+        catch (InvalidOperationException e) { return Problem(statusCode: 409, title: "Brief could not be saved", detail: e.Message); }
+    }
     [HttpPost("content/{briefId:guid}/variants")]
     [Authorize(Policy = CompanyPolicies.CompanyManager)]
     public async Task<ActionResult<MarketingContentVariantDto>> AddVariantAsync(Guid briefId, CreateMarketingContentVariantRequest request, CancellationToken ct)
@@ -194,8 +210,12 @@ public sealed class MarketingController : ControllerBase
     }
     [HttpPost("content/{briefId:guid}/submit")]
     [Authorize(Policy = CompanyPolicies.CompanyManager)]
-    public async Task<IActionResult> SubmitContentAsync(Guid briefId, CancellationToken ct) =>
-        await _marketing.SubmitContentAsync(CompanyId(), briefId, ct) ? NoContent() : NotFound();
+    public async Task<IActionResult> SubmitContentAsync(Guid briefId, CancellationToken ct)
+    {
+        try { return await _marketing.SubmitContentAsync(CompanyId(), briefId, ct) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException ex)
+        { return Conflict(new ProblemDetails { Status = 409, Title = "Resolve content readiness issues", Detail = ex.Message }); }
+    }
     [HttpGet("content/{briefId:guid}/preflight")]
     public async Task<ActionResult<MarketingContentPreflightDto>> PreflightContentAsync(Guid briefId, CancellationToken ct)
     {
@@ -493,7 +513,7 @@ public sealed class MarketingController : ControllerBase
     [HttpPost("channel-actions/{actionId:guid}/cancel")]
     [Authorize(Policy = CompanyPolicies.CompanyManager)]
     public async Task<ActionResult<MarketingChannelActionDto>> CancelChannelActionAsync(Guid actionId, CancellationToken ct)
-    { var result=await _delivery.CancelActionAsync(CompanyId(),actionId,ct);return result is null?NotFound():Ok(result); }
+    { try { var result=await _delivery.CancelActionAsync(CompanyId(),actionId,ct);return result is null?NotFound():Ok(result); } catch(InvalidOperationException ex) { return Conflict(new ProblemDetails {Status=409,Title="Publication cannot be cancelled",Detail=ex.Message}); } }
     [HttpPost("channel-actions/{actionId:guid}/reconcile")]
     [Authorize(Policy = CompanyPolicies.CompanyManager)]
     public async Task<ActionResult<MarketingChannelActionDto>> ReconcileChannelActionAsync(Guid actionId, CancellationToken ct)

@@ -32,6 +32,16 @@ public sealed class WireContractAuthorityTests
 
     private static readonly Assembly Contracts = typeof(WireEnumJsonConverter).Assembly;
 
+    [Fact]
+    public void Historical_invoice_marker_is_additive_and_old_payloads_default_to_ordinary_invoices()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Assert.False(JsonSerializer.Deserialize<VirtualCompany.Application.Finance.FinanceInvoiceDto>("{}", options)!.IsHistoricalTestSample);
+        Assert.False(JsonSerializer.Deserialize<VirtualCompany.Api.Controllers.FinanceInvoiceDetailResponse>("{}", options)!.IsHistoricalTestSample);
+        var payload = JsonSerializer.Serialize(new VirtualCompany.Api.Controllers.FinanceInvoiceDetailResponse { IsHistoricalTestSample = true }, options);
+        Assert.True(JsonSerializer.Deserialize<VirtualCompany.Api.Controllers.FinanceInvoiceDetailResponse>(payload, options)!.IsHistoricalTestSample);
+    }
+
     public static IEnumerable<object[]> OriginalSchemas() => Load<SchemaBaseline>("WireContractSchemas.json")
         .Select(schema => new object[] { schema.Name, schema.PropertiesHash, schema.ConstructorHashes, schema.OriginalName ?? schema.Name });
 

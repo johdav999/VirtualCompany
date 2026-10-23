@@ -31,6 +31,9 @@ public sealed class SupportContextResolutionService : ISupportContextResolutionS
     {
         var supportCase = await _dbContext.SupportCases.FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == supportCaseId, cancellationToken)
             ?? throw new InvalidOperationException("Support case was not found.");
+        if (string.Equals(supportCase.Source, "Discord", StringComparison.OrdinalIgnoreCase))
+            return new SupportCaseContextSummary(supportCase.Id, null, null, null, [], 0,
+                "Discord identity is unverified. Use a verified customer channel before discussing private account or billing details.");
         var lastInboundEmail = await _dbContext.SupportMessages.AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.SupportCaseId == supportCaseId && x.Direction == SupportMessageDirections.Inbound)
             .OrderByDescending(x => x.OccurredUtc)

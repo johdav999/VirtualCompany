@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Companies;
+using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.CustomerMemory;
 using Microsoft.Extensions.Options;
 using VirtualCompany.Application.Mailbox;
@@ -568,7 +569,15 @@ public sealed class SequenceExecutionService : ISequenceExecutionService
             catch (MailboxProviderExecutionException ex)
             {
                 _logger.LogWarning(ex, "Sequence email provider failure for campaign {CampaignId} step {StepId}", step.SalesCampaignId, step.Id);
-                Defer(step);
+                if (!ex.IsRetryable && ex.Code.StartsWith("test_company_", StringComparison.Ordinal))
+                {
+                    step.Cancel();
+                    _dbContext.AuditEvents.Add(new AuditEvent(Guid.NewGuid(), step.CompanyId, AuditActorTypes.System, null,
+                        "sales.sequence.test_policy_blocked", "sales_sequence_execution_step", step.Id.ToString("D"),
+                        AuditEventOutcomes.Denied, ex.Message, ["test_company_policy", "mailbox"],
+                        new Dictionary<string, string?> { ["reasonCode"] = ex.Code }));
+                }
+                else Defer(step);
                 failed++;
             }
         }
@@ -909,12 +918,15 @@ public sealed class MailboxOutboundEmailSender : IOutboundEmailSender
     private readonly VirtualCompanyDbContext _dbContext;
     private readonly IMailboxProviderRegistry _providerRegistry;
     private readonly IMailboxOAuthAccessTokenLeaseService _tokenLeaseService;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
-    public MailboxOutboundEmailSender(VirtualCompanyDbContext dbContext, IMailboxProviderRegistry providerRegistry, IMailboxOAuthAccessTokenLeaseService tokenLeaseService)
+    public MailboxOutboundEmailSender(VirtualCompanyDbContext dbContext, IMailboxProviderRegistry providerRegistry, IMailboxOAuthAccessTokenLeaseService tokenLeaseService,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _dbContext = dbContext;
         _providerRegistry = providerRegistry;
         _tokenLeaseService = tokenLeaseService;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public async Task<OutboundEmailSendResult> SendSequenceEmailAsync(OutboundEmailSendRequest request, CancellationToken cancellationToken)
@@ -931,6 +943,12 @@ public sealed class MailboxOutboundEmailSender : IOutboundEmailSender
         var provider = _providerRegistry.Resolve(connection.Provider);
         var accessToken = (await _tokenLeaseService.AcquireAsync(
             request.CompanyId, connection.Id, provider.ReplyRequiredScopes, cancellationToken)).AccessToken;
+        var transportContext = connection.Provider == MailboxProvider.StandardEmail ? StandardMailboxSessionCodec.Decode(accessToken) : null;
+        var policy = _testCompanyGuard is null ? null : await _testCompanyGuard.EvaluateEmailAsync(
+            new(request.CompanyId, connection.Id, connection.Provider.ToStorageValue(), [request.ToEmail], false,
+                connection.EmailAddress, transportContext is null ? null : VirtualCompany.Application.Companies.TestCompanyMailboxBinding.TransportFingerprint(transportContext)),
+            transportContext?.Credential.Secret ?? accessToken, cancellationToken);
+        if (policy?.Allowed == false) throw new MailboxProviderExecutionException(policy.ReasonCode, policy.Explanation, false);
         var result = await provider.SendReplyAsync(accessToken, new MailboxReplyExecutionRequest(
             request.CompanyId,
             connection.Id,

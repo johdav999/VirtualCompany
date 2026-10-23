@@ -58,6 +58,9 @@ public static class PlatformModuleRegistration
         services.AddOptions<PlatformAdministrationOptions>()
             .Bind(configuration.GetSection(PlatformAdministrationOptions.SectionName));
         services.AddScoped<ICompanyContextAccessor, RequestCompanyContextAccessor>();
+        services.AddScoped<ITestCompanyExternalActionGuard, TestCompanyExternalActionGuard>();
+        services.AddScoped<ITestCompanyExecutionBoundary, TestCompanyExecutionBoundary>();
+        services.AddScoped<ITestCompanyProviderBindingPolicy, TestCompanyProviderBindingPolicy>();
         services.AddScoped<ICompanyExecutionScopeFactory, CompanyExecutionScopeFactory>();
         services.AddScoped<VirtualCompany.Application.Agents.IAgentExecutionControlGate, AgentExecutionControlGate>();
         services.AddScoped<ClaimsPrincipalExternalUserIdentityFactory>();

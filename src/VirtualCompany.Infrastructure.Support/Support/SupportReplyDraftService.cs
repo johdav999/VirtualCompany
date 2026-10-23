@@ -247,6 +247,8 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
             await _dbContext.SaveChangesAsync(cancellationToken);
             throw new InvalidOperationException("This reply needs changes before it can be approved: " + string.Join(" ", safety.Explanations));
         }
+        if (string.Equals(supportCase.Source, "Discord", StringComparison.OrdinalIgnoreCase) && draft.DraftBody.Length > 2000)
+            throw new InvalidOperationException("Discord replies must contain at most 2,000 characters. Shorten the draft before approval.");
         draft.Approve(userId);
         await _audit.WriteAsync(new AuditEventWriteRequest(companyId, AuditActorTypes.Human, userId, "support.reply.approved", "support_reply_draft", draft.Id.ToString("D"), AuditEventOutcomes.Approved, request.Note ?? "Support reply approved.", ["support"]), cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -290,7 +292,12 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
             .Where(x => x.Direction == SupportMessageDirections.Inbound)
             .OrderByDescending(x => x.OccurredUtc)
             .FirstOrDefault();
-        var toEmail = FirstNonEmpty(request.ToEmail, latestInbound?.Sender);
+        var discord = string.Equals(supportCase.Source, "Discord", StringComparison.OrdinalIgnoreCase);
+        if (discord && (request.Autonomous || _outboxEnqueuer is null))
+            throw new InvalidOperationException("Discord replies require human approval and the durable delivery queue.");
+        if (discord && draft.DraftBody.Length > 2000)
+            throw new InvalidOperationException("Discord replies must contain at most 2,000 characters.");
+        var toEmail = discord ? FirstNonEmpty(latestInbound?.Sender) : FirstNonEmpty(request.ToEmail, latestInbound?.Sender);
         var subject = FirstNonEmpty(request.Subject, supportCase.Subject);
         var originalMessageId = FirstNonEmpty(request.OriginalMessageId, latestInbound?.ProviderMessageId, supportCase.ProviderMessageId, supportCase.CaseNumber);
         var providerThreadId = FirstNonEmptyOrNull(request.ProviderThreadId, latestInbound?.ProviderThreadId, supportCase.ProviderThreadId);

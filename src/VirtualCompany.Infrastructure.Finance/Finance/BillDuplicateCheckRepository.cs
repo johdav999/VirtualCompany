@@ -41,13 +41,28 @@ public sealed class BillDuplicateCheckRepository : IBillDuplicateCheckRepository
                 // comparison provider-translatable instead of rounding the database column;
                 // SQLite cannot translate decimal.Round and SQL Server cannot use the amount
                 // index efficiently when the column is wrapped in a function.
-                .Where(x => x.Amount == amount)
+                .Where(x => x.Amount == amount && x.Currency == request.Currency)
                 .Where(x =>
                     string.IsNullOrWhiteSpace(supplierName) && string.IsNullOrWhiteSpace(supplierOrgNumber) ||
                     x.Counterparty.Name.ToLower() == supplierName ||
                     x.Counterparty.TaxId != null && x.Counterparty.TaxId.ToLower() == supplierOrgNumber)
                 .Select(x => x.Id)
                 .ToArrayAsync(cancellationToken);
+        }
+
+        // Pending inbox items are also business invoices; a second message is not a retry of the first attachment.
+        if (!string.IsNullOrWhiteSpace(request.InvoiceNumber) && request.TotalAmount.HasValue)
+        {
+            var supplierName = Normalize(request.SupplierName);
+            var supplierOrgNumber = Normalize(request.SupplierOrgNumber);
+            var pending = await _dbContext.DetectedBills.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.CompanyId == request.CompanyId && x.InvoiceNumber == request.InvoiceNumber &&
+                    x.TotalAmount == request.TotalAmount && x.Currency == request.Currency &&
+                    (x.SourceEmailId != request.SourceEmailId || x.SourceAttachmentId != request.SourceAttachmentId) &&
+                    (x.SupplierName != null && x.SupplierName.ToLower() == supplierName ||
+                     x.SupplierOrgNumber != null && x.SupplierOrgNumber.ToLower() == supplierOrgNumber))
+                .Select(x => x.Id).ToArrayAsync(cancellationToken);
+            matchedBillIds = matchedBillIds.Concat(pending).Distinct().ToArray();
         }
 
         var checkedUtc = _timeProvider.GetUtcNow().UtcDateTime;

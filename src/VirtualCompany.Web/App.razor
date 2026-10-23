@@ -1,5 +1,6 @@
 @using System.Globalization
 @inject IStringLocalizer<CommonResources> CommonText
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostingEnvironment
 <!DOCTYPE html>
 <html lang="@CultureInfo.CurrentUICulture.Name">
 <head>
@@ -12,7 +13,7 @@
     <link rel="stylesheet" href="css/app.css?v=20260825-swedish-statutory-reporting" />
     <link rel="stylesheet" href="css/guided-documents.css?v=20260814-collapsible-documents" />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <link rel="stylesheet" href="@Assets["VirtualCompany.Web.styles.css"]?v=20261002-release1-integration" />
+    <link rel="stylesheet" href="@Assets["VirtualCompany.Web.styles.css"]?v=@stylesVersion" />
     <HeadOutlet />
 </head>
 <body>
@@ -52,3 +53,14 @@
     <script src="js/appShell.js"></script>
 </body>
 </html>
+
+@code {
+    private string stylesVersion = typeof(App).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+    protected override void OnInitialized()
+    {
+        var stylesheet = HostingEnvironment.WebRootFileProvider.GetFileInfo("VirtualCompany.Web.styles.css");
+        if (!stylesheet.Exists) return;
+        using var stream = stylesheet.CreateReadStream();
+        stylesVersion = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
+    }
+}

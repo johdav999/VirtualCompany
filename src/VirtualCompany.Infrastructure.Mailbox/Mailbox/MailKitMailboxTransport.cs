@@ -12,6 +12,7 @@ using MailKit.Search;
 using MailKit.Security;
 using MimeKit;
 using VirtualCompany.Application.Mailbox;
+using VirtualCompany.Application.Companies;
 using VirtualCompany.Domain.Enums;
 
 namespace VirtualCompany.Infrastructure.Mailbox;
@@ -26,6 +27,7 @@ public sealed class MailKitMailboxTransport : IMailboxTransport
     private readonly IMailboxEndpointPolicy _endpointPolicy;
     private readonly IMailboxOperationConcurrencyGate? _operationGate;
     private readonly ILogger<MailKitMailboxTransport> _logger;
+    private readonly VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? _testCompanyGuard;
 
     public MailKitMailboxTransport(IMailboxEndpointPolicy endpointPolicy)
         : this(endpointPolicy, null, NullLogger<MailKitMailboxTransport>.Instance)
@@ -35,11 +37,13 @@ public sealed class MailKitMailboxTransport : IMailboxTransport
     public MailKitMailboxTransport(
         IMailboxEndpointPolicy endpointPolicy,
         IMailboxOperationConcurrencyGate? operationGate,
-        ILogger<MailKitMailboxTransport>? logger = null)
+        ILogger<MailKitMailboxTransport>? logger = null,
+        VirtualCompany.Application.Companies.ITestCompanyExternalActionGuard? testCompanyGuard = null)
     {
         _endpointPolicy = endpointPolicy;
         _operationGate = operationGate;
         _logger = logger ?? NullLogger<MailKitMailboxTransport>.Instance;
+        _testCompanyGuard = testCompanyGuard;
     }
 
     public string TransportKey => Key;
@@ -354,6 +358,16 @@ public sealed class MailKitMailboxTransport : IMailboxTransport
         MailboxOutboundMessage message,
         CancellationToken cancellationToken)
     {
+        await TestCompanyMailboxProtection.EnsureTransportAllowedAsync(_testCompanyGuard, context, message, true, cancellationToken);
+        return await TestCompanyExecutionProtection.ExecuteAsync(_testCompanyGuard, context.CompanyId, "CreateDraftAsync:" + message.MessageId, cancellationToken => CreateDraftAsyncCoreAsync(context, message, cancellationToken), cancellationToken);
+    }
+
+    private async Task<MailboxSubmissionResult> CreateDraftAsyncCoreAsync(
+        MailboxTransportContext context,
+        MailboxOutboundMessage message,
+        CancellationToken cancellationToken)
+    {
+        await TestCompanyMailboxProtection.EnsureTransportAllowedAsync(_testCompanyGuard, context, message, true, cancellationToken);
         ValidateOutboundMessage(context, message);
         try
         {
@@ -380,6 +394,16 @@ public sealed class MailKitMailboxTransport : IMailboxTransport
         MailboxOutboundMessage message,
         CancellationToken cancellationToken)
     {
+        await TestCompanyMailboxProtection.EnsureTransportAllowedAsync(_testCompanyGuard, context, message, false, cancellationToken);
+        return await TestCompanyExecutionProtection.ExecuteAsync(_testCompanyGuard, context.CompanyId, "SendAsync:" + message.MessageId, cancellationToken => SendAsyncCoreAsync(context, message, cancellationToken), cancellationToken);
+    }
+
+    private async Task<MailboxSubmissionResult> SendAsyncCoreAsync(
+        MailboxTransportContext context,
+        MailboxOutboundMessage message,
+        CancellationToken cancellationToken)
+    {
+        await TestCompanyMailboxProtection.EnsureTransportAllowedAsync(_testCompanyGuard, context, message, false, cancellationToken);
         ValidateOutboundMessage(context, message);
         var submissionStarted = false;
         SmtpSubmissionProtocolState? protocolState = null;
@@ -447,7 +471,12 @@ public sealed class MailKitMailboxTransport : IMailboxTransport
         await sent.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
         var matches = await sent.SearchAsync(SearchQuery.HeaderContains("Message-ID", messageId), cancellationToken);
         var match = matches.OrderByDescending(uid => uid.Id).FirstOrDefault();
-        return match.IsValid ? MessageLocator.Format(sent.FullName, match) : null;
+        var reference = match.IsValid ? MessageLocator.Format(sent.FullName, match) : null;
+        if (reference is not null && _testCompanyGuard?.ExecutionBoundary is { } boundary)
+            await boundary.ConfirmSubmissionAsync(context.CompanyId,
+                TestCompanyExecutionContext.Current?.CompanyId == context.CompanyId ? TestCompanyExecutionContext.Current.Generation : 0,
+                "SendAsync:" + messageId, reference, cancellationToken);
+        return reference;
     }
 
     private async Task<MailboxClientLease<ImapClient>> ConnectImapAsync(

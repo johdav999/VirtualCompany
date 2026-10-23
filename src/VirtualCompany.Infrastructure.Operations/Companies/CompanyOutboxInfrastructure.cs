@@ -100,6 +100,7 @@ internal sealed class CompanyOutboxEnqueuer : ICompanyOutboxEnqueuer
             causationId: causationId,
             headersJson: SerializeHeaders(headers));
 
+        outboxMessage.BindGeneration(TestCompanyExecutionContext.Current is { } execution && execution.CompanyId == companyId ? execution.Generation : 0);
         _dbContext.CompanyOutboxMessages.Add(outboxMessage);
 
         using var scope = _logger.BeginScope(ExecutionLogScope.ForOutboxMessage(
@@ -210,6 +211,10 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
     private readonly ITeamsCallControlDispatcher? _teamsCallControl;
     private readonly ISalesRoomWorkDispatcher? _salesRoomWork;
     private readonly IGuidedResearchContinuationService? _guidedResearch;
+    private readonly ITestCompanyPopulationDispatcher? _testPopulation;
+    private readonly ITestCompanySupplierBillDispatcher? _testSupplier;
+    private readonly ITestCompanyCustomerInvoiceDispatcher? _testInvoices;
+    private readonly ITestCompanyCustomerScenarioDispatcher? _testCustomerScenarios;
     private readonly ICompanyOnboardingDocumentGenerationService? _onboardingDocuments;
     private readonly IPaymentBatchExecutionDispatcher? _paymentExecutionDispatcher;
     private readonly IFinanceAutonomyTriggerService? _financeAutonomyTriggers;
@@ -220,6 +225,9 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
     private readonly IAgentExecutionControlGate? _executionControls;
     private readonly CompanyApprovalRequestService? _reviewedTaskPolicies;
     private readonly IBriefingCadenceService? _briefingCadence;
+    private readonly ITestCompanyExternalActionGuard? _testCompanyPolicy;
+    private readonly ITestCompanyExecutionBoundary? _testExecution;
+    private readonly ITestCompanyAccountingDispatcher? _testAccounting;
 
     public CompanyOutboxProcessor(
         VirtualCompanyDbContext dbContext,
@@ -256,9 +264,18 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
         IDemoTenantExternalSideEffectPolicy? demoTenantSideEffects = null,
         IAuditEventWriter? auditEventWriter = null,
         ICompanyDocumentPublicationService? documentPublication = null,
-        ISalesRoomWorkDispatcher? salesRoomWork = null, IAgentExecutionControlGate? executionControls = null,CompanyApprovalRequestService? reviewedTaskPolicies=null, IBriefingCadenceService? briefingCadence = null)
+        ISalesRoomWorkDispatcher? salesRoomWork = null, IAgentExecutionControlGate? executionControls = null,CompanyApprovalRequestService? reviewedTaskPolicies=null, IBriefingCadenceService? briefingCadence = null,
+        ITestCompanyExternalActionGuard? testCompanyPolicy = null, ITestCompanyPopulationDispatcher? testPopulation = null,
+        ITestCompanySupplierBillDispatcher? testSupplier = null, ITestCompanyCustomerInvoiceDispatcher? testInvoices = null, ITestCompanyExecutionBoundary? testExecution = null, ITestCompanyAccountingDispatcher? testAccounting = null, ITestCompanyCustomerScenarioDispatcher? testCustomerScenarios = null)
     {
         _briefingCadence = briefingCadence;
+        _testCompanyPolicy = testCompanyPolicy;
+        _testExecution = testExecution;
+        _testAccounting = testAccounting;
+        _testPopulation = testPopulation;
+        _testSupplier = testSupplier;
+        _testInvoices = testInvoices;
+        _testCustomerScenarios = testCustomerScenarios;
         _executionControls = executionControls;
         _reviewedTaskPolicies=reviewedTaskPolicies;
         _salesRoomWork = salesRoomWork;
@@ -401,7 +418,7 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
                     dispatchIdentity.CorrelationId,
                     dispatchIdentity.IdempotencyKey,
                     requireCompanyContext: true),
-                innerCancellationToken => DispatchAsync(message, innerCancellationToken),
+                innerCancellationToken => DispatchWithTestPolicyAuditAsync(message, innerCancellationToken),
                 retryDelay,
                 cancellationToken);
 
@@ -663,6 +680,30 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
         _ => null
     };
 
+    private async Task DispatchWithTestPolicyAuditAsync(CompanyOutboxMessage message, CancellationToken ct)
+    {
+        try
+        {
+            if (_testExecution is null) await DispatchAsync(message, ct);
+            else await _testExecution.ExecuteAsync(new(message.CompanyId, message.ExecutionGeneration, Guid.Empty, "outbox:" + message.Id),
+                "workflow", token => DispatchAsync(message, token), ct);
+        }
+        catch (Exception ex) when (ex is TestCompanyException || ex is VirtualCompany.Application.Mailbox.MailboxProviderExecutionException mailbox &&
+            mailbox.Code.StartsWith("test_company_", StringComparison.Ordinal))
+        {
+            var code = ex is TestCompanyException policy ? policy.Code : ((VirtualCompany.Application.Mailbox.MailboxProviderExecutionException)ex).Code;
+            if (_auditEventWriter is not null)
+            {
+                await _auditEventWriter.WriteAsync(new AuditEventWriteRequest(message.CompanyId, AuditActorTypes.System, null,
+                    "company.test_external_action_blocked", "company_outbox_message", message.Id.ToString("D"),
+                    AuditEventOutcomes.Denied, ex.Message, ["test_company_policy", "provider_boundary"],
+                    new Dictionary<string, string?> { ["topic"] = message.Topic, ["reasonCode"] = code }, message.CorrelationId), ct);
+                await _dbContext.SaveChangesAsync(ct);
+            }
+            throw new CompanyOutboxPermanentException($"{code}: {ex.Message}");
+        }
+    }
+
     private async Task DispatchAsync(CompanyOutboxMessage message, CancellationToken cancellationToken)
     {
         if (message.CompanyId == Guid.Empty)
@@ -670,7 +711,31 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
             throw new CompanyOutboxPermanentException("Company outbox message is missing tenant context.");
         }
 
-        if (_demoTenantSideEffects is not null)
+        var isTestCompany = await _dbContext.Companies.AsNoTracking().AnyAsync(x => x.Id == message.CompanyId && x.IsTestCompany, cancellationToken);
+        if (isTestCompany)
+        {
+            var decision = _testCompanyPolicy is null
+                ? new TestCompanyActionDecision(false, "test_company_policy_unavailable", "Test company execution policy is unavailable.")
+                : await _testCompanyPolicy.EvaluateDispatchAsync(message.CompanyId, TestCompanyOutboxBoundary.Classify(message.Topic), cancellationToken);
+            if (!decision.Allowed)
+            {
+                if (_auditEventWriter is not null)
+                {
+                    await _auditEventWriter.WriteAsync(new AuditEventWriteRequest(message.CompanyId, "system", null,
+                        "company.test_external_action_blocked", "company_outbox_message", message.Id.ToString("D"),
+                        AuditEventOutcomes.Denied, decision.Explanation,
+                        ["test_company_profile", "company_outbox"], new Dictionary<string, string?>
+                        {
+                            ["topic"] = message.Topic,
+                            ["reasonCode"] = decision.ReasonCode
+                        }, message.CorrelationId), cancellationToken);
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                }
+                throw new CompanyOutboxPermanentException($"{decision.ReasonCode}: {decision.Explanation}");
+            }
+        }
+
+        if (_demoTenantSideEffects is not null && !isTestCompany)
         {
             var decision = await _demoTenantSideEffects.EvaluateAsync(message.CompanyId, message.Topic, cancellationToken);
             if (!decision.Allowed)
@@ -706,6 +771,37 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
 
         switch (message.Topic)
         {
+            case TestCompanyCustomerScenarioRequestedMessage.Topic:
+                var customerScenario = Deserialize<TestCompanyCustomerScenarioRequestedMessage>(message);
+                if (_testCustomerScenarios is null || customerScenario.CompanyId != message.CompanyId || customerScenario.Generation != message.ExecutionGeneration)
+                    throw new CompanyOutboxPermanentException("Customer scenario scope, generation or dispatcher is unavailable.");
+                await _testCustomerScenarios.ProcessAsync(customerScenario, cancellationToken);
+                break;
+            case TestCompanyAccountingRequestedMessage.Topic:
+                var accounting = Deserialize<TestCompanyAccountingRequestedMessage>(message);
+                if (_testAccounting is null || accounting.CompanyId != message.CompanyId || accounting.Generation != message.ExecutionGeneration)
+                    throw new CompanyOutboxPermanentException("The accounting test execution context is unavailable or stale.");
+                await _testAccounting.ProcessAsync(accounting, cancellationToken);
+                break;
+            case "company.test_customer_invoice.requested":
+                var invoices = Deserialize<TestCompanyCustomerInvoiceRequestedMessage>(message);
+                if (_testInvoices is null || invoices.CompanyId != message.CompanyId) throw new CompanyOutboxPermanentException("Customer invoice scope or dispatcher is unavailable.");
+                await _testInvoices.ProcessAsync(invoices, cancellationToken);
+                break;
+            case CompanyOutboxTopics.TestCompanySupplierBillRequested:
+                if (_testSupplier is null) throw new CompanyOutboxPermanentException("Supplier scenario dispatcher is unavailable.");
+                var supplier = Deserialize<TestCompanySupplierBillRequestedMessage>(message);
+                if (supplier.CompanyId != message.CompanyId) throw new CompanyOutboxPermanentException("Supplier scenario company context mismatch.");
+                await _testSupplier.ProcessAsync(supplier, cancellationToken);
+                break;
+            case CompanyOutboxTopics.TestCompanyPopulationRequested:
+            {
+                var payload = Deserialize<TestCompanyPopulationRequestedMessage>(message);
+                if (payload.CompanyId != message.CompanyId || _testPopulation is null)
+                    throw new CompanyOutboxPermanentException("Population instruction scope or dispatcher is unavailable.");
+                await _testPopulation.ProcessAsync(payload, cancellationToken);
+                break;
+            }
             case ReviewedTaskPolicyMessage.Topic:
             {
                 var payload=Deserialize<ReviewedTaskPolicyMessage>(message);

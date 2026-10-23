@@ -14,6 +14,9 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
 
     private static readonly FieldPattern[] FieldPatterns =
     [
+        new("purchaseReference", @"purchase\s*reference\s*:\s*(?<value>[^\r\n]+)", BillFieldConfidence.High),
+        new("documentKind", @"\b(?<value>CREDIT NOTE)\b", BillFieldConfidence.High),
+        new("originalInvoiceNumber", @"original\s*invoice\s*:\s*(?<value>[A-Z0-9][A-Z0-9\-/]{2,63})", BillFieldConfidence.High),
         new("supplierName", @"(?:supplier|vendor|from|leverant.r)\s*[:\-]\s*(?<value>[^\r\n]{2,200}?)(?=\s*(?:org\.?|org(?:anisation)?(?: number| no)?|organisationsnummer|vat no|tax id|address|email|phone|customer|invoice\s*(?:number|no|#)|inv\s*#|faktura(?:nummer|nr)?|bill\s*(?:number|no)?)\b|[\r\n]|$)", BillFieldConfidence.High),
         new("supplierOrgNumber", @"(?:org(?:anisation)?(?:\.?\s*(?:number|no|nr))?|organisationsnummer|vat no|tax id)\s*[:\-]?\s*(?<value>(?:SE)?\d{6}[- ]?\d{4}|\d{10,12})", BillFieldConfidence.High),
         new("invoiceNumber", @"(?:invoice\s*(?:number|no|#)|inv\s*#|faktura(?:nummer|nr)|bill\s*(?:number|no))\s*[:#\-]?\s*(?<value>[A-Z0-9][A-Z0-9\-\/]{2,63})", BillFieldConfidence.High),
@@ -22,7 +25,7 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
         new("currency", @"\b(?<value>SEK|EUR|USD|GBP|NOK|DKK)\b|(?<value>kr)\b", BillFieldConfidence.Medium),
         new("totalAmount", @"(?:total\s*(?:amount)?(?:\s*due)?|amount\s*(?:to\s*)?pay|amount\s*due|att\s*betala|summa(?:\s*att\s*betala)?|totalt)\s*[:\-]?\s*(?<value>(?:SEK|EUR|USD|GBP|NOK|DKK|kr)?\s*-?\d[\d\s.,']*)", BillFieldConfidence.High),
         new("vatAmount", @"(?:vat|moms)(?:\s*\([^)]*\))?\s*[:\-]?\s*(?<value>-?\d[\d\s.,']*)", BillFieldConfidence.High),
-        new("paymentReference", @"(?:ocr|payment\s*reference|reference|referens|meddelande)\s*[:#\-]?\s*(?<value>[A-Z0-9][A-Z0-9\- ]{2,64})", BillFieldConfidence.High),
+        new("paymentReference", @"(?:ocr|payment\s*reference|(?<!purchase\s)reference|referens|meddelande)\s*[:#\-]?\s*(?<value>[A-Z0-9][A-Z0-9\- ]{2,64})", BillFieldConfidence.High),
         new("bankgiro", @"(?:bankgiro|bg)\s*[:\-]?\s*(?<value>\d{2,8}(?:[- ]\d{1,4})?)", BillFieldConfidence.High),
         new("plusgiro", @"(?:plusgiro|pg)\s*[:\-]?\s*(?<value>\d{2,8}[- ]?\d{1,4})", BillFieldConfidence.High),
         new("iban", @"(?:iban)\s*[:\-]?\s*(?<value>[A-Z]{2}\d{2}[A-Z0-9 ]{8,30})", BillFieldConfidence.High),
@@ -31,11 +34,13 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
 
     private readonly IBillDuplicateCheckRepository _duplicateChecks;
     private readonly TimeProvider _timeProvider;
+    private readonly IBillIntakeReviewPolicy? _intakePolicy;
 
     public BillInformationExtractor(
         IBillDuplicateCheckRepository duplicateChecks,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider, IBillIntakeReviewPolicy? intakePolicy = null)
     {
+        _intakePolicy = intakePolicy;
         _duplicateChecks = duplicateChecks;
         _timeProvider = timeProvider;
     }
@@ -52,6 +57,7 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
 
         var rawCandidate = ExtractCandidate(command.Document, command);
         var findings = Validate(rawCandidate);
+        if (_intakePolicy is not null) findings.AddRange(await _intakePolicy.EvaluateAsync(command.CompanyId, rawCandidate.TotalAmount, rawCandidate.Currency, cancellationToken));
         var duplicateCheck = await _duplicateChecks.CheckAndPersistAsync(
             new BillDuplicateCheckRequest(
                 command.CompanyId,
@@ -300,14 +306,21 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
             findings.Add(new BillValidationFindingDto("invalid_iban", "IBAN checksum or format is invalid.", BillValidationSeverity.Rejection, "iban"));
         }
 
-        if (candidate.VatAmount is < 0)
+        var isCredit = candidate.Evidence.Any(x => x.FieldName == "documentKind" && x.ExtractedValue.Equals("CREDIT NOTE", StringComparison.OrdinalIgnoreCase));
+        if (candidate.Evidence.Any(x => x.FieldName == "purchaseReference" && x.ExtractedValue.Equals("MISSING", StringComparison.OrdinalIgnoreCase)))
+            findings.Add(new("missing_purchase_reference", "The supplier document declares a missing purchase reference. Request clarification before approving.", BillValidationSeverity.Rejection, "purchaseReference"));
+        if (isCredit && (candidate.TotalAmount is not < 0 || candidate.VatAmount is > 0 || !candidate.Evidence.Any(x => x.FieldName == "originalInvoiceNumber")))
+            findings.Add(new("invalid_credit_note", "A credit note requires negative total, non-positive VAT and its original invoice reference.", BillValidationSeverity.Rejection, "totalAmount"));
+        if (candidate.TotalAmount is < 0 && !isCredit)
+            findings.Add(new("unidentified_credit_note", "A negative invoice must identify its credit-note kind and original invoice.", BillValidationSeverity.Rejection, "totalAmount"));
+        if (candidate.VatAmount is < 0 && !isCredit)
         {
             findings.Add(new BillValidationFindingDto("implausible_vat", "VAT amount cannot be negative for extracted bills.", BillValidationSeverity.Warning, "vatAmount"));
         }
 
         if (candidate.TotalAmount is not null && candidate.VatAmount is not null)
         {
-            if (candidate.VatAmount > candidate.TotalAmount)
+            if (Math.Abs(candidate.VatAmount.Value) > Math.Abs(candidate.TotalAmount.Value))
             {
                 findings.Add(new BillValidationFindingDto("implausible_vat", "VAT amount cannot exceed total amount.", BillValidationSeverity.Rejection, "vatAmount"));
             }

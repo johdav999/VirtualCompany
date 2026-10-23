@@ -97,7 +97,7 @@
                     <span>
                         @if (!string.IsNullOrWhiteSpace(SourceInvoiceHref))
                         {
-                            <text>@FinanceText["SourceInvoiceAvailable"]</text>
+                            <a href="@SourceInvoiceHref">@FinanceText["OpenSourceInvoice"]</a>
                         }
                         else
                         {
@@ -124,10 +124,17 @@
 
         <section class="invoice-review-detail-panel__section" aria-label="@FinanceText["Actions"]">
             <h3 class="h5">@FinanceText["Actions"]</h3>
+            @if (!Detail.Actions.IsActionable)
+            {
+                <p class="text-body-secondary" role="status">@FinanceText[Detail.RecommendedAction == "no_action" ? "InvoiceReviewNoApprovalRequired" : "InvoiceReviewActionsUnavailable"]</p>
+            }
             <div class="invoice-review-detail-panel__actions">
-                <button class="btn btn-primary" type="button" disabled="@(!Detail.Actions.CanApprove || IsSubmitting)" @onclick="OnApprove">@FinanceText["Approve"]</button>
-                <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanReject || IsSubmitting)" @onclick="OnReject">@FinanceText["Reject"]</button>
-                <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanSendForFollowUp || IsSubmitting)" @onclick="OnSendForFollowUp">@FinanceText["RequestMoreInfo"]</button>
+                @if (Detail.Actions.IsActionable)
+                {
+                    <button class="btn btn-primary" type="button" disabled="@(!Detail.Actions.CanApprove || IsSubmitting)" @onclick="OnApprove">@FinanceText["Approve"]</button>
+                    <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanReject || IsSubmitting)" @onclick="OnReject">@FinanceText["Reject"]</button>
+                    <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanSendForFollowUp || IsSubmitting)" @onclick="OnSendForFollowUp">@FinanceText["RequestMoreInfo"]</button>
+                }
                 <a class="btn btn-outline-primary" href="@FullDetailHref">@FinanceText["ViewFullDetails"]</a>
             </div>
         </section>

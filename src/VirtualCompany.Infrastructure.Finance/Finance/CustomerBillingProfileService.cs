@@ -445,7 +445,7 @@ public sealed class CustomerBillingProfileService : ICustomerBillingProfileServi
         x.BuyerReference, x.EInvoiceIdentifier, x.EInvoiceIdentifierType, x.CreditLimit, x.CreditStatus,
         x.DefaultAccountMapping, x.DefaultDimensionCode, x.EffectiveFrom, x.EffectiveTo, x.SourceKind, x.SourceReference,
         x.UserAttestedUtc, x.ExternallyVerifiedUtc, x.VerificationSource);
-    private static CustomerBillingProfileInputDto ToInput(CustomerBillingProfileValues x) => new(x.LegalName, x.DisplayName,
+    internal static CustomerBillingProfileInputDto ToInput(CustomerBillingProfileValues x) => new(x.LegalName, x.DisplayName,
         x.PartyKind, x.TaxIdentifier, x.VatIdentifier, x.IdentityValidationState,
         new CustomerBillingAddressDto(x.BillingAddressLine1, x.BillingAddressLine2, x.BillingPostalCode, x.BillingCity, x.BillingRegion, x.BillingCountryCode),
         x.DeliveryAddressLine1 is null ? null : new CustomerBillingAddressDto(x.DeliveryAddressLine1, x.DeliveryAddressLine2,

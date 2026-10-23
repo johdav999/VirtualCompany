@@ -1,0 +1,495 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="aa546f43-6391-4ded-a650-8d191cecb0b2" name="Johan@DESKTOP-388F6FT 2026-10-14 09:11:33" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T09:11:33.8570223+02:00" queuing="2026-10-14T09:11:33.8570224+02:00" start="2026-10-14T09:11:26.2741287+02:00" finish="2026-10-14T09:11:51.2254832+02:00" />
+  <TestSettings name="default" id="a6c7fb2d-fd46-4a10-af7b-5b023f1cb8c5">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_09_11_33" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="847c06eb-f9c2-4e7a-946a-fb0a6432fd89" testId="c7be8b9c-b4e2-fbb0-e15e-41004a2af278" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Worker_restart_recovers_persisted_provider_evidence_without_duplicate_submission(outcome: &quot;temporary_failure&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:01.0349002" startTime="2026-10-14T09:11:47.6256163+02:00" endTime="2026-10-14T09:11:47.6256167+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="847c06eb-f9c2-4e7a-946a-fb0a6432fd89" />
+    <UnitTestResult executionId="85f8f0ff-46ad-4dbd-a790-fe1c1209bc4c" testId="81632064-6ef0-1fba-5983-6fe82b9e44c3" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Worker_restart_recovers_persisted_provider_evidence_without_duplicate_submission(outcome: &quot;completed&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:00.8935711" startTime="2026-10-14T09:11:48.5195180+02:00" endTime="2026-10-14T09:11:48.5195183+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="85f8f0ff-46ad-4dbd-a790-fe1c1209bc4c" />
+    <UnitTestResult executionId="7066354c-96ae-4809-98b3-f096005c6042" testId="d6b5cf46-4fcc-2129-8eba-66d23b2b6843" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Changed_beneficiary_rejects_queued_payment_and_live_route_is_never_admitted" computerName="DESKTOP-388F6FT" duration="00:00:00.8789613" startTime="2026-10-14T09:11:49.3987140+02:00" endTime="2026-10-14T09:11:49.3987143+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7066354c-96ae-4809-98b3-f096005c6042" />
+    <UnitTestResult executionId="39b8465b-0f9d-42a7-87f3-bed1d1e7031a" testId="daf2a477-0212-de5d-f327-40d2379ee96e" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests.Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable" computerName="DESKTOP-388F6FT" duration="00:00:05.2444668" startTime="2026-10-14T09:11:33.8180616+02:00" endTime="2026-10-14T09:11:33.8180693+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="39b8465b-0f9d-42a7-87f3-bed1d1e7031a">
+      <Output>
+        <ErrorInfo>
+          <Message>Microsoft.Data.SqlClient.SqlException : Failed to generate SSPI context.</Message>
+          <StackTrace>   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, Boolean callerHasConnectionLock, Boolean asyncClose)&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.SSPIError(String error, String procedure)&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.SNISSPIData(Byte[] receivedBuff, UInt32 receivedLength, Byte[]&amp; sendBuff, UInt32&amp; sendLength)&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.SSPIData(Byte[] receivedBuff, UInt32 receivedLength, Byte[]&amp; sendBuff, UInt32&amp; sendLength)&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.TdsLogin(SqlLogin rec, FeatureExtension requestedFeatures, SessionData recoverySessionData, FederatedAuthenticationFeatureExtensionData fedAuthFeatureExtensionData, SqlConnectionEncryptOption encrypt)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.Login(ServerInfo server, TimeoutTimer timeout, String newPassword, SecureString newSecurePassword, SqlConnectionEncryptOption encrypt)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.AttemptOneLogin(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, Boolean ignoreSniOpenTimeout, TimeoutTimer timeout, Boolean withFailover)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.LoginNoFailover(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString connectionOptions, SqlCredential credential, TimeoutTimer timeout)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.OpenLoginEnlist(TimeoutTimer timeout, SqlConnectionString connectionOptions, SqlCredential credential, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds..ctor(DbConnectionPoolIdentity identity, SqlConnectionString connectionOptions, SqlCredential credential, Object providerInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString userConnectionOptions, SessionData reconnectSessionData, Boolean applyTransientFaultHandling, String accessToken, DbConnectionPool pool)&#xD;
+   at Microsoft.Data.SqlClient.SqlConnectionFactory.CreateConnection(DbConnectionOptions options, DbConnectionPoolKey poolKey, Object poolGroupProviderInfo, DbConnectionPool pool, DbConnection owningConnection, DbConnectionOptions userOptions)&#xD;
+   at Microsoft.Data.ProviderBase.DbConnectionFactory.CreateNonPooledConnection(DbConnection owningConnection, DbConnectionPoolGroup poolGroup, DbConnectionOptions userOptions)&#xD;
+   at Microsoft.Data.ProviderBase.DbConnectionFactory.&lt;&gt;c__DisplayClass48_0.&lt;CreateReplaceConnectionContinuation&gt;b__0(Task`1 _)&#xD;
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()&#xD;
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)&#xD;
+--- End of stack trace from previous location ---&#xD;
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)&#xD;
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task&amp; currentTaskSlot, Thread threadPoolThread)&#xD;
+--- End of stack trace from previous location ---&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalConnection.OpenInternalAsync(Boolean errorsExpected, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalConnection.OpenInternalAsync(Boolean errorsExpected, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalConnection.OpenAsync(CancellationToken cancellationToken, Boolean errorsExpected)&#xD;
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerDatabaseCreator.&lt;&gt;c__DisplayClass20_0.&lt;&lt;ExistsAsync&gt;b__0&gt;d.MoveNext()&#xD;
+--- End of stack trace from previous location ---&#xD;
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerDatabaseCreator.&lt;&gt;c__DisplayClass20_0.&lt;&lt;ExistsAsync&gt;b__0&gt;d.MoveNext()&#xD;
+--- End of stack trace from previous location ---&#xD;
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerDatabaseCreator.&lt;&gt;c__DisplayClass20_0.&lt;&lt;ExistsAsync&gt;b__0&gt;d.MoveNext()&#xD;
+--- End of stack trace from previous location ---&#xD;
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalDatabaseCreator.EnsureDeletedAsync(CancellationToken cancellationToken)&#xD;
+   at VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests.Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanySimulatedBankSqlServerTests.cs:line 79&#xD;
+   at VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests.Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanySimulatedBankSqlServerTests.cs:line 79&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="b766284a-b287-48b0-9507-a710a063dc7a" testId="79fca596-ab9b-d547-9e32-79ccb4a71f76" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;ambiguous&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:08.6539265" startTime="2026-10-14T09:11:42.4721193+02:00" endTime="2026-10-14T09:11:42.4721194+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b766284a-b287-48b0-9507-a710a063dc7a" />
+    <UnitTestResult executionId="ba39f7f7-989e-47a8-8c3c-d7a25f0d84b8" testId="6c26252f-c821-930e-5ccb-b85042aaa588" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;rejected&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:01.4473505" startTime="2026-10-14T09:11:43.9194532+02:00" endTime="2026-10-14T09:11:43.9194533+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ba39f7f7-989e-47a8-8c3c-d7a25f0d84b8" />
+    <UnitTestResult executionId="53db995f-4d08-4227-92c1-50c41f2860ad" testId="d2e79bf1-2559-9a8a-bd8e-0610c1f447a0" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;temporary_failure&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:01.2947357" startTime="2026-10-14T09:11:46.5904642+02:00" endTime="2026-10-14T09:11:46.5904643+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="53db995f-4d08-4227-92c1-50c41f2860ad" />
+    <UnitTestResult executionId="55a2e05d-772a-4dc4-a758-021fc5263ca9" testId="0864d668-6f03-35ff-9056-9bcbd73cf3b9" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;completed&quot;)" computerName="DESKTOP-388F6FT" duration="00:00:01.3758883" startTime="2026-10-14T09:11:45.2955411+02:00" endTime="2026-10-14T09:11:45.2955413+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="55a2e05d-772a-4dc4-a758-021fc5263ca9" />
+    <UnitTestResult executionId="ed0bdc9a-0f3a-466c-8b4a-b2dcb7c0cb9f" testId="e743b766-0be1-c710-45c9-0695bd944ad3" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Owner_setup_stable_inputs_restart_feed_and_revocation_are_company_scoped" computerName="DESKTOP-388F6FT" duration="00:00:00.9201430" startTime="2026-10-14T09:11:51.1315333+02:00" endTime="2026-10-14T09:11:51.1315334+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ed0bdc9a-0f3a-466c-8b4a-b2dcb7c0cb9f" />
+    <UnitTestResult executionId="f53902c8-23af-4e5a-8996-91710330d05d" testId="3076b1e5-8147-0207-fe76-3e1dfd7e9845" testName="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Fenced_generation_and_missing_approval_refuse_payment_before_adapter_state" computerName="DESKTOP-388F6FT" duration="00:00:00.8121853" startTime="2026-10-14T09:11:50.2111473+02:00" endTime="2026-10-14T09:11:50.2111475+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f53902c8-23af-4e5a-8996-91710330d05d" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Worker_restart_recovers_persisted_provider_evidence_without_duplicate_submission(outcome: &quot;temporary_failure&quot;)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="c7be8b9c-b4e2-fbb0-e15e-41004a2af278">
+      <Execution id="847c06eb-f9c2-4e7a-946a-fb0a6432fd89" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Worker_restart_recovers_persisted_provider_evidence_without_duplicate_submission" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests.Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="daf2a477-0212-de5d-f327-40d2379ee96e">
+      <Execution id="39b8465b-0f9d-42a7-87f3-bed1d1e7031a" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests" name="Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;ambiguous&quot;)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="79fca596-ab9b-d547-9e32-79ccb4a71f76">
+      <Execution id="b766284a-b287-48b0-9507-a710a063dc7a" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Worker_restart_recovers_persisted_provider_evidence_without_duplicate_submission(outcome: &quot;completed&quot;)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="81632064-6ef0-1fba-5983-6fe82b9e44c3">
+      <Execution id="85f8f0ff-46ad-4dbd-a790-fe1c1209bc4c" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Worker_restart_recovers_persisted_provider_evidence_without_duplicate_submission" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Owner_setup_stable_inputs_restart_feed_and_revocation_are_company_scoped" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="e743b766-0be1-c710-45c9-0695bd944ad3">
+      <Execution id="ed0bdc9a-0f3a-466c-8b4a-b2dcb7c0cb9f" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Owner_setup_stable_inputs_restart_feed_and_revocation_are_company_scoped" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Changed_beneficiary_rejects_queued_payment_and_live_route_is_never_admitted" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="d6b5cf46-4fcc-2129-8eba-66d23b2b6843">
+      <Execution id="7066354c-96ae-4809-98b3-f096005c6042" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Changed_beneficiary_rejects_queued_payment_and_live_route_is_never_admitted" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;rejected&quot;)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="6c26252f-c821-930e-5ccb-b85042aaa588">
+      <Execution id="ba39f7f7-989e-47a8-8c3c-d7a25f0d84b8" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;completed&quot;)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="0864d668-6f03-35ff-9056-9bcbd73cf3b9">
+      <Execution id="55a2e05d-772a-4dc4-a758-021fc5263ca9" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes(outcome: &quot;temporary_failure&quot;)" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="d2e79bf1-2559-9a8a-bd8e-0610c1f447a0">
+      <Execution id="53db995f-4d08-4227-92c1-50c41f2860ad" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Ordinary_approved_payment_executes_once_with_durable_simulated_outcomes" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.Fenced_generation_and_missing_approval_refuse_payment_before_adapter_state" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p04-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="3076b1e5-8147-0207-fe76-3e1dfd7e9845">
+      <Execution id="f53902c8-23af-4e5a-8996-91710330d05d" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanySimulatedBankTests" name="Fenced_generation_and_missing_approval_refuse_payment_before_adapter_state" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="c7be8b9c-b4e2-fbb0-e15e-41004a2af278" executionId="847c06eb-f9c2-4e7a-946a-fb0a6432fd89" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="81632064-6ef0-1fba-5983-6fe82b9e44c3" executionId="85f8f0ff-46ad-4dbd-a790-fe1c1209bc4c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d6b5cf46-4fcc-2129-8eba-66d23b2b6843" executionId="7066354c-96ae-4809-98b3-f096005c6042" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="daf2a477-0212-de5d-f327-40d2379ee96e" executionId="39b8465b-0f9d-42a7-87f3-bed1d1e7031a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="79fca596-ab9b-d547-9e32-79ccb4a71f76" executionId="b766284a-b287-48b0-9507-a710a063dc7a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6c26252f-c821-930e-5ccb-b85042aaa588" executionId="ba39f7f7-989e-47a8-8c3c-d7a25f0d84b8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d2e79bf1-2559-9a8a-bd8e-0610c1f447a0" executionId="53db995f-4d08-4227-92c1-50c41f2860ad" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0864d668-6f03-35ff-9056-9bcbd73cf3b9" executionId="55a2e05d-772a-4dc4-a758-021fc5263ca9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e743b766-0be1-c710-45c9-0695bd944ad3" executionId="ed0bdc9a-0f3a-466c-8b4a-b2dcb7c0cb9f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3076b1e5-8147-0207-fe76-3e1dfd7e9845" executionId="f53902c8-23af-4e5a-8996-91710330d05d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="10" executed="10" passed="9" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:01.33]   Discovering: VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:01.67]   Discovered:  VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:01.67]   Starting:    VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:06.94]       Microsoft.Data.SqlClient.SqlException : Failed to generate SSPI context.&#xD;
+[xUnit.net 00:00:06.94]       Stack Trace:&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, Boolean callerHasConnectionLock, Boolean asyncClose)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.TdsParser.SSPIError(String error, String procedure)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.TdsParser.SNISSPIData(Byte[] receivedBuff, UInt32 receivedLength, Byte[]&amp; sendBuff, UInt32&amp; sendLength)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.TdsParser.SSPIData(Byte[] receivedBuff, UInt32 receivedLength, Byte[]&amp; sendBuff, UInt32&amp; sendLength)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.TdsParser.TdsLogin(SqlLogin rec, FeatureExtension requestedFeatures, SessionData recoverySessionData, FederatedAuthenticationFeatureExtensionData fedAuthFeatureExtensionData, SqlConnectionEncryptOption encrypt)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds.Login(ServerInfo server, TimeoutTimer timeout, String newPassword, SecureString newSecurePassword, SqlConnectionEncryptOption encrypt)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds.AttemptOneLogin(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, Boolean ignoreSniOpenTimeout, TimeoutTimer timeout, Boolean withFailover)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds.LoginNoFailover(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString connectionOptions, SqlCredential credential, TimeoutTimer timeout)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds.OpenLoginEnlist(TimeoutTimer timeout, SqlConnectionString connectionOptions, SqlCredential credential, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds..ctor(DbConnectionPoolIdentity identity, SqlConnectionString connectionOptions, SqlCredential credential, Object providerInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString userConnectionOptions, SessionData reconnectSessionData, Boolean applyTransientFaultHandling, String accessToken, DbConnectionPool pool)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.SqlClient.SqlConnectionFactory.CreateConnection(DbConnectionOptions options, DbConnectionPoolKey poolKey, Object poolGroupProviderInfo, DbConnectionPool pool, DbConnection owningConnection, DbConnectionOptions userOptions)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.ProviderBase.DbConnectionFactory.CreateNonPooledConnection(DbConnection owningConnection, DbConnectionPoolGroup poolGroup, DbConnectionOptions userOptions)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.Data.ProviderBase.DbConnectionFactory.&lt;&gt;c__DisplayClass48_0.&lt;CreateReplaceConnectionContinuation&gt;b__0(Task`1 _)&#xD;
+[xUnit.net 00:00:06.94]            at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()&#xD;
+[xUnit.net 00:00:06.94]            at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)&#xD;
+[xUnit.net 00:00:06.94]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:06.94]            at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)&#xD;
+[xUnit.net 00:00:06.94]            at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task&amp; currentTaskSlot, Thread threadPoolThread)&#xD;
+[xUnit.net 00:00:06.94]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.Storage.RelationalConnection.OpenInternalAsync(Boolean errorsExpected, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.Storage.RelationalConnection.OpenInternalAsync(Boolean errorsExpected, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.Storage.RelationalConnection.OpenAsync(CancellationToken cancellationToken, Boolean errorsExpected)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerDatabaseCreator.&lt;&gt;c__DisplayClass20_0.&lt;&lt;ExistsAsync&gt;b__0&gt;d.MoveNext()&#xD;
+[xUnit.net 00:00:06.94]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerDatabaseCreator.&lt;&gt;c__DisplayClass20_0.&lt;&lt;ExistsAsync&gt;b__0&gt;d.MoveNext()&#xD;
+[xUnit.net 00:00:06.94]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerDatabaseCreator.&lt;&gt;c__DisplayClass20_0.&lt;&lt;ExistsAsync&gt;b__0&gt;d.MoveNext()&#xD;
+[xUnit.net 00:00:06.94]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:06.94]            at Microsoft.EntityFrameworkCore.Storage.RelationalDatabaseCreator.EnsureDeletedAsync(CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:06.94]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanySimulatedBankSqlServerTests.cs(79,0): at VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests.Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable()&#xD;
+[xUnit.net 00:00:06.94]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p04-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanySimulatedBankSqlServerTests.cs(79,0): at VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests.Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable()&#xD;
+[xUnit.net 00:00:06.94]         --- End of stack trace from previous location ---&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-8d48dc42a3ae47d3b81e51de1d416ed6. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 1.1622 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0087 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0031 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0043 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {7d242547-80e2-4f69-bb23-2f7b1973e001} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0042 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0038 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0034 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0045 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.005 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0047 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0036 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company 85133114-61f8-4952-99a9-bd54602b7a20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.status_poll_requested (VirtualCompany.Application.Finance.PaymentBatchStatusPollRequestedMessage) for company 85133114-61f8-4952-99a9-bd54602b7a20.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0042 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0042 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.004 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 85133114-61f8-4952-99a9-bd54602b7a20 from trigger direct; lag 0.0038 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-0ddfea77076f49d69fbbddbf13932ebc. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0041 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0044 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0041 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0031 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {78761e6e-9394-4504-851a-ab30e0ca1a6f} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0035 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 618267b9-7e4c-4269-b970-5891007574d2 from trigger direct; lag 0.0037 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company 618267b9-7e4c-4269-b970-5891007574d2.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-be285f2ce8574b09916edce303a1e743. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0082 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0014 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0033 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {1269f358-d0ff-42da-8a1e-7ef08bf4b421} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0039 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0028 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company 57fb8485-61f0-49e3-a734-7681a52afd16.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0033 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution ac25b95e-2230-4376-9d9d-968502489ea2 for company 57fb8485-61f0-49e3-a734-7681a52afd16 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0031 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0028 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 57fb8485-61f0-49e3-a734-7681a52afd16 from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-c606fa29748f44ceacc58b2e977110d6. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0034 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0024 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0013 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0043 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {ae3ec2f6-fe61-4673-ba46-4497c2de29d0} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0028 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0024 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0017 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 72ad7081-cbf3-4f7c-bb99-d185e65bb97b from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-cd209bdd097c44f0a563fffb3a6bf128. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0016 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0025 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {9dbeb79a-153d-4975-9ab0-c156f7c36588} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.003 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0012 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0018 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company e421c740-dc74-408a-ae09-302209fe11c1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e421c740-dc74-408a-ae09-302209fe11c1 from trigger direct; lag 0.0035 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-ae4dca707f5d40aa8586571cabf43334. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0013 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0015 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {1332a6eb-a0a8-44b3-9028-037da552054f} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0015 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0011 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.001 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.001 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0012 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.status_poll_requested (VirtualCompany.Application.Finance.PaymentBatchStatusPollRequestedMessage) for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 049aec1f-ee19-4cd2-9bb8-e71647ed20f0 from trigger direct; lag 0.0015 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-3193100ef279490988ad7621a49f07de. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0026 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0019 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {5d043460-5a4c-4409-b97b-f87e7f30d4e3} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0022 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0012 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.001 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.001 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.001 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0011 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.payment_batch.submission_requested (VirtualCompany.Application.Finance.PaymentBatchSubmissionRequestedMessage) for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 388cbd08-dae7-4ab7-bab7-a39135b4ac7c from trigger direct; lag 0.0027 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-265daaa606644faab611d57c4ab96bc8. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 345282a2-0c0a-407a-bc43-679f360e6446 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 345282a2-0c0a-407a-bc43-679f360e6446 from trigger direct; lag 0.0019 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 345282a2-0c0a-407a-bc43-679f360e6446 from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 345282a2-0c0a-407a-bc43-679f360e6446 from trigger direct; lag 0.0027 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {c172c2c6-7ab0-4b92-8ad6-fda56f239ccd} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 345282a2-0c0a-407a-bc43-679f360e6446 from trigger direct; lag 0.0021 ms.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-807a453161354b2baa2862a527f8571f. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e7119365-d687-4884-bb85-7cb9bdcf8184 from trigger direct; lag 0.0029 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e7119365-d687-4884-bb85-7cb9bdcf8184 from trigger direct; lag 0.002 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e7119365-d687-4884-bb85-7cb9bdcf8184 from trigger direct; lag 0.0004 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e7119365-d687-4884-bb85-7cb9bdcf8184 from trigger direct; lag 0.003 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {26242114-1b1a-4451-ae61-4d74c19767f7} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company e7119365-d687-4884-bb85-7cb9bdcf8184 from trigger direct; lag 0.0025 ms.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+[xUnit.net 00:00:24.26]   Finished:    VirtualCompany.Api.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T09:11:33.8163656+02:00">
+        <Text>[xUnit.net 00:00:06.94]     VirtualCompany.Api.Tests.TestCompanySimulatedBankSqlServerTests.Upgrade_preserves_R1_and_concurrent_inputs_restart_and_fenced_retirement_are_durable [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

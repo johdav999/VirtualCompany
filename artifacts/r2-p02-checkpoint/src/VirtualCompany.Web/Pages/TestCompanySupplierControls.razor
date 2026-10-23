@@ -1,0 +1,120 @@
+@using VirtualCompany.Shared.Contracts.Companies
+@inject TestCompanyApiClient Api
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="vc-panel supplier-controls" data-testid="supplier-controls">
+    <header><h2>@CommonText["TestSupplierTitle"]</h2><button class="btn btn-outline-primary" disabled="@busy" @onclick="LoadAsync">@CommonText["Refresh"]</button></header>
+    <p>@CommonText["TestSupplierIntro"]</p>
+    @if (error is not null) { <div role="alert" class="alert alert-danger">@error</div> }
+    @if (notice is not null) { <p role="status" class="alert alert-info">@notice</p> }
+    @if (loading) { <p role="status">@CommonText["Loading"]</p> }
+    else if (setup is not null && !denied)
+    {
+        <form @onsubmit="SendAsync" @onsubmit:preventDefault><fieldset disabled="@(busy || !storageReady || pending is not null)">
+            <div class="supplier-mailboxes"><div><label for="supplier-sender">@CommonText["TestSupplierSender"]</label><select id="supplier-sender" class="form-select" required @bind="sender"><option value="@Guid.Empty">@CommonText["TestSupplierSelect"]</option>@foreach (var m in setup.Mailboxes.Where(x => x.CanSend)) { <option value="@m.Id">@m.Address</option> }</select></div>
+            <div><label for="supplier-receiver">@CommonText["TestSupplierReceiver"]</label><select id="supplier-receiver" class="form-select" required @bind="receiver"><option value="@Guid.Empty">@CommonText["TestSupplierSelect"]</option>@foreach (var m in setup.Mailboxes.Where(x => x.CanReceive)) { <option value="@m.Id">@m.Address</option> }</select></div></div>
+            <div class="supplier-inputs"><div><label for="supplier-name">@CommonText["TestSupplierName"]</label><input id="supplier-name" class="form-control" required maxlength="60" @bind="supplierName" /></div>
+            <div><label for="supplier-count">@CommonText["TestSupplierCount"]</label><input id="supplier-count" class="form-control" type="number" min="1" max="5" required @bind="count" /></div>
+            <div><label for="supplier-seed">@CommonText["TestSeed"]</label><input id="supplier-seed" class="form-control" type="number" @bind="seed" /></div>
+            <div><label for="supplier-invoice-date">@CommonText["TestSupplierInvoiceDate"]</label><input id="supplier-invoice-date" class="form-control" type="date" min="2000-01-01" max="2100-12-31" required @bind="invoiceDate" /></div>
+            <div><label for="supplier-due-date">@CommonText["TestSupplierDueDate"]</label><input id="supplier-due-date" class="form-control" type="date" min="2000-01-01" max="2100-12-31" required @bind="dueDate" /></div>
+            <div><label for="supplier-currency">@CommonText["TestSupplierCurrency"]</label><input id="supplier-currency" class="form-control" readonly value="@setup.Currency" /></div></div>
+        </fieldset>
+        @if (pending is not null) { <p class="alert alert-warning">@CommonText["TestPendingRequest"]</p> }
+        <button class="btn btn-primary" type="submit" disabled="@(busy || !storageReady || !setup.Mailboxes.Any(x => x.CanSend) || !setup.Mailboxes.Any(x => x.CanReceive))">@CommonText[pending is null ? "TestSupplierTitle" : "TestRetryRequest"]</button>
+        </form>
+        <aside class="alert alert-info supplier-setup"><h3>@CommonText["TestSetupRequired"]</h3><p>@CommonText["TestSupplierSetup"]</p><a href="@Scoped("/agents/mailboxes/connect")">@CommonText["TestSetupMailbox"]</a></aside>
+        <h3>@CommonText["TestSupplierRuns"]</h3>
+        @if (runs.Count == 0) { <p>@CommonText["TestSupplierEmpty"]</p> }
+        @foreach (var run in runs)
+        {
+            <details class="supplier-run" open="@(runs.First().Id == run.Id)"><summary>@run.Parameters.SupplierName · @LocalDateTime.DateTime(run.CreatedUtc) · @CommonText["TestStatus_" + run.Status]</summary>
+                <p>@CommonText["TestSupplierCompletion"]</p><button class="btn btn-outline-primary" disabled="@busy" @onclick="() => ObserveAsync(run.Id)">@CommonText["TestSupplierObserve"]</button>
+                @foreach (var step in run.Steps)
+                {
+                    <div class="supplier-step"><h4>@(step.Key == "observation" ? CommonText["TestSupplierObservation"] : CommonText["TestSupplierInput", step.Key[5..]]) · @CommonText["TestStatus_" + step.Status]</h4>
+                        @if (step.MessageId is not null) { <p class="supplier-reference">@CommonText["TestSupplierMessage"]: @step.MessageId</p> }
+                        @if (step.ProviderReference is not null) { <p class="supplier-reference">@CommonText["TestSupplierProvider"]: @step.ProviderReference</p> }
+                        @if (step.WaitingCondition is not null) { <p role="status">@CommonText["TestWait_" + step.WaitingCondition]</p> }
+                        @if (step.FailureMessage is not null) { <p class="alert alert-warning">@step.FailureMessage</p> }
+                        @if (step.Records.Any(x => x.RecordType == "company_knowledge_document")) { <button class="btn btn-link" disabled="@busy" @onclick="() => PdfAsync(run.Id, step.Key)">@CommonText["TestSupplierPdf"]</button> }
+                        <ul>@foreach (var record in step.Records.Where(x => x.RecordType != "company_knowledge_document"))
+                        { <li>@if (Link(record) is string href) { <a href="@href">@CommonText["TestRecord_" + record.RecordType] · @record.RecordId</a> } else { <span>@CommonText["TestRecord_" + record.RecordType] · @record.RecordId</span> }</li> }</ul>
+                    </div>
+                }
+            </details>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid UserId { get; set; }
+    private TestCompanySupplierBillSetupDto? setup;
+    private IReadOnlyList<TestCompanySupplierBillRunDto> runs = [];
+    private SendTestCompanySupplierBillsRequest? pending;
+    private Guid sender, receiver, loadedCompany;
+    private string supplierName = "Fictional Consulting Ltd";
+    private int count = 1, seed = 73;
+    private DateOnly invoiceDate = DateOnly.FromDateTime(DateTime.UtcNow), dueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+    private bool loading, busy, denied, storageReady, recovering;
+    private string? error, notice;
+    private IJSObjectReference? module;
+    private CancellationTokenSource lifetime = new();
+    protected override async Task OnParametersSetAsync() { if (loadedCompany != CompanyId) await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        lifetime.Cancel(); lifetime.Dispose(); lifetime = new(); var ct = lifetime.Token;
+        var company = CompanyId; loadedCompany = company; setup = null; runs = []; denied = false; loading = true; error = null; storageReady = false;
+        try { var ready = await Api.SupplierSetupAsync(company, ct); var history = await Api.SupplierRunsAsync(company, ct); ct.ThrowIfCancellationRequested(); setup = ready; runs = history; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) { if (!ct.IsCancellationRequested) Handle(ex); }
+        finally { if (!ct.IsCancellationRequested) loading = false; }
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (setup is null || loading || storageReady || recovering || denied) return;
+        recovering = true; var ct = lifetime.Token;
+        try {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/test-company-controls.js");
+            var retained = await module.InvokeAsync<SendTestCompanySupplierBillsRequest?>("read", UserId, CompanyId, "supplier"); ct.ThrowIfCancellationRequested(); pending = retained;
+            if (pending is { } p) { sender = p.SenderConnectionId; receiver = p.ReceivingConnectionId; supplierName = p.SupplierName; count = p.Count; seed = p.Seed; invoiceDate = p.InvoiceDate; dueDate = p.DueDate; }
+            storageReady = true;
+        } catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (JSException) { error = CommonText["TestStorageUnavailable"]; }
+        finally { recovering = false; if (!ct.IsCancellationRequested) StateHasChanged(); }
+    }
+    private async Task SendAsync()
+    {
+        if (setup is null || sender == Guid.Empty || receiver == Guid.Empty) { error = CommonText["TestSupplierSelect"]; return; }
+        await Mutate(async ct => {
+            var company = CompanyId; pending ??= new(Guid.NewGuid().ToString("N"), sender, receiver, supplierName, count, seed, invoiceDate, dueDate, setup.Currency);
+            await module!.InvokeVoidAsync("save", UserId, company, "supplier", pending);
+            await Api.SendSupplierBillsAsync(company, pending, ct); ct.ThrowIfCancellationRequested();
+            await module.InvokeVoidAsync("clear", UserId, company, "supplier"); pending = null;
+            var history = await Api.SupplierRunsAsync(company, ct); ct.ThrowIfCancellationRequested(); runs = history; notice = CommonText["TestSupplierQueued"];
+        }, true);
+    }
+    private Task ObserveAsync(Guid runId) => Mutate(async ct => { var company = CompanyId; await Api.ObserveSupplierRunAsync(company, runId, ct); var history = await Api.SupplierRunsAsync(company, ct); ct.ThrowIfCancellationRequested(); runs = history; notice = CommonText["TestSupplierObservationQueued"]; });
+    private Task PdfAsync(Guid runId, string key) => Mutate(async ct => { var pdf = await Api.SupplierPdfAsync(CompanyId, runId, key, ct); ct.ThrowIfCancellationRequested(); await module!.InvokeVoidAsync("download", Convert.ToBase64String(pdf), $"supplier-{runId:N}-{key}.pdf"); });
+    private async Task Mutate(Func<CancellationToken, Task> action, bool submitting = false)
+    {
+        if (busy || loading || denied) return; var ct = lifetime.Token; busy = true; error = notice = null;
+        try { await action(ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) {
+            if (ct.IsCancellationRequested) return; Handle(ex);
+            if (submitting && ex is TestCompanyApiException { Status: System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict })
+            { await module!.InvokeVoidAsync("clear", UserId, CompanyId, "supplier"); pending = null; }
+        } finally { if (!ct.IsCancellationRequested) busy = false; }
+    }
+    private void Handle(Exception ex) { error = ex is TestCompanyApiException ? ex.Message : CommonText["TestLoadError"]; if (ex is TestCompanyApiException { Status: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized }) { denied = true; setup = null; runs = []; } }
+    private string Scoped(string path) => FinanceRoutes.WithCompanyContext(path, CompanyId) +
+        (path.StartsWith("/finance/", StringComparison.Ordinal) ? "&financeSource=operational" : "");
+    private string? Link(TestCompanyRunRecordDto r) => r.RecordType switch {
+        "detected_bill" => Scoped($"/finance/bill-inbox/{r.RecordId:D}"), "finance_bill" => Scoped($"/finance/bills/{r.RecordId:D}"),
+        "work_task" => Scoped("/tasks") + $"&taskId={r.RecordId:D}", "approval_request" => Scoped("/approvals") + $"&approvalId={r.RecordId:D}",
+        "finance_bill_review" or "finance_bill_review_action" => Scoped("/finance/bill-inbox"), _ => null };
+    public async ValueTask DisposeAsync() { lifetime.Cancel(); lifetime.Dispose(); if (module is not null) try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+}

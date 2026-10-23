@@ -1,0 +1,550 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="707b81fa-4d38-422c-a125-ba6b8fa53dab" name="Johan@DESKTOP-388F6FT 2026-10-14 08:49:55" runUser="DESKTOP-388F6FT\CodexSandboxOffline" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T08:49:55.0348923+02:00" queuing="2026-10-14T08:49:55.0348928+02:00" start="2026-10-14T08:49:22.2485039+02:00" finish="2026-10-14T08:50:17.3546167+02:00" />
+  <TestSettings name="default" id="68299515-a818-476c-ad60-c93f479058fd">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_08_49_55" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="f578af0b-fb5d-4de6-b001-bd07a5e23e1c" testId="6d5d3a13-1cc9-b454-7581-a7a89ac95fe2" testName="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Supplier_policy_revocation_fails_before_enqueue_and_recovery_reuses_occurrence" computerName="DESKTOP-388F6FT" duration="00:00:26.3131456" startTime="2026-10-14T08:49:55.0154869+02:00" endTime="2026-10-14T08:49:55.0154993+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f578af0b-fb5d-4de6-b001-bd07a5e23e1c" />
+    <UnitTestResult executionId="b473b1fd-19da-4af4-97d0-d97237fc8fdf" testId="1c85b200-bcfb-74ad-83ae-cced36b61487" testName="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Lost_dispatch_acknowledgement_recovers_existing_run_and_cancel_only_cancels_unclaimed_work" computerName="DESKTOP-388F6FT" duration="00:00:06.1270687" startTime="2026-10-14T08:50:09.4177021+02:00" endTime="2026-10-14T08:50:09.4177027+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b473b1fd-19da-4af4-97d0-d97237fc8fdf" />
+    <UnitTestResult executionId="940a4543-5736-44c9-a4df-5cdc87700959" testId="4d522bcf-59b3-e891-b7e1-843a98bbb5db" testName="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Owner_foreign_version_bounds_and_unavailable_definition_checks_are_enforced_and_reads_are_pure" computerName="DESKTOP-388F6FT" duration="00:00:03.9985077" startTime="2026-10-14T08:50:17.0675640+02:00" endTime="2026-10-14T08:50:17.0675643+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="940a4543-5736-44c9-a4df-5cdc87700959" />
+    <UnitTestResult executionId="7bb9bc69-aedb-4fab-aa50-7a1e0872b43e" testId="eeac5c86-e2db-8a4c-4222-70bdb506a04f" testName="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Fence_and_reset_quiesce_preserve_history_and_block_stale_activity" computerName="DESKTOP-388F6FT" duration="00:00:05.5910050" startTime="2026-10-14T08:50:03.2900030+02:00" endTime="2026-10-14T08:50:03.2900032+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7bb9bc69-aedb-4fab-aa50-7a1e0872b43e" />
+    <UnitTestResult executionId="d0989d4c-8822-40c9-bae1-da30ebecb59e" testId="de31905b-43a9-cbec-0288-dd7e2c0088af" testName="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Company_period_budget_and_lifetime_bounds_cannot_be_reset_by_pause_or_retry" computerName="DESKTOP-388F6FT" duration="00:00:02.6891752" startTime="2026-10-14T08:49:57.6986641+02:00" endTime="2026-10-14T08:49:57.6986645+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d0989d4c-8822-40c9-bae1-da30ebecb59e" />
+    <UnitTestResult executionId="e3ea22bc-1688-4191-a168-36132dd27976" testId="1b6bb5f0-004f-1c5c-6bdb-bd74cec54d3d" testName="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Real_customer_scenario_survives_restart_catches_up_once_and_pause_preserves_business_runs" computerName="DESKTOP-388F6FT" duration="00:00:03.6026363" startTime="2026-10-14T08:50:13.0209364+02:00" endTime="2026-10-14T08:50:13.0209369+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e3ea22bc-1688-4191-a168-36132dd27976" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Owner_foreign_version_bounds_and_unavailable_definition_checks_are_enforced_and_reads_are_pure" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\r2p06\net9.0\virtualcompany.api.tests.dll" id="4d522bcf-59b3-e891-b7e1-843a98bbb5db">
+      <Execution id="940a4543-5736-44c9-a4df-5cdc87700959" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\R2P06\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyScheduleTests" name="Owner_foreign_version_bounds_and_unavailable_definition_checks_are_enforced_and_reads_are_pure" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Lost_dispatch_acknowledgement_recovers_existing_run_and_cancel_only_cancels_unclaimed_work" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\r2p06\net9.0\virtualcompany.api.tests.dll" id="1c85b200-bcfb-74ad-83ae-cced36b61487">
+      <Execution id="b473b1fd-19da-4af4-97d0-d97237fc8fdf" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\R2P06\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyScheduleTests" name="Lost_dispatch_acknowledgement_recovers_existing_run_and_cancel_only_cancels_unclaimed_work" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Real_customer_scenario_survives_restart_catches_up_once_and_pause_preserves_business_runs" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\r2p06\net9.0\virtualcompany.api.tests.dll" id="1b6bb5f0-004f-1c5c-6bdb-bd74cec54d3d">
+      <Execution id="e3ea22bc-1688-4191-a168-36132dd27976" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\R2P06\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyScheduleTests" name="Real_customer_scenario_survives_restart_catches_up_once_and_pause_preserves_business_runs" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Fence_and_reset_quiesce_preserve_history_and_block_stale_activity" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\r2p06\net9.0\virtualcompany.api.tests.dll" id="eeac5c86-e2db-8a4c-4222-70bdb506a04f">
+      <Execution id="7bb9bc69-aedb-4fab-aa50-7a1e0872b43e" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\R2P06\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyScheduleTests" name="Fence_and_reset_quiesce_preserve_history_and_block_stale_activity" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Company_period_budget_and_lifetime_bounds_cannot_be_reset_by_pause_or_retry" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\r2p06\net9.0\virtualcompany.api.tests.dll" id="de31905b-43a9-cbec-0288-dd7e2c0088af">
+      <Execution id="d0989d4c-8822-40c9-bae1-da30ebecb59e" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\R2P06\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyScheduleTests" name="Company_period_budget_and_lifetime_bounds_cannot_be_reset_by_pause_or_retry" />
+    </UnitTest>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyScheduleTests.Supplier_policy_revocation_fails_before_enqueue_and_recovery_reuses_occurrence" storage="c:\users\johan\source\repos\virtual company\tests\virtualcompany.api.tests\bin\r2p06\net9.0\virtualcompany.api.tests.dll" id="6d5d3a13-1cc9-b454-7581-a7a89ac95fe2">
+      <Execution id="f578af0b-fb5d-4de6-b001-bd07a5e23e1c" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\tests\VirtualCompany.Api.Tests\bin\R2P06\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyScheduleTests" name="Supplier_policy_revocation_fails_before_enqueue_and_recovery_reuses_occurrence" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="6d5d3a13-1cc9-b454-7581-a7a89ac95fe2" executionId="f578af0b-fb5d-4de6-b001-bd07a5e23e1c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1c85b200-bcfb-74ad-83ae-cced36b61487" executionId="b473b1fd-19da-4af4-97d0-d97237fc8fdf" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4d522bcf-59b3-e891-b7e1-843a98bbb5db" executionId="940a4543-5736-44c9-a4df-5cdc87700959" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="eeac5c86-e2db-8a4c-4222-70bdb506a04f" executionId="7bb9bc69-aedb-4fab-aa50-7a1e0872b43e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="de31905b-43a9-cbec-0288-dd7e2c0088af" executionId="d0989d4c-8822-40c9-bae1-da30ebecb59e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1b6bb5f0-004f-1c5c-6bdb-bd74cec54d3d" executionId="e3ea22bc-1688-4191-a168-36132dd27976" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="6" executed="6" passed="6" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:02.08]   Discovering: VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:02.53]   Discovered:  VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:02.53]   Starting:    VirtualCompany.Api.Tests&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-e325b6fc6f4d45f18017633909ec52e0. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 2.0213 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0195 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.002 ms.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {6b422722-6287-48dc-95fb-da80068f79ac} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0056 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0049 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 12a2bfe5-9aaa-4f70-950e-422524b6460e.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 12a2bfe5-9aaa-4f70-950e-422524b6460e.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.009 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution ce1da69c-1d39-4337-9dfe-f3cff6a8ca93 for company 12a2bfe5-9aaa-4f70-950e-422524b6460e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 12a2bfe5-9aaa-4f70-950e-422524b6460e.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0053 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 6ba20afb-fa16-4772-99a6-cd934946b2ed for company 12a2bfe5-9aaa-4f70-950e-422524b6460e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 12a2bfe5-9aaa-4f70-950e-422524b6460e.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 9c3984a6-a3e5-4053-b784-d8ea3adef755 for company 12a2bfe5-9aaa-4f70-950e-422524b6460e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0052 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 77f3556c-a97c-4a6d-8b1a-0431f22bd6f3 for company 12a2bfe5-9aaa-4f70-950e-422524b6460e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 12a2bfe5-9aaa-4f70-950e-422524b6460e.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0038 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task started. CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. Provider: StandardEmail. ConnectionId: 8afb4ecf-fed6-49ef-bced-9d0b88414d7e. RunId: 6edc5a77-4e88-4c47-9d37-bdfccc19dff0. TaskId: ff398b08-81f7-41da-8cf2-9cbf1f8ff36c.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan fetched 1 message(s). CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. Provider: StandardEmail. ConnectionId: 8afb4ecf-fed6-49ef-bced-9d0b88414d7e. RunId: 6edc5a77-4e88-4c47-9d37-bdfccc19dff0. ScanFromUtc: 09/14/2026 06:51:28. ScanToUtc: 10/14/2026 06:51:28. Folders: Inbox (inbox).&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Finance mailbox message classified. CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. ConnectionId: 8afb4ecf-fed6-49ef-bced-9d0b88414d7e. MessageId: INBOX.1~1. Domain: finance. Intent: invoice. Confidence: 0.90. Action: route_to_finance_review. UsedAi: False.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan evaluated message. CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. Provider: StandardEmail. ConnectionId: 8afb4ecf-fed6-49ef-bced-9d0b88414d7e. RunId: 6edc5a77-4e88-4c47-9d37-bdfccc19dff0. MessageId: INBOX.1~1. ReceivedUtc: 10/14/2026 06:49:28. SenderDomain: example.invalid. Folder: INBOX. SubjectPresent: True. SnippetLength: 99. BodyPreviewLength: 99. AttachmentCount: 1. Candidate: True. MatchedRules: KeywordMatch, AttachmentPresent. SourceTypes: PdfAttachment. Reason: Matched deterministic bill detection rules: keyword, supported_attachment..&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0038 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan extracted attachment text. CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. MessageId: INBOX.1~1. AttachmentId: 1. FileName: TEST-713230bd1ae642749980c26f-01.pdf. SourceType: PdfAttachment. TextLength: 565.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0034 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0032 ms.&#xD;
+info: VirtualCompany.Infrastructure.Finance.SupplierSubscriptionDocumentClassifier[0]&#xD;
+      Supplier subscription document classification completed. CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. MessageId: 15c50204-1946-4185-b6a8-a43543aebe6b. Proposals: 0. ReceiptEvidence: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0049 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyManualInboxBillScanOrchestrator[0]&#xD;
+      Manual mailbox bill scan completed. CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. Provider: StandardEmail. ConnectionId: 8afb4ecf-fed6-49ef-bced-9d0b88414d7e. RunId: 6edc5a77-4e88-4c47-9d37-bdfccc19dff0. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 12a2bfe5-9aaa-4f70-950e-422524b6460e from trigger direct; lag 0.0039 ms.&#xD;
+info: VirtualCompany.Infrastructure.Mailbox.CompanyConnectedMailboxInboxScanOrchestrator[0]&#xD;
+      Laura automatic mailbox scan task completed. CompanyId: 12a2bfe5-9aaa-4f70-950e-422524b6460e. Provider: StandardEmail. ConnectionId: 8afb4ecf-fed6-49ef-bced-9d0b88414d7e. RunId: 6edc5a77-4e88-4c47-9d37-bdfccc19dff0. TaskId: ff398b08-81f7-41da-8cf2-9cbf1f8ff36c. Status: Completed. Scanned: 1. Candidates: 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_supplier_bill.requested (VirtualCompany.Application.Companies.TestCompanySupplierBillRequestedMessage) for company 12a2bfe5-9aaa-4f70-950e-422524b6460e.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-04ef6201c53841ecbae0d9ef8961cc04. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 from trigger direct; lag 0.0102 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 from trigger direct; lag 0.0072 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 from trigger direct; lag 0.0008 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company ed61f796-1fd8-4fce-a72e-36b48cf3a997.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company ed61f796-1fd8-4fce-a72e-36b48cf3a997.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 from trigger direct; lag 0.0085 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution b630c697-c891-4095-9b8e-294b0e7dfb52 for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company ed61f796-1fd8-4fce-a72e-36b48cf3a997.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 from trigger direct; lag 0.0035 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 0a52271f-8d49-478a-be40-c447f97352f7 for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company ed61f796-1fd8-4fce-a72e-36b48cf3a997.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 90b6234a-e535-4269-9fe3-b90e5c58d7b2 for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 from trigger direct; lag 0.0074 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 1aefd9cf-5a45-4df0-926d-ae6feb39e662 for company ed61f796-1fd8-4fce-a72e-36b48cf3a997 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_invoice.requested (VirtualCompany.Application.Companies.TestCompanyCustomerInvoiceRequestedMessage) for company ed61f796-1fd8-4fce-a72e-36b48cf3a997.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_invoice.requested (VirtualCompany.Application.Companies.TestCompanyCustomerInvoiceRequestedMessage) for company ed61f796-1fd8-4fce-a72e-36b48cf3a997.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-2fd141a0df5c41fcb6870aa0101ad6ce. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e from trigger direct; lag 0.0045 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e from trigger direct; lag 0.0034 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e from trigger direct; lag 0.0005 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e from trigger direct; lag 0.0043 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 29c1c88e-1caf-41a3-97bd-2e39b050482f for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e from trigger direct; lag 0.0039 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution ac9cd24a-de30-4f95-9144-37cf2d4a3d6a for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 5d5d1be8-2b56-406d-813a-888b3ecbd3b7 for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e from trigger direct; lag 0.0032 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution c85c953b-a557-4814-8863-46f260b595dd for company 9c4a0080-c35e-43a6-80e2-717f6a1ae97e finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-6ca221f090714804b12245d009dbfc4d. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company f231e740-7d47-4599-ae4e-1c695fb9317b from trigger direct; lag 0.0081 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company f231e740-7d47-4599-ae4e-1c695fb9317b from trigger direct; lag 0.0047 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company f231e740-7d47-4599-ae4e-1c695fb9317b from trigger direct; lag 0.0007 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company f231e740-7d47-4599-ae4e-1c695fb9317b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company f231e740-7d47-4599-ae4e-1c695fb9317b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company f231e740-7d47-4599-ae4e-1c695fb9317b from trigger direct; lag 0.0061 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution f375f9aa-c8c0-4532-b14f-835f6f99cf19 for company f231e740-7d47-4599-ae4e-1c695fb9317b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company f231e740-7d47-4599-ae4e-1c695fb9317b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company f231e740-7d47-4599-ae4e-1c695fb9317b from trigger direct; lag 0.0047 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 74a0822e-baa2-47af-903b-ee31889e1aa9 for company f231e740-7d47-4599-ae4e-1c695fb9317b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company f231e740-7d47-4599-ae4e-1c695fb9317b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 52e9e054-cb29-4b1b-95f3-e73c5c9d26f8 for company f231e740-7d47-4599-ae4e-1c695fb9317b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company f231e740-7d47-4599-ae4e-1c695fb9317b from trigger direct; lag 0.0048 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution f6472731-b6bc-4840-9bda-b2831cc296c2 for company f231e740-7d47-4599-ae4e-1c695fb9317b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_invoice.requested (VirtualCompany.Application.Companies.TestCompanyCustomerInvoiceRequestedMessage) for company f231e740-7d47-4599-ae4e-1c695fb9317b.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-3189d6ef907f4434a21a0946bec74a7c. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.0066 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.0052 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.001 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.0053 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 62e8e6f7-7d5d-433b-8ac3-558fa7781b3d for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.0032 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution bdb9e767-5f34-4baa-81cf-5b65a37f7db9 for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 14e25bb1-d13b-4177-b08a-0f252afbf0b6 for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.0032 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution d95989d5-d9f8-4089-b3f6-c32a63b2a163 for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_invoice.requested (VirtualCompany.Application.Companies.TestCompanyCustomerInvoiceRequestedMessage) for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.0033 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 6b3819a3-5bcd-46bb-b90f-2f267ff2b6ac from trigger direct; lag 0.003 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-8f5bd3e955bb4c90b221f9a1cb584220. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b from trigger direct; lag 0.0036 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b from trigger direct; lag 0.005 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b from trigger direct; lag 0.0007 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b from trigger direct; lag 0.0087 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution fc1314e3-556b-4d2f-aa64-e9f6858a7103 for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b from trigger direct; lag 0.0107 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution a2d98b15-ec16-4af1-b114-285ad53e0940 for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 46b35624-74fd-43d3-bbb1-3990610d9e34 for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b from trigger direct; lag 0.0047 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution a70e0220-df54-45ec-a719-1900c15723cb for company aa0b9f41-aed6-47b6-8dba-5e1fd845cb3b finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+info: VirtualCompany.Infrastructure.Auth.DevHeaderAuthenticationHandler[13]&#xD;
+      AuthenticationScheme: DevHeader was forbidden.&#xD;
+[xUnit.net 00:00:50.95]   Finished:    VirtualCompany.Api.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

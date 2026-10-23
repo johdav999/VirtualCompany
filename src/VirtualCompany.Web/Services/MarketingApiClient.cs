@@ -3,16 +3,18 @@ using System.Text.Json;
 
 namespace VirtualCompany.Web.Services;
 
-public sealed class MarketingApiClient
+public sealed partial class MarketingApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly ICompanyApiTransport transport;
     private readonly bool offline;
+    private readonly string? oauthCallbackUri;
 
-    public MarketingApiClient(ICompanyApiTransport transport, bool offline)
+    public MarketingApiClient(ICompanyApiTransport transport, bool offline, string? oauthCallbackUri = null)
     {
         this.transport = transport;
         this.offline = offline;
+        this.oauthCallbackUri = oauthCallbackUri;
     }
 
     public Task<MarketingDashboardViewModel> GetDashboardAsync(Guid companyId, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
@@ -60,6 +62,9 @@ public sealed class MarketingApiClient
 
     public Task<MarketingContentBriefViewModel> CreateContentAsync(Guid companyId, CreateMarketingContentBriefViewModel request, CancellationToken ct = default) =>
         SendAsync<CreateMarketingContentBriefViewModel, MarketingContentBriefViewModel>(companyId, HttpMethod.Post, "api/marketing/content", request, ct);
+
+    public Task<MarketingContentBriefViewModel> UpdateContentAsync(Guid companyId, Guid briefId, VirtualCompany.Shared.Contracts.Marketing.UpdateMarketingContentBriefRequest request, CancellationToken ct = default) =>
+        SendAsync<VirtualCompany.Shared.Contracts.Marketing.UpdateMarketingContentBriefRequest, MarketingContentBriefViewModel>(companyId, HttpMethod.Put, $"api/marketing/content/{briefId:D}", request, ct);
 
     public Task ReviewContentAsync(Guid companyId, Guid briefId, bool approved, CancellationToken ct = default) =>
         SendNoContentAsync(companyId, HttpMethod.Post, $"api/marketing/content/{briefId:D}/review", new { approved }, ct);
@@ -174,7 +179,8 @@ public sealed class MarketingApiClient
     public Task<IReadOnlyList<MarketingChannelDestinationViewModel>> GetChannelDestinationsAsync(Guid companyId, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MarketingChannelDestinationViewModel>>(companyId, "api/marketing/channel-destinations", ct);
     public Task<MarketingChannelOAuthStartViewModel> StartChannelOAuthAsync(Guid companyId, string provider, string redirectUri, CancellationToken ct = default) =>
-        SendAsync<object, MarketingChannelOAuthStartViewModel>(companyId, HttpMethod.Post, "api/marketing/channel-connections/oauth/start", new { provider, redirectUri }, ct);
+        SendAsync<object, MarketingChannelOAuthStartViewModel>(companyId, HttpMethod.Post, "api/marketing/channel-connections/oauth/start",
+            new { provider, redirectUri = string.IsNullOrWhiteSpace(oauthCallbackUri) ? redirectUri : oauthCallbackUri }, ct);
     public Task<IReadOnlyList<MarketingChannelDestinationViewModel>> RefreshChannelDestinationsAsync(Guid companyId, Guid connectionId, CancellationToken ct = default) =>
         SendAsync<object, IReadOnlyList<MarketingChannelDestinationViewModel>>(companyId, HttpMethod.Post, $"api/marketing/channel-connections/{connectionId:D}/refresh-destinations", new { }, ct);
     public async Task DisconnectChannelAsync(Guid companyId, Guid connectionId, CancellationToken ct = default) =>

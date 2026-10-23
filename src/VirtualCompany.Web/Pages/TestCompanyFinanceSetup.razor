@@ -1,0 +1,86 @@
+@using VirtualCompany.Shared.Contracts.Finance
+@inherits TestCompanyFinanceScope
+@inject TestCompanyApiClient Diagnostics
+
+<section class="vc-panel finance-test-panel" data-testid="finance-test-setup">
+    <header><h2>@Text["Setup"]</h2><button class="btn btn-outline-primary" disabled="@Busy" @onclick="RefreshAsync">@Text["Refresh"]</button></header>
+    <p class="alert alert-info">@Text["Boundary"]</p>
+    @if (Error is not null) { <p role="alert" class="alert alert-danger">@Error</p> }
+    @if (Notice is not null) { <p role="status">@Notice</p> }
+    @if (Denied) { <TestCompanyAccessLossCleanup UserId="UserId" CompanyId="CompanyId" /> }
+    else if (bank is not null && accounting is not null)
+    {
+        @if (HasPending) { <p class="alert alert-warning">@Text["Pending"]</p> }
+        <div class="finance-columns">
+            <section><h3>@Text["BankSetup"]</h3><span class="badge text-bg-info">@Text["Simulated"]</span>
+                <form @onsubmit="ConfigureAsync" @onsubmit:preventDefault>
+                    <fieldset disabled="@(Busy || !Ready || HasPending)">
+                        <label for="test-bank-account">@Text["Account"]</label><select id="test-bank-account" class="form-select" @bind="account"><option value="@Guid.Empty">@Text["Select"]</option>@foreach (var item in accounts.Where(x=>x.IsActive)) { <option value="@item.Id">@item.DisplayName · @item.Currency</option> }</select>
+                        <label for="test-bank-outcome">@Text["PaymentOutcome"]</label><select id="test-bank-outcome" class="form-select" @bind="outcome">@foreach (var item in new[]{"completed","rejected","temporary_failure","ambiguous"}) { <option value="@item">@State(item)</option> }</select>
+                    </fieldset>
+                    <button type="submit" class="btn btn-primary" disabled="@(Busy || !Ready || (configure is null && (account==Guid.Empty || generation?.Lifecycle!="active")))">@Text[configure is null ? "Configure" : "Retry"]</button>
+                </form>
+                <p>@Text["ImmutableBank"] <a href="@Scoped(FinanceRoutes.BankConnections)">@Text["BankConnections"]</a></p>
+                @foreach (var binding in bank.Bindings)
+                {
+                    <article class="finance-evidence"><p>@Text["Simulated"] · @binding.Currency · @Text["Generation"] @binding.Generation<br />@binding.Id</p><p>@State(binding.Revoked ? "revoked" : binding.Available ? "ready" : "unavailable") · @State(binding.PaymentOutcome)</p>
+                        @if (!binding.Available) { <p role="status">@Text["BindingUnavailable"]</p> }
+                        <button class="btn btn-outline-danger" disabled="@(Busy || !Ready || binding.Revoked)" @onclick="()=>RevokeBankAsync(binding.Id)">@Text["Revoke"]</button>
+                    </article>
+                }
+            </section>
+            <section><h3>@Text["Accounting"]</h3>
+                @foreach (var provider in accounting.Providers) { <p><strong>@provider.Provider · @Text[provider.Available ? "TestOrganisation" : "Unavailable"]</strong><br />@provider.Explanation</p> }
+                <a href="@Scoped(FinanceRoutes.AccountingConnections)">@Text["AccountingConnections"]</a>
+                @if (accounting.Providers.Any(x=>x.Available) || bind is not null)
+                {
+                    <form @onsubmit="BindAsync" @onsubmit:preventDefault><fieldset disabled="@(Busy || !Ready || HasPending)">
+                        <label for="test-accounting-provider">@Text["Provider"]</label><select id="test-accounting-provider" class="form-select" @bind="providerKey">@foreach(var provider in accounting.Providers.Where(x=>x.Available)){<option value="@provider.Provider">@provider.Provider</option>}</select>
+                        <label for="test-accounting-connection">@Text["ExistingConnection"]</label><input id="test-accounting-connection" class="form-control" required @bind="connection" />
+                    </fieldset><button type="submit" class="btn btn-primary" disabled="@(Busy || !Ready)">@Text[bind is null ? "VerifyBinding" : "Retry"]</button></form>
+                }
+                @if (accounting.Binding is { } current)
+                {
+                    <article class="finance-evidence"><p>@current.Provider · @Text["TestOrganisation"] · @current.OrganisationId<br />@Text["Generation"] @current.Generation · @Text["Revision"] @current.Revision</p><p>@State(current.Revoked ? "revoked" : current.Ready ? "ready" : "unverified")</p><p>@LocalDateTime.DateTime(current.VerifiedUtc)</p><button class="btn btn-outline-danger" disabled="@(Busy || !Ready || current.Revoked)" @onclick="RevokeAccountingAsync">@Text["Revoke"]</button></article>
+                    @if (current.Ready || export is not null)
+                    {
+                        <form @onsubmit="ExportAsync" @onsubmit:preventDefault><fieldset disabled="@(Busy || !Ready || HasPending)"><label for="test-export-ledger">@Text["CommittedJournal"]</label><input id="test-export-ledger" class="form-control" required @bind="ledger" /></fieldset><button class="btn btn-primary" type="submit" disabled="@(Busy || !Ready)">@Text[export is null ? "QueueExport" : "Retry"]</button></form>
+                    }
+                }
+                <p>@Text["AccountingBoundary"] <a href="@Scoped(FinanceRoutes.AccountingJournal)">@Text["Journal"]</a></p>
+                @foreach (var operation in operations)
+                {
+                    <article class="finance-evidence"><p>@State(operation.Status) · @operation.Summary<br />@operation.ProviderReference</p><p>@Text["Generation"] @operation.Generation · @Text["Revision"] @operation.BindingRevision</p>
+                        @if(operation.ApprovalId is Guid approval) { <a href="@Scoped($"/approvals?approvalId={approval:D}")">@Text["Approval"]</a> }
+                        <button class="btn btn-outline-primary" disabled="@(Busy || !Ready)" @onclick="()=>ExecuteExportAsync(operation.ExportId)">@Text["RequestExecution"]</button>
+                    </article>
+                }
+            </section>
+        </div>
+    }
+</section>
+@code {
+    private SimulatedBankSetupDto? bank; private TestCompanyAccountingSetupDto? accounting;
+    private VirtualCompany.Shared.Contracts.Companies.TestCompanyExecutionDiagnosticsDto? generation;
+    private IReadOnlyList<VirtualCompany.Application.Finance.BankInternalAccountOption> accounts=[];
+    private IReadOnlyList<TestCompanyAccountingOperationDto> operations=[];
+    private ConfigureSimulatedBankRequest? configure; private BindTestCompanyAccountingRequest? bind; private QueueTestCompanyAccountingExportRequest? export;
+    private Guid account; private string outcome="completed", providerKey="fortnox", connection="",ledger="";
+    private bool HasPending=>configure is not null || bind is not null || export is not null;
+    protected override void ClearPrivate() { bank=null;accounting=null;generation=null;accounts=[];operations=[];configure=null;bind=null;export=null;account=Guid.Empty;connection=ledger="";outcome="completed";providerKey="fortnox"; }
+    protected override async Task LoadStateAsync(CancellationToken ct) {
+        var c=CompanyId; var b=await Api.TestBankAsync(c,ct);var a=await Api.TestAccountingAsync(c,ct);var g=await Diagnostics.ExecutionAsync(c,ct);var options=await Api.GetBankConnectionsAsync(c,ct);var history=await Api.TestAccountingOperationsAsync(c,ct);
+        ct.ThrowIfCancellationRequested();bank=b;accounting=a;generation=g;accounts=options.InternalAccounts;operations=history;
+    }
+    protected override async Task RestoreAsync(CancellationToken ct) {
+        configure=await ReadAsync<ConfigureSimulatedBankRequest>("finance-bank-binding",ct); if(configure is {} b){account=b.AccountId;outcome=b.PaymentOutcome;}
+        bind=await ReadAsync<BindTestCompanyAccountingRequest>("finance-accounting-binding",ct); if(bind is {} a){providerKey=a.Provider;connection=a.ConnectionId.ToString();}
+        export=await ReadAsync<QueueTestCompanyAccountingExportRequest>("finance-accounting-export",ct);if(export is {} e)ledger=e.LedgerEntryId.ToString();
+    }
+    private Task ConfigureAsync()=>MutateAsync(async ct=>{var c=CompanyId;configure??=new(account,generation!.Generation,accounts.Single(x=>x.Id==account).Currency,outcome);await SubmitAsync("finance-bank-binding",configure,(r,t)=>Api.ConfigureTestBankAsync(c,r,t),()=>configure=null,ct);configure=null;await LoadStateAsync(ct);});
+    private Task RevokeBankAsync(Guid id)=>MutateAsync(async ct=>{await Api.RevokeTestBankAsync(CompanyId,id,ct);await LoadStateAsync(ct);});
+    private Task BindAsync()=>MutateAsync(async ct=>{var c=CompanyId;if(bind is null&&!Guid.TryParse(connection,out _))throw new FinanceApiException(Text["ValidId"]);bind??=new(providerKey,Guid.Parse(connection),accounting?.Binding?.Revision??0);await SubmitAsync("finance-accounting-binding",bind,(r,t)=>Api.BindTestAccountingAsync(c,r,t),()=>bind=null,ct);bind=null;await LoadStateAsync(ct);});
+    private Task RevokeAccountingAsync()=>MutateAsync(async ct=>{await Api.RevokeTestAccountingAsync(CompanyId,new(accounting!.Binding!.Revision),ct);await LoadStateAsync(ct);});
+    private Task ExportAsync()=>MutateAsync(async ct=>{var c=CompanyId;if(export is null&&!Guid.TryParse(ledger,out _))throw new FinanceApiException(Text["ValidId"]);export??=new(Guid.Parse(ledger),accounting!.Binding!.Revision);await SubmitAsync("finance-accounting-export",export,(r,t)=>Api.QueueTestAccountingExportAsync(c,r,t),()=>export=null,ct);export=null;await LoadStateAsync(ct);});
+    private Task ExecuteExportAsync(Guid id)=>MutateAsync(async ct=>{await Api.ExecuteTestAccountingExportAsync(CompanyId,id,ct);await LoadStateAsync(ct);});
+}

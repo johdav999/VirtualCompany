@@ -1,0 +1,80 @@
+@page "/finance/reviews"
+@rendermode InteractiveServer
+@inherits FinancePageBase
+
+<PageTitle>@FinanceText["InvoiceReviewsTitle"]</PageTitle>
+
+<FinancePageLayout
+    IsLoading="@IsLoading"
+    AccessState="@AccessState"
+    ErrorMessage="@ErrorMessage"
+    Title="@FinanceText["InvoiceReviewsTitle"]"
+    Description="@FinanceText["InvoiceReviewsDescription"]"
+    LoadingMessage="@FinanceText["LoadingInvoiceReviewsWorkspace"]">
+    <div class="invoice-review-page">
+        <div class="finance-subtab-nav" aria-label="@FinanceText["Invoices"]">
+            <a class="finance-subtab-nav__link" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Invoices, AccessState.CompanyId))">@FinanceText["Invoices"]</a>
+            <a class="finance-subtab-nav__link active" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Reviews, AccessState.CompanyId))">@FinanceText["Review"]</a>
+        </div>
+        <InvoiceReviewSummaryBar
+            PendingCount="@PendingReviewCount"
+            HighRiskCount="@HighRiskReviewCount"
+            TotalAmountPending="@PendingReviewAmount"
+            NeedsAttentionCount="@NeedsAttentionCount"
+            CurrencyLabel="@PendingAmountCurrencyLabel"
+            CanReviewNextHighRisk="@CanReviewNextHighRisk"
+            CanRunReview="@CanRunReview"
+            IsBusy="@IsWorkbenchBusy"
+            OnReviewNextHighRisk="@ReviewNextHighRiskAsync"
+            OnRunReview="@RunSelectedReviewAsync"
+            OnRefreshAnalysis="@RefreshAnalysisAsync" />
+
+        <div class="invoice-review-page__layout">
+            <div class="invoice-review-page__main">
+                <InvoiceReviewWorkbench
+                    IsLoading="@IsListLoading"
+                    ErrorMessage="@ListErrorMessage"
+                    Filters="@Filters"
+                    Items="@VisibleReviews"
+                    VisibleCount="@VisibleReviews.Count"
+                    SelectedInvoiceId="@SelectedInvoiceId"
+                    SortColumn="@SortColumn"
+                    SortDescending="@SortDescending"
+                    HighRiskOnly="@HighRiskOnly"
+                    NeedsApprovalOnly="@NeedsApprovalOnly"
+                    LowConfidenceOnly="@LowConfidenceOnly"
+                    StatusOptions="@StatusOptions"
+                    RiskLevelOptions="@RiskLevelOptions"
+                    OutcomeOptions="@OutcomeOptions"
+                    EmptyStateActionHref="@SandboxAdminHref"
+                    OnApply="@HandleApplyFiltersAsync"
+                    OnClear="@ClearFiltersAsync"
+                    OnRetry="@ReloadAsync"
+                    OnToggleHighRisk="@ToggleHighRiskOnlyAsync"
+                    OnToggleNeedsApproval="@ToggleNeedsApprovalOnlyAsync"
+                    OnToggleLowConfidence="@ToggleLowConfidenceOnlyAsync"
+                    OnSelect="@SelectReviewAsync"
+                    OnSort="@HandleSortChangedAsync" />
+            </div>
+
+            <aside class="invoice-review-page__side" aria-label="@FinanceText["InvoiceDetailPanel"]">
+                <InvoiceReviewDetailPanel
+                    SelectedItem="@SelectedReview"
+                    Detail="@SelectedReviewDetail"
+                    IsLoading="@IsDetailLoading"
+                    IsSubmitting="@IsSubmittingAction"
+                    ErrorMessage="@DetailErrorMessage"
+                    StatusMessage="@ActionStatusMessage"
+                    VisibleInvoiceCount="@VisibleReviews.Count"
+                    HighRiskCount="@HighRiskReviewCount"
+                    NeedsAttentionCount="@NeedsAttentionCount"
+                    FullDetailHref="@SelectedDetailHref"
+                    SourceInvoiceHref="@SourceInvoiceHref"
+                    OnRetry="@ReloadSelectedDetailAsync"
+                    OnApprove="@ApproveAsync"
+                    OnReject="@RejectAsync"
+                    OnSendForFollowUp="@SendForFollowUpAsync" />
+            </aside>
+        </div>
+    </div>
+</FinancePageLayout>

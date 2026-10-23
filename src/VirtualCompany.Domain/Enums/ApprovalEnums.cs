@@ -30,7 +30,8 @@ public enum ApprovalTargetEntityType
     AccountingCloseWaiver = 26,
     SalesMeetingChangeProposal = 27,
     MarketingChannelAction = 28,
-    AnnualPlanVersion = 29
+    AnnualPlanVersion = 29,
+    MarketingVideoReview = 30
 }
 
 public static class ApprovalTargetEntityTypeValues
@@ -65,7 +66,8 @@ public static class ApprovalTargetEntityTypeValues
         [ApprovalTargetEntityType.AccountingCloseWaiver] = "accounting_close_waiver",
         [ApprovalTargetEntityType.SalesMeetingChangeProposal] = "sales_meeting_change_proposal",
         [ApprovalTargetEntityType.MarketingChannelAction] = "marketing_channel_action",
-        [ApprovalTargetEntityType.AnnualPlanVersion] = "annual_plan_version"
+        [ApprovalTargetEntityType.AnnualPlanVersion] = "annual_plan_version",
+        [ApprovalTargetEntityType.MarketingVideoReview] = "marketing_video_review"
     };
 
     private static readonly IReadOnlyDictionary<string, ApprovalTargetEntityType> ReverseValues =

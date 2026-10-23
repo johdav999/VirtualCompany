@@ -1,0 +1,57 @@
+@using VirtualCompany.Shared.Contracts.Finance
+@inherits TestCompanyFinanceScope
+@inject TestCompanyApiClient Diagnostics
+
+<section class="vc-panel finance-test-panel" data-testid="finance-test-execution">
+    <header><h2>@Text["FeedPayments"]</h2><button class="btn btn-outline-primary" disabled="@Busy" @onclick="RefreshAsync">@Text["Refresh"]</button></header>
+    @if(Error is not null){<p role="alert" class="alert alert-danger">@Error</p>}
+    @if(Notice is not null){<p role="status">@Notice</p>}
+    @if(Denied){<TestCompanyAccessLossCleanup UserId="UserId" CompanyId="CompanyId" />}
+    else if(bank is not null){
+        <p>@Text["FeedBoundary"]</p>
+        @if(input is not null||payment is not null){<p class="alert alert-warning">@Text["Pending"]</p>}
+        <form @onsubmit="InsertAsync" @onsubmit:preventDefault><fieldset disabled="@(Busy||!Ready||input is not null||payment is not null)"><div class="finance-fields">
+            <div><label for="feed-binding">@Text["Binding"]</label><select id="feed-binding" class="form-select" required @bind="binding"><option value="@Guid.Empty">@Text["Select"]</option>@foreach(var b in bank.Bindings.Where(x=>x.Available&&!x.Revoked)){<option value="@b.Id">@AccountName(b.AccountId) · @b.Currency · @Text["Simulated"]</option>}</select></div>
+            <div><label for="feed-amount">@Text["Amount"]</label><input id="feed-amount" class="form-control" type="number" min="-1000000" max="1000000" step="0.01" required @bind="amount" /></div>
+            <div><label for="feed-date">@Text["BusinessDate"]</label><input id="feed-date" class="form-control" type="date" required @bind="date" /></div>
+            <div><label for="feed-reference">@Text["Reference"]</label><input id="feed-reference" class="form-control" required maxlength="200" @bind="reference" /></div>
+            <div><label for="feed-counterparty">@Text["Counterparty"]</label><input id="feed-counterparty" class="form-control" required maxlength="200" @bind="counterparty" /></div>
+        </div></fieldset><button class="btn btn-primary" type="submit" disabled="@(Busy||!Ready||(input is null&&(binding==Guid.Empty||generation?.Lifecycle!="active")))">@Text[input is null?"InsertInput":"Retry"]</button></form>
+        <div class="finance-actions"><button class="btn btn-outline-primary" disabled="@(Busy||!Ready||binding==Guid.Empty)" @onclick="SynchronizeAsync">@Text["Synchronize"]</button><a href="@Scoped(FinanceRoutes.BankConnections)">@Text["BankConnections"]</a><a href="@Scoped(FinanceRoutes.AccountingReconciliation)">@Text["Reconciliation"]</a></div>
+        @foreach(var row in synthetic){<p class="finance-evidence">@Text["SyntheticInput"] · @row.Amount.ToString("N2") @row.Currency · @LocalDateTime.DateTime(row.BookedUtc)<br />@row.Reference · @row.Counterparty · @row.BusinessKey</p>}
+        @foreach(var row in imported){<p class="finance-evidence"><a href="@Scoped($"/finance/accounting/reconciliation/{row.BankTransactionId:D}")">@Text["BankTransaction"] · @row.ReferenceText</a> · @row.Amount.ToString("N2") @row.Currency · @State(row.State) · @Text["Remaining"] @row.RemainingAmount.ToString("N2")</p>}
+        <h3>@Text["SupplierPayments"]</h3><p>@Text["PaymentBoundary"] <a href="@Scoped(FinanceRoutes.PaymentBatches)">@Text["Batches"]</a></p>
+        <fieldset disabled="@(Busy||!Ready||payment is not null||input is not null)"><div class="finance-fields"><div><label for="test-payment-batch">@Text["Batch"]</label><select id="test-payment-batch" class="form-select" @bind="batch" @bind:after="SelectBatchAsync"><option value="@Guid.Empty">@Text["Select"]</option>@foreach(var b in batches){<option value="@b.Id">@b.Reference · @State(b.Status)</option>}</select></div></div></fieldset>
+        <button class="btn btn-primary" disabled="@(Busy||!Ready||(payment is null&&(batch==Guid.Empty||binding==Guid.Empty)))" @onclick="QueuePaymentAsync">@Text[payment is null?"RequestExecution":"Retry"]</button>
+        @if(batch!=Guid.Empty){<a href="@Scoped($"/finance/payments/batches/{batch:D}")">@Text["ReviewBatch"]</a>}
+        @if(execution is {} e){<article class="finance-evidence payment-evidence"><h3>@Text["ProviderCompletion"]: @State(e.Status)</h3><p>@e.ProviderDisplayName · @e.ProviderPaymentId<br />@e.SafeSummary</p><p><strong>@Text["NativeSettlement"]: @Text[e.Settlement is null?"NotSettled":"Settled"]</strong></p><p>@e.AllowedActions.Explanation</p><a href="@Scoped($"/finance/payments/batches/{e.BatchId:D}")">@Text["Execution"]</a>
+            @foreach(var instruction in e.Instructions){<p>@instruction.Amount.ToString("N2") @instruction.Currency · @instruction.BeneficiaryName · @State(instruction.Status)
+                @if(instruction.PaymentId is Guid p){<a href="@Scoped($"/finance/payments/{p:D}")">@Text["Payment"]</a>}
+                @if(instruction.PaymentAllocationId is Guid allocation){<span>@Text["Allocation"] · @allocation</span>}
+            </p>}
+            @if(e.Settlement is {} settled){<p><a href="@Scoped($"/finance/accounting/reconciliation/{settled.BankTransactionId:D}")">@Text["Reconciliation"]</a> · @settled.Amount.ToString("N2") @settled.Currency</p>@foreach(var journal in settled.LedgerEntryIds){<a href="@Scoped($"/finance/accounting/journal?journalId={journal:D}")">@Text["Journal"] · @journal</a>}}
+        </article>}
+    }
+</section>
+@code{
+    private Dictionary<Guid,string> accountNames=[];private string AccountName(Guid id)=>accountNames.GetValueOrDefault(id)??id.ToString();private SimulatedBankSetupDto? bank;private VirtualCompany.Shared.Contracts.Companies.TestCompanyExecutionDiagnosticsDto? generation;
+    private IReadOnlyList<VirtualCompany.Application.Finance.PaymentBatchSummaryDto> batches=[];
+    private IReadOnlyList<VirtualCompany.Application.Finance.BankReconciliationItemDto> imported=[];
+    private IReadOnlyList<SimulatedBankTransactionDto> synthetic=[];
+    private PaymentBatchDetailResponse? detail;private PaymentBatchExecutionResponse? execution;
+    private InsertSimulatedBankInputsRequest? input;private PaymentIntent? payment;
+    private Guid binding,batch;private decimal amount=100;private DateOnly date=DateOnly.FromDateTime(DateTime.UtcNow);private string reference="",counterparty="";
+    private sealed record PaymentIntent(Guid BatchId, VirtualCompany.Api.Controllers.QueuePaymentExecutionRequest Request);
+    protected override void ClearPrivate(){bank=null;accountNames=[];generation=null;batches=[];imported=[];synthetic=[];detail=null;execution=null;input=null;payment=null;binding=batch=Guid.Empty;reference=counterparty="";amount=100;date=DateOnly.FromDateTime(DateTime.UtcNow);}
+    protected override async Task LoadStateAsync(CancellationToken ct){var c=CompanyId;var accounts=await Api.GetBankConnectionsAsync(c,ct);var b=await Api.TestBankAsync(c,ct);var g=await Diagnostics.ExecutionAsync(c,ct);var list=await Api.ListPaymentBatchesAsync(c,cancellationToken:ct);var rows=await Api.ListBankReconciliationAsync(c,cancellationToken:ct);ct.ThrowIfCancellationRequested();bank=b;accountNames=accounts.InternalAccounts.ToDictionary(x=>x.Id,x=>x.DisplayName);generation=g;batches=list?.Items??[];imported=rows?.Items??[];
+        if(binding!=Guid.Empty){var inputs=await Api.TestBankTransactionsAsync(c,binding,ct);ct.ThrowIfCancellationRequested();synthetic=inputs;}
+        if(batch!=Guid.Empty){var d=await Api.GetPaymentBatchAsync(c,batch,ct);var e=await Api.GetPaymentExecutionForBatchAsync(c,batch,ct);ct.ThrowIfCancellationRequested();detail=d;execution=e;}
+    }
+    protected override async Task RestoreAsync(CancellationToken ct){input=await ReadAsync<InsertSimulatedBankInputsRequest>("finance-bank-input",ct);if(input is {} p){binding=p.BindingId;amount=p.Inputs[0].Amount;date=DateOnly.FromDateTime(p.Inputs[0].BookedUtc);reference=p.Inputs[0].Reference;counterparty=p.Inputs[0].Counterparty;}
+        payment=await ReadAsync<PaymentIntent>("finance-payment",ct);if(payment is {} q){batch=q.BatchId;binding=bank?.Bindings.FirstOrDefault(x=>x.ConnectionId==q.Request.BankConnectionId)?.Id??Guid.Empty;}
+    }
+    private Task InsertAsync()=>MutateAsync(async ct=>{var c=CompanyId;input??=new(binding,generation!.Generation,[new(Guid.NewGuid().ToString("N"),amount,bank!.Bindings.Single(x=>x.Id==binding).Currency,date.ToDateTime(TimeOnly.MinValue,DateTimeKind.Utc),reference,counterparty)]);await SubmitAsync("finance-bank-input",input,(r,t)=>Api.InsertTestBankInputsAsync(c,r,t),()=>input=null,ct);input=null;await LoadStateAsync(ct);});
+    private Task SynchronizeAsync()=>MutateAsync(async ct=>{var c=CompanyId;var health=await Api.GetBankFeedHealthAsync(c,ct);var connection=bank!.Bindings.Single(x=>x.Id==binding).ConnectionId;var checkpoints=health.Accounts.Where(x=>x.ConnectionId==connection).ToArray();if(checkpoints.Length==0)throw new FinanceApiException(Text["FeedNotReady"]);foreach(var checkpoint in checkpoints)await Api.RequestBankFeedSynchronizationAsync(c,checkpoint.CheckpointId,ct);await LoadStateAsync(ct);});
+    private Task SelectBatchAsync()=>MutateAsync(async ct=>{await LoadStateAsync(ct);});
+    private Task QueuePaymentAsync()=>MutateAsync(async ct=>{var c=CompanyId;if(payment is null){detail=await Api.GetPaymentBatchAsync(c,batch,ct);ct.ThrowIfCancellationRequested();var b=bank!.Bindings.Single(x=>x.Id==binding);payment=new(batch,new(detail!.Summary.Version,b.ConnectionId,b.AccountId,Guid.NewGuid().ToString("N")));}await SubmitAsync("finance-payment",payment,(r,t)=>Api.QueuePaymentExecutionAsync(c,r.BatchId,r.Request,t),()=>payment=null,ct);payment=null;await LoadStateAsync(ct);});
+}

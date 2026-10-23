@@ -29,6 +29,7 @@ public sealed class MarketingOAuthProviderOptions
     public string ClientSecretReference { get; set; } = string.Empty;
     public string AccessTier { get; set; } = "unconfigured";
     public string[] AllowedRedirectUris { get; set; } = [];
+    public bool IncludeInstagram { get; set; } = true;
 }
 
 public sealed class DataProtectionMarketingChannelOAuthStateProtector : IMarketingChannelOAuthStateProtector
@@ -151,19 +152,20 @@ internal sealed class XMarketingOAuthAdapter(IHttpClientFactory clients, IPlatfo
 }
 
 internal sealed class MetaMarketingOAuthAdapter(IHttpClientFactory clients,IPlatformSecretStore secrets,
-    IOptions<MarketingChannelDeliveryOptions> delivery) : MarketingOAuthAdapterBase("meta",clients,secrets)
+    IOptions<MarketingChannelDeliveryOptions> delivery, IOptions<MarketingChannelOAuthOptions> oauth) : MarketingOAuthAdapterBase("meta",clients,secrets)
 {
-    public override Uri BuildAuthorizationUri(MarketingOAuthProviderOptions o,string redirect,string state,string challenge)=>UriWithQuery($"https://www.facebook.com/{delivery.Value.MetaGraphVersion}/dialog/oauth",new Dictionary<string,string>{{"client_id",o.ClientId},{"redirect_uri",redirect},{"state",state},{"scope","pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish"},{"response_type","code"}});
+    public override Uri BuildAuthorizationUri(MarketingOAuthProviderOptions o,string redirect,string state,string challenge)=>UriWithQuery($"https://www.facebook.com/{delivery.Value.MetaGraphVersion}/dialog/oauth",new Dictionary<string,string>{{"client_id",o.ClientId},{"redirect_uri",redirect},{"state",state},{"scope","pages_show_list,pages_read_engagement,pages_manage_posts" + (o.IncludeInstagram ? ",instagram_basic,instagram_content_publish" : "")},{"response_type","code"}});
     public override async Task<MarketingOAuthToken> ExchangeAsync(MarketingOAuthProviderOptions o,string code,string redirect,string verifier,CancellationToken ct)
     {var uri=UriWithQuery($"https://graph.facebook.com/{delivery.Value.MetaGraphVersion}/oauth/access_token",new Dictionary<string,string>{{"client_id",o.ClientId},{"client_secret",await ClientSecretAsync(o,ct)},{"redirect_uri",redirect},{"code",code}});using var response=await Clients.CreateClient(nameof(MetaMarketingOAuthAdapter)).GetAsync(uri,ct);using var json=await ReadSuccessAsync(response,ct);return Token(json.RootElement);}
     public override async Task<MarketingOAuthIdentity> GetIdentityAsync(string token,CancellationToken ct)
     {using var request=Bearer(HttpMethod.Get,$"https://graph.facebook.com/{delivery.Value.MetaGraphVersion}/me?fields=id,name",token);using var response=await Clients.CreateClient(nameof(MetaMarketingOAuthAdapter)).SendAsync(request,ct);using var json=await ReadSuccessAsync(response,ct);return new(json.RootElement.GetProperty("id").GetString()!,json.RootElement.GetProperty("name").GetString()!);}
     public override async Task<IReadOnlyList<MarketingDiscoveredDestination>> DiscoverAsync(string token,CancellationToken ct)
     {
-        using var request=Bearer(HttpMethod.Get,$"https://graph.facebook.com/{delivery.Value.MetaGraphVersion}/me/accounts?fields=id,name,access_token,tasks,instagram_business_account{{id,username}}",token);using var response=await Clients.CreateClient(nameof(MetaMarketingOAuthAdapter)).SendAsync(request,ct);using var json=await ReadSuccessAsync(response,ct);
+        var fields = "id,name,access_token,tasks" + (oauth.Value.Meta.IncludeInstagram ? ",instagram_business_account{id,username}" : "");
+        using var request=Bearer(HttpMethod.Get,$"https://graph.facebook.com/{delivery.Value.MetaGraphVersion}/me/accounts?fields={fields}",token);using var response=await Clients.CreateClient(nameof(MetaMarketingOAuthAdapter)).SendAsync(request,ct);using var json=await ReadSuccessAsync(response,ct);
         var result=new List<MarketingDiscoveredDestination>();if(!json.RootElement.TryGetProperty("data",out var data))return result;
         foreach(var page in data.EnumerateArray())
-        {var tasks=page.TryGetProperty("tasks",out var t)?t.EnumerateArray().Select(x=>x.GetString()).ToHashSet(StringComparer.OrdinalIgnoreCase):[];if(!tasks.Overlaps(new[]{"CREATE_CONTENT","MANAGE","MODERATE"}))continue;var id=page.GetProperty("id").GetString()!;var name=page.GetProperty("name").GetString()!;var pageToken=page.TryGetProperty("access_token",out var pt)?pt.GetString():null;result.Add(new(id,name,"facebook_page","{\"actions\":[\"publish_facebook_post\"],\"scheduling\":false}",pageToken));if(page.TryGetProperty("instagram_business_account",out var ig)&&ig.ValueKind==JsonValueKind.Object){var igId=ig.GetProperty("id").GetString()!;var username=ig.TryGetProperty("username",out var un)?un.GetString():igId;result.Add(new(igId,"@"+username,"instagram_professional","{\"actions\":[\"publish_instagram_media\"],\"scheduling\":false,\"requiresPublicImageUrl\":true}",pageToken));}}
+        {var tasks=page.TryGetProperty("tasks",out var t)?t.EnumerateArray().Select(x=>x.GetString()).ToHashSet(StringComparer.OrdinalIgnoreCase):[];if(!tasks.Overlaps(new[]{"CREATE_CONTENT","MANAGE","MODERATE"}))continue;var id=page.GetProperty("id").GetString()!;var name=page.GetProperty("name").GetString()!;var pageToken=page.TryGetProperty("access_token",out var pt)?pt.GetString():null;result.Add(new(id,name,"facebook_page","{\"actions\":[\"publish_facebook_post\",\"publish_facebook_video\"],\"scheduling\":false}",pageToken));if(page.TryGetProperty("instagram_business_account",out var ig)&&ig.ValueKind==JsonValueKind.Object){var igId=ig.GetProperty("id").GetString()!;var username=ig.TryGetProperty("username",out var un)?un.GetString():igId;result.Add(new(igId,"@"+username,"instagram_professional","{\"actions\":[\"publish_instagram_media\"],\"scheduling\":false,\"requiresPublicImageUrl\":true}",pageToken));}}
         return result;
     }
 }

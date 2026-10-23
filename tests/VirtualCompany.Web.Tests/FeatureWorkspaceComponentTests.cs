@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Api.Tests;
+using VirtualCompany.Shared.Contracts.Marketing;
 using VirtualCompany.Web.Components.Agents;
 using VirtualCompany.Web.Components.Marketing;
 using VirtualCompany.Web.Features.Agents;
@@ -197,6 +198,8 @@ public sealed class FeatureWorkspaceComponentTests
         var company = Guid.NewGuid();
         var selected = Guid.NewGuid();
         var campaign = Guid.NewGuid();
+        var videoTransport = new ContentVideoTransport(company, selected);
+        context.Services.AddSingleton(new MarketingApiClient(videoTransport, offline: false));
         var origin = $"/dashboard?companyId={company:D}&lens=marketing";
         MarketingContentBriefViewModel Brief(Guid id) => new(id, campaign, null, "Launch brief", "Launch", "Buyers", "email", "en", "", "", null, "submitted", 1, []);
         var dashboard = EmptyDashboard() with { CompanyId = company, Content = [Brief(selected), Brief(Guid.NewGuid())] };
@@ -207,7 +210,13 @@ public sealed class FeatureWorkspaceComponentTests
             .Add(x => x.ReviewContentAsync, value => reviewed = value));
         Assert.Single(cut.FindAll(".marketing-content-list article"));
         Assert.Equal(MarketingJourneyRoutes.Review(company, campaign, selected, origin), cut.Find("article a").GetAttribute("href"));
-        cut.Find("article button.btn-primary").Click();
+        var videoPanel = cut.FindComponent<MarketingVideoPanel>();
+        Assert.Equal(company, videoPanel.Instance.CompanyId);
+        Assert.Equal(selected, videoPanel.Instance.BriefId);
+        Assert.Equal(1, videoPanel.Instance.BriefVersion);
+        Assert.Contains("Create video", videoPanel.Markup);
+        Assert.Equal(new[] { "api/marketing/video-production/config", "api/marketing/video-production/config", $"api/marketing/content/{selected:D}/videos", $"api/marketing/content/{selected:D}/video-packages" }.Order(), videoTransport.Requests.Order());
+        cut.FindAll("article button").Single(button => button.TextContent == "Approve").Click();
         Assert.Equal((selected, true), reviewed);
     }
 
@@ -287,6 +296,28 @@ public sealed class FeatureWorkspaceComponentTests
             ["briefingCategory"] = JsonValue.Create(category), ["shareWithAgentTeam"] = JsonValue.Create(shared)
         }
     };
+
+    private sealed class ContentVideoTransport(Guid company, Guid brief) : ICompanyApiTransport
+    {
+        public Uri? BaseAddress => new("http://fixture/");
+        public List<string> Requests { get; } = [];
+
+        public Task<HttpResponseMessage> SendAsync(Guid companyId, HttpMethod method, string uri, HttpContent? content, CancellationToken cancellationToken)
+        {
+            Assert.Equal(company, companyId);
+            Assert.Equal(HttpMethod.Get, method);
+            Assert.Null(content);
+            Requests.Add(uri);
+            object response = uri switch
+            {
+                "api/marketing/video-production/config" => new MarketingVideoConfiguration(true, false),
+                _ when uri == $"api/marketing/content/{brief:D}/videos" => Array.Empty<MarketingVideoDto>(),
+                _ when uri == $"api/marketing/content/{brief:D}/video-packages" => Array.Empty<object>(),
+                _ => throw new InvalidOperationException($"Unexpected content video request: {uri}")
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(response) });
+        }
+    }
 
     private sealed class MarketingReadHandler(Guid company) : HttpMessageHandler
     {

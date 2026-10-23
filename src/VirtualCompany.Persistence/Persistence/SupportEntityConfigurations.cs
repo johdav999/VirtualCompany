@@ -91,6 +91,8 @@ internal sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Sup
         builder.Property(x => x.ProviderMessageId).HasColumnName("provider_message_id").HasMaxLength(256);
         builder.Property(x => x.ProviderThreadId).HasColumnName("provider_thread_id").HasMaxLength(256);
         builder.Property(x => x.ReplyDraftId).HasColumnName("reply_draft_id");
+        builder.Property(x => x.ProviderUpdatedUtc).HasColumnName("provider_updated_at");
+        builder.Property(x => x.ProviderDeleted).HasColumnName("provider_deleted");
         builder.Property(x => x.OccurredUtc).HasColumnName("occurred_at").IsRequired();
         builder.Property(x => x.CreatedUtc).HasColumnName("created_at").IsRequired();
         builder.HasIndex(x => new { x.CompanyId, x.SupportCaseId, x.OccurredUtc });

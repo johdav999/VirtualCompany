@@ -24,24 +24,26 @@ public static class SalesModuleRegistration
         services.AddKeyedScoped<IApprovalTargetHandler, SalesMeetingInvitationApprovalTargetHandler>(ApprovalTargetEntityType.SalesMeetingInvitation);
         services.AddKeyedScoped<IApprovalTargetHandler, SalesMeetingChangeRequestApprovalTargetHandler>(ApprovalTargetEntityType.SalesMeetingChangeRequest);
         services.AddKeyedScoped<IApprovalTargetHandler, SalesMeetingChangeProposalApprovalTargetHandler>(ApprovalTargetEntityType.SalesMeetingChangeProposal);
+        services.AddOptions<MarketingVideoOptions>().Bind(configuration.GetSection("MarketingVideo"));
+        services.AddHttpClient<IVideoProductionClient, VideoProductionClient>(client => client.Timeout = TimeSpan.FromSeconds(90))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+        services.AddScoped<MarketingVideoReviewEvidence>();
+        services.AddScoped<MarketingVideoPublicationGuard>();
+        services.AddScoped<IMarketingVideoPublicationService, MarketingVideoPublicationService>();
+        services.AddKeyedScoped<IApprovalTargetHandler, MarketingVideoApprovalTargetHandler>(ApprovalTargetEntityType.MarketingVideoReview);
+        services.AddScoped<IMarketingVideoService, MarketingVideoService>();
+        services.AddScoped<IMarketingVideoPackageService, MarketingVideoPackageService>();
+        services.AddScoped<MarketingVideoWorker>();
+        services.AddHostedService<MarketingVideoBackgroundService>();
         services.AddSalesRoomMedia(configuration);
         services.AddOptions<SalesNarrationOptions>().Bind(configuration.GetSection("SalesNarration"));
         services.AddScoped<SalesNarrationService>();
         services.AddScoped<ISalesNarrationService>(p => p.GetRequiredService<SalesNarrationService>());
         services.AddScoped<SalesNarrationWorker>();
         services.AddHostedService<SalesNarrationBackgroundService>();
+        services.AddSingleton<IValidateOptions<SalesRoomAgentOptions>, SalesRoomAgentOptionsValidator>();
         services.AddOptions<SalesRoomAgentOptions>().Bind(configuration.GetSection(SalesRoomAgentOptions.SectionName))
-            .Validate(x => x.LeaseSeconds is >= 15 and <= 120 && x.RenewalSeconds is >= 5 and <= 60 &&
-                x.RenewalSeconds < x.LeaseSeconds && x.PreRollMilliseconds is >= 200 and <= 300 &&
-                x.TrailingSilenceMilliseconds is >= 500 and <= 800 && x.MinimumSpeechMilliseconds is >= 40 and <= 300 &&
-                x.MaximumUtteranceSeconds is >= 5 and <= 60 && x.MaximumInputAudioSeconds is >= 60 and <= 7200 &&
-                x.MaximumOutputAudioSeconds is >= 60 and <= 7200 && x.MaximumSessionMinutes is >= 1 and <= 120 &&
-                x.PlaybackStopAcknowledgementTimeoutMilliseconds is >= 100 and <= 5000 &&
-                x.OrganizerDisconnectGraceSeconds is >= 0 and <= 60 &&
-                x.ReconciliationIntervalSeconds is >= 2 and <= 60 &&
-                x.DialogueConfigurationProblem is null &&
-                SalesRoomOperationsPolicy.ConfigurationProblem(x, DateTime.UtcNow) is null,
-                "Browser room agent limits are outside supported safety boundaries.").ValidateOnStart();
+            .ValidateOnStart();
         services.AddScoped<SalesRoomAgentWorker>();
         services.AddScoped<ISalesRoomConversationReasoner, SalesRoomConversationReasoner>();
         services.AddScoped<ISalesRoomAgentService, SalesRoomAgentService>();

@@ -27,12 +27,15 @@ internal sealed class PaymentBatchExecutionDispatcher(
     IOptions<PaymentExecutionOptions> options,
     PaymentExecutionTelemetry telemetry,
     TimeProvider time,
-    ILogger<PaymentBatchExecutionDispatcher> logger) : IPaymentBatchExecutionDispatcher
+    ILogger<PaymentBatchExecutionDispatcher> logger,
+    ITestCompanyExternalActionGuard? testCompanyGuard = null,
+    ITestCompanyPaymentRouteGuard? routeGuard = null) : IPaymentBatchExecutionDispatcher
 {
     public async Task DispatchSubmissionAsync(PaymentBatchSubmissionRequestedMessage message,
         CancellationToken cancellationToken)
     {
         var execution = await LoadAsync(message.CompanyId, message.ExecutionId, cancellationToken);
+        await CheckRouteAsync(execution, cancellationToken);
         if (execution.Status == PaymentExecutionStatuses.Cancelled ||
             !string.IsNullOrWhiteSpace(execution.ProviderPaymentId)) return;
         if (execution.Status == PaymentExecutionStatuses.Submitting)
@@ -44,10 +47,27 @@ internal sealed class PaymentBatchExecutionDispatcher(
             if (interrupted is not null)
             {
                 var now = Now();
+                var retainedSimulation = execution.ProviderKey == SimulatedBankBindingGuard.ProviderKey
+                    ? await db.Set<SimulatedBankPayment>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x =>
+                        x.CompanyId == message.CompanyId && x.Id == execution.Id, cancellationToken) : null;
+                if (retainedSimulation?.Status == "temporary_failure" && interrupted.AttemptNumber < options.Value.MaximumProviderAttempts)
+                {
+                    interrupted.Complete(PaymentExecutionAttemptOutcomes.RetryableFailure, "bounded_retry", null,
+                        PaymentExecutionReasonCodes.ProviderUnavailable, "Retained simulation evidence proves that this attempt was not accepted.", now);
+                    execution.ScheduleSubmissionRetry(PaymentExecutionReasonCodes.ProviderUnavailable, "Recovering an unaccepted simulated attempt.", now);
+                    await db.SaveChangesAsync(cancellationToken);
+                    throw new InvalidOperationException("Retry the original unaccepted simulated operation within the ordinary bounded policy.");
+                }
                 interrupted.Complete(PaymentExecutionAttemptOutcomes.Ambiguous, "manual_reconciliation", null,
                     PaymentExecutionReasonCodes.SubmissionAmbiguous,
                     "The worker stopped after provider submission began. Automatic resubmission is blocked.", now);
-                execution.RequireReconciliation(PaymentExecutionReasonCodes.SubmissionAmbiguous,
+                if (retainedSimulation?.Status is "ACSC" or "RJCT")
+                {
+                    execution.RequireProviderReconciliation($"simulated-payment:{execution.Id:N}", PaymentExecutionReasonCodes.SubmissionAmbiguous,
+                        "The retained simulated operation was found after restart. Status recovery is queued without resubmission.", now);
+                    QueueStatusPoll(execution, message.CorrelationId, "simulated_restart", now);
+                }
+                else execution.RequireReconciliation(PaymentExecutionReasonCodes.SubmissionAmbiguous,
                     "The prior provider submission may have moved money. Locate the provider payment reference before continuing.", now);
                 await WriteAuditAsync(execution, AuditEventActions.PaymentBatchExecutionReconciliationRequired,
                     AuditEventOutcomes.Failed,
@@ -84,8 +104,8 @@ internal sealed class PaymentBatchExecutionDispatcher(
         await db.SaveChangesAsync(cancellationToken);
         try
         {
-            var redirectUri = new Uri(options.Value.RedirectUri, UriKind.Absolute);
-            var webhookUri = new Uri(options.Value.WebhookUri, UriKind.Absolute);
+            var redirectUri = new Uri(execution.ProviderKey == SimulatedBankBindingGuard.ProviderKey ? "https://simulation.invalid/unused" : options.Value.RedirectUri, UriKind.Absolute);
+            var webhookUri = new Uri(execution.ProviderKey == SimulatedBankBindingGuard.ProviderKey ? "https://simulation.invalid/unused" : options.Value.WebhookUri, UriKind.Absolute);
             var providerRequest = new PaymentProviderSubmissionRequest(execution.CompanyId, execution.Id,
                 execution.BusinessIdempotencyKey, snapshot.Connection.InstitutionId,
                 snapshot.Consent.ProviderConsentId, snapshot.Credentials, redirectUri, webhookUri,
@@ -198,6 +218,7 @@ internal sealed class PaymentBatchExecutionDispatcher(
         CancellationToken cancellationToken)
     {
         var execution = await LoadAsync(message.CompanyId, message.ExecutionId, cancellationToken);
+        await CheckRouteAsync(execution, cancellationToken);
         if (string.IsNullOrWhiteSpace(execution.ProviderPaymentId) ||
             execution.Status is PaymentExecutionStatuses.Cancelled or PaymentExecutionStatuses.Rejected or PaymentExecutionStatuses.Settled)
             return;
@@ -309,6 +330,7 @@ internal sealed class PaymentBatchExecutionDispatcher(
         CancellationToken cancellationToken)
     {
         var execution = await LoadAsync(message.CompanyId, message.ExecutionId, cancellationToken);
+        await CheckRouteAsync(execution, cancellationToken);
         if (string.IsNullOrWhiteSpace(execution.ProviderPaymentId) || !execution.CanCancelAtProvider)
             throw new PermanentBackgroundJobException("The provider cancellation boundary is not available.");
         var attempt = await BeginAttemptAsync(execution, PaymentExecutionAttemptOperations.Cancel,
@@ -356,6 +378,10 @@ internal sealed class PaymentBatchExecutionDispatcher(
     public async Task DispatchRemittanceAsync(PaymentRemittanceDeliveryRequestedMessage message,
         CancellationToken cancellationToken)
     {
+        if (testCompanyGuard is not null) {
+            var decision = await testCompanyGuard.EvaluateDispatchAsync(message.CompanyId, TestCompanyActionKind.EmailDispatch, cancellationToken);
+            if (!decision.Allowed) throw new TestCompanyException(decision.ReasonCode, decision.Explanation);
+        }
         var remittance = await db.PaymentRemittances.IgnoreQueryFilters()
             .SingleOrDefaultAsync(x => x.CompanyId == message.CompanyId && x.Id == message.RemittanceId,
                 cancellationToken) ?? throw new PermanentBackgroundJobException("The remittance no longer exists.");
@@ -364,6 +390,7 @@ internal sealed class PaymentBatchExecutionDispatcher(
         if (string.IsNullOrWhiteSpace(remittance.RecipientEmail))
             throw new PermanentBackgroundJobException("The remittance recipient email is missing.");
         var execution = await LoadAsync(message.CompanyId, remittance.ExecutionId, cancellationToken);
+        await CheckRouteAsync(execution, cancellationToken);
         var attempt = await BeginAttemptAsync(execution, PaymentExecutionAttemptOperations.Remittance,
             remittance.ContentHash, cancellationToken);
         remittance.Begin(Now()); await db.SaveChangesAsync(cancellationToken);
@@ -381,6 +408,9 @@ internal sealed class PaymentBatchExecutionDispatcher(
             var outbound = new MailboxOutboundMessage($"<remittance-{remittance.Id:N}@virtualcompany.local>",
                 connection.EmailAddress, [remittance.RecipientEmail], [], [], remittance.Subject,
                 remittance.Content, null, null, [], []);
+            await TestCompanyExecutionProtection.EnsureEmailAllowedAsync(testCompanyGuard,
+                new(message.CompanyId, connection.Id, connection.Provider.ToStorageValue(), [remittance.RecipientEmail],
+                    SenderAddress: connection.EmailAddress, TransportFingerprint: TestCompanyMailboxBinding.TransportFingerprint(connection)), context.Credential.Secret, cancellationToken);
             var result = await mailboxTransports.Resolve("mailkit").SendAsync(context, outbound, cancellationToken);
             var now = Now();
             if (result.Outcome == MailboxSubmissionOutcome.Accepted)
@@ -485,7 +515,7 @@ internal sealed class PaymentBatchExecutionDispatcher(
                 var recipient = await db.FinanceCounterparties.IgnoreQueryFilters().AsNoTracking()
                     .Where(x => x.CompanyId == execution.CompanyId && x.Id == counterpartyId)
                     .Select(x => x.Email).SingleOrDefaultAsync(cancellationToken);
-                var content = $"Payment advice for {instruction.BeneficiaryName}\n\nBatch: {batch.Reference}\nReference: {instruction.PaymentReference}\nAmount: {instruction.Amount:0.00} {instruction.Currency}\nExecution date: {instruction.ExecutionDate:yyyy-MM-dd}\nProvider status: {record.Status}\n\nThis advice records the bank-reported payment status. Receipt by the beneficiary is not asserted.";
+                var content = (execution.ProviderKey == SimulatedBankBindingGuard.ProviderKey ? "SIMULATED PAYMENT — no live funds moved.\n\n" : "") + $"Payment advice for {instruction.BeneficiaryName}\n\nBatch: {batch.Reference}\nReference: {instruction.PaymentReference}\nAmount: {instruction.Amount:0.00} {instruction.Currency}\nExecution date: {instruction.ExecutionDate:yyyy-MM-dd}\nProvider status: {record.Status}\n\nThis advice records the bank-reported payment status. Receipt by the beneficiary is not asserted.";
                 var remittance = new PaymentRemittance(Guid.NewGuid(), execution.CompanyId, execution.Id,
                     instruction.Id, instruction.BeneficiaryName, recipient,
                     $"Payment advice {batch.Reference} / {instruction.PaymentReference}", content,
@@ -571,6 +601,12 @@ internal sealed class PaymentBatchExecutionDispatcher(
             correlationId, available,
             idempotencyKey: $"payment-status:{execution.CompanyId:N}:{execution.Id:N}:{source}:{execution.StatusPollCount}",
             causationId: execution.Id.ToString("N"));
+    }
+
+    private async Task CheckRouteAsync(PaymentBatchExecution execution, CancellationToken ct)
+    {
+        if (routeGuard is not null) await routeGuard.CheckAsync(execution.CompanyId, execution.BankConnectionId, execution.CompanyBankAccountId, ct);
+        else await TestCompanyExecutionProtection.EnsureUnsupportedAllowedAsync(testCompanyGuard, execution.CompanyId, ct);
     }
 
     private async Task<PaymentBatchExecution> LoadAsync(Guid companyId, Guid executionId,

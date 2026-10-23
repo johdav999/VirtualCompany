@@ -1,0 +1,235 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="aaef1d8f-03ce-4086-86ec-0007fb91e698" name="Johan@DESKTOP-388F6FT 2026-10-14 15:41:11" runUser="DESKTOP-388F6FT\Johan" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-10-14T15:41:11.8296469+02:00" queuing="2026-10-14T15:41:11.8296471+02:00" start="2026-10-14T15:39:47.8007090+02:00" finish="2026-10-14T15:41:11.8322794+02:00" />
+  <TestSettings name="default" id="289c3671-71f3-4fbe-bf91-60983663d8dd">
+    <Deployment runDeploymentRoot="Johan_DESKTOP-388F6FT_2026-10-14_15_41_11" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="4b2c909e-4d12-4936-a448-6a8c8ef06e6b" testId="ecc391ae-80e9-32c7-0fc0-7b3b44992155" testName="VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings" computerName="DESKTOP-388F6FT" duration="00:01:23.1451365" startTime="2026-10-14T15:41:11.6810884+02:00" endTime="2026-10-14T15:41:11.6810969+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4b2c909e-4d12-4936-a448-6a8c8ef06e6b">
+      <Output>
+        <ErrorInfo>
+          <Message>System.InvalidOperationException : The configured execution strategy 'SqlServerRetryingExecutionStrategy' does not support user-initiated transactions. Use the execution strategy returned by 'DbContext.Database.CreateExecutionStrategy()' to execute all the operations in the transaction as a retriable unit.</Message>
+          <StackTrace>   at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.OnFirstExecution()&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()&#xD;
+   at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleOrDefaultAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleOrDefaultAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, CancellationToken cancellationToken)&#xD;
+   at VirtualCompany.Infrastructure.Finance.BankFeedSynchronizationRunner.ClaimAsync(Guid companyId, Guid checkpointId, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\src\VirtualCompany.Infrastructure.Finance\Finance\BankFeedSynchronizationService.cs:line 270&#xD;
+   at VirtualCompany.Infrastructure.Finance.BankFeedSynchronizationRunner.ClaimAsync(Guid companyId, Guid checkpointId, CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\src\VirtualCompany.Infrastructure.Finance\Finance\BankFeedSynchronizationService.cs:line 280&#xD;
+   at VirtualCompany.Infrastructure.Finance.BankFeedSynchronizationRunner.RunDueAsync(CancellationToken cancellationToken) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\src\VirtualCompany.Infrastructure.Finance\Finance\BankFeedSynchronizationService.cs:line 188&#xD;
+   at VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.RunFeedAsync(TestWebApplicationFactory factory) in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanySimulatedBankTests.cs:line 211&#xD;
+   at VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyCustomerScenarioSqlServerTests.cs:line 36&#xD;
+   at VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyCustomerScenarioSqlServerTests.cs:line 61&#xD;
+   at VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings() in C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyCustomerScenarioSqlServerTests.cs:line 61&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings" storage="c:\users\johan\source\repos\virtual company\artifacts\r2-p07-checkpoint\tests\virtualcompany.api.tests\bin\debug\net9.0\virtualcompany.api.tests.dll" id="ecc391ae-80e9-32c7-0fc0-7b3b44992155">
+      <Execution id="4b2c909e-4d12-4936-a448-6a8c8ef06e6b" />
+      <TestMethod codeBase="C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\bin\Debug\net9.0\VirtualCompany.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests" name="Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="ecc391ae-80e9-32c7-0fc0-7b3b44992155" executionId="4b2c909e-4d12-4936-a448-6a8c8ef06e6b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="1" executed="1" passed="0" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.19)&#xD;
+[xUnit.net 00:00:00.16]   Discovering: VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.46]   Discovered:  VirtualCompany.Api.Tests&#xD;
+[xUnit.net 00:00:00.47]   Starting:    VirtualCompany.Api.Tests&#xD;
+info: VirtualCompany.Api[0]&#xD;
+      ASP.NET Core Data Protection keys are persisted to C:\Users\Johan\AppData\Local\Temp\virtual-company-tests\data-protection-be5fee6b8f7545869130b35be97c2681. Preserve this directory across restarts and deployments.&#xD;
+info: DatabaseInitializationService[0]&#xD;
+      Database initialization is disabled for this host.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankReconciliationFollowUp'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImport'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyBankAccount' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportJob'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'BankTransaction' has a global query filter defined and is the required end of a relationship with the entity 'BankStatementImportRow'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'CompanyDocumentRepositoryOnboardingSession' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioning'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'CompanyDocumentRepositoryProvisioningAgent'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'OperatingInitiative' has a global query filter defined and is the required end of a relationship with the entity 'OperatingDispatch'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[10622]&#xD;
+      Entity 'Agent' has a global query filter defined and is the required end of a relationship with the entity 'OperatingInitiativeCollaborator'. This may lead to unexpected results when the required entity is filtered out. Either configure the navigation as optional, or define matching query filters for both entities in the navigation. See https://go.microsoft.com/fwlink/?linkid=2131316 for more information.&#xD;
+warn: Microsoft.EntityFrameworkCore.Model.Validation[20601]&#xD;
+      The 'SalesMeetingConfirmationStatus' property 'ConfirmationStatus' on entity type 'SalesMeetingInvitation' is configured with a database-generated default, but has no configured sentinel value. The database-generated default will always be used for inserts when the property has the value '0', since this is the CLR default for the 'SalesMeetingConfirmationStatus' type. Consider using a nullable type, using a nullable backing field, or setting the sentinel value for the property to ensure the database default is used when, and only when, appropriate. See https://aka.ms/efcore-docs-default-values for more information.&#xD;
+info: Microsoft.EntityFrameworkCore.Migrations[20411]&#xD;
+      Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.&#xD;
+info: Microsoft.EntityFrameworkCore.Migrations[20405]&#xD;
+      No migrations were applied. The database is already up to date.&#xD;
+warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]&#xD;
+      Failed to determine the https port for redirect.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 1.2375 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0131 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0023 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0079 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 1cea4f4e-cc12-4a83-8849-df606a23f25c for company 05ed123e-03a3-460f-bfe1-c29820bd0971 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0053 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 6974670e-f79a-4c86-84f0-b1fc6d6940a1 for company 05ed123e-03a3-460f-bfe1-c29820bd0971 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 11ec7066-8475-4fe9-9e78-c5fed9eacbc2 for company 05ed123e-03a3-460f-bfe1-c29820bd0971 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher claimed 1 message(s) for processing.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatching company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0132 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Dispatched company outbox message company.test_population.requested (VirtualCompany.Application.Companies.TestCompanyPopulationRequestedMessage) successfully on attempt 1.&#xD;
+info: VirtualCompany.Infrastructure.BackgroundJobs.BackgroundExecutionRecorder[0]&#xD;
+      Background execution 216aabc6-515f-4c65-ab83-48b51d217303 for company 05ed123e-03a3-460f-bfe1-c29820bd0971 finished with Succeeded. FailureCategory: (null). RetryDecision: (null).&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxProcessor[0]&#xD;
+      Company outbox dispatcher completed batch. Claimed: 1, Processed: 1, RetryScheduled: 0, PermanentFailures: 0.&#xD;
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]&#xD;
+      No XML encryptor configured. Key {c884dae2-875a-47d2-852e-ceed9d47d28f} may be persisted to storage in unencrypted form.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0051 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0054 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_invoice.requested (VirtualCompany.Application.Companies.TestCompanyCustomerInvoiceRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0054 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.006 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_invoice.requested (VirtualCompany.Application.Companies.TestCompanyCustomerInvoiceRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0061 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message approval_updated (VirtualCompany.Application.Workflows.PlatformEventEnvelope) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.003 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0176 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0053 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0043 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message finance.customer_invoice.render_requested (VirtualCompany.Application.Companies.CustomerInvoiceRenderRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0057 ms.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Skipped duplicate company outbox message company.test_customer_invoice.requested for company 05ed123e-03a3-460f-bfe1-c29820bd0971 with idempotency key customer-invoices:b7f0729250f84cdc82a6c58f78ddd807:observe:59732842.&#xD;
+info: VirtualCompany.Infrastructure.Companies.ExecutiveCockpitDashboardCache[0]&#xD;
+      Invalidated executive cockpit cache namespace for company 05ed123e-03a3-460f-bfe1-c29820bd0971 from trigger direct; lag 0.0046 ms.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[10102]&#xD;
+      The query uses a row limiting operator ('Skip'/'Take') without an 'OrderBy' operator. This may lead to unpredictable results. If the 'Distinct' operator is used after 'OrderBy', then make sure to use the 'OrderBy' operator after 'Distinct' as the ordering would otherwise get erased.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_scenario.requested (VirtualCompany.Application.Finance.TestCompanyCustomerScenarioRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+warn: Microsoft.EntityFrameworkCore.Query[20504]&#xD;
+      Compiling a query which loads related collections for more than one collection navigation, either via 'Include' or through projection, but no 'QuerySplittingBehavior' has been configured. By default, Entity Framework will use 'QuerySplittingBehavior.SingleQuery', which can potentially result in slow query performance. See https://go.microsoft.com/fwlink/?linkid=2134277 for more information. To identify the query that's triggering this warning call 'ConfigureWarnings(w =&gt; w.Throw(RelationalEventId.MultipleCollectionIncludeWarning))'.&#xD;
+info: VirtualCompany.Infrastructure.Companies.CompanyOutboxEnqueuer[0]&#xD;
+      Enqueued company outbox message company.test_customer_scenario.requested (VirtualCompany.Application.Finance.TestCompanyCustomerScenarioRequestedMessage) for company 05ed123e-03a3-460f-bfe1-c29820bd0971.&#xD;
+fail: Microsoft.EntityFrameworkCore.Query[10100]&#xD;
+      An exception occurred while iterating over the results of a query for context type 'VirtualCompany.Infrastructure.Persistence.VirtualCompanyDbContext'.&#xD;
+      System.InvalidOperationException: The configured execution strategy 'SqlServerRetryingExecutionStrategy' does not support user-initiated transactions. Use the execution strategy returned by 'DbContext.Database.CreateExecutionStrategy()' to execute all the operations in the transaction as a retriable unit.&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.OnFirstExecution()&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()&#xD;
+      System.InvalidOperationException: The configured execution strategy 'SqlServerRetryingExecutionStrategy' does not support user-initiated transactions. Use the execution strategy returned by 'DbContext.Database.CreateExecutionStrategy()' to execute all the operations in the transaction as a retriable unit.&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.OnFirstExecution()&#xD;
+         at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)&#xD;
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()&#xD;
+[xUnit.net 00:01:23.64]       System.InvalidOperationException : The configured execution strategy 'SqlServerRetryingExecutionStrategy' does not support user-initiated transactions. Use the execution strategy returned by 'DbContext.Database.CreateExecutionStrategy()' to execute all the operations in the transaction as a retriable unit.&#xD;
+[xUnit.net 00:01:23.64]       Stack Trace:&#xD;
+[xUnit.net 00:01:23.64]            at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.OnFirstExecution()&#xD;
+[xUnit.net 00:01:23.64]            at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:01:23.64]            at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()&#xD;
+[xUnit.net 00:01:23.64]            at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleOrDefaultAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:01:23.64]            at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleOrDefaultAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:01:23.64]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\src\VirtualCompany.Infrastructure.Finance\Finance\BankFeedSynchronizationService.cs(270,0): at VirtualCompany.Infrastructure.Finance.BankFeedSynchronizationRunner.ClaimAsync(Guid companyId, Guid checkpointId, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:01:23.64]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\src\VirtualCompany.Infrastructure.Finance\Finance\BankFeedSynchronizationService.cs(280,0): at VirtualCompany.Infrastructure.Finance.BankFeedSynchronizationRunner.ClaimAsync(Guid companyId, Guid checkpointId, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:01:23.64]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\src\VirtualCompany.Infrastructure.Finance\Finance\BankFeedSynchronizationService.cs(188,0): at VirtualCompany.Infrastructure.Finance.BankFeedSynchronizationRunner.RunDueAsync(CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:01:23.64]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanySimulatedBankTests.cs(211,0): at VirtualCompany.Api.Tests.TestCompanySimulatedBankTests.RunFeedAsync(TestWebApplicationFactory factory)&#xD;
+[xUnit.net 00:01:23.64]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyCustomerScenarioSqlServerTests.cs(36,0): at VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings()&#xD;
+[xUnit.net 00:01:23.64]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyCustomerScenarioSqlServerTests.cs(61,0): at VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings()&#xD;
+[xUnit.net 00:01:23.64]         C:\Users\Johan\source\repos\Virtual Company\artifacts\r2-p07-checkpoint\tests\VirtualCompany.Api.Tests\TestCompanyCustomerScenarioSqlServerTests.cs(61,0): at VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings()&#xD;
+[xUnit.net 00:01:23.64]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:01:23.64]   Finished:    VirtualCompany.Api.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-388F6FT" outcome="Error" timestamp="2026-10-14T15:41:11.6794991+02:00">
+        <Text>[xUnit.net 00:01:23.64]     VirtualCompany.Api.Tests.TestCompanyCustomerScenarioSqlServerTests.Concurrent_claims_rollback_and_restarted_worker_preserve_unique_receipts_and_postings [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

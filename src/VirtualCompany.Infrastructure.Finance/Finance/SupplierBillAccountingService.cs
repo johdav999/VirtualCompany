@@ -131,7 +131,7 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
                 plan.GrossAmount, plan.CostBaseAmount, plan.RecoverableTaxBaseAmount, plan.GrossBaseAmount,
                 plan.RoundingBaseAmount, plan.PayableAccountId, plan.TaxTreatment,
                 plan.Configuration.PolicyPackKey, plan.Configuration.PolicyPackVersion,
-                plan.PolicyPack!.DefinitionHash, plan.SourceDocumentHash, plan.ExistingProfile?.OriginalBillId,
+                plan.PolicyPack!.DefinitionHash, plan.SourceDocumentHash, plan.ExistingProfile?.OriginalBillId ?? await SupplierCreditIntake.OriginalAsync(_dbContext, plan.Bill, cancellationToken),
                 command.ActorUserId, now);
             _dbContext.SupplierBillAccountingProfiles.Add(profile);
         }

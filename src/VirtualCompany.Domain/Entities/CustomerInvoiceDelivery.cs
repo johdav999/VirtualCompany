@@ -73,6 +73,8 @@ public sealed class CustomerInvoiceEmailDelivery : ICompanyOwnedEntity
             throw new ArgumentException("A Peppol fallback delivery requires a typed fallback reason.");
         Status = CustomerInvoiceDeliveryStatuses.Pending; CreatedUtc = UpdatedUtc = nowUtc;
     }
+    public Guid? SenderConnectionId { get; private set; }
+    public void BindSender(Guid? connectionId) { SenderConnectionId = connectionId; }
     public Guid Id { get; private set; } public Guid CompanyId { get; private set; } public Guid InvoiceId { get; private set; } public Guid ArtifactId { get; private set; }
     public string ArtifactHash { get; private set; } = null!; public string RecipientEmail { get; private set; } = null!; public string RecipientSnapshotHash { get; private set; } = null!;
     public string Subject { get; private set; } = null!; public string Reason { get; private set; } = null!; public string IdempotencyKey { get; private set; } = null!;

@@ -1,0 +1,742 @@
+{
+  "mode": "Disposable SQLite; real schedule/reset APIs, ordinary records, actual worker; explicit disposable clock/failure/acknowledgement controls; no external provider calls",
+  "schedule": {
+    "id": "bd5cb7b8-51e9-4c21-a78f-f44934c506d9",
+    "companyId": "9bcb52f3-0739-4e7b-aaa9-05f12f63a941",
+    "generation": 0,
+    "version": 6,
+    "state": "paused",
+    "timezone": "Europe/Stockholm",
+    "template": {
+      "key": "fictional-services",
+      "version": 1,
+      "definitionHash": "D26AD6B4FB21BB64C4517EA19753A7B703EAC9EA059AD9D961669115692E4297"
+    },
+    "settings": {
+      "scenario": {
+        "key": "customer_invoice",
+        "version": 1,
+        "definitionHash": "5A0CEE1C2CBCE49DE19E12AC7444059C8FDBAF28672D554D2A17A7A7F9D5BD14"
+      },
+      "input": {
+        "kind": "customer_invoice",
+        "parameters": {
+          "idempotencyKey": "f9603bbd3e9043d285bed786616106d6",
+          "customerId": "3ef9877f-d7aa-5973-08b2-a744fa5761e8",
+          "count": 1,
+          "seed": 73,
+          "issueDate": "2026-10-14",
+          "dueDate": "2026-11-13",
+          "description": "P11 retained draft inputs",
+          "quantity": 1,
+          "unitPrice": 1000,
+          "taxRuleKey": "generic-exempt",
+          "taxClassification": "exempt",
+          "stopAt": "drafts",
+          "recipientEmail": null,
+          "senderConnectionId": null,
+          "seriesId": null,
+          "fiscalPeriodId": null,
+          "voucherSeriesCode": null,
+          "taxEvidence": ""
+        }
+      },
+      "firstDate": "2026-10-14",
+      "localTime": "19:27:00",
+      "everyDays": 2,
+      "limits": {
+        "maximumOccurrences": 3,
+        "maximumRecordsPerOccurrence": 5,
+        "startsUtc": "2026-10-14T17:26:00Z",
+        "endsUtc": "2026-10-21T17:26:00Z"
+      },
+      "maximumRecordsPerDay": 10
+    },
+    "nextDueUtc": "2026-10-16T17:27:00Z",
+    "reservedOccurrences": 1,
+    "reasonCode": "pause_cancel_reserved",
+    "quiescedByResetId": null,
+    "occurrences": [
+      {
+        "id": "a9d2d6e4-cf71-43d5-a571-53de80c021d9",
+        "dueUtc": "2026-10-14T17:27:00Z",
+        "localDate": "2026-10-14",
+        "state": "dispatched",
+        "recordCount": 1,
+        "attempts": 1,
+        "runId": "3df808ce-1b6b-442f-991f-e8ed1a673ace",
+        "runPath": "/api/test-companies/9bcb52f3-0739-4e7b-aaa9-05f12f63a941/schedules/bd5cb7b8-51e9-4c21-a78f-f44934c506d9/occurrences/a9d2d6e4-cf71-43d5-a571-53de80c021d9/run",
+        "runStatus": "completed",
+        "reasonCode": null,
+        "claimExpiresUtc": null
+      }
+    ]
+  },
+  "resets": [
+    {
+      "id": "53065fb4-106f-483a-9557-344394b3141e",
+      "companyId": "3d0de594-9471-4478-828d-a06bd1dc948d",
+      "actorUserId": "11604ba8-0f47-4fba-a71e-e188a5a33bd2",
+      "sourceGeneration": 0,
+      "targetGeneration": 1,
+      "state": "completed",
+      "completedStages": 6,
+      "failureCode": null,
+      "failureMessage": null,
+      "baselineRunId": "623e677f-16a9-4bee-be4f-37f50f8a88df",
+      "templateVersion": "fictional-services/1",
+      "fingerprint": "D41DF2D6A88A46FEFBD7349B81C7786612F3B123509DB4064714A2F30B0BD074",
+      "createdUtc": "2026-10-14T17:31:08.1308217",
+      "completedUtc": "2026-10-14T17:34:51.8029371"
+    }
+  ],
+  "originalBaseline": {
+    "id": "623e677f-16a9-4bee-be4f-37f50f8a88df",
+    "companyId": "3d0de594-9471-4478-828d-a06bd1dc948d",
+    "kind": "population",
+    "templateVersion": "fictional-services/1",
+    "currency": "SEK",
+    "parameters": {
+      "idempotencyKey": "fresh-populate:6f7e23cb0b5348c89fadb3b6e3139714",
+      "seed": 73,
+      "size": "small",
+      "startDate": "2026-01-01",
+      "endDate": "2026-10-14",
+      "templateVersion": "fictional-services/1",
+      "additionalPopulation": false
+    },
+    "actorUserId": "11604ba8-0f47-4fba-a71e-e188a5a33bd2",
+    "correlationId": "623e677f-16a9-4bee-be4f-37f50f8a88df",
+    "status": "completed",
+    "createdUtc": "2026-10-14T17:26:54.2977324",
+    "completedUtc": "2026-10-14T17:26:58.0012262",
+    "setupRequirements": [
+      "Accounting setup remains incomplete until reviewed through ordinary Finance setup.",
+      "Fictional identity has no real organisation or VAT registration; statutory invoice readiness is not asserted.",
+      "Complete the missing legal facts using the expected Swedish formats.",
+      "External registry verification has not been recorded; do not treat this profile as government verified.",
+      "An active owner must enable email and approve current sender bindings and explicit recipients."
+    ],
+    "steps": [
+      {
+        "key": "finance_setup",
+        "order": 0,
+        "status": "completed",
+        "attempts": 1,
+        "startedUtc": "2026-10-14T17:26:54.922965",
+        "completedUtc": "2026-10-14T17:26:54.9359813",
+        "failureCode": null,
+        "failureMessage": null,
+        "waitingCondition": null,
+        "records": [
+          {
+            "recordType": "accounting_configuration",
+            "recordId": "0b6de7ae-2116-ff64-0758-a8b0334e9e1c",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "accounting_role",
+            "recordId": "07d7d231-96b5-2988-c743-2c24b2b633ab",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "accounting_role",
+            "recordId": "5ea27a54-2037-be8e-d6a7-2b1b6d2cec07",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "accounting_role",
+            "recordId": "95770012-3be9-51a9-deb5-2d052e172237",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "accounting_role",
+            "recordId": "d0f451bd-9d36-dcf0-48f6-b176f1df71bb",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "accounting_role",
+            "recordId": "efc4e4db-2b1c-0b3c-0aed-a72c5fba2173",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "accounting_role",
+            "recordId": "fdee1bfc-01f8-2184-0c4f-d476269cd2d8",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "company_statutory_profile",
+            "recordId": "6e8338cc-3820-9a8c-2813-ee4995ff7eac",
+            "purpose": "unverified_test_identity",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_account",
+            "recordId": "100e67a1-4951-d783-c76d-af06569bb075",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_account",
+            "recordId": "97a6f5a0-6d7b-c0af-239a-39219f696ac3",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_account",
+            "recordId": "9e5c0abf-ac4a-bc4f-59f3-c020065838e5",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_account",
+            "recordId": "a305cd85-900a-5c34-b652-ffd7b35633b6",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_account",
+            "recordId": "dcfe2159-bb1f-4bc7-639c-13c148ce3ca5",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_account",
+            "recordId": "ffe62905-863d-1f0e-6a1e-34eccac067f9",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_balance",
+            "recordId": "0949358b-de6c-40f0-0d70-03d2a24b610c",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_balance",
+            "recordId": "4aba0c50-71e2-c90b-c59f-d270bcbc7d09",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_balance",
+            "recordId": "695b4cf4-e444-2545-4302-f5b83d291e48",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_balance",
+            "recordId": "85732363-1703-a500-ecc5-cb16b040531c",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_balance",
+            "recordId": "f8ccd6f4-0b5c-47ab-5ce2-db7d4c5b1360",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_balance",
+            "recordId": "fa419aab-1576-9a21-f430-c3653d3dd62a",
+            "purpose": "opening_baseline",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_policy_configuration",
+            "recordId": "b0ff3c7a-1246-f555-afa1-cc0d0e7d5596",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "fiscal_period",
+            "recordId": "d0419c27-12db-21c1-91d5-f4e102679f1b",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "statutory_document_series",
+            "recordId": "98b3fb06-331b-1e81-631c-b9bebd2fe54d",
+            "purpose": "fixture_setup",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          }
+        ]
+      },
+      {
+        "key": "master_data",
+        "order": 1,
+        "status": "completed",
+        "attempts": 1,
+        "startedUtc": "2026-10-14T17:26:55.9523007",
+        "completedUtc": "2026-10-14T17:26:55.954716",
+        "failureCode": null,
+        "failureMessage": null,
+        "waitingCondition": null,
+        "records": [
+          {
+            "recordType": "customer_billing_profile",
+            "recordId": "76e1ab26-3766-2fe2-a63a-a244187bd95f",
+            "purpose": "unverified_test_identity",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "customer_billing_profile",
+            "recordId": "eaed1126-7cee-cb13-2194-9e7c987ed6a1",
+            "purpose": "unverified_test_identity",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "customer_billing_profile_version",
+            "recordId": "4f51370a-61d0-fff9-7e4b-110286e3b322",
+            "purpose": "unverified_test_identity",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "customer_billing_profile_version",
+            "recordId": "5a859e59-f9bb-2fc8-ab5b-23768e4a9204",
+            "purpose": "unverified_test_identity",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_counterparty",
+            "recordId": "2a8309ae-e15a-0427-e347-813039fc30cf",
+            "purpose": "fixture_master_data",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_counterparty",
+            "recordId": "a4f79b23-c8d9-e17c-7a79-735b98844d1a",
+            "purpose": "fixture_master_data",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_counterparty",
+            "recordId": "b27ede9d-00c6-c6e0-6011-e30247854c20",
+            "purpose": "fixture_master_data",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_counterparty",
+            "recordId": "ff19c5f6-46f0-300b-ebbd-f35bae5746dc",
+            "purpose": "fixture_master_data",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          }
+        ]
+      },
+      {
+        "key": "product_catalog",
+        "order": 2,
+        "status": "completed",
+        "attempts": 1,
+        "startedUtc": "2026-10-14T17:26:56.9693771",
+        "completedUtc": "2026-10-14T17:26:56.9711409",
+        "failureCode": null,
+        "failureMessage": null,
+        "waitingCondition": null,
+        "records": [
+          {
+            "recordType": "company_knowledge_document",
+            "recordId": "0cfce089-d641-74b3-6eca-a389e32d7420",
+            "purpose": "fixture_product_catalog",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          }
+        ]
+      },
+      {
+        "key": "history",
+        "order": 3,
+        "status": "completed",
+        "attempts": 1,
+        "startedUtc": "2026-10-14T17:26:57.9896187",
+        "completedUtc": "2026-10-14T17:26:58.0012197",
+        "failureCode": null,
+        "failureMessage": null,
+        "waitingCondition": null,
+        "records": [
+          {
+            "recordType": "finance_balance",
+            "recordId": "21f573d3-4c08-1753-c4d9-dd55bd3e7c94",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_bill",
+            "recordId": "08d4abd0-fa3d-b6b3-12eb-95289f735604",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_bill",
+            "recordId": "1eea3f3a-d9b3-30b8-0d11-c7b407b87d42",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_bill",
+            "recordId": "46484279-654b-06f5-fab0-af69f2ced963",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_bill",
+            "recordId": "73602792-ac68-d27a-e637-0bdf2f0912ab",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_bill",
+            "recordId": "f565f05b-4902-8558-3c00-b33ac1720fc5",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_invoice",
+            "recordId": "109f54c9-4fb8-2b7b-88d6-abdd836f2b6b",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_invoice",
+            "recordId": "45c75571-20f0-3cf2-1038-c2572ec234cf",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_invoice",
+            "recordId": "571de18d-b23a-5699-0629-dad091f7656d",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_invoice",
+            "recordId": "ba70d8b5-1de7-de7d-3bd6-83322da3a68e",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_invoice",
+            "recordId": "feea56a4-f18b-44f7-2c03-e0adbd0b6304",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_transaction",
+            "recordId": "16f6cdb2-5768-2167-08cb-e07f9809be71",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_transaction",
+            "recordId": "1edc2c68-2aac-ebd2-61f9-feea998a47ea",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_transaction",
+            "recordId": "9a8f71e6-3547-38ff-c1a8-07f812bec6fb",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_transaction",
+            "recordId": "ad6bd7b3-ac3f-0d08-b4f2-f0a77f3b911d",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          },
+          {
+            "recordType": "finance_transaction",
+            "recordId": "b663319d-0576-d7a1-f282-d432a82b0f61",
+            "purpose": "historical_fixture",
+            "available": false,
+            "retiredByResetId": "53065fb4-106f-483a-9557-344394b3141e"
+          }
+        ]
+      }
+    ],
+    "definitionHash": "D26AD6B4FB21BB64C4517EA19753A7B703EAC9EA059AD9D961669115692E4297",
+    "executionGeneration": 0
+  },
+  "blockedPreview": {
+    "previewId": null,
+    "companyId": "da1cdc71-36e7-43ea-b8ee-e83e1d55beda",
+    "version": 1,
+    "sourceGeneration": 0,
+    "fingerprint": "CFDA07BF41125B6B33817BAF9D053E35962C9C0B1F46A298E31B8A06230EECEF",
+    "baselineRunId": "1ec8d76d-37a9-4903-aa7e-1f30d0d23dc3",
+    "templateVersion": "fictional-services/1",
+    "definitionHash": "D26AD6B4FB21BB64C4517EA19753A7B703EAC9EA059AD9D961669115692E4297",
+    "supported": false,
+    "participants": [
+      {
+        "participant": "accounting-test-organisation",
+        "supported": false,
+        "fingerprint": "0be36288b404d93c159afb3228ec28ef489b12e2202d471c19ac1db1761c8af6",
+        "managedRecords": [],
+        "preservedRecords": [
+          "accounting binding reviews",
+          "provider exports and approvals",
+          "external mappings and provider history"
+        ],
+        "blockers": [
+          "Accounting connections or external history require a fresh company/connection. Revoking a binding does not erase or reconcile provider history."
+        ]
+      },
+      {
+        "participant": "finance.customer-receipts",
+        "supported": true,
+        "fingerprint": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+        "managedRecords": [],
+        "preservedRecords": [
+          "Native issued invoices, receipt inputs, payment allocations, journal entries, reminder drafts and audit are preserved."
+        ],
+        "blockers": []
+      },
+      {
+        "participant": "finance.simulated-bank",
+        "supported": true,
+        "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "managedRecords": [],
+        "preservedRecords": [
+          "simulated_input_history",
+          "native_connections",
+          "audit_history"
+        ],
+        "blockers": []
+      },
+      {
+        "participant": "finance.synthetic-baseline",
+        "supported": true,
+        "fingerprint": "D7801A4AFD8E7788567AE0980566EDD7E274422EEF9985A782D2AF80B730B0AA",
+        "managedRecords": [
+          "accounting_configuration:1e55cd75-ff88-f529-c219-c63aeacf6126",
+          "accounting_role:2d791553-0a97-0359-fb52-dfc0d32b6ba5",
+          "accounting_role:2f8c07b7-e4b6-adad-24e9-ec75bc69eb73",
+          "accounting_role:58139141-c54e-a338-642f-e55323cc35e3",
+          "accounting_role:96d4ef12-2e46-789a-3ee7-c0665de69a56",
+          "accounting_role:a781a872-08ac-d0af-bb77-631ea93a2cbb",
+          "accounting_role:ad7e8f10-246c-3b0f-2e71-a740f2ae7dfe",
+          "company_statutory_profile:ee8f1de5-4cb8-6591-6709-46d41df9cff2",
+          "customer_billing_profile_version:9b34e473-b7cc-4b01-184b-9b0960e2ef74",
+          "customer_billing_profile_version:eb437078-7ce8-83a4-13c4-fef4b3346f0c",
+          "customer_billing_profile:5686483d-8a66-5f4b-3acd-a71046d3b179",
+          "customer_billing_profile:e12bf89f-adaf-dc73-6dd6-c5b29c6348d1",
+          "finance_account:3663fac2-7489-a89a-23b3-5c8f47e62123",
+          "finance_account:37267e5d-1477-f6ea-f9f3-c7c1154ed478",
+          "finance_account:96fcfe58-3889-b4fe-e148-8f4de0b16e9d",
+          "finance_account:b4e1f51e-3932-6d9e-44e0-6f58df011a19",
+          "finance_account:ba592cd1-5874-3395-4336-9c93c03bccc2",
+          "finance_account:ffa3698e-f202-4c7c-2ede-a9323f3bb3c2",
+          "finance_balance:16ff4337-ccfa-e674-c84b-65a913f3793a",
+          "finance_balance:41c8c177-e097-8814-ba52-33cc5b30ec05",
+          "finance_balance:4ac7ea37-fa48-be99-d3dc-7a353c3a5be0",
+          "finance_balance:6f802a5f-899c-fd1e-06b5-5885133edb32",
+          "finance_balance:bdd7dfdb-fadf-8cca-b77a-e4d010ce4380",
+          "finance_balance:c87b97fa-a93a-f6cb-e72b-7414401eb953",
+          "finance_balance:f9b61d31-7807-e265-5d8a-3a4c005e1177",
+          "finance_bill:3514b482-2758-1f2b-c12d-b365c1784bdf",
+          "finance_bill:4c7a78b9-dc00-00db-25b8-1dbaea63ee61",
+          "finance_bill:902bae01-c59f-0dbe-bd08-cd59abdf44c8",
+          "finance_bill:b9650318-5c34-65f5-f708-c8cca6786078",
+          "finance_bill:fd8f3546-88f9-4a91-794b-919e989b3e1a",
+          "finance_counterparty:46307a0f-e531-7e67-d91b-fb0248746de2",
+          "finance_counterparty:875d0ef7-1f88-9c40-f66c-afe8b76dabcf",
+          "finance_counterparty:db79838d-e76f-f65d-bdc1-f114f37bc36e",
+          "finance_counterparty:dba178c8-c4eb-c30a-c769-450c1679e2b5",
+          "finance_invoice:27436023-6c27-ccbc-5a55-b607c4968ece",
+          "finance_invoice:61ee2883-3495-7074-0466-0397b0f82e13",
+          "finance_invoice:6c0af570-d919-0651-22fc-4345e524e154",
+          "finance_invoice:9bbba9cc-2e21-bb67-72a1-e8eb874b118b",
+          "finance_invoice:d218c29a-b3d7-bd52-f63c-0c1eef62b0ea",
+          "finance_policy_configuration:20ffdba9-3cea-fc80-c6d4-cb74d1a99439",
+          "finance_transaction:4f2b865a-ac23-9140-8114-5a5784154a13",
+          "finance_transaction:5d9b5fc4-6e3c-5a99-0dc1-45531fd1ccf3",
+          "finance_transaction:8476cd1e-9008-5e05-0972-928cdb2eca9e",
+          "finance_transaction:a0171b75-03f9-2cd9-882a-562fdc8f82be",
+          "finance_transaction:cab4c8c7-c64f-9a5d-c6e9-cd3b8ab73c73",
+          "fiscal_period:6a74a322-3958-0003-f27d-24811f58e1b9",
+          "statutory_document_series:0270b210-05bc-2752-d872-11ad6df0de0f"
+        ],
+        "preservedRecords": [
+          "Prior run provenance, approvals, audit and external history are retained. Issued/posted/settled or unowned records block reset."
+        ],
+        "blockers": []
+      },
+      {
+        "participant": "mailbox.reset-isolation",
+        "supported": true,
+        "fingerprint": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+        "managedRecords": [],
+        "preservedRecords": [
+          "Mailbox connections, cursor/UID validity, credentials and all provider messages. A reset requires a new isolated physical receiving mailbox for future ingestion."
+        ],
+        "blockers": []
+      },
+      {
+        "participant": "operations.synthetic-documents",
+        "supported": true,
+        "fingerprint": "01B89427CFC48543ECAF254EE4A36268A1AF340203D8932B81536AD417351048",
+        "managedRecords": [
+          "company_knowledge_document:f8285a2d-beb9-7b8e-842a-74099d94b400"
+        ],
+        "preservedRecords": [
+          "Original catalogue bytes remain at their immutable generation-qualified storage keys as retained reset/audit evidence; old application document records are retired."
+        ],
+        "blockers": []
+      },
+      {
+        "participant": "supplier-scenario-history",
+        "supported": true,
+        "fingerprint": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+        "managedRecords": [],
+        "preservedRecords": [],
+        "blockers": []
+      },
+      {
+        "participant": "template_population",
+        "supported": true,
+        "fingerprint": "6EC0F9A1AEF2FC2C9FACCEA1ABDA4AB1695BC6FB2331A3F1522AC6B1CAC18100",
+        "managedRecords": [
+          "accounting_configuration:1e55cd75-ff88-f529-c219-c63aeacf6126",
+          "accounting_role:2d791553-0a97-0359-fb52-dfc0d32b6ba5",
+          "accounting_role:2f8c07b7-e4b6-adad-24e9-ec75bc69eb73",
+          "accounting_role:58139141-c54e-a338-642f-e55323cc35e3",
+          "accounting_role:96d4ef12-2e46-789a-3ee7-c0665de69a56",
+          "accounting_role:a781a872-08ac-d0af-bb77-631ea93a2cbb",
+          "accounting_role:ad7e8f10-246c-3b0f-2e71-a740f2ae7dfe",
+          "company_knowledge_document:f8285a2d-beb9-7b8e-842a-74099d94b400",
+          "company_statutory_profile:ee8f1de5-4cb8-6591-6709-46d41df9cff2",
+          "customer_billing_profile:5686483d-8a66-5f4b-3acd-a71046d3b179",
+          "customer_billing_profile:e12bf89f-adaf-dc73-6dd6-c5b29c6348d1",
+          "customer_billing_profile_version:9b34e473-b7cc-4b01-184b-9b0960e2ef74",
+          "customer_billing_profile_version:eb437078-7ce8-83a4-13c4-fef4b3346f0c",
+          "finance_account:3663fac2-7489-a89a-23b3-5c8f47e62123",
+          "finance_account:37267e5d-1477-f6ea-f9f3-c7c1154ed478",
+          "finance_account:96fcfe58-3889-b4fe-e148-8f4de0b16e9d",
+          "finance_account:b4e1f51e-3932-6d9e-44e0-6f58df011a19",
+          "finance_account:ba592cd1-5874-3395-4336-9c93c03bccc2",
+          "finance_account:ffa3698e-f202-4c7c-2ede-a9323f3bb3c2",
+          "finance_balance:16ff4337-ccfa-e674-c84b-65a913f3793a",
+          "finance_balance:41c8c177-e097-8814-ba52-33cc5b30ec05",
+          "finance_balance:4ac7ea37-fa48-be99-d3dc-7a353c3a5be0",
+          "finance_balance:6f802a5f-899c-fd1e-06b5-5885133edb32",
+          "finance_balance:bdd7dfdb-fadf-8cca-b77a-e4d010ce4380",
+          "finance_balance:c87b97fa-a93a-f6cb-e72b-7414401eb953",
+          "finance_balance:f9b61d31-7807-e265-5d8a-3a4c005e1177",
+          "finance_bill:3514b482-2758-1f2b-c12d-b365c1784bdf",
+          "finance_bill:4c7a78b9-dc00-00db-25b8-1dbaea63ee61",
+          "finance_bill:902bae01-c59f-0dbe-bd08-cd59abdf44c8",
+          "finance_bill:b9650318-5c34-65f5-f708-c8cca6786078",
+          "finance_bill:fd8f3546-88f9-4a91-794b-919e989b3e1a",
+          "finance_counterparty:46307a0f-e531-7e67-d91b-fb0248746de2",
+          "finance_counterparty:875d0ef7-1f88-9c40-f66c-afe8b76dabcf",
+          "finance_counterparty:db79838d-e76f-f65d-bdc1-f114f37bc36e",
+          "finance_counterparty:dba178c8-c4eb-c30a-c769-450c1679e2b5",
+          "finance_invoice:27436023-6c27-ccbc-5a55-b607c4968ece",
+          "finance_invoice:61ee2883-3495-7074-0466-0397b0f82e13",
+          "finance_invoice:6c0af570-d919-0651-22fc-4345e524e154",
+          "finance_invoice:9bbba9cc-2e21-bb67-72a1-e8eb874b118b",
+          "finance_invoice:d218c29a-b3d7-bd52-f63c-0c1eef62b0ea",
+          "finance_policy_configuration:20ffdba9-3cea-fc80-c6d4-cb74d1a99439",
+          "finance_transaction:4f2b865a-ac23-9140-8114-5a5784154a13",
+          "finance_transaction:5d9b5fc4-6e3c-5a99-0dc1-45531fd1ccf3",
+          "finance_transaction:8476cd1e-9008-5e05-0972-928cdb2eca9e",
+          "finance_transaction:a0171b75-03f9-2cd9-882a-562fdc8f82be",
+          "finance_transaction:cab4c8c7-c64f-9a5d-c6e9-cd3b8ab73c73",
+          "fiscal_period:6a74a322-3958-0003-f27d-24811f58e1b9",
+          "statutory_document_series:0270b210-05bc-2752-d872-11ad6df0de0f"
+        ],
+        "preservedRecords": [
+          "Population/fresh runs, step provenance and audit; deletion eligibility for Finance/mailbox/provider records belongs to their owning participants."
+        ],
+        "blockers": []
+      },
+      {
+        "participant": "test_company_schedules",
+        "supported": true,
+        "fingerprint": "565D240F5343E625AE579A4D45A770F1F02C6368B5ED4D06DA4FBE6F47C28866",
+        "managedRecords": [],
+        "preservedRecords": [],
+        "blockers": []
+      },
+      {
+        "participant": "operations.dependency-coverage",
+        "supported": false,
+        "fingerprint": "F00519542ADB8477D2A31761285D3E7940F5D4A93831DE0A184CC05AA6D80C5F",
+        "managedRecords": [],
+        "preservedRecords": [
+          "Agent:4",
+          "CompanyOutboxMessage:4",
+          "CompanyResponsibilityAssignment:6",
+          "TestCompanyExecutionAttempt:6",
+          "TestCompanyProfile:1",
+          "TestCompanyRun:2",
+          "TestCompanyRunRecord:50",
+          "TestCompanyRunStep:6"
+        ],
+        "blockers": [
+          "unsupported_dependency:FinanceIntegrationConnection"
+        ]
+      }
+    ],
+    "blockers": [
+      "Accounting connections or external history require a fresh company/connection. Revoking a binding does not erase or reconcile provider history.",
+      "unsupported_dependency:FinanceIntegrationConnection"
+    ],
+    "freshAlternative": "/api/test-companies/da1cdc71-36e7-43ea-b8ee-e83e1d55beda/fresh-companies",
+    "expiresUtc": null
+  }
+}

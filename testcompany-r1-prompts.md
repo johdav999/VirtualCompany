@@ -1,7 +1,9 @@
 # Test company Release 1 — implementation prompts
 
 Date: 2026-10-02  
-Status: Ready for implementation; no implementation or acceptance is asserted by this document.
+Status: Implementation in progress; acceptance evidence is tracked in the linked status document.
+
+Implementation tracking: [Release 1 status](docs/verification/testcompany-r1/status.md). P01–P08 implementation and local integrated verification are complete on 2026-10-13. P08 delivered the operations guide, acceptance matrix, defect fixes and Release 2 handoff. Full Release 1 acceptance remains blocked on the explicit live supplier/customer receipt gates; see the status and P08 matrix before continuing.
 
 ## Purpose and use
 

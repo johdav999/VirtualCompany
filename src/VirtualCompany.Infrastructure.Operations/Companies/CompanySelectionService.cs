@@ -50,7 +50,7 @@ public sealed class CompanySelectionService : ICompanySelectionService
                 item.Status,
                 item.Company.Timezone,
                 item.Company.Currency,
-                item.Company.SizeBand))
+                item.Company.SizeBand, item.Company.IsTestCompany))
             .SingleOrDefaultAsync(cancellationToken);
         if (membership is null)
         {

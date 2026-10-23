@@ -1,0 +1,81 @@
+<form class="invoice-review-filters" @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault="true">
+    <div class="invoice-review-filters__fields">
+        <label class="invoice-review-filters__field">
+            <span class="form-label">@FinanceText["Status"]</span>
+            <select class="form-select" @bind="Filters.Status">
+                <option value="">@FinanceText["AllStatuses"]</option>
+                @foreach (var option in StatusOptions)
+                {
+                    <option value="@option">@FormatLabel(option)</option>
+                }
+            </select>
+        </label>
+
+        <label class="invoice-review-filters__field">
+            <span class="form-label">@FinanceText["Supplier"]</span>
+            <input class="form-control" type="text" placeholder="@FinanceText["FilterSupplier"]" @bind="Filters.Supplier" />
+        </label>
+
+        <label class="invoice-review-filters__field">
+            <span class="form-label">@FinanceText["RiskLevel"]</span>
+            <select class="form-select" @bind="Filters.RiskLevel">
+                <option value="">@FinanceText["AllRiskLevels"]</option>
+                @foreach (var option in RiskLevelOptions)
+                {
+                    <option value="@option">@FormatLabel(option)</option>
+                }
+            </select>
+        </label>
+
+        <label class="invoice-review-filters__field">
+            <span class="form-label">@FinanceText["RecommendationOutcome"]</span>
+            <select class="form-select" @bind="Filters.RecommendationOutcome">
+                <option value="">@FinanceText["AllOutcomes"]</option>
+                @foreach (var option in OutcomeOptions)
+                {
+                    <option value="@option">@FormatLabel(option)</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="invoice-review-filters__toolbar">
+    <div class="invoice-review-filters__chips" role="group" aria-label="@FinanceText["QuickFilters"]">
+            <button class="@BuildChipClass(HighRiskOnly)" type="button" @onclick="OnToggleHighRisk">@FinanceText["HighRisk"]</button>
+            <button class="@BuildChipClass(NeedsApprovalOnly)" type="button" @onclick="OnToggleNeedsApproval">@FinanceText["NeedsApproval"]</button>
+            <button class="@BuildChipClass(LowConfidenceOnly)" type="button" @onclick="OnToggleLowConfidence">@FinanceText["LowConfidence"]</button>
+        </div>
+
+        <div class="invoice-review-filters__actions">
+            <button class="btn btn-primary" type="submit">@FinanceText["ApplyFilters"]</button>
+            <button class="btn btn-outline-secondary" type="button" @onclick="OnClear">@FinanceText["Clear"]</button>
+        </div>
+    </div>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceReviewFilterState Filters { get; set; } = default!;
+    [Parameter] public IReadOnlyList<string> StatusOptions { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> RiskLevelOptions { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> OutcomeOptions { get; set; } = [];
+    [Parameter] public bool HighRiskOnly { get; set; }
+    [Parameter] public bool NeedsApprovalOnly { get; set; }
+    [Parameter] public bool LowConfidenceOnly { get; set; }
+    [Parameter] public EventCallback OnApply { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+    [Parameter] public EventCallback OnToggleHighRisk { get; set; }
+    [Parameter] public EventCallback OnToggleNeedsApproval { get; set; }
+    [Parameter] public EventCallback OnToggleLowConfidence { get; set; }
+
+    private Task HandleSubmitAsync() => OnApply.InvokeAsync();
+
+    private static string BuildChipClass(bool isActive) =>
+        isActive
+            ? "invoice-review-filter-chip invoice-review-filter-chip--active"
+            : "invoice-review-filter-chip";
+
+    private static string FormatLabel(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? "n/a"
+            : string.Join(" ", value.Trim().Replace("-", "_", StringComparison.Ordinal).Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+}
