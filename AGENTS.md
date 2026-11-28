@@ -78,3 +78,7 @@ verification incomplete.
   query provides the same evidence.
 - Prefer targeted follow-up searches after the initial scan. Repeat broad
   inspection only when new evidence shows that the original scope was incomplete.
+
+## Codex skill routing
+
+Use `swedish-accountant-expert` for Swedish BAS, VAT, and policy-pack readiness, `teams-azure-power` for the Teams test environment, and `polish-uat-loop` for hands-on product acceptance. For onboarding this app into GetRight, use `getright-onboard-app` in the GetRight project.
