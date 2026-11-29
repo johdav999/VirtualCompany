@@ -112,6 +112,14 @@ app.MapPost("/localization/apply", async (HttpContext context, IAntiforgery anti
     return Results.LocalRedirect(returnUrl);
 });
 
+// Same-origin browser observation for the sandbox fraud-prevention evidence. Do not trust arbitrary forwarding headers.
+app.MapGet("/finance/hmrc-browser-context", (HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(new { publicIp = context.Connection.RemoteIpAddress?.ToString(),
+        publicPort = context.Connection.RemotePort, capturedUtc = DateTime.UtcNow });
+});
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy =
         "'self' https://teams.microsoft.com https://*.teams.microsoft.com https://*.cloud.microsoft");

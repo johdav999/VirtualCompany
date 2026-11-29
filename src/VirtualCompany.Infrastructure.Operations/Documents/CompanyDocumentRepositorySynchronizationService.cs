@@ -18,25 +18,27 @@ namespace VirtualCompany.Infrastructure.Documents;
 public sealed class DocumentRepositorySynchronizationOptions
 {
     public const string SectionName = "DocumentRepositorySynchronization";
-    public bool Enabled { get; set; }
+    public bool Enabled { get; set; } = true;
     public int PollIntervalSeconds { get; set; } = 30;
-    public int SynchronizationIntervalMinutes { get; set; } = 15;
+    public int SynchronizationIntervalMinutes { get; set; } = 2;
     public int LeaseSeconds { get; set; } = 120;
     public int MaxAttempts { get; set; } = 8;
     public int InitialRetrySeconds { get; set; } = 30;
 }
 
-internal sealed class CompanyDocumentRepositorySynchronizationService(
+internal sealed partial class CompanyDocumentRepositorySynchronizationService(
     VirtualCompanyDbContext db,
     IDocumentRepositoryGraphAdapter graph,
     ICompanyDocumentStorage storage,
     ITrustedCompanyDocumentIngestionService ingestion,
     ICompanyKnowledgeIndexingProcessor indexing,
     ICompanyDocumentIngestionStatusService ingestionStatus,
+    ICompanyDocumentVirusScanner scanner,
     ICompanyContextAccessor companyContext,
     ICorrelationContextAccessor correlation,
     IOptions<CompanyDocumentOptions> documentOptions,
     IOptions<DocumentRepositorySynchronizationOptions> syncOptions,
+    IOptions<DocumentRepositoryImportOptions> importOptions,
     IOptions<DocumentRepositoryOperationsOptions> operationsOptions,
     IAuditEventWriter audit,
     TimeProvider clock,
@@ -47,6 +49,7 @@ internal sealed class CompanyDocumentRepositorySynchronizationService(
     private static readonly Counter<long> ItemFailures = Meter.CreateCounter<long>("document_repository.sync.item_failures");
     private static readonly Counter<long> AuthorizationFailures = Meter.CreateCounter<long>("document_repository.sync.authorization_failures");
     private static readonly Histogram<double> QueueAge = Meter.CreateHistogram<double>("document_repository.sync.queue_age_seconds");
+    private const string ScheduledJobPrefix = "scheduled:";
     private readonly DocumentRepositorySynchronizationOptions _options = syncOptions.Value;
 
     public async Task<DocumentRepositorySynchronizationJobDto> StartAsync(Guid companyId, Guid connectionId,
@@ -98,13 +101,16 @@ internal sealed class CompanyDocumentRepositorySynchronizationService(
         job.Cancel(clock.GetUtcNow().UtcDateTime); await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task ProcessPendingAsync(CancellationToken cancellationToken)
+    public async Task ProcessPendingAsync(CancellationToken cancellationToken, bool recoveryOnly = false)
     {
         if (!operationsOptions.Value.Enabled) return;
-        await ScheduleDueConnectionsAsync(cancellationToken);
+        var scannerReady = (_options.Enabled || importOptions.Value.Enabled)
+            && await ScheduleScannerRecoveriesAsync(recoveryOnly, cancellationToken);
+        if (!recoveryOnly) await ScheduleDueConnectionsAsync(cancellationToken);
         var now = clock.GetUtcNow().UtcDateTime;
         var candidates = await db.CompanyDocumentRepositorySynchronizationJobs.IgnoreQueryFilters()
             .Where(x => x.Connection.SynchronizationPausedUtc == null &&
+                (x.Mode == DocumentRepositorySynchronizationModes.ScannerRecovery ? scannerReady : !recoveryOnly) &&
                 (x.Status == DocumentRepositorySynchronizationStates.Queued ||
                  (x.Status == DocumentRepositorySynchronizationStates.RetryWaiting && x.NextRetryUtc <= now) ||
                  (x.Status == DocumentRepositorySynchronizationStates.Running && x.LeaseExpiresUtc <= now)))
@@ -135,7 +141,9 @@ internal sealed class CompanyDocumentRepositorySynchronizationService(
         var context = ToContext(job.Connection);
         try
         {
-            if (job.Mode == DocumentRepositorySynchronizationModes.Delta)
+            if (job.Mode == DocumentRepositorySynchronizationModes.ScannerRecovery)
+                await RetryScannerBlockedFileAsync(job, context, cancellationToken);
+            else if (job.Mode == DocumentRepositorySynchronizationModes.Delta)
             {
                 try
                 {
@@ -270,9 +278,19 @@ internal sealed class CompanyDocumentRepositorySynchronizationService(
                 await ingestionStatus.MarkFailedAsync(job.CompanyId, documentId, new CompanyDocumentIngestionFailure("indexing_failed", "The replacement could not be indexed.", "Restore the indexing dependency and retry synchronization.", CanRetry: true), cancellationToken);
                 throw new DocumentRepositoryUnavailableException("indexing_failed", "The replacement could not be indexed.") { Source = ex.Source };
             }
+            finally
+            {
+                // Indexing can clear the shared change tracker. Track the existing lease and
+                // connection again before the caller records the synchronization result.
+                if (db.Entry(job).State == EntityState.Detached) db.Entry(job).State = EntityState.Unchanged;
+                if (db.Entry(job.Connection).State == EntityState.Detached) db.Entry(job.Connection).State = EntityState.Unchanged;
+            }
         }
         state = await db.CompanyKnowledgeDocuments.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.CompanyId == job.CompanyId && x.Id == documentId, cancellationToken);
-        if (state.IngestionStatus != CompanyKnowledgeDocumentIngestionStatus.Processed || state.IndexingStatus != CompanyKnowledgeDocumentIndexingStatus.Indexed) throw new DocumentRepositoryUnavailableException("ingestion_failed", "The replacement did not complete scanning and indexing.");
+        if (state.IngestionStatus != CompanyKnowledgeDocumentIngestionStatus.Processed || state.IndexingStatus != CompanyKnowledgeDocumentIndexingStatus.Indexed)
+            throw state.CanRetry && IsScannerOutage(state.FailureCode)
+                ? new DocumentRepositoryUnavailableException(state.FailureCode!, state.FailureMessage ?? "The replacement did not complete scanning and indexing.")
+                : new DocumentRepositoryUnavailableException("ingestion_failed", "The replacement did not complete scanning and indexing.");
         source = await db.CompanyKnowledgeDocumentRemoteSources.IgnoreQueryFilters().SingleAsync(x => x.CompanyId == job.CompanyId && x.DocumentId == documentId, cancellationToken);
         if (!string.Equals(source.ObservedRemoteVersion, file.RemoteVersion, StringComparison.Ordinal)) throw new DocumentRepositoryUnavailableException("superseded_version", "A newer remote document version superseded this synchronization attempt.");
         source.CompleteVersion(file.RemoteVersion, hash, webUri.ToString(), clock.GetUtcNow().UtcDateTime); await db.SaveChangesAsync(cancellationToken); return true;
@@ -318,15 +336,57 @@ internal sealed class CompanyDocumentRepositorySynchronizationService(
     private async Task ScheduleDueConnectionsAsync(CancellationToken cancellationToken)
     {
         if (!_options.Enabled) return;
-        var cutoff = clock.GetUtcNow().UtcDateTime.AddMinutes(-Math.Max(1, _options.SynchronizationIntervalMinutes));
-        var connections = await db.CompanyDocumentRepositoryConnections.IgnoreQueryFilters().Where(x => x.LifecycleState == DocumentRepositoryLifecycleStates.Active && (x.LastSynchronizedUtc == null || x.LastSynchronizedUtc <= cutoff)).Take(20).ToListAsync(cancellationToken);
-        connections = connections.Where(x => !x.SynchronizationPausedUtc.HasValue).ToList();
-        foreach (var connection in connections)
+        var now = clock.GetUtcNow().UtcDateTime;
+        var interval = Math.Max(1, _options.SynchronizationIntervalMinutes);
+        var cutoff = now.AddMinutes(-interval);
+        var failureCutoff = now.AddMinutes(-Math.Max(interval, 15));
+        var importActivityCutoff = now.AddMinutes(-15);
+        var importsEnabled = importOptions.Value.Enabled;
+        var jobs = db.CompanyDocumentRepositorySynchronizationJobs.IgnoreQueryFilters().AsNoTracking();
+        var scheduledJobs = jobs.Where(job => job.IdempotencyKey.StartsWith(ScheduledJobPrefix));
+        var imports = db.CompanyDocumentRepositoryImportJobs.IgnoreQueryFilters().AsNoTracking();
+
+        var due = await db.CompanyDocumentRepositoryConnections.IgnoreQueryFilters().AsNoTracking()
+            .Where(connection => connection.LifecycleState == DocumentRepositoryLifecycleStates.Active
+                && connection.SynchronizationPausedUtc == null
+                && (connection.LastSynchronizedUtc == null || connection.LastSynchronizedUtc <= cutoff)
+                && (!importsEnabled || !imports.Any(job => job.CompanyId == connection.CompanyId && job.ConnectionId == connection.Id
+                    && (job.Status == DocumentRepositoryImportStates.Queued
+                        || (job.Status == DocumentRepositoryImportStates.Running && job.UpdatedUtc > importActivityCutoff))))
+                && !jobs.Any(job => job.CompanyId == connection.CompanyId && job.ConnectionId == connection.Id
+                    && (job.Status == DocumentRepositorySynchronizationStates.Queued
+                        || job.Status == DocumentRepositorySynchronizationStates.Running
+                        || job.Status == DocumentRepositorySynchronizationStates.RetryWaiting))
+                && !scheduledJobs.Any(job => job.CompanyId == connection.CompanyId && job.ConnectionId == connection.Id
+                    && (job.UpdatedUtc > cutoff
+                        || (job.Status == DocumentRepositorySynchronizationStates.Failed && job.UpdatedUtc > failureCutoff))))
+            .OrderBy(connection => connection.LastSynchronizedUtc).ThenBy(connection => connection.Id)
+            .Select(connection => new
+            {
+                Connection = connection,
+                LastScheduledJobId = scheduledJobs
+                    .Where(job => job.CompanyId == connection.CompanyId && job.ConnectionId == connection.Id && job.CreatedUtc <= cutoff)
+                    .OrderByDescending(job => job.CreatedUtc).ThenByDescending(job => job.Id)
+                    .Select(job => (Guid?)job.Id).FirstOrDefault()
+            })
+            .Take(20)
+            .ToListAsync(cancellationToken);
+
+        foreach (var candidate in due)
         {
-            var active = await db.CompanyDocumentRepositorySynchronizationJobs.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == connection.CompanyId && x.ConnectionId == connection.Id && (x.Status == DocumentRepositorySynchronizationStates.Queued || x.Status == DocumentRepositorySynchronizationStates.Running || x.Status == DocumentRepositorySynchronizationStates.RetryWaiting), cancellationToken);
-            if (!active) db.CompanyDocumentRepositorySynchronizationJobs.Add(CreateJob(connection, $"scheduled:{clock.GetUtcNow():yyyyMMddHHmm}", false, clock.GetUtcNow().UtcDateTime));
+            // Workers observing the same previous job can race to enqueue only one successor.
+            var connection = candidate.Connection;
+            var key = $"{ScheduledJobPrefix}after:{candidate.LastScheduledJobId.GetValueOrDefault():N}";
+            var job = CreateJob(connection, key, false, now);
+            db.CompanyDocumentRepositorySynchronizationJobs.Add(job);
+            try { await db.SaveChangesAsync(cancellationToken); }
+            catch (DbUpdateException)
+            {
+                db.Entry(job).State = EntityState.Detached;
+                if (!await scheduledJobs.AnyAsync(other => other.CompanyId == connection.CompanyId
+                    && other.ConnectionId == connection.Id && other.IdempotencyKey == key, cancellationToken)) throw;
+            }
         }
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     private CompanyDocumentRepositorySynchronizationJob CreateJob(CompanyDocumentRepositoryConnection connection, string key, bool force, DateTime now)
@@ -354,7 +414,8 @@ internal sealed class CompanyDocumentRepositorySynchronizationService(
 
     private void EnsureCompany(Guid companyId) { if (companyContext.CompanyId != companyId) throw new UnauthorizedAccessException("Repository synchronization is scoped to the active company."); }
     private static void EnsureActive(CompanyDocumentRepositoryConnection connection) { if (connection.LifecycleState != DocumentRepositoryLifecycleStates.Active) throw new DocumentRepositoryUnavailableException("connection_not_active", "Validate the repository connection before synchronizing it."); }
-    private static bool IsRetryable(string code) => code is DocumentRepositoryValidationCodes.Throttled or DocumentRepositoryValidationCodes.Unavailable or "synchronization_failed" or "reconciliation_item_failures";
+    private static bool IsRetryable(string code) => IsScannerOutage(code)
+        || code is DocumentRepositoryValidationCodes.Throttled or DocumentRepositoryValidationCodes.Unavailable or "synchronization_failed" or "reconciliation_item_failures";
     private static string ValidateKey(string value) => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 200 ? throw new DocumentRepositoryValidationException("IdempotencyKey is required and must be 200 characters or fewer.") : value.Trim();
     private static GraphRepositoryContext ToContext(CompanyDocumentRepositoryConnection x) => new(x.ProviderKind, x.CredentialMode, x.DirectoryTenantId, x.ApplicationClientId, x.CredentialReference, x.DriveId, x.RootItemId);
     private static DocumentRepositorySynchronizationJobDto Map(CompanyDocumentRepositorySynchronizationJob x) => new(x.Id, x.ConnectionId, x.Status, x.Mode, x.AttemptCount, x.ObservedCount, x.ChangedCount, x.RemovedCount, x.FailedCount, x.NextRetryUtc, x.FailureCode, x.FailureMessage, x.CreatedUtc, x.UpdatedUtc, x.CompletedUtc);
@@ -363,15 +424,16 @@ internal sealed class CompanyDocumentRepositorySynchronizationService(
 internal sealed class CompanyDocumentRepositorySynchronizationBackgroundService(
     IServiceScopeFactory scopes,
     IOptions<DocumentRepositorySynchronizationOptions> options,
+    IOptions<DocumentRepositoryImportOptions> importOptions,
     ILogger<CompanyDocumentRepositorySynchronizationBackgroundService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.Value.Enabled) { logger.LogInformation("Document repository synchronization is disabled."); return; }
+        if (!options.Value.Enabled && !importOptions.Value.Enabled) { logger.LogInformation("Document repository synchronization is disabled."); return; }
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Math.Max(1, options.Value.PollIntervalSeconds)));
         do
         {
-            try { using var scope = scopes.CreateScope(); await scope.ServiceProvider.GetRequiredService<ICompanyDocumentRepositorySynchronizationService>().ProcessPendingAsync(stoppingToken); }
+            try { using var scope = scopes.CreateScope(); await scope.ServiceProvider.GetRequiredService<ICompanyDocumentRepositorySynchronizationService>().ProcessPendingAsync(stoppingToken, recoveryOnly: !options.Value.Enabled); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex) { logger.LogError(ex, "Document repository synchronization polling failed."); }
         } while (await timer.WaitForNextTickAsync(stoppingToken));

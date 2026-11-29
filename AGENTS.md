@@ -19,6 +19,14 @@ The authoritative technical rules live in `/docs/architecture-rules.md`, and
 the authoritative product design rules live in `/docs/design.md`. `AGENTS.md`
 files should route work to those sources instead of duplicating their content.
 
+## Swedish localization
+
+All user-facing text across the Virtual Company solution must be available in
+Swedish (`sv-SE`). This applies to web, mobile, Teams, and other user-facing
+surfaces, including navigation, labels, accessibility text, validation, errors,
+notifications, and system-generated report text. Add or update the Swedish
+translation in the same change whenever you add or change user-facing text.
+
 ## Multi-prompt implementation persistence
 
 When implementing a sequence of prompts or a multi-part implementation plan:

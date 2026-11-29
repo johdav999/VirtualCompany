@@ -129,7 +129,7 @@ public sealed class CompanyStatutoryProfileService : ICompanyStatutoryProfileSer
         {
             return new CompanyStatutoryProfileStatusDto(
                 companyId, false, false, false, false, false,
-                "No Swedish statutory profile has been recorded. Nothing has been verified.",
+                "No statutory profile has been recorded. Nothing has been verified.",
                 missing,
                 ["Create the statutory profile and provide the missing legal facts."],
                 null);
@@ -138,7 +138,7 @@ public sealed class CompanyStatutoryProfileService : ICompanyStatutoryProfileSer
         var externallyVerified = profile.VerificationStatus == StatutoryVerificationStatusValues.ExternallyVerified;
         var nextActions = new List<string>();
         if (!profile.IsFormatComplete)
-            nextActions.Add("Complete the missing legal facts using the expected Swedish formats.");
+            nextActions.Add("Complete the missing legal facts using the formats for the company jurisdiction.");
         if (profile.IsFormatComplete && !profile.IsUserAttested)
             nextActions.Add("Review the legal facts and attest that they are accurate to the best of your knowledge.");
         if (!externallyVerified)
@@ -165,10 +165,11 @@ public sealed class CompanyStatutoryProfileService : ICompanyStatutoryProfileSer
     {
         var missing = new List<string>();
         if (string.IsNullOrWhiteSpace(profile?.LegalName)) missing.Add(StatutoryProfileFactKeys.LegalName);
-        if (string.IsNullOrWhiteSpace(profile?.SwedishOrganisationNumber)) missing.Add(StatutoryProfileFactKeys.OrganisationNumber);
+        if (string.IsNullOrWhiteSpace(profile?.CountryCode == "GB" ? profile.CompanyRegistrationNumber : profile?.SwedishOrganisationNumber))
+            missing.Add(profile?.CountryCode == "GB" ? "company_registration_number" : StatutoryProfileFactKeys.OrganisationNumber);
         if (profile?.HasCompleteRegisteredAddress != true) missing.Add(StatutoryProfileFactKeys.RegisteredAddress);
-        if (!string.Equals(profile?.CountryCode, "SE", StringComparison.Ordinal)) missing.Add(StatutoryProfileFactKeys.CountryCode);
-        if (!string.Equals(profile?.AccountingCurrency, "SEK", StringComparison.Ordinal)) missing.Add(StatutoryProfileFactKeys.AccountingCurrency);
+        if (profile?.CountryCode is not ("SE" or "GB")) missing.Add(StatutoryProfileFactKeys.CountryCode);
+        if (!string.Equals(profile?.AccountingCurrency, profile?.CountryCode == "GB" ? "GBP" : "SEK", StringComparison.Ordinal)) missing.Add(StatutoryProfileFactKeys.AccountingCurrency);
         if (string.IsNullOrWhiteSpace(profile?.FiscalYearBasis)) missing.Add(StatutoryProfileFactKeys.FiscalYearBasis);
         if (string.IsNullOrWhiteSpace(profile?.BookkeepingMethod) || profile.BookkeepingMethod == StatutoryBookkeepingMethodValues.NotSpecified)
             missing.Add(StatutoryProfileFactKeys.BookkeepingMethod);
@@ -215,7 +216,7 @@ public sealed class CompanyStatutoryProfileService : ICompanyStatutoryProfileSer
             input.SourceReference,
             input.SourceCapturedUtc,
             input.ExternalVerifier,
-            input.ExternallyVerifiedUtc);
+            input.ExternallyVerifiedUtc) { CompanyRegistrationNumber = input.CompanyRegistrationNumber };
     }
 
     private static CompanyStatutoryProfileDto MapDto(CompanyStatutoryProfile profile) => new(
@@ -250,7 +251,7 @@ public sealed class CompanyStatutoryProfileService : ICompanyStatutoryProfileSer
         profile.CreatedByUserId,
         profile.UpdatedByUserId,
         profile.CreatedUtc,
-        profile.UpdatedUtc);
+        profile.UpdatedUtc) { CompanyRegistrationNumber = profile.CompanyRegistrationNumber };
 
     private Task WriteAuditAsync(
         CompanyStatutoryProfile profile,
@@ -298,6 +299,7 @@ public sealed class CompanyStatutoryProfileService : ICompanyStatutoryProfileSer
         {
             profile.LegalName,
             profile.SwedishOrganisationNumber,
+            profile.CompanyRegistrationNumber,
             profile.VatRegistrationNumber,
             profile.VatRegistrationStatus,
             RegisteredAddress = new { profile.RegisteredAddressLine1, profile.RegisteredAddressLine2, profile.RegisteredPostalCode, profile.RegisteredCity, profile.RegisteredCountryCode },

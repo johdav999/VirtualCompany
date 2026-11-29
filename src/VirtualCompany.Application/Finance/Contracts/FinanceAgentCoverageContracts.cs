@@ -298,7 +298,7 @@ public static class FinanceAgentCoverageCatalogue
 
             Capability(FinanceAgentCoverageCapabilityIds.LedgerAndFinancialReporting, "Ledger, periods, and financial reporting",
                 "Inspect journals, accounts, periods, trial balance, statements, report definitions, and immutable snapshots.",
-                FinanceLedgerAgentReadToolIds.All.Select(tool => Read(tool, Humanize(tool), tool switch
+                FinanceLedgerAgentReadToolIds.All.Concat(VirtualCompany.Application.Reporting.ReportAgentToolIds.All).Select(tool => Read(tool, Humanize(tool), tool switch
                 {
                     FinanceLedgerAgentReadToolIds.LookupAccounts => ["accounting_chart", "finance_account"],
                     FinanceLedgerAgentReadToolIds.ReadFiscalPeriods => ["fiscal_period"],

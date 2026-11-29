@@ -11,13 +11,13 @@ public sealed class AuditPackagesSurfaceTests
         var routes = Read("src", "VirtualCompany.Web", "Services", "FinanceRoutes.cs");
 
         Assert.Contains("@page \"/finance/accounting/audit-packages\"", page, StringComparison.Ordinal);
-        Assert.Contains("Request final package", page, StringComparison.Ordinal);
-        Assert.Contains("Missing", page, StringComparison.Ordinal);
-        Assert.Contains("Inaccessible", page, StringComparison.Ordinal);
-        Assert.Contains("Corrupt", page, StringComparison.Ordinal);
-        Assert.Contains("Package checksum", page, StringComparison.Ordinal);
-        Assert.Contains("Manifest checksum", page, StringComparison.Ordinal);
-        Assert.Contains("never broadens document access", page, StringComparison.Ordinal);
+        Assert.Contains("AuditPackagesUiRequestFinal", page, StringComparison.Ordinal);
+        Assert.Contains("AuditPackagesUiMissing", page, StringComparison.Ordinal);
+        Assert.Contains("AuditPackagesUiInaccessible", page, StringComparison.Ordinal);
+        Assert.Contains("AuditPackagesUiCorrupt", page, StringComparison.Ordinal);
+        Assert.Contains("AuditPackagesUiPackageChecksum", page, StringComparison.Ordinal);
+        Assert.Contains("AuditPackagesUiManifestChecksum", page, StringComparison.Ordinal);
+        Assert.Contains("AuditPackagesUiControlDescription", page, StringComparison.Ordinal);
         Assert.Contains("ApproveAuditPackageAsync", code, StringComparison.Ordinal);
         Assert.Contains("AuthorizeAuditPackageDownloadAsync", code, StringComparison.Ordinal);
         Assert.Contains("VerifyAuditPackageAsync", code, StringComparison.Ordinal);

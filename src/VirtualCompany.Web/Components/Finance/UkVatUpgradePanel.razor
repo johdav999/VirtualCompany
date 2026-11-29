@@ -1,0 +1,64 @@
+@inject FinanceApiClient FinanceApi
+
+<section class="pilot-card" aria-labelledby="uk-upgrade-title">
+    <h2 id="uk-upgrade-title">@FinanceText["UkVatUpgradeTitle"]</h2>
+    @if (Error is not null) { <p role="alert">@Error</p> }
+    @if (Status?.Configuration?.PolicyPackKey == "uk-domestic-vat-candidate") { <p role="status">@FinanceText["UkVatUpgradeConfigured"]</p> }
+    else if (Status?.Configuration?.PolicyPackKey != "uk-limited-company-bookkeeping") { <p>@FinanceText["UkVatUpgradeConfigureFirst"]</p><a href="@SetupUrl">@FinanceText["UkVatUpgradeSetup"]</a> }
+    else
+    {
+        <p>@FinanceText["UkVatUpgradeInstructions"]</p>
+        <a href="@(SetupUrl + "&ukVatUpgrade=true")">@FinanceText["UkVatUpgradeLegalProfile"]</a>
+        <fieldset disabled="@Busy">
+            <label>@FinanceText["UkVatUpgradeEffectiveDate"]<input type="date" @bind="EffectiveFrom" @bind:after="Invalidate" /></label>
+            <div class="pilot-fields">
+                <label>@FinanceText["UkVatUpgradeOutputAccount"]<select @bind="OutputId" @bind:after="Invalidate"><option value="@Guid.Empty">@FinanceText["UkVatUpgradeChooseLiability"]</option>@foreach (var a in Accounts.Where(x => x.AccountClass == "liability")) { <option value="@a.Id">@a.Code · @a.Name</option> }</select></label>
+                <label>@FinanceText["UkVatUpgradeInputAccount"]<select @bind="InputId" @bind:after="Invalidate"><option value="@Guid.Empty">@FinanceText["UkVatUpgradeChooseAsset"]</option>@foreach (var a in Accounts.Where(x => x.AccountClass == "asset")) { <option value="@a.Id">@a.Code · @a.Name</option> }</select></label>
+            </div>
+            <button @onclick="CreateAccountsAsync">@FinanceText["UkVatUpgradeCreateAccounts"]</button>
+            <button @onclick="PreviewAsync">@FinanceText["UkVatUpgradePreview"]</button>
+            @if (Preview is not null)
+            {
+                <h3>@FinanceText["UkVatUpgradeReview"]</h3><p>@FinanceText["UkVatUpgradePreviewSummary", Preview.EffectiveFrom]</p>
+                @foreach (var issue in Preview.Issues) { <p role="alert">@issue.Explanation</p> }
+                @foreach (var warning in Preview.Warnings) { <p>@warning.Explanation</p> }
+                <label class="pilot-check"><input type="checkbox" @bind="Confirmed" />@FinanceText["UkVatUpgradeConfirm"]</label>
+                <button disabled="@(!Preview.IsAllowed || !Confirmed)" @onclick="ApplyAsync">@FinanceText["UkVatUpgradeApply"]</button>
+            }
+        </fieldset>
+    }
+</section>
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public EventCallback OnApplied { get; set; }
+    private AccountingSetupStatusResponse? Status;
+    private IReadOnlyList<AccountingAccountListItemResponse> Accounts = [];
+    private AccountingPolicyPackImpactPreviewResponse? Preview;
+    private Guid OutputId; private Guid InputId; private DateOnly EffectiveFrom = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+    private bool Confirmed; private bool Busy; private string? Error;
+    private string SetupUrl => $"/finance/accounting/setup?companyId={CompanyId:D}";
+    protected override async Task OnParametersSetAsync() { await Run(LoadAsync); }
+    private async Task LoadAsync() { Status = await FinanceApi.GetAccountingSetupStatusAsync(CompanyId); Accounts = await FinanceApi.GetAccountingAccountsAsync(CompanyId); OutputId = Accounts.FirstOrDefault(x => x.Code == "2201")?.Id ?? Guid.Empty; InputId = Accounts.FirstOrDefault(x => x.Code == "1103")?.Id ?? Guid.Empty; Invalidate(); }
+    private void Invalidate() { Preview = null; Confirmed = false; }
+    private async Task Run(Func<Task> action) { Busy = true; Error = null; try { await action(); } catch (Exception ex) when (ex is FinanceApiException or HttpRequestException) { Error = ex.Message; } finally { Busy = false; } }
+    private Dictionary<string,Guid> Assignments() => new() { ["tax_output_20"] = OutputId, ["tax_input"] = InputId };
+    private Task CreateAccountsAsync() => Run(async () =>
+    {
+        Invalidate();
+        var existing = await FinanceApi.GetAccountingAccountsAsync(CompanyId);
+        foreach (var item in new[] { ("2201", "Output VAT 20%", "liability", "credit"), ("1103", "Recoverable input VAT", "asset", "debit") })
+            if (!existing.Any(x => x.Code == item.Item1)) await FinanceApi.CreateAccountingAccountAsync(CompanyId, new() { Code = item.Item1, Name = item.Item2, AccountClass = item.Item3, NormalBalance = item.Item4, EffectiveFrom = EffectiveFrom });
+        await LoadAsync();
+    });
+    private Task PreviewAsync() => Run(async () =>
+    {
+        Invalidate(); Status = await FinanceApi.GetAccountingSetupStatusAsync(CompanyId);
+        Preview = await FinanceApi.PreviewAccountingPolicyPackAsync(CompanyId, new() { PolicyPackKey = "uk-domestic-vat-candidate", PolicyPackVersion = "1.0.0", EffectiveFrom = EffectiveFrom, AccountRoleAssignments = Assignments() });
+    });
+    private Task ApplyAsync() => Run(async () =>
+    {
+        if (Preview?.IsAllowed != true || !Confirmed || Status?.Configuration is null) return;
+        Status = await FinanceApi.ApplyAccountingPolicyPackAsync(CompanyId, new() { PolicyPackKey = "uk-domestic-vat-candidate", PolicyPackVersion = "1.0.0", EffectiveFrom = Preview.EffectiveFrom, ExpectedVersion = Status.Configuration.Version, AccountRoleAssignments = Assignments() });
+        Invalidate(); await OnApplied.InvokeAsync();
+    });
+}

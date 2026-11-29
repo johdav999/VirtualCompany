@@ -45,7 +45,7 @@ public sealed class SupportAgentDecisionService(
         var supportCase = await db.SupportCases.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == request.SupportCaseId, ct)
             ?? throw new KeyNotFoundException("Support case not found.");
-        var context = await knowledge.RetrieveAsync(companyId, supportCase.Id, ct);
+        var context = await knowledge.RetrieveAsync(companyId, supportCase.Id, ct, agentId);
         var trusted = context.Sources.Where(IsTrustedGrounding).ToArray();
         var trustedIds = trusted.Select(SourceId).Distinct(StringComparer.Ordinal).ToArray();
         var claims = new List<SupportAnswerabilityClaimDto>

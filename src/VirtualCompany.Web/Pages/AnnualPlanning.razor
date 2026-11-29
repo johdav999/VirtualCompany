@@ -4,7 +4,9 @@
 @using VirtualCompany.Web.Components.Dashboard
 @inject OnboardingApiClient Onboarding
 @inject NavigationManager Navigation
-<PageTitle>Annual operating plan</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["DashboardAnnualTitle"]</PageTitle>
 @if (company is Guid id) { <AnnualPlanningWorkspace @key="@($"{id}:{Year}:{Plan}")" CompanyId="id" FiscalYear="Year" PlanId="Plan" /> }
 else { <p role="status">@message</p> }
 @code {

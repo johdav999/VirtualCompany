@@ -65,7 +65,10 @@ public sealed record StatutoryDocumentInput(
     string? ProviderDocumentNumber = null,
     string? TaxFactsJson = null,
     IReadOnlyList<Guid>? ApprovalIds = null,
-    long SourceVersion = 1);
+    long SourceVersion = 1)
+{
+    public bool UkDomesticVatAttested { get; init; }
+}
 
 public sealed record CreateStatutoryDocumentSeriesCommand(
     Guid CompanyId, string Code, string DocumentType, DateOnly FiscalYearStart, DateOnly FiscalYearEnd,

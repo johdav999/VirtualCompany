@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Microsoft.Extensions.Localization;
+using VirtualCompany.Web.Localization.Finance;
 using VirtualCompany.Web.Services;
 namespace VirtualCompany.Web.Pages.Finance;
 
 public abstract class FinancePlanningPageBase : ComponentBase, IDisposable
 {
+    [Inject] private IStringLocalizer<FinanceResources> PlanningText { get; set; } = default!;
     [Inject] protected FinanceRollingPlanningApiClient Planning { get; set; } = null!;
     [Inject] protected OnboardingApiClient Onboarding { get; set; } = null!;
     [Inject] protected NavigationManager Navigation { get; set; } = null!;
@@ -30,7 +33,7 @@ public abstract class FinancePlanningPageBase : ComponentBase, IDisposable
     protected FinancePlanningQuery Query(int defaultMonths = 1) => new(Year ?? DateTime.UtcNow.Year, Month ?? DateTime.UtcNow.Month,
         Months ?? defaultMonths, Text(BudgetVersion), Text(ForecastVersion), Text(Currency)?.ToUpperInvariant(), FinanceAccountId, CostCenterId, FiscalPeriodId);
     protected static string? Text(string? x) => string.IsNullOrWhiteSpace(x) ? null : x.Trim();
-    protected static string Money(decimal? x) => x?.ToString("N2") ?? "Unavailable";
+    protected string Money(decimal? x) => x?.ToString("N2") ?? PlanningText["PlanningUiUnavailable"].Value;
     protected abstract Task Load(CancellationToken ct);
     protected override async Task OnParametersSetAsync() => await Reload();
     protected async Task Reload()
@@ -41,7 +44,7 @@ public abstract class FinancePlanningPageBase : ComponentBase, IDisposable
             Company = CompanyId ?? Guid.Empty;
             if(Company == Guid.Empty) { var context = await Onboarding.GetCurrentUserContextAsync(null, token);
                 Company = context?.ActiveCompany?.CompanyId ?? context?.Memberships.FirstOrDefault()?.CompanyId ?? Guid.Empty;
-                if(Company == Guid.Empty) throw new InvalidOperationException("Choose a company before opening Finance planning.");
+                if(Company == Guid.Empty) throw new InvalidOperationException(PlanningText["PlanningUiChooseCompany"].Value);
                 Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("companyId", Company), replace:true); return; }
             await Load(token);
         });
@@ -52,7 +55,7 @@ public abstract class FinancePlanningPageBase : ComponentBase, IDisposable
         try { await action(); }
         catch(OperationCanceledException) when(token.IsCancellationRequested) { }
         catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException or InvalidDataException or ArgumentException or TodayWorkspaceAccessException or OnboardingApiException or JSException or OperationCanceledException)
-        { if(!disposed && !token.IsCancellationRequested && Navigation.Uri == location) { Error = ex is TodayWorkspaceAccessException ? "Finance access changed; retained and current results are withheld." : ex is JSException ? "The CSV could not be downloaded. Try the download again." : ex.Message;
+        { if(!disposed && !token.IsCancellationRequested && Navigation.Uri == location) { Error = ex is TodayWorkspaceAccessException ? PlanningText["PlanningUiAccessChanged"].Value : ex is JSException ? PlanningText["PlanningUiDownloadError"].Value : ex.Message;
             if(ex is TodayWorkspaceAccessException) Restricted(); } }
         finally { if(!disposed && !token.IsCancellationRequested && Navigation.Uri == location) Busy = false; }
     }

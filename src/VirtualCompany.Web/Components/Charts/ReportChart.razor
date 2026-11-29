@@ -1,0 +1,77 @@
+@using VirtualCompany.Shared.Charts
+@using Microsoft.JSInterop
+@using System.Globalization
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<section class="report-chart" data-testid="report-chart" aria-label="@Chart.Title">
+    <h3>@Chart.Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Chart.Description)) { <p class="chart-description">@Chart.Description</p> }
+    @if (!HasValues)
+    {
+        <p class="chart-message" role="status">@FinanceText["ReportingChartEmpty"]</p>
+    }
+    else
+    {
+        <div @key="_revision" @ref="_canvas" class="chart-canvas" role="img" aria-label="@AccessibleLabel"></div>
+        @if (_error) { <p class="chart-message" role="status">@FinanceText["ReportingChartFailed"]</p> }
+    }
+    <details class="chart-data" open="@_error">
+        <summary>@FinanceText["ReportingChartViewData"]</summary>
+        <div class="chart-table-scroll" tabindex="0" role="region" aria-label="@FinanceText["ReportingChartDataLabel", Chart.Title]">
+            <table><caption>@FinanceText["ReportingChartRetainedValues", Chart.Title]</caption>
+                <thead><tr><th scope="col">@FinanceText["ReportingChartSeries"]</th><th scope="col">@FinanceText["ReportingChartCategory"]</th>@if (Chart.Kind == ChartKinds.Scatter) { <th scope="col">@(Chart.XAxisLabel ?? "X")</th> }<th scope="col">@(Chart.YAxisLabel ?? FinanceText["ReportingChartValue"].Value)</th>@if (Chart.Kind == ChartKinds.Waterfall) { <th scope="col">@FinanceText["ReportingChartType"]</th> }</tr></thead>
+                <tbody>@foreach (var series in Chart.Series) { @foreach (var point in series.Points) {
+                    <tr><th scope="row">@series.Name</th><td>@point.Label</td>@if (Chart.Kind == ChartKinds.Scatter) { <td class="chart-number">@Number(point.X)</td> }<td class="chart-number">@Number(point.Value) @Suffix</td>@if (Chart.Kind == ChartKinds.Waterfall) { <td>@FinanceText[point.IsTotal ? "ReportingChartTotal" : "ReportingChartChange"]</td> }</tr>
+                } }</tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ChartDefinition Chart { get; set; } = default!;
+    private ElementReference _canvas;
+    private IJSObjectReference? _module;
+    private ChartDefinition? _previous;
+    private bool _pending, _error, _disposed;
+    private int _revision;
+    private bool HasValues => Chart.Series.Any(s => s.Points.Any(p => Chart.Kind == ChartKinds.Pie ? p.Value > 0 : p.Value is not null));
+    private string Suffix => Chart.Currency ?? Chart.Unit ?? "";
+    private string AccessibleLabel => string.IsNullOrWhiteSpace(Suffix)
+        ? FinanceText["ReportingChartAccessibleLabelNoUnit", Chart.Title, Chart.Description ?? string.Empty]
+        : FinanceText["ReportingChartAccessibleLabel", Chart.Title, Chart.Description ?? string.Empty, Suffix];
+    private string Number(decimal? value) => value?.ToString("#,0.00##########################", CultureInfo.CurrentCulture) ?? FinanceText["ReportingChartNotAvailable"].Value;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_previous, Chart)) { _previous = Chart; _revision++; _pending = true; _error = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_pending || _disposed) return;
+        _pending = false;
+        var revision = _revision;
+        var chart = Chart;
+        var canvas = _canvas;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/charts/chart-host.mjs");
+            if (_disposed || revision != _revision) return;
+            if (HasValues) await _module.InvokeVoidAsync("render", canvas, chart);
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            if (!_disposed && revision == _revision) { _error = true; await InvokeAsync(StateHasChanged); }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_module is null) return;
+        try { await _module.InvokeVoidAsync("dispose", _canvas); await _module.DisposeAsync(); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+}

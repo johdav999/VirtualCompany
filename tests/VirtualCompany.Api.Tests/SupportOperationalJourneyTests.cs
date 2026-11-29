@@ -136,7 +136,7 @@ public sealed class SupportOperationalJourneyTests : IDisposable
             var json = JsonSerializer.Serialize(new[] { new { type = "knowledge_chunk", trusted = true, label = "Account access guide", documentId = doc.Id, entityId = chunk.Id } });
             var draft = new SupportReplyDraft(Guid.NewGuid(),company,caseId,"Please confirm your account reference with the support specialist.","Helpful",.9m,.9m,null,json,null,person);
             draft.Approve(person);db.SupportReplyDrafts.Add(draft);await db.SaveChangesAsync();
-            var sourceAccess = new SupportReplySourceAccess(db,new KnowledgeAccessPolicyEvaluator());
+            var sourceAccess = scope.ServiceProvider.GetRequiredService<ISupportReplySourceAccess>();
             var safety = new DeterministicSupportReplySafetyPolicy(db,sourceAccess);
             var sender = new Sender();var dispatcher = new SupportReplyDeliveryDispatcher(db,sender,new Audit(),TimeProvider.System,safety);
             var message = new SupportReplyDeliveryRequestedMessage(company,caseId,draft.Id,person,false,false,null,"controlled@example.test",null,"Account question","original",null,null,"p08-controlled","p08-controlled");

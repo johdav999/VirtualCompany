@@ -189,7 +189,7 @@ public sealed class RoleAgentAnalysisServiceTests
 
     private sealed class EmptyKnowledgeProvider : ISupportKnowledgeContextProvider
     {
-        public Task<SupportKnowledgeContext> RetrieveAsync(Guid companyId, Guid supportCaseId, CancellationToken cancellationToken) =>
+        public Task<SupportKnowledgeContext> RetrieveAsync(Guid companyId, Guid supportCaseId, CancellationToken cancellationToken, Guid? agentId = null) =>
             Task.FromResult(new SupportKnowledgeContext(supportCaseId, [], [], [], 0m, "No knowledge."));
     }
 

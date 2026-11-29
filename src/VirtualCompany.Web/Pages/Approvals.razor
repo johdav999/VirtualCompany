@@ -8,13 +8,15 @@
 @using Microsoft.AspNetCore.Components
 @using VirtualCompany.Web.Services
 
-<PageTitle>Approvals</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["ApprovalsTitle"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Approval inbox</h1>
-        <p class="text-body-secondary mb-0">Loading approval requests...</p>
+        <h1>@OpsText["ApprovalsInbox"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["ApprovalsLoading"]</p>
     </section>
 }
 else if (CompanyId is null)
@@ -22,8 +24,8 @@ else if (CompanyId is null)
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <h1>Choose a company approval inbox</h1>
-                <p class="lead mb-3">Approvals are scoped to a company workspace.</p>
+                <h1>@OpsText["ApprovalsChoose"]</h1>
+                <p class="lead mb-3">@OpsText["ApprovalsScope"]</p>
 
                 @if (ActiveMemberships.Count > 0)
                 {
@@ -40,7 +42,7 @@ else if (CompanyId is null)
                 }
                 else
                 {
-                    <p class="text-body-secondary mb-0">No active company membership is available.</p>
+                    <p class="text-body-secondary mb-0">@OpsText["ApprovalsNoMembership"]</p>
                 }
 
                 @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -56,9 +58,9 @@ else
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell approvals-layout">
             <div class="wizard-card dashboard-summary approvals-workbench">
-                <span class="dashboard-kicker">Approval inbox</span>
+                <span class="dashboard-kicker">@OpsText["ApprovalsInbox"]</span>
                 <h1>@(companyAccess?.CompanyName ?? "Approvals")</h1>
-                <p class="text-body-secondary mb-0">Review the rationale and affected data before deciding.</p>
+                <p class="text-body-secondary mb-0">@OpsText["ApprovalsIntro"]</p>
 
                 <form class="agent-filter-bar mt-4" method="get">
                     <input type="hidden" name="companyId" value="@CompanyId" />
@@ -71,17 +73,17 @@ else
                         <input type="hidden" name="source" value="@Source" />
                     }
                     <div>
-                        <label class="form-label" for="approval-status-filter">Status</label>
+                        <label class="form-label" for="approval-status-filter">@OpsText["ApprovalsStatus"]</label>
                         <select id="approval-status-filter" class="form-select" name="status">
-                            <option value="" selected="@false">All approvals</option>
-                            <option value="pending" selected="@IsSelected(StatusOrDefault, "pending")">Pending</option>
-                            <option value="approved" selected="@IsSelected(StatusOrDefault, "approved")">Approved</option>
-                            <option value="rejected" selected="@IsSelected(StatusOrDefault, "rejected")">Rejected</option>
+                            <option value="" selected="@false">@OpsText["ApprovalsAll"]</option>
+                            <option value="pending" selected="@IsSelected(StatusOrDefault, "pending")">@OpsText["ApprovalsPending"]</option>
+                            <option value="approved" selected="@IsSelected(StatusOrDefault, "approved")">@OpsText["ApprovalsApproved"]</option>
+                            <option value="rejected" selected="@IsSelected(StatusOrDefault, "rejected")">@OpsText["ApprovalsRejected"]</option>
                         </select>
                     </div>
                     <div class="dashboard-actions">
-                        <button class="btn btn-primary" type="submit">Apply filter</button>
-                        <a class="btn btn-outline-secondary" href="@BuildApprovalsUri(CompanyId!.Value, null, null, null, Source)">Clear</a>
+                        <button class="btn btn-primary" type="submit">@OpsText["ApprovalsApply"]</button>
+                        <a class="btn btn-outline-secondary" href="@BuildApprovalsUri(CompanyId!.Value, null, null, null, Source)">@OpsText["ApprovalsClear"]</a>
                     </div>
                 </form>
 
@@ -92,7 +94,7 @@ else
 
                 @if (approvals.Count == 0)
                 {
-                    <p class="text-body-secondary mt-4 mb-0">No approvals are waiting for review.</p>
+                    <p class="text-body-secondary mt-4 mb-0">@OpsText["ApprovalsEmpty"]</p>
                 }
                 else
                 {

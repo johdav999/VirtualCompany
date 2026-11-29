@@ -18,11 +18,13 @@ public sealed class MicrosoftGraphDocumentRepositoryAdapterTests
         "drive-1",
         "root-1");
 
-    [Fact]
-    public async Task Browse_follows_only_valid_graph_paging_links_and_returns_a_bounded_page()
+    [Theory]
+    [InlineData("https://tenant.sharepoint.com/Documents/Root", true)]
+    [InlineData("https://tenant.sharepoint.com.example/Root", false)]
+    public async Task Browse_follows_only_valid_graph_paging_links_and_returns_a_bounded_page(string folderUrl, bool safe)
     {
         var handler = new SequenceHandler(
-            Json(HttpStatusCode.OK, """{"id":"root-1","name":"Root","folder":{}}"""),
+            Json(HttpStatusCode.OK, $$"""{"id":"root-1","name":"Root","folder":{},"webUrl":"{{folderUrl}}"}"""),
             Json(HttpStatusCode.OK, """{"value":[{"id":"child-1","name":"First","size":12,"parentReference":{"driveId":"drive-1","id":"root-1"}}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/drives/drive-1/items/root-1/children?$skiptoken=safe"}"""),
             Json(HttpStatusCode.OK, """{"value":[{"id":"child-2","name":"Second","folder":{},"parentReference":{"driveId":"drive-1","id":"root-1"}}]}"""));
         var adapter = CreateAdapter(handler, out _);
@@ -30,6 +32,8 @@ public sealed class MicrosoftGraphDocumentRepositoryAdapterTests
         var result = await adapter.BrowseAsync(Context, "root-1", 10, CancellationToken.None);
 
         Assert.Equal(2, result.Items.Count);
+        Assert.Equal("Root", result.FolderName);
+        Assert.Equal(safe ? folderUrl : null, result.FolderWebUrl);
         Assert.False(result.IsTruncated);
         Assert.Equal(3, handler.Requests.Count);
         Assert.All(handler.Requests, request => Assert.Equal("graph.microsoft.com", request.Host));

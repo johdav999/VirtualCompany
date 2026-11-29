@@ -4,211 +4,391 @@
 @inherits SupportPageBase
 @using System.Globalization
 @using Microsoft.AspNetCore.Components
+@using VirtualCompany.Web.Components.Support
 
 <PageTitle>@SupportText["Support"]</PageTitle>
 
-<section class="py-4 dashboard-hero">
-    <div class="dashboard-shell">
-        <div class="wizard-card dashboard-summary support-queue-workspace">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                <div>
-                    <span class="dashboard-kicker">@SupportText["Support"]</span>
-                    <h1>@SupportText["CustomerSupport"]</h1>
-                    <p class="text-body-secondary mb-0">@SupportText["SupportDescription"]</p>
-                </div>
-                <button class="btn btn-primary" @onclick="CreateCaseAsync" disabled="@isBusy">@SupportText["CreateCase"]</button>
-                <a class="btn btn-outline-secondary" href="@RecordPath("/support/knowledge")">@SupportText["Knowledge"]</a>
-            </div>
+<div class="support-workspace">
+    <header class="queue-header">
+        <div>
+            <h1>@SupportText["CustomerSupport"]</h1>
+            <p>@SupportText["QueueDescription"]</p>
+        </div>
+        <div class="queue-header-actions">
+            <a class="btn queue-secondary" href="@RecordPath("/support/knowledge")">@SupportText["Knowledge"]</a>
+            <details class="queue-reports">
+                <summary class="btn queue-secondary queue-disclosure">
+                    @SupportText["QueueReports"] <span class="queue-chevron" aria-hidden="true"></span>
+                </summary>
+                <nav class="queue-report-links" aria-label="@SupportText["QueueReports"]">
+                    <a href="@RecordPath("/support/reports?view=sla")">@SupportText["SlaRisk"]</a>
+                    <a href="@RecordPath("/support/reports?view=backlog")">@SupportText["CommitmentsBacklog"]</a>
+                    <a href="@RecordPath("/support/reports?view=unresolved")">@SupportText["CommitmentsUnresolved"]</a>
+                    <a href="@RecordPath("/support/reports?view=aging")">@SupportText["CommitmentsAging"]</a>
+                    <a href="@RecordPath("/support/reports/quality")">@SupportText["QualityTitle"]</a>
+                    <a href="@RecordPath("/support/reports/capacity")">@SupportText["CommitmentsCapacity"]</a>
+                    <a class="queue-overview-link" href="@OverviewPath">@SupportText["QueueBackToOverview"]</a>
+                </nav>
+            </details>
+            <button type="button" class="btn queue-primary" @onclick="CreateCaseAsync" disabled="@(isBusy || ResolvedCompanyId is null)">
+                <span class="queue-plus" aria-hidden="true">+</span> @SupportText["CreateCase"]
+            </button>
+        </div>
+    </header>
 
-            <nav class="vc-section-tabs mt-3" aria-label="Support journey">
-                <a href="@OverviewPath">Back to Overview</a>
-                <a href="@RecordPath("/support/reports?view=sla")">SLA risk</a>
-                <a href="@RecordPath("/support/reports?view=backlog")">Backlog</a>
-                <a href="@RecordPath("/support/reports?view=unresolved")">Unresolved cases</a>
-                <a href="@RecordPath("/support/reports?view=aging")">Case aging</a>
-                <a href="@RecordPath("/support/reports/quality")">Support quality</a>
-                <a href="@RecordPath("/support/reports/capacity")">Capacity proposals</a>
-            </nav>
-            @if (isLoading)
-            {
-                <p class="text-body-secondary mt-4 mb-0">@SupportText["LoadingCases"]</p>
-            }
-            else if (!string.IsNullOrWhiteSpace(ShellErrorMessage) || !string.IsNullOrWhiteSpace(errorMessage))
-            {
-                <div class="alert alert-danger mt-4 mb-0">@(ShellErrorMessage ?? errorMessage)</div>
-            }
-            else if (cases is not null)
-            {
-                <div class="row g-3 mt-4">
-                    <div class="col-6 col-xl-2">@MetricCard(SupportText["Open"], cases.Summary.Open, "open")</div>
-                    <div class="col-6 col-xl-2">@MetricCard(SupportText["SlaRisk"], cases.Summary.SlaRisk, "sla-risk")</div>
-                    <div class="col-6 col-xl-2">@MetricCard(SupportText["Breached"], cases.Summary.SlaBreached, "breached")</div>
-                    <div class="col-6 col-xl-2">@MetricCard(SupportText["Escalated"], cases.Summary.Escalated, "escalated")</div>
-                    <div class="col-6 col-xl-2">@MetricCard(SupportText["Approvals"], cases.Summary.AwaitingApproval, "approvals")</div>
-                    <div class="col-6 col-xl-2">@MetricCard(SupportText["ResolvedToday"], cases.Summary.ResolvedToday, "resolved")</div>
-                </div>
+    @if (cases is not null)
+    {
+        <div class="queue-metrics">
+            @MetricCard(SupportText["Open"], cases.Summary.Open, "open")
+            @MetricCard(SupportText["SlaRisk"], cases.Summary.SlaRisk, "sla-risk")
+            @MetricCard(SupportText["Breached"], cases.Summary.SlaBreached, "breached")
+            @MetricCard(SupportText["Escalated"], cases.Summary.Escalated, "escalated")
+            @MetricCard(SupportText["Approvals"], cases.Summary.AwaitingApproval, "approvals")
+            @MetricCard(SupportText["ResolvedToday"], cases.Summary.ResolvedToday, "resolved")
+        </div>
+    }
 
-                <div class="border rounded p-3 mt-4 bg-white support-filter-panel">
-                    <div class="support-filter-grid">
-                        <div class="support-filter-field support-filter-field--search">
-                            <label class="form-label" for="support-search">@SupportText["Search"]</label>
-                            <input id="support-search" class="form-control" value="@search" @onchange="OnSearchChanged" placeholder="@SupportText["SearchPlaceholder"]" />
-                        </div>
-                        <div class="support-filter-field">
-                            <label class="form-label" for="support-status">@SupportText["Status"]</label>
-                            <select id="support-status" class="form-select" @bind="status">
-                                <option value="">@SupportText["All"]</option>
-                                @foreach (var itemCode in CaseStatuses)
-                                {
-                                    <option value="@itemCode">@SupportStatusPresenter.Present(itemCode, SupportText)</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="support-filter-field">
-                            <label class="form-label" for="support-priority">@SupportText["Priority"]</label>
-                            <select id="support-priority" class="form-select" @bind="priority">
-                                <option value="">@SupportText["All"]</option>
-                                @foreach (var itemCode in Priorities)
-                                {
-                                    <option value="@itemCode">@SupportStatusPresenter.Present(itemCode, SupportText)</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="support-filter-field">
-                            <label class="form-label" for="support-category">@SupportText["Category"]</label>
-                            <select id="support-category" class="form-select" @bind="category">
-                                <option value="">@SupportText["All"]</option>
-                                @foreach (var itemCode in Categories)
-                                {
-                                    <option value="@itemCode">@SupportStatusPresenter.Present(itemCode, SupportText)</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="support-filter-field">
-                            <label class="form-label" for="support-owner">@SupportText["Owner"]</label>
-                            <select id="support-owner" class="form-select" @bind="ownerFilter">
-                                <option value="">@SupportText["All"]</option>
-                                <option value="unassigned">@SupportText["Unassigned"]</option>
-                                <option value="mine">@SupportText["AssignedToMe"]</option>
-                            </select>
-                        </div>
-                        <div class="support-filter-field">
-                            <label class="form-label" for="support-view">@SupportText["AttentionView"]</label>
-                            <select id="support-view" class="form-select" @bind="attentionView">
-                                <option value="">@SupportText["AllCases"]</option>
-                                <option value="open">@SupportText["OpenCases"]</option>
-                                <option value="waiting">@SupportText["WaitingTooLong"]</option>
-                                <option value="failed-reply">@SupportText["FailedReplies"]</option>
-                                <option value="sla-risk">@SupportText["SlaRisk"]</option>
-                                <option value="breached">@SupportText["Breached"]</option>
-                                <option value="approvals">@SupportText["AwaitingApproval"]</option>
-                                <option value="escalated">@SupportText["Escalated"]</option>
-                                <option value="resolved">@SupportText["ResolvedToday"]</option>
-                            </select>
-                        </div>
-                        <div class="support-filter-field">
-                            <label class="form-label" for="support-sort">@SupportText["Sort"]</label>
-                            <select id="support-sort" class="form-select" @bind="sortBy">
-                                <option value="attention">@SupportText["Attention"]</option>
-                                <option value="updated">@SupportText["RecentlyUpdated"]</option>
-                                <option value="created">@SupportText["RecentlyCreated"]</option>
-                                <option value="due">@SupportText["DueDate"]</option>
-                            </select>
-                        </div>
-                        <div class="support-filter-actions">
-                            <button class="btn btn-outline-secondary" @onclick="ApplyFiltersAsync" disabled="@isBusy">@SupportText["Apply"]</button>
-                            <button class="btn btn-outline-secondary" @onclick="ClearFiltersAsync" disabled="@isBusy">@SupportText["Clear"]</button>
-                        </div>
+    <section class="queue-panel" aria-labelledby="support-queue-title" aria-busy="@(isLoading ? "true" : "false")">
+        <div class="queue-tools">
+            <h2 id="support-queue-title">@SupportText["QueueTitle"]</h2>
+
+            <form @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
+                <div class="queue-toolbar">
+                    <div class="queue-field queue-search">
+                        <label for="support-search">@SupportText["Search"]</label>
+                        <input id="support-search" type="search" class="form-control" @bind="search" @bind:event="oninput" placeholder="@SupportText["SearchPlaceholder"]" />
+                    </div>
+                    <div class="queue-field">
+                        <label for="support-status">@SupportText["Status"]</label>
+                        <select id="support-status" class="form-select" @bind="status">
+                            <option value="">@SupportText["All"]</option>
+                            @foreach (var itemCode in CaseStatuses)
+                            {
+                                <option value="@itemCode">@SupportStatusPresenter.Present(itemCode, SupportText)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="queue-field">
+                        <label for="support-source">@SupportText["QueueCaseSource"]</label>
+                        <select id="support-source" class="form-select" @bind="source">
+                            <option value="">@SupportText["All"]</option>
+                            @foreach (var sourceCode in CaseSources)
+                            {
+                                <option value="@sourceCode">@SourceFilterLabel(sourceCode)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="queue-field queue-sort">
+                        <label for="support-sort">@SupportText["Sort"]</label>
+                        <select id="support-sort" class="form-select" @bind="sortBy">
+                            <option value="attention">@SupportText["Attention"]</option>
+                            <option value="updated">@SupportText["RecentlyUpdated"]</option>
+                            <option value="created">@SupportText["RecentlyCreated"]</option>
+                            <option value="due">@SupportText["DueDate"]</option>
+                        </select>
+                    </div>
+                    <div class="queue-toolbar-actions">
+                        <button type="button" class="btn queue-secondary queue-disclosure" @onclick="ToggleFilters"
+                                aria-expanded="@(showFilters ? "true" : "false")" aria-controls="support-advanced-filters">
+                            @SupportText["QueueFilters"]
+                            @if (AppliedAdvancedFilterCount > 0)
+                            {
+                                <span class="queue-filter-count">@AppliedAdvancedFilterCount.ToString(CultureInfo.CurrentCulture)</span>
+                            }
+                            <span class="queue-chevron" aria-hidden="true"></span>
+                        </button>
+                        <button type="submit" class="btn queue-primary" disabled="@isBusy">@SupportText["Apply"]</button>
                     </div>
                 </div>
 
-                <p class="small mt-3">Current case state and recorded targets. Waiting and paused owners do not stop service clocks; reopened cases retain original deadlines. Reviewed drafts are not delivered replies.</p>
-                <div class="table-responsive mt-4 support-case-queue">
-                    <table class="table align-middle">
-                        <thead>
-                            <tr>
-                                <th>@SupportText["Case"]</th>
-                                <th>@SupportText["Customer"]</th>
-                                <th>@SupportText["Category"]</th>
-                                <th>@SupportText["Priority"]</th>
-                                <th>@SupportText["Status"]</th>
-                                <th>@SupportText["Due"]</th>
-                                <th>@SupportText["Updated"]</th>
-                                <th></th>
+                <div id="support-advanced-filters" class="queue-advanced" hidden="@(!showFilters)">
+                    <div class="queue-field">
+                        <label for="support-priority">@SupportText["Priority"]</label>
+                        <select id="support-priority" class="form-select" @bind="priority">
+                            <option value="">@SupportText["All"]</option>
+                            @foreach (var itemCode in Priorities)
+                            {
+                                <option value="@itemCode">@SupportStatusPresenter.Present(itemCode, SupportText)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="queue-field">
+                        <label for="support-category">@SupportText["Category"]</label>
+                        <select id="support-category" class="form-select" @bind="category">
+                            <option value="">@SupportText["All"]</option>
+                            @foreach (var itemCode in Categories)
+                            {
+                                <option value="@itemCode">@SupportStatusPresenter.Present(itemCode, SupportText)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="queue-field">
+                        <label for="support-owner">@SupportText["Owner"]</label>
+                        <select id="support-owner" class="form-select" @bind="ownerFilter">
+                            <option value="">@SupportText["All"]</option>
+                            <option value="unassigned">@SupportText["Unassigned"]</option>
+                            <option value="mine">@SupportText["AssignedToMe"]</option>
+                        </select>
+                    </div>
+                    <div class="queue-field">
+                        <label for="support-view">@SupportText["AttentionView"]</label>
+                        <select id="support-view" class="form-select" @bind="attentionView">
+                            <option value="">@SupportText["AllCases"]</option>
+                            <option value="open">@SupportText["OpenCases"]</option>
+                            <option value="waiting">@SupportText["WaitingTooLong"]</option>
+                            <option value="failed-reply">@SupportText["FailedReplies"]</option>
+                            <option value="sla-risk">@SupportText["SlaRisk"]</option>
+                            <option value="breached">@SupportText["Breached"]</option>
+                            <option value="approvals">@SupportText["AwaitingApproval"]</option>
+                            <option value="escalated">@SupportText["Escalated"]</option>
+                            <option value="resolved">@SupportText["ResolvedToday"]</option>
+                        </select>
+                    </div>
+                </div>
+            </form>
+            @if (HasAppliedFilters && cases?.Items.Count != 0)
+            {
+                <div class="queue-clear">
+                    <button type="button" class="btn btn-link" @onclick="ClearFiltersAsync" disabled="@isBusy">@SupportText["QueueClearFilters"]</button>
+                </div>
+            }
+        </div>
+
+        @if (isLoading)
+        {
+            <div class="queue-state" role="status">@SupportText["LoadingCases"]</div>
+        }
+        else
+        {
+            @if ((ShellErrorMessage ?? errorMessage) is { } problem)
+            {
+                <div class="queue-error" role="alert">
+                    <p>@problem</p>
+                    @if (cases is null && ShellErrorMessage is null)
+                    {
+                        <button type="button" class="btn queue-secondary" @onclick="LoadAsync">@SupportText["CommitmentsRetry"]</button>
+                    }
+                </div>
+            }
+
+            @if (cases is { Items.Count: 0 })
+            {
+                <div class="queue-state" role="status">
+                    <strong>@SupportText[HasAppliedFilters ? "NoMatchingCases" : "QueueEmpty"]</strong>
+                    @if (HasAppliedFilters)
+                    {
+                        <p>@SupportText["QueueEmptyFilterHelp"]</p>
+                        <button type="button" class="btn queue-secondary" @onclick="ClearFiltersAsync" disabled="@isBusy">@SupportText["QueueClearFilters"]</button>
+                    }
+                </div>
+            }
+            else if (cases is not null)
+            {
+                <div class="queue-table-region">
+                    <table class="queue-table" aria-labelledby="support-queue-title" role="table">
+                        <colgroup>
+                            <col class="queue-col-case" />
+                            <col class="queue-col-customer" />
+                            <col class="queue-col-category" />
+                            <col class="queue-col-priority" />
+                            <col class="queue-col-status" />
+                            <col class="queue-col-date" />
+                            <col class="queue-col-date" />
+                            <col class="queue-col-action" />
+                        </colgroup>
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th scope="col" role="columnheader">@SupportText["Case"]</th>
+                                <th scope="col" role="columnheader">@SupportText["Customer"]</th>
+                                <th scope="col" role="columnheader">@SupportText["Category"]</th>
+                                <th scope="col" role="columnheader">@SupportText["Priority"]</th>
+                                <th scope="col" role="columnheader">@SupportText["Status"]</th>
+                                <th scope="col" role="columnheader">@SupportText["Due"]</th>
+                                <th scope="col" role="columnheader" aria-sort="@(SortQuery == "updated" ? "descending" : null)">@SupportText["Updated"]</th>
+                                <th scope="col" role="columnheader"><span class="visually-hidden">@SupportText["QueueCaseActions"]</span></th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @if (cases.Items.Count == 0)
+                        <tbody role="rowgroup">
+                            @foreach (var item in cases.Items)
                             {
-                                <tr>
-                                    <td colspan="8" class="text-body-secondary py-4">@SupportText["NoMatchingCases"]</td>
+                                var expanded = reviewCaseId == item.Id;
+                                var draft = expanded ? ReviewedDraft : null;
+                                var panelId = $"queue-reply-{item.Id:D}";
+                                <tr @key="item.Id" role="row" class="queue-case-row @(expanded ? "queue-case-row--expanded" : null)"
+                                    @onclick="() => ToggleReplyReviewAsync(item.Id)">
+                                    <td class="queue-case" role="cell">
+                                        <button type="button" class="queue-subject-button queue-disclosure" aria-expanded="@(expanded ? "true" : "false")"
+                                                aria-controls="@(expanded ? panelId : null)" disabled="@reviewSending"
+                                                @onclick="() => ToggleReplyReviewAsync(item.Id)" @onclick:stopPropagation>
+                                            <span class="queue-chevron" aria-hidden="true"></span>
+                                            <span>
+                                                <span class="queue-case-subject">@item.Subject</span>
+                                                <span class="queue-case-meta">
+                                                    <span class="queue-case-number">@item.CaseNumber</span>
+                                                    <span class="queue-pill queue-source-badge">@CaseSourceLabel(item.Source)</span>
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </td>
+                                    <td role="cell">
+                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Customer"]</span>
+                                        <span>@(item.CustomerName ?? item.ContactName ?? SupportText["Unmatched"])</span>
+                                        @if (!string.IsNullOrWhiteSpace(item.ContactEmail))
+                                        {
+                                            <span class="queue-contact">@item.ContactEmail</span>
+                                        }
+                                    </td>
+                                    <td role="cell">
+                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Category"]</span>
+                                        @SupportStatusPresenter.Present(item.Category, SupportText)
+                                    </td>
+                                    <td role="cell">
+                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Priority"]</span>
+                                        <span class="queue-pill @PriorityTone(item.Priority)">@SupportStatusPresenter.Present(item.Priority, SupportText)</span>
+                                    </td>
+                                    <td role="cell">
+                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Status"]</span>
+                                        <span class="queue-pill @StatusTone(item.Status)">@SupportStatusPresenter.Present(item.Status, SupportText)</span>
+                                    </td>
+                                    <td class="queue-date" role="cell">
+                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Due"]</span>
+                                        @if (item.IsSlaBreached)
+                                        {
+                                            <span class="queue-pill queue-pill--danger">@SupportText["Breached"]</span>
+                                        }
+                                        else if (item.IsSlaRisk)
+                                        {
+                                            <span class="queue-pill queue-pill--warning">@SupportText["AtRisk"]</span>
+                                        }
+                                        else
+                                        {
+                                            @FormatDue(item.ResolutionDueUtc)
+                                        }
+                                    </td>
+                                    <td class="queue-date" role="cell">
+                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Updated"]</span>
+                                        @LocalDateTime.DateTime(item.UpdatedUtc)
+                                    </td>
+                                    <td class="queue-row-action" role="cell">
+                                        <div class="queue-row-actions">
+                                            @if (!expanded)
+                                            {
+                                                <button type="button" class="btn queue-open" @onclick="() => ToggleReplyReviewAsync(item.Id)"
+                                                        @onclick:stopPropagation disabled="@reviewSending"
+                                                        aria-label="@SupportText["QueueReviewCaseReply", item.CaseNumber]">@SupportText["QueueReviewReply"]</button>
+                                            }
+                                            else if (draft is not null && CanQueueReply(draft))
+                                            {
+                                                <button type="button" class="btn queue-primary queue-send" @onclick="SendReviewedReplyAsync" @onclick:stopPropagation
+                                                        disabled="@(reviewSending || reviewLoading || reviewError is not null)">
+                                                    <SupportCaseIcon Name="send" /> @SupportText[draft.Status == "approved" ? "CaseRequestDelivery" : "CaseApproveAndSend"]
+                                                </button>
+                                            }
+                                            <a class="btn queue-open" href="@RecordPath($"/support/cases/{item.Id:D}")" @onclick:stopPropagation
+                                               aria-label="@SupportText["QueueOpenCase", item.CaseNumber]">@SupportText["OpenCase"]</a>
+                                        </div>
+                                    </td>
                                 </tr>
-                            }
-                            else
-                            {
-                                @foreach (var item in cases.Items)
+                                @if (expanded)
                                 {
-                                    <tr>
-                                        <td>
-                                            <strong>@item.CaseNumber</strong>
-                                            <div>@item.Subject</div>
+                                    <tr @key="panelId" class="queue-reply-row" role="row">
+                                        <td colspan="8" role="cell">
+                                            <section id="@panelId" class="queue-reply-panel" aria-labelledby="@($"{panelId}-title")"
+                                                     aria-busy="@(reviewLoading || reviewSending ? "true" : "false")">
+                                                <div class="queue-reply-heading">
+                                                    <h3 id="@($"{panelId}-title")"><SupportCaseIcon Name="mail" /> @SupportText[draft?.SentUtc is not null ? "CaseDeliveredReply" : "CaseReplyDraft"]</h3>
+                                                    @if (draft is not null)
+                                                    {
+                                                        <span class="queue-pill @ReplyStatusTone(draft)">@SupportText[ReplyStatusKey(draft)]</span>
+                                                    }
+                                                    @if (reviewCase is not null || reviewError is not null)
+                                                    {
+                                                        <button type="button" class="btn queue-open queue-reply-refresh" @onclick="ReloadReplyReviewAsync"
+                                                                disabled="@(reviewSending || reviewLoading)">@SupportText["QueueRefreshReply"]</button>
+                                                    }
+                                                </div>
+                                                @if (reviewError is not null)
+                                                {
+                                                    <p class="queue-reply-error" role="alert">@reviewError</p>
+                                                }
+                                                @if (LatestCustomerFollowUp is { } customerReply)
+                                                {
+                                                    <div class="queue-customer-reply">
+                                                        <div class="queue-customer-reply-header">
+                                                            <strong>@SupportText["QueueLatestCustomerReply"]</strong>
+                                                            <span class="queue-reply-note">@LocalDateTime.DateTime(customerReply.OccurredUtc)</span>
+                                                        </div>
+                                                        <div class="queue-reply-body">@customerReply.Body</div>
+                                                    </div>
+                                                }
+                                                @if (reviewLoading && draft is null)
+                                                {
+                                                    <p class="queue-reply-note" role="status">@SupportText["QueueReplyLoading"]</p>
+                                                }
+                                                else if (draft is null && reviewError is null)
+                                                {
+                                                    <p class="queue-reply-note">@SupportText["NoReplyDraft"]</p>
+                                                }
+                                                else if (draft is not null)
+                                                {
+                                                    @if (ReplyToDiscord)
+                                                    {
+                                                        <p class="queue-reply-note">@SupportText["QueueReplyPrivateDiscord"]</p>
+                                                    }
+                                                    else if (ReplyToEmail is { } recipient)
+                                                    {
+                                                        <p class="queue-reply-note"><strong>@SupportText["ReplyTo"]</strong> @recipient</p>
+                                                    }
+                                                    else if (DraftAwaitsDelivery(draft))
+                                                    {
+                                                        <p class="queue-reply-note">@SupportText["QueueReplyMissingRecipient"]</p>
+                                                    }
+                                                    <div class="queue-reply-body">@draft.DraftBody</div>
+                                                    @if (ReplyDeliveryKey(draft) is { } delivery)
+                                                    {
+                                                        <p class="queue-reply-note" role="status">@SupportText[delivery]</p>
+                                                    }
+                                                }
+                                            </section>
                                         </td>
-                                        <td>
-                                            @(item.CustomerName ?? item.ContactName ?? SupportText["Unmatched"])
-                                            <div class="small text-body-secondary">@item.ContactEmail</div>
-                                        </td>
-                                        <td>@SupportStatusPresenter.Present(item.Category, SupportText)</td>
-                                        <td><span class="@PriorityBadge(item.Priority)">@SupportStatusPresenter.Present(item.Priority, SupportText)</span></td>
-                                        <td><span class="badge text-bg-light">@SupportStatusPresenter.Present(item.Status, SupportText)</span></td>
-                                        <td>
-                                            @if (item.IsSlaBreached)
-                                            {
-                                                <span class="badge text-bg-danger">@SupportText["Breached"]</span>
-                                            }
-                                            else if (item.IsSlaRisk)
-                                            {
-                                                <span class="badge text-bg-warning">@SupportText["AtRisk"]</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-body-secondary">@FormatDue(item.ResolutionDueUtc)</span>
-                                            }
-                                        </td>
-                                        <td>@LocalDateTime.DateTime(item.UpdatedUtc)</td>
-                                        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="@RecordPath($"/support/cases/{item.Id:D}")">@SupportText["OpenCase"]</a></td>
                                     </tr>
                                 }
                             }
                         </tbody>
                     </table>
                 </div>
-                @if (cases.TotalCount > pageSize)
-                {
-                    <nav class="d-flex align-items-center justify-content-between gap-3 mt-3 support-case-pagination" aria-label="@SupportText["SupportPages"]">
-                        <span class="small text-body-secondary">@SupportText["ShowingRange", pageIndex * pageSize + 1, Math.Min(cases.TotalCount, (pageIndex + 1) * pageSize), cases.TotalCount]</span>
-                        <div class="btn-group">
-                            <button class="btn btn-sm btn-outline-secondary" @onclick="PreviousPageAsync" disabled="@(isBusy || pageIndex == 0)">@SupportText["Previous"]</button>
-                            <button class="btn btn-sm btn-outline-secondary" @onclick="NextPageAsync" disabled="@(isBusy || (pageIndex + 1) * pageSize >= cases.TotalCount)">@SupportText["Next"]</button>
+                <nav class="queue-footer" aria-label="@SupportText["SupportPages"]">
+                    <span>@SupportText["ShowingRange", pageIndex * pageSize + 1, Math.Min(cases.TotalCount, (pageIndex + 1) * pageSize), cases.TotalCount]</span>
+                    @if (cases.TotalCount > pageSize)
+                    {
+                        <div class="queue-pagination">
+                            <button type="button" class="btn queue-secondary" @onclick="PreviousPageAsync" disabled="@(isBusy || pageIndex == 0)">@SupportText["Previous"]</button>
+                            <button type="button" class="btn queue-secondary" @onclick="NextPageAsync" disabled="@(isBusy || (pageIndex + 1) * pageSize >= cases.TotalCount)">@SupportText["Next"]</button>
                         </div>
-                    </nav>
-                }
+                    }
+                </nav>
             }
-        </div>
-    </div>
-</section>
+        }
+    </section>
+</div>
 
 @code {
     private static readonly string[] CaseStatuses = ["new", "triaged", "waiting_for_customer", "waiting_internal", "escalated", "awaiting_approval", "resolved", "closed", "reopened"];
     private static readonly string[] Priorities = ["urgent", "high", "normal", "low"];
     private static readonly string[] Categories = ["billing", "refund", "technical_issue", "account_access", "complaint", "bug_report", "churn_risk"];
+    private static readonly string[] OwnerFilters = ["mine", "unassigned"];
+    private static readonly string[] AttentionViews = ["open", "sla-risk", "breached", "waiting", "failed-reply", "approvals", "escalated", "resolved"];
+    private static readonly string[] SortOptions = ["attention", "updated", "created", "due"];
+    private static readonly string[] CaseSources = ["discord", "email", "manual", "other"];
     private SupportCaseListResponse? cases;
-    private VirtualCompany.Application.Support.SupportOperationalReport? operational;
     private int readVersion;
     private bool isLoading = true;
     private bool isBusy;
+    private bool showFilters;
     private string? errorMessage;
     private string? search;
     private string? status;
+    private string? source;
     private string? priority;
     private string? category;
     private string? ownerFilter;
@@ -222,6 +402,9 @@
 
     [SupplyParameterFromQuery(Name = "status")]
     public string? StatusQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "source")]
+    public string? SourceQuery { get; set; }
 
     [SupplyParameterFromQuery(Name = "priority")]
     public string? PriorityQuery { get; set; }
@@ -245,46 +428,27 @@
 
     private async Task LoadAsync()
     {
+        CloseReplyReview();
+        previousQueueProbe = null;
         ReadQueryState();
         var version = ++readVersion; var location = Navigation.Uri;
-        cases = null; operational = null; isLoading = true;
+        var cancellation = queueLifetime.Token;
+        cases = null; isLoading = true;
         isBusy = true;
         errorMessage = null;
 
         try
         {
-            if (!await ResolveCompanyAsync() || ResolvedCompanyId is not Guid companyId)
+            if (!await ResolveCompanyAsync(cancellation) || ResolvedCompanyId is not Guid companyId)
             {
                 return;
             }
 
-            var effectiveStatus = attentionView switch
-            {
-                "approvals" => "awaiting_approval",
-                "escalated" => "escalated",
-                "resolved" => "resolved",
-                _ => status
-            };
-            var current = await SupportApiClient.GetOperationalReportAsync(companyId, new("all", Status: effectiveStatus,
-                Priority: priority, Category: category, Search: search, Unassigned: ownerFilter == "unassigned", FailedReply: attentionView == "failed-reply"), ownerFilter == "mine");
-            if (version != readVersion || location != Navigation.Uri || companyId != ResolvedCompanyId) return;
-            operational = current;
-            var rows = current.Cases.AsEnumerable();
-            rows = attentionView switch {
-                "open" => rows.Where(x => x.Case.Status is not ("resolved" or "closed")),
-                "sla-risk" => rows.Where(x => x.Case.IsSlaRisk || x.Case.IsSlaBreached),
-                "breached" => rows.Where(x => x.Case.IsSlaBreached),
-                "waiting" => rows.Where(x => x.Waiting && x.Case.UpdatedUtc < current.AsOfUtc.AddHours(-24)),
-                "resolved" => rows.Where(x => x.Case.Status == "resolved" && x.Case.UpdatedUtc >= current.AsOfUtc.Date),
-                _ => rows };
-            rows = sortBy switch { "created" => rows.OrderByDescending(x => x.Case.CreatedUtc), "updated" => rows.OrderByDescending(x => x.Case.UpdatedUtc),
-                "due" => rows.OrderBy(x => x.NextDeadlineUtc ?? DateTime.MaxValue), _ => rows };
-            var selected = rows.ToList();
-            cases = new(selected.Skip(pageIndex * pageSize).Take(pageSize).Select(x => x.Case).ToList(), selected.Count,
-                new(current.Cases.Count(x => x.Case.Status is not ("resolved" or "closed")), current.AwaitingApproval,
-                    current.Escalated, current.AtRisk, current.Breached, current.Cases.Count(x => x.Case.Status == "resolved" && x.Case.UpdatedUtc >= current.AsOfUtc.Date)));
-
+            var current = await ReadQueueAsync(companyId, cancellation);
+            if (cancellation.IsCancellationRequested || version != readVersion || location != Navigation.Uri || companyId != ResolvedCompanyId) return;
+            cases = current;
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (SupportApiException ex)
         {
             errorMessage = ex.Message;
@@ -295,9 +459,55 @@
         }
     }
 
+    private async Task<SupportCaseListResponse> ReadQueueAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        // Use the applied URL filters. The form may contain changes that have yet to be applied.
+        var view = NormalizeKnown(ViewQuery, AttentionViews);
+        var owner = NormalizeKnown(OwnerQuery, OwnerFilters);
+        var sort = NormalizeKnown(SortQuery, SortOptions);
+        var caseSource = NormalizeKnown(SourceQuery, CaseSources);
+        var page = Math.Max(0, (PageQuery ?? 1) - 1);
+        var effectiveStatus = view switch
+        {
+            "approvals" => "awaiting_approval",
+            "escalated" => "escalated",
+            "resolved" => "resolved",
+            _ => StatusQuery
+        };
+        var current = await SupportApiClient.GetOperationalReportAsync(companyId,
+            new("all", Status: effectiveStatus, Priority: PriorityQuery, Category: CategoryQuery, Search: SearchQuery,
+                Unassigned: owner == "unassigned", FailedReply: view == "failed-reply"), owner == "mine", cancellationToken);
+        var sourceCases = caseSource is null ? current.Cases :
+            current.Cases.Where(x => CaseSourceCode(x.Case.Source) == caseSource).ToList();
+        var rows = view switch
+        {
+            "open" => sourceCases.Where(x => x.Case.Status is not ("resolved" or "closed")),
+            "sla-risk" => sourceCases.Where(x => x.Case.IsSlaRisk || x.Case.IsSlaBreached),
+            "breached" => sourceCases.Where(x => x.Case.IsSlaBreached),
+            "waiting" => sourceCases.Where(x => x.Waiting && x.Case.UpdatedUtc < current.AsOfUtc.AddHours(-24)),
+            "resolved" => sourceCases.Where(x => x.Case.Status == "resolved" && x.Case.UpdatedUtc >= current.AsOfUtc.Date),
+            _ => sourceCases
+        };
+        rows = sort switch
+        {
+            "created" => rows.OrderByDescending(x => x.Case.CreatedUtc),
+            "updated" => rows.OrderByDescending(x => x.Case.UpdatedUtc),
+            "due" => rows.OrderBy(x => x.NextDeadlineUtc ?? DateTime.MaxValue),
+            _ => rows
+        };
+        var selected = rows.ToList();
+        return new(selected.Skip(page * pageSize).Take(pageSize).Select(x => x.Case).ToList(), selected.Count,
+            new(sourceCases.Count(x => x.Case.Status is not ("resolved" or "closed")),
+                sourceCases.Count(x => x.Case.Status == "awaiting_approval"),
+                sourceCases.Count(x => x.Case.Status == "escalated"),
+                sourceCases.Count(x => x.Case.IsSlaRisk),
+                sourceCases.Count(x => x.Case.IsSlaBreached),
+                sourceCases.Count(x => x.Case.Status == "resolved" && x.Case.UpdatedUtc >= current.AsOfUtc.Date)));
+    }
+
     private async Task ClearFiltersAsync()
     {
-        search = status = priority = category = ownerFilter = attentionView = null;
+        search = status = source = priority = category = ownerFilter = attentionView = null;
         sortBy = "attention";
         pageIndex = 0;
         await NavigateWithStateAsync(replace: false);
@@ -305,13 +515,6 @@
 
     private async Task ApplyFiltersAsync()
     {
-        pageIndex = 0;
-        await NavigateWithStateAsync(replace: false);
-    }
-
-    private async Task OnSearchChanged(ChangeEventArgs args)
-    {
-        search = args.Value?.ToString();
         pageIndex = 0;
         await NavigateWithStateAsync(replace: false);
     }
@@ -354,20 +557,60 @@
     private string FormatDue(DateTime? value) =>
         value is DateTime due ? LocalDateTime.DateTime(due) : SupportText["NotSet"];
 
-    private static string PriorityBadge(string priority) => priority switch
+    private static string CaseSourceCode(string? value) => NormalizeKnown(value, CaseSources) ?? "other";
+
+    private string SourceFilterLabel(string sourceCode) => SupportText[sourceCode switch
     {
-        "urgent" => "badge text-bg-danger",
-        "high" => "badge text-bg-warning",
-        "low" => "badge text-bg-light",
-        _ => "badge text-bg-primary"
+        "discord" => "QueueSourceDiscord",
+        "email" => "Email",
+        "manual" => "QueueSourceManual",
+        _ => "QueueSourceOther"
+    }];
+
+    private string CaseSourceLabel(string? value)
+    {
+        var code = CaseSourceCode(value);
+        return code == "other" && !string.IsNullOrWhiteSpace(value) && !string.Equals(value.Trim(), "other", StringComparison.OrdinalIgnoreCase)
+            ? value.Trim()
+            : SourceFilterLabel(code);
+    }
+
+    private static string PriorityTone(string priority) => priority switch
+    {
+        "urgent" => "queue-pill--danger",
+        "high" => "queue-pill--warning",
+        "normal" => "queue-pill--info",
+        _ => ""
     };
 
-    private string FormatPercent(decimal? value) =>
-        value is decimal actual ? LocalNumber.Percentage(actual) : SupportText["NoData"];
+    private static string StatusTone(string status) => status switch
+    {
+        "resolved" or "closed" => "queue-pill--success",
+        "escalated" => "queue-pill--purple",
+        "waiting_for_customer" or "waiting_internal" or "awaiting_approval" => "queue-pill--warning",
+        _ => "queue-pill--info"
+    };
 
-    private RenderFragment MetricCard(string label, int value, string view) => @<button type="button" class="border rounded bg-white p-3 h-100 w-100 text-start" @onclick="() => ApplyViewAsync(view)">
-        <div class="small text-body-secondary">@label</div>
-        <strong class="fs-3">@value.ToString(CultureInfo.CurrentCulture)</strong>
+    private void ToggleFilters() => showFilters = !showFilters;
+
+    private int AppliedAdvancedFilterCount =>
+        (string.IsNullOrWhiteSpace(PriorityQuery) ? 0 : 1)
+        + (string.IsNullOrWhiteSpace(CategoryQuery) ? 0 : 1)
+        + (NormalizeKnown(OwnerQuery, OwnerFilters) is null ? 0 : 1)
+        + (NormalizeKnown(ViewQuery, AttentionViews) is null ? 0 : 1);
+
+    private bool HasAppliedFilters => AppliedAdvancedFilterCount > 0
+        || !string.IsNullOrWhiteSpace(SearchQuery)
+        || !string.IsNullOrWhiteSpace(StatusQuery)
+        || NormalizeKnown(SourceQuery, CaseSources) is not null
+        || NormalizeKnown(SortQuery, ["updated", "created", "due"]) is not null
+        || PageQuery > 1;
+
+    private RenderFragment MetricCard(string label, int value, string view) => @<button type="button"
+        class="queue-metric" data-view="@view" aria-pressed="@(ViewQuery == view ? "true" : "false")"
+        @onclick="() => ApplyViewAsync(view)" disabled="@isBusy">
+        <span>@label</span>
+        <strong>@value.ToString(CultureInfo.CurrentCulture)</strong>
     </button>;
 
     private async Task ApplyViewAsync(string view)
@@ -382,11 +625,12 @@
     {
         search = SearchQuery;
         status = StatusQuery;
+        source = NormalizeKnown(SourceQuery, CaseSources);
         priority = PriorityQuery;
         category = CategoryQuery;
-        ownerFilter = NormalizeKnown(OwnerQuery, ["mine", "unassigned"]);
-        attentionView = NormalizeKnown(ViewQuery, ["open", "sla-risk", "breached", "waiting", "failed-reply", "approvals", "escalated", "resolved"]);
-        sortBy = NormalizeKnown(SortQuery, ["attention", "updated", "created", "due"]) ?? "attention";
+        ownerFilter = NormalizeKnown(OwnerQuery, OwnerFilters);
+        attentionView = NormalizeKnown(ViewQuery, AttentionViews);
+        sortBy = NormalizeKnown(SortQuery, SortOptions) ?? "attention";
         pageIndex = Math.Max(0, (PageQuery ?? 1) - 1);
     }
 
@@ -399,6 +643,7 @@
             ["companyId"] = companyId,
             ["q"] = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
             ["status"] = string.IsNullOrWhiteSpace(status) ? null : status,
+            ["source"] = NormalizeKnown(source, CaseSources),
             ["priority"] = string.IsNullOrWhiteSpace(priority) ? null : priority,
             ["category"] = string.IsNullOrWhiteSpace(category) ? null : category,
             ["owner"] = string.IsNullOrWhiteSpace(ownerFilter) ? null : ownerFilter,

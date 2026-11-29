@@ -53,7 +53,9 @@ public partial class AccountingReportsPage : FinancePageBase
     private bool CanManageAccounting => FinanceAccess.CanManageAccounting(AccessState.MembershipRole);
     private bool CanApproveSchedules => FinanceAccess.CanApproveInvoices(AccessState.MembershipRole);
     private bool CanReopen => AccessState.MembershipRole is "owner" or "admin";
-    private string? Currency => TrialBalance?.Accounts.Select(x => x.Currency).Distinct().Count() == 1 ? TrialBalance.Accounts.FirstOrDefault()?.Currency : null;
+    private string? ConfiguredCurrency { get; set; }
+    private bool IsUnitedKingdomVat { get; set; }
+    private string? Currency => ConfiguredCurrency ?? (TrialBalance?.Accounts.Select(x => x.Currency).Distinct().Count() == 1 ? TrialBalance.Accounts.FirstOrDefault()?.Currency : null);
     private string CloseSummary => CloseValidation is null ? FinanceText["NotReviewedYet"] : CloseValidation.IsReadyToClose ? FinanceText["ReadyToClose"] : FinanceText["CloseIssueTypes", CloseValidation.Issues.Count];
     private string LauraAdvice => CloseValidation?.IsReadyToClose == true ? FinanceText["LauraCloseReadyAdvice"] : CloseValidation is null ? FinanceText["LauraCloseReviewAdvice"] : FinanceText["LauraCloseBlockedAdvice", CloseValidation.Issues.Count];
 
@@ -72,8 +74,14 @@ public partial class AccountingReportsPage : FinancePageBase
         if (PeriodCompanyId != companyId) { ClearReports(); Periods = []; SelectedPeriodId = Guid.Empty; ActionError = null; PeriodCompanyId = companyId; }
         try
         {
-            var years = await FinanceApiClient.GetAccountingFiscalYearsAsync(companyId);
+            var yearsTask = FinanceApiClient.GetAccountingFiscalYearsAsync(companyId);
+            var setupTask = FinanceApiClient.GetAccountingSetupStatusAsync(companyId);
+            await Task.WhenAll(yearsTask, setupTask);
             if (read != readVersion || location != Navigation.Uri) return;
+            var years = await yearsTask;
+            var setup = await setupTask;
+            ConfiguredCurrency = setup?.Configuration?.BaseCurrency;
+            IsUnitedKingdomVat = setup?.Configuration?.PolicyPackKey == "uk-domestic-vat-candidate";
             Periods = years.SelectMany(x => x.Periods).OrderByDescending(x => x.StartDate).ToList();
             if (RequestedPeriodId is Guid invalid && !Periods.Any(p => p.Id == invalid))
             { ClearReports(); SelectedPeriodId = Guid.Empty; ActionError = "The requested period is unavailable in this company. Select a period to continue."; return; }
@@ -131,6 +139,7 @@ public partial class AccountingReportsPage : FinancePageBase
 
     private void ClearReports()
     {
+        ConfiguredCurrency = null; IsUnitedKingdomVat = false;
         TrialBalance = null; GeneralLedger = null; ProfitAndLoss = null; BalanceSheet = null;
         TaxSummary = null; ControlAccounts = null; CloseValidation = null; SelectedLedgerAccount = null;
         History = []; Exports = []; VatFilingPeriods = []; VatReturns = []; SelectedAccountId = null;
@@ -220,7 +229,7 @@ public partial class AccountingReportsPage : FinancePageBase
     {
         if (SelectedVatFilingPeriodId is Guid existing) return existing;
         var period = SelectedPeriod ?? throw new InvalidOperationException(FinanceText["VatFiscalPeriodRequired"]);
-        var created = await FinanceApiClient.CreateVatFilingPeriodAsync(companyId, period.Name, period.StartDate, period.EndDate, period.Id);
+        var created = await FinanceApiClient.CreateVatFilingPeriodAsync(companyId, period.Name, period.StartDate, period.EndDate, period.Id, currency: Currency ?? "SEK");
         VatFilingPeriods = [.. VatFilingPeriods, created];
         SelectedVatFilingPeriodId = created.Id;
         return created.Id;

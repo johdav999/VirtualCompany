@@ -2,22 +2,22 @@
 {
     <section class="py-4">
         <h1>@Title</h1>
-        <p class="text-body-secondary mb-0">@LoadingMessage</p>
+        <p class="text-body-secondary mb-0">@(LoadingMessage ?? FinanceText["FinanceWorkspaceLoading"].Value)</p>
     </section>
 }
 else if (AccessState.RequiresCompanySelection)
 {
     <CompanySelectionRequiredState
-        Message="@AccessState.Message"
+        Message="@AccessMessage"
         Companies="@AccessState.AvailableCompanies" />
 }
 else if (AccessState.IsForbidden)
 {
     <ForbiddenState
-        Title="Finance access required"
-        Message="@AccessState.Message"
+        Title="@FinanceText["FinanceAccessRequired"]"
+        Message="@AccessMessage"
         ReturnHref="/dashboard"
-        ReturnText="Back to dashboard" />
+        ReturnText="@FinanceText["FinanceReturnToDashboard"]" />
 }
 else
 {
@@ -42,14 +42,16 @@ else
 
 @code {
     [Parameter] public bool IsLoading { get; set; }
-    [Parameter] public FinanceAccessState AccessState { get; set; } = FinanceAccessState.Forbidden("Finance access is unavailable.");
+    [Parameter] public FinanceAccessState AccessState { get; set; } = FinanceAccessState.Forbidden("Finance access is unavailable.", "FinanceAccessUnavailable");
     [Parameter] public string Title { get; set; } = string.Empty;
     [Parameter] public string Description { get; set; } = string.Empty;
-    [Parameter] public string LoadingMessage { get; set; } = "Loading finance workspace...";
+    [Parameter] public string? LoadingMessage { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
     [Parameter] public string Area { get; set; } = "Finance";
     [Parameter] public bool ShowShellHeader { get; set; } = true;
     [Parameter] public bool ShowShellNavigation { get; set; } = true;
     [Parameter] public bool ReportStyle { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string AccessMessage => AccessState.MessageResourceKey is { } key ? FinanceText[key].Value : AccessState.Message;
 }

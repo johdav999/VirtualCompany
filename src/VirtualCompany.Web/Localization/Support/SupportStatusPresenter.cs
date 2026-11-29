@@ -11,6 +11,7 @@ public static class SupportStatusPresenter
         ["reopened"] = "StatusReopened", ["closed"] = "StatusClosed", ["resolved"] = "StatusResolved", ["urgent"] = "PriorityUrgent", ["high"] = "PriorityHigh", ["normal"] = "PriorityNormal", ["low"] = "PriorityLow",
         ["billing"] = "CategoryBilling", ["refund"] = "CategoryRefund", ["technical_issue"] = "CategoryTechnicalIssue", ["account_access"] = "CategoryAccountAccess",
         ["complaint"] = "CategoryComplaint", ["bug_report"] = "CategoryBugReport", ["churn_risk"] = "CategoryChurnRisk",
+        ["delivery"] = "CategoryDelivery", ["feature_request"] = "CategoryFeatureRequest",
         ["general_question"] = "CategoryGeneralQuestion", ["review"] = "NeedsReview", ["approved"] = "StatusApproved",
         ["rejected"] = "StatusRejected", ["expired"] = "StatusExpired", ["deleted"] = "StatusDeleted",
         ["open"] = "Open", ["linked_to_task"] = "StatusDocumentationPlanned", ["indexed"] = "StatusIndexed",

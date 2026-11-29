@@ -8,13 +8,11 @@ using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Support;
-using VirtualCompany.Domain.Entities;
-using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Support;
 
-public sealed class SupportDiscordInteractions(VirtualCompanyDbContext db, ISupportCaseService cases,
+internal sealed class SupportDiscordInteractions(VirtualCompanyDbContext db, SupportDiscordTicketIntake intake,
     ICompanyExecutionScopeFactory scopes, IOptionsMonitor<SupportDiscordOptions> options, TimeProvider clock, IServiceScopeFactory serviceScopes) : ISupportDiscordInteractions
 {
     public bool Verify(ReadOnlySpan<byte> body, string signature, string timestamp)
@@ -71,6 +69,8 @@ public sealed class SupportDiscordInteractions(VirtualCompanyDbContext db, ISupp
         await using var gate = await SupportDiscordCompanyLock.AcquireAsync(db, connection.CompanyId, ct, 1500);
         connection = await db.SupportDiscordConnections.IgnoreQueryFilters().SingleAsync(x => x.Id == connection.Id && x.CompanyId == connection.CompanyId, ct);
         await SupportDiscordConnectionService.RequireActiveAsync(db, connection, ct);
+        if (interaction["channel_id"]?.GetValue<string>() != connection.SupportChannelId)
+            return Reply("Use /support in the server's selected support channel to open a ticket.");
         var prior = await db.SupportDiscordTickets.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == connection.CompanyId && x.InteractionId == id, ct);
         if (prior is not null)
         {
@@ -78,17 +78,11 @@ public sealed class SupportDiscordInteractions(VirtualCompanyDbContext db, ISupp
             if (prior.RequesterId != requester || original.Subject != subject || original.Description != body) throw new SupportDiscordException("discord_interaction_conflict", "This interaction already belongs to another support request.");
             return Reply("Your support request is already recorded. Its private conversation will appear in this server.");
         }
-        if (await db.SupportDiscordTickets.IgnoreQueryFilters().CountAsync(x => x.CompanyId == connection.CompanyId && x.RequesterId == requester &&
-            x.CreatedUtc > clock.GetUtcNow().UtcDateTime.AddHours(-1), ct) >= 5) return Reply("You have opened five support requests in the last hour. Continue in an existing ticket or try later.");
+        if (await intake.CountRecentAsync(connection.CompanyId, requester, ct) >= 5)
+            return Reply("You have opened five support requests in the last hour. Continue in an existing ticket or try later.");
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var created = await cases.CreateCaseAsync(connection.CompanyId, Guid.Empty, new CreateSupportCaseRequest(subject, body, "Discord"), ct);
-        var ticket = new SupportDiscordTicket(connection.CompanyId, connection.Id, created.Id, id, requester, connection.StaffRoleId!, clock.GetUtcNow().UtcDateTime);
-        db.SupportDiscordTickets.Add(ticket);
-        var supportCase = await db.SupportCases.SingleAsync(x => x.Id == created.Id && x.CompanyId == connection.CompanyId, ct);
-        supportCase.MarkCustomerMessage(clock.GetUtcNow().UtcDateTime);
-        db.SupportMessages.Add(new(Guid.NewGuid(), connection.CompanyId, created.Id, SupportMessageDirections.Inbound, "discord", "discord:" + requester,
-            "support", body, clock.GetUtcNow().UtcDateTime, providerMessageId: "discord:interaction:" + id));
-        await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
+        var created = await intake.CreateAsync(connection, id, requester, subject, body, clock.GetUtcNow().UtcDateTime, null, ct);
+        await transaction.CommitAsync(ct);
         return Reply("Support request " + created.CaseNumber + " received. A private ticket conversation will appear in this server. Please keep billing and account details in verified channels.");
     }
     private static JsonObject Reply(string message) => new() { ["type"] = 4, ["data"] = new JsonObject { ["content"] = message, ["flags"] = 64, ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } } };

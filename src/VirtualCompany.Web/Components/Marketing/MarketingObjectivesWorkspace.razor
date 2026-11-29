@@ -3,8 +3,8 @@
 
 <section class="marketing-two-column">
     <div class="vc-panel marketing-section">
-        <div class="marketing-section__header"><div><span class="vc-kicker">OUTCOMES</span><h2>Marketing objectives</h2></div></div>
-        @if (Dashboard.Objectives.Count == 0) { <MarketingEmpty Title="No objectives" Message="Objectives connect marketing work to an explicit target and period." /> }
+        <div class="marketing-section__header"><div><span class="vc-kicker">@MarketingText["Outcomes"]</span><h2>@MarketingText["Objectives"]</h2></div></div>
+        @if (Dashboard.Objectives.Count == 0) { <MarketingEmpty Title="@MarketingText["NoObjectives"]" Message="@MarketingText["NoObjectivesHelp"]" /> }
         <div class="marketing-list">
             @foreach (var item in Dashboard.Objectives)
             {
@@ -14,7 +14,7 @@
                         <strong>@item.TargetValue.ToString("0.##") @item.Unit</strong>
                         @if (item.Status.Equals("draft", StringComparison.OrdinalIgnoreCase))
                         {
-                            <button class="btn btn-sm btn-outline-primary" @onclick="() => ActivateObjectiveAsync.InvokeAsync(item.Id)">Activate</button>
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => ActivateObjectiveAsync.InvokeAsync(item.Id)">@MarketingText["Activate"]</button>
                         }
                     </div>
                 </article>
@@ -22,11 +22,11 @@
         </div>
     </div>
     <EditForm Model="ObjectivesState.ObjectiveForm" OnValidSubmit="() => CreateObjectiveAsync.InvokeAsync()" class="vc-panel marketing-form">
-        <h2>Create objective</h2>
-        <label>Name<InputText @bind-Value="ObjectivesState.ObjectiveForm.Name" /></label>
-        <label>Measure<InputText @bind-Value="ObjectivesState.ObjectiveForm.ObjectiveType" /></label>
-        <div class="marketing-form__row"><label>Target<InputNumber @bind-Value="ObjectivesState.ObjectiveForm.TargetValue" /></label><label>Unit<InputText @bind-Value="ObjectivesState.ObjectiveForm.Unit" /></label></div>
-        <button class="btn btn-primary" disabled="@IsSaving">Create objective</button>
+        <h2>@MarketingText["CreateObjective"]</h2>
+        <label>@MarketingText["Name"]<InputText @bind-Value="ObjectivesState.ObjectiveForm.Name" /></label>
+        <label>@MarketingText["Measure"]<InputText @bind-Value="ObjectivesState.ObjectiveForm.ObjectiveType" /></label>
+        <div class="marketing-form__row"><label>@MarketingText["Target"]<InputNumber @bind-Value="ObjectivesState.ObjectiveForm.TargetValue" /></label><label>@MarketingText["Unit"]<InputText @bind-Value="ObjectivesState.ObjectiveForm.Unit" /></label></div>
+        <button class="btn btn-primary" disabled="@IsSaving">@MarketingText["CreateObjective"]</button>
     </EditForm>
 </section>
 

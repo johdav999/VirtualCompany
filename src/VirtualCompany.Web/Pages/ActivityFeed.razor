@@ -8,22 +8,24 @@
 @using Microsoft.AspNetCore.Components
 @using System.Text.Json
 
-<PageTitle>Activity feed</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["ActivityFeedTitle"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Activity feed</h1>
-        <p class="text-body-secondary mb-0">Loading recent activity...</p>
+        <h1>@OpsText["ActivityFeedTitle"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["ActivityFeedLoading"]</p>
     </section>
 }
 else if (CompanyId is null)
 {
     <section class="py-4 dashboard-hero">
         <div class="wizard-card">
-            <span class="dashboard-kicker">Activity</span>
-            <h1>Select a workspace</h1>
-            <p class="text-body-secondary mb-0">Choose a company from the dashboard to open its activity feed.</p>
+            <span class="dashboard-kicker">@OpsText["ActivityFeedActivity"]</span>
+            <h1>@OpsText["ActivityFeedSelect"]</h1>
+            <p class="text-body-secondary mb-0">@OpsText["ActivityFeedChoose"]</p>
             @if (!string.IsNullOrWhiteSpace(errorMessage))
             {
                 <div class="alert alert-danger mt-3 mb-0">@errorMessage</div>
@@ -36,42 +38,42 @@ else
     <section class="py-4 dashboard-hero activity-feed-page">
         <div class="activity-feed-header">
             <div>
-                <span class="dashboard-kicker">Live activity</span>
-                <h1>@(companyName ?? "Workspace activity")</h1>
-                <p class="text-body-secondary mb-0">Newest persisted agent events appear first.</p>
+                <span class="dashboard-kicker">@OpsText["ActivityFeedLive"]</span>
+                <h1>@(companyName ?? OpsText["ActivityFeedWorkspace"].Value)</h1>
+                <p class="text-body-secondary mb-0">@OpsText["ActivityFeedIntro"]</p>
             </div>
             <div class="activity-feed-header__actions">
                 <span class="activity-feed-live @(isLive ? "activity-feed-live--connected" : "activity-feed-live--offline")">
-                    @(isLive ? "Live" : "Offline")
+                    @(isLive ? OpsText["ActivityFeedLiveStatus"].Value : OpsText["ActivityFeedOfflineStatus"].Value)
                 </span>
-                <a class="btn btn-outline-secondary" href="@DashboardPath">Dashboard</a>
+                <a class="btn btn-outline-secondary" href="@DashboardPath">@OpsText["ActivityFeedDashboard"]</a>
             </div>
         </div>
 
         <div class="wizard-card wizard-card--compact mt-4">
             <div class="row g-3 align-items-end">
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-agent-filter">Agent</label>
-                    <input id="activity-agent-filter" class="form-control" @bind="agentIdFilter" placeholder="Agent id" />
+                    <label class="form-label" for="activity-agent-filter">@OpsText["ActivityFeedAgent"]</label>
+                    <input id="activity-agent-filter" class="form-control" @bind="agentIdFilter" placeholder="@OpsText["ActivityFeedAgentId"]" />
                 </div>
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-department-filter">Department</label>
-                    <input id="activity-department-filter" class="form-control" @bind="departmentFilter" placeholder="Operations" />
+                    <label class="form-label" for="activity-department-filter">@OpsText["ActivityFeedDepartment"]</label>
+                    <input id="activity-department-filter" class="form-control" @bind="departmentFilter" placeholder="@OpsText["ActivityFeedOperations"]" />
                 </div>
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-task-filter">Task</label>
-                    <input id="activity-task-filter" class="form-control" @bind="taskIdFilter" placeholder="Task id" />
+                    <label class="form-label" for="activity-task-filter">@OpsText["ActivityFeedTask"]</label>
+                    <input id="activity-task-filter" class="form-control" @bind="taskIdFilter" placeholder="@OpsText["ActivityFeedTaskId"]" />
                 </div>
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-event-filter">Event type</label>
+                    <label class="form-label" for="activity-event-filter">@OpsText["ActivityFeedEventType"]</label>
                     <input id="activity-event-filter" class="form-control" @bind="eventTypeFilter" placeholder="task_completed" />
                 </div>
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-status-filter">Status</label>
+                    <label class="form-label" for="activity-status-filter">@OpsText["ActivityFeedStatus"]</label>
                     <input id="activity-status-filter" class="form-control" @bind="statusFilter" placeholder="completed" />
                 </div>
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-timeframe-filter">Timeframe</label>
+                    <label class="form-label" for="activity-timeframe-filter">@OpsText["ActivityFeedTimeframe"]</label>
                     <select id="activity-timeframe-filter" class="form-select" @bind="timeframeFilter">
                         @foreach (var option in ActivityFeedFilterState.TimeframeOptions)
                         {
@@ -80,19 +82,19 @@ else
                     </select>
                 </div>
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-from-filter">From</label>
+                    <label class="form-label" for="activity-from-filter">@OpsText["ActivityFeedFrom"]</label>
                     <input id="activity-from-filter" class="form-control" type="datetime-local" @bind="fromFilter" />
                 </div>
                 <div class="col-md-4 col-lg-2">
-                    <label class="form-label" for="activity-to-filter">To</label>
+                    <label class="form-label" for="activity-to-filter">@OpsText["ActivityFeedTo"]</label>
                     <input id="activity-to-filter" class="form-control" type="datetime-local" @bind="toFilter" />
                 </div>
                 <div class="col-md-8 col-lg-6 d-flex gap-2">
-                    <button class="btn btn-primary" type="button" @onclick="ApplyFiltersAsync">Apply filters</button>
-                    <button class="btn btn-outline-secondary" type="button" @onclick="ClearFiltersAsync">Clear</button>
+                    <button class="btn btn-primary" type="button" @onclick="ApplyFiltersAsync">@OpsText["ActivityFeedApply"]</button>
+                    <button class="btn btn-outline-secondary" type="button" @onclick="ClearFiltersAsync">@OpsText["ActivityFeedClear"]</button>
                 </div>
             </div>
-            <p class="text-body-secondary mt-3 mb-0">Custom dates are applied only when the timeframe is Custom range.</p>
+            <p class="text-body-secondary mt-3 mb-0">@OpsText["ActivityFeedCustomDates"]</p>
         </div>
 
         @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -104,8 +106,8 @@ else
             @if (items.Count == 0 && string.IsNullOrWhiteSpace(errorMessage))
             {
                 <article class="activity-feed-empty">
-                    <h2 class="h5">No activity yet</h2>
-                    <p class="text-body-secondary mb-0">Persisted agent events for this workspace will appear here as they happen.</p>
+                    <h2 class="h5">@OpsText["ActivityFeedEmpty"]</h2>
+                    <p class="text-body-secondary mb-0">@OpsText["ActivityFeedEmptyHelp"]</p>
                 </article>
             }
             else
@@ -118,7 +120,7 @@ else
                                 <div class="activity-correlation-group__header">
                                     <div>
                                         <h2 class="h6 mb-1">@group.Title</h2>
-                                        <p class="text-body-secondary mb-0">@group.Items.Count event(s)</p>
+                                        <p class="text-body-secondary mb-0">@OpsText["ActivityFeedCount", group.Items.Count]</p>
                                     </div>
                                     @if (!string.IsNullOrWhiteSpace(group.CorrelationId))
                                     {
@@ -144,10 +146,10 @@ else
                                             </div>
                                             <h3 class="h6 mb-1">@item.Summary</h3>
                                             <div class="activity-feed-meta">
-                                                <span>Agent: @(item.AgentId?.ToString("N") ?? "system")</span>
+                                                <span>@OpsText["ActivityFeedAgentFormat", item.AgentId?.ToString("N") ?? OpsText["ActivityFeedSystem"].Value]</span>
                                                 @if (!string.IsNullOrWhiteSpace(item.CorrelationId))
                                                 {
-                                                    <span>Correlation: @item.CorrelationId</span>
+                                                    <span>@OpsText["ActivityFeedCorrelation", item.CorrelationId]</span>
                                                 }
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(FormatMetadata(item)))
@@ -158,7 +160,7 @@ else
                                                     type="button"
                                                     disabled="@correlationIsLoading"
                                                     @onclick="() => SelectActivityAsync(item)">
-                                                @(isSelected && correlationIsLoading ? "Loading..." : "Open details")
+                                                @(isSelected && correlationIsLoading ? OpsText["ActivityFeedLoadingAction"].Value : OpsText["ActivityFeedOpenDetails"].Value)
                                             </button>
                                         </div>
                                     </article>
@@ -186,12 +188,12 @@ else
             @if (hasMore)
             {
                 <button class="btn btn-primary" disabled="@isLoadingMore" @onclick="LoadMoreAsync">
-                    @(isLoadingMore ? "Loading..." : "Load more")
+                    @(isLoadingMore ? OpsText["ActivityFeedLoadingAction"].Value : OpsText["ActivityFeedLoadMore"].Value)
                 </button>
             }
             else if (items.Count > 0)
             {
-                <span class="text-body-secondary">End of activity history.</span>
+                <span class="text-body-secondary">@OpsText["ActivityFeedEnd"]</span>
             }
         </div>
     </section>

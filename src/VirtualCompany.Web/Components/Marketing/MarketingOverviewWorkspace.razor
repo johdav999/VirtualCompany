@@ -1,7 +1,7 @@
 @using VirtualCompany.Web.Features.Marketing
 @using static VirtualCompany.Web.Features.Marketing.MarketingEvidencePresentation
 
-<section class="marketing-kpis" aria-label="Marketing performance">
+<section class="marketing-kpis" aria-label="@MarketingText["MarketingPerformance"]">
     @foreach (var metric in Dashboard.Metrics.Take(4))
     {
         <article class="vc-panel">
@@ -16,12 +16,12 @@
     <div class="marketing-main-column">
         <section class="vc-panel marketing-section">
             <div class="marketing-section__header">
-                <div><span class="vc-kicker">DIRECTION</span><h2>Objectives and plans</h2></div>
-                <button class="btn btn-sm btn-outline-primary" @onclick="() => ShowObjectives.InvokeAsync()">Manage</button>
+                <div><span class="vc-kicker">@MarketingText["Direction"]</span><h2>@MarketingText["ObjectivesAndPlans"]</h2></div>
+                <button class="btn btn-sm btn-outline-primary" @onclick="() => ShowObjectives.InvokeAsync()">@MarketingText["Manage"]</button>
             </div>
             @if (Dashboard.Objectives.Count == 0)
             {
-                <MarketingEmpty Title="No marketing objectives yet" Message="Create a measurable objective before campaigns and content are prioritized." ActionText="Create objective" OnAction="() => ShowObjectives.InvokeAsync()" />
+                <MarketingEmpty Title="@MarketingText["NoObjectivesYet"]" Message="@MarketingText["NoObjectivesYetHelp"]" ActionText="@MarketingText["CreateObjective"]" OnAction="() => ShowObjectives.InvokeAsync()" />
             }
             else
             {
@@ -36,12 +36,12 @@
 
         <section class="vc-panel marketing-section">
             <div class="marketing-section__header">
-                <div><span class="vc-kicker">DELIVERY</span><h2>Campaign and content calendar</h2></div>
-                <a class="btn btn-sm btn-outline-primary" href="@WithCompany("/app/sales/campaigns")">Open campaigns</a>
+                <div><span class="vc-kicker">@MarketingText["Delivery"]</span><h2>@MarketingText["CampaignCalendar"]</h2></div>
+                <a class="btn btn-sm btn-outline-primary" href="@WithCompany("/app/sales/campaigns")">@MarketingText["OpenCampaigns"]</a>
             </div>
             @if (Dashboard.Calendar.Count == 0)
             {
-                <MarketingEmpty Title="No scheduled marketing work" Message="Campaign activities and plan dates will appear here when they are scheduled." />
+                <MarketingEmpty Title="@MarketingText["NoScheduledWork"]" Message="@MarketingText["NoScheduledWorkHelp"]" />
             }
             else
             {
@@ -56,23 +56,23 @@
     </div>
 
     <aside class="vc-panel marketing-section marketing-attention">
-        <span class="vc-kicker">MAYA'S REVIEW</span>
-        <h2>Priorities and evidence</h2>
+        <span class="vc-kicker">@MarketingText["MayaReview"]</span>
+        <h2>@MarketingText["PrioritiesAndEvidence"]</h2>
         @if (OverviewState.Analysis is null)
         {
-            <p>Run a grounded review to rank current work using objectives, campaigns, observations, and approved company knowledge.</p>
+            <p>@MarketingText["PrioritiesHelp"]</p>
         }
         else
         {
-            <div class="marketing-analysis-status">Confidence @OverviewState.Analysis.Confidence.ToString("P0") · @(OverviewState.Analysis.RequiresReview ? "Human review needed" : "Ready to review")</div>
+            <div class="marketing-analysis-status">@MarketingText["Confidence", OverviewState.Analysis.Confidence.ToString("P0"), MarketingText[OverviewState.Analysis.RequiresReview ? "HumanReview" : "ReadyToReview"]]</div>
             <p>@OverviewState.Analysis.Summary</p>
             @foreach (var priority in OverviewState.Analysis.Priorities.Take(5))
             {
-                <article class="marketing-priority"><strong>@priority.Title</strong><span>Priority score @priority.Score · @priority.Band</span></article>
+                <article class="marketing-priority"><strong>@priority.Title</strong><span>@MarketingText["PriorityScore", priority.Score, priority.Band]</span></article>
             }
             @if (OverviewState.Analysis.MissingEvidence.Count > 0)
             {
-                <div class="marketing-evidence"><strong>Missing information</strong><span>@string.Join(", ", OverviewState.Analysis.MissingEvidence)</span></div>
+                <div class="marketing-evidence"><strong>@MarketingText["MissingInformation"]</strong><span>@string.Join(", ", OverviewState.Analysis.MissingEvidence)</span></div>
             }
         }
     </aside>

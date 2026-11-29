@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Nodes;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Documents;
@@ -105,7 +106,35 @@ internal sealed class CompanyDocumentRepositoryService(
         EnsureUsable(connection, allowUnavailable: false);
         var parent = string.IsNullOrWhiteSpace(parentItemId) ? connection.RootItemId : parentItemId.Trim();
         var page = await graphAdapter.BrowseAsync(ToGraphContext(connection), parent, maxItems <= 0 ? 100 : maxItems, cancellationToken);
-        return new DocumentRepositoryBrowseResult(parent, page.Items, page.IsTruncated);
+        var fileIds = page.Items.Where(item => !item.IsFolder).Select(item => item.ItemId).ToArray();
+        var sources = await dbContext.CompanyKnowledgeDocumentRemoteSources.AsNoTracking()
+            .Where(source => source.CompanyId == companyId && source.ConnectionId == connection.Id
+                && source.DriveId == connection.DriveId && fileIds.Contains(source.ItemId))
+            .Select(source => new
+            {
+                source.ItemId, source.RemoteVersion, source.IsAvailable,
+                source.Document.Metadata, source.Document.IndexingStatus, source.Document.IndexedUtc
+            })
+            .ToDictionaryAsync(source => source.ItemId, StringComparer.Ordinal, cancellationToken);
+
+        var items = page.Items.Select(item =>
+        {
+            var result = new DocumentRepositoryBrowseItem(item.ItemId, item.Name, item.IsFolder, item.SizeBytes, item.LastModifiedUtc);
+            if (item.IsFolder) return result;
+            if (!sources.TryGetValue(item.ItemId, out var source) || !source.IsAvailable
+                || string.IsNullOrWhiteSpace(item.RemoteVersion) || !string.Equals(source.RemoteVersion, item.RemoteVersion, StringComparison.Ordinal))
+                return result with { ScanStatus = "pending" };
+
+            var scan = source.Metadata.GetValueOrDefault("virus_scan") as JsonObject;
+            var scanStatus = scan?["outcome"] is JsonValue value && value.TryGetValue<string>(out var outcome) ? outcome : null;
+            return result with
+            {
+                ScanStatus = scanStatus,
+                IndexingStatus = source.IndexingStatus.ToStorageValue(),
+                IndexedUtc = source.IndexedUtc
+            };
+        }).ToArray();
+        return new DocumentRepositoryBrowseResult(parent, items, page.IsTruncated, page.FolderName, page.FolderWebUrl);
     }
 
     public async Task DisconnectAsync(Guid companyId, Guid connectionId, long expectedConcurrencyVersion, CancellationToken cancellationToken)
@@ -265,9 +294,21 @@ internal sealed class CompanyDocumentRepositoryService(
             .OrderByDescending(x => x.CreatedUtc)
             .Select(x => new { x.ConnectionId, x.Id, x.OperationKind, x.Status, x.FailureMessage, x.CreatedUtc })
             .ToListAsync(cancellationToken);
-        var retryableItems = await dbContext.CompanyDocumentRepositoryImportItems.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.CanRetry && x.Status == DocumentRepositoryImportItemStates.Failed && connectionIds.Contains(x.Job.ConnectionId))
-            .Select(x => new { x.Job.ConnectionId, x.FailureCode }).ToListAsync(cancellationToken);
+        var remoteSources = dbContext.CompanyKnowledgeDocumentRemoteSources.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && connectionIds.Contains(x.ConnectionId));
+        // Historical import errors still explain failures before a file was stored. For mapped
+        // files, use the current document state so successful recoveries clear the warning.
+        var importFailures = dbContext.CompanyDocumentRepositoryImportItems.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.CanRetry && x.Status == DocumentRepositoryImportItemStates.Failed
+                && connectionIds.Contains(x.Job.ConnectionId)
+                && !remoteSources.Any(source => source.ConnectionId == x.Job.ConnectionId && source.DriveId == x.DriveId && source.ItemId == x.ItemId))
+            .Select(x => new { x.Job.ConnectionId, x.FailureCode });
+        var documentFailures = remoteSources
+            .Where(x => (x.IsAvailable || x.UnavailableReason == "replacement_pending") && x.Document.CanRetry
+                && (x.Document.IngestionStatus == CompanyKnowledgeDocumentIngestionStatus.Failed
+                    || x.Document.IndexingStatus == CompanyKnowledgeDocumentIndexingStatus.Failed))
+            .Select(x => new { x.ConnectionId, FailureCode = x.Document.FailureCode ?? x.Document.IndexingFailureCode });
+        var retryableItems = await importFailures.Concat(documentFailures).ToListAsync(cancellationToken);
 
         return connectionIds.ToDictionary(
             id => id,
@@ -282,7 +323,7 @@ internal sealed class CompanyDocumentRepositoryService(
                     .Concat(publications.Where(x => x.ConnectionId == id && x.Status is DocumentPublicationStatuses.Queued or DocumentPublicationStatuses.Sending or DocumentPublicationStatuses.ReconciliationRequired).Select(x => x.CreatedUtc))
                     .ToArray();
                 var failures = retryableItems.Where(x => x.ConnectionId == id).ToArray();
-                var dependencyHealth = failures.Any(x => x.FailureCode is "virus_scanner_unavailable" or "embedding_unavailable" or "indexing_failed") ? "degraded" : "healthy";
+                var dependencyHealth = failures.Any(x => x.FailureCode is "virus_scanner_unavailable" or "virus_scan_timeout" or "embedding_unavailable" or "indexing_failed") ? "degraded" : "healthy";
                 return new RepositoryPresentation(stats?.Indexed ?? 0, stats?.Processing ?? 0, stats?.Failed ?? 0,
                     import?.Id, import?.Status, sync?.Id, sync?.Status,
                     publication?.Id, publication?.OperationKind, publication?.Status, publication?.FailureMessage,

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Authorization;
 using VirtualCompany.Application.Support;
@@ -12,7 +13,9 @@ namespace VirtualCompany.Api.Controllers;
 public sealed class SupportDiscordController(ICompanyContextAccessor context, ISupportDiscordConnectionService service) : ControllerBase
 {
     [HttpGet] public Task<ActionResult<SupportDiscordSettings>> Get(CancellationToken ct) => Call(() => service.GetAsync(Company, Actor, ct));
-    [HttpPost("installation")] public Task<ActionResult<SupportDiscordInstallLink>> Install(CancellationToken ct) => Call(() => service.StartInstallationAsync(Company, Actor, ct));
+    [HttpPost("installation"), RequestSizeLimit(4096)]
+    public Task<ActionResult<SupportDiscordInstallLink>> Install([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SupportDiscordInstallationRequest? input, CancellationToken ct) =>
+        Call(() => service.StartInstallationAsync(Company, Actor, input, ct));
     [HttpPost("refresh")] public Task<ActionResult<SupportDiscordSettings>> Refresh(CancellationToken ct) => Call(() => service.RefreshAsync(Company, Actor, ct));
     [HttpPost("settings")] public Task<ActionResult<SupportDiscordSettings>> Configure(ConfigureSupportDiscordRequest input, CancellationToken ct) => Call(() => service.ConfigureAsync(Company, Actor, input, ct));
     [HttpPost("disconnect")] public Task<ActionResult<SupportDiscordSettings>> Disconnect(SupportDiscordVersionRequest input, CancellationToken ct) => Call(() => service.DisconnectAsync(Company, Actor, input.Version, ct));
@@ -22,7 +25,20 @@ public sealed class SupportDiscordController(ICompanyContextAccessor context, IS
     {
         try { return Ok(await action()); }
         catch (UnauthorizedAccessException) { return Forbid(); }
-        catch (SupportDiscordException ex) { return Problem(statusCode: ex.Retryable ? 503 : 409, title: "Discord connection needs attention", detail: ex.Message, extensions: new Dictionary<string, object?> { ["code"] = ex.Code }); }
+        catch (SupportDiscordException ex)
+        {
+            var extensions = new Dictionary<string, object?> { ["code"] = ex.Code };
+            if (ex.PermissionIssue is { } issue)
+            {
+                extensions["arguments"] = new Dictionary<string, string>
+                {
+                    ["channel"] = issue.ChannelName ?? issue.ChannelId,
+                    ["scope"] = issue.Scope,
+                    ["permissions"] = string.Join(',', issue.MissingPermissions)
+                };
+            }
+            return Problem(statusCode: ex.Retryable ? 503 : 409, title: "Discord connection needs attention", detail: ex.Message, extensions: extensions);
+        }
         catch (InvalidOperationException) { return Problem(statusCode: 409, title: "Discord connection changed", detail: "Reload the current connection before saving another change."); }
     }
 }

@@ -16,7 +16,7 @@ public sealed class SupportAgentAnalysisService(
     {
         Validate(companyId, agentId, request);
         var now = request.AsOfUtc?.ToUniversalTime() ?? DateTime.UtcNow;
-        var evidence = await BuildEvidenceAsync(companyId, request, now, cancellationToken);
+        var evidence = await BuildEvidenceAsync(companyId, agentId, request, now, cancellationToken);
         var capabilityId = CapabilityId(request.AnalysisType);
         var result = await reasoning.ReasonAsync(new AgentReasoningRequest(companyId, agentId, capabilityId, "1.0.0",
             $"support-role-v1:{NormalizeCadence(request.Cadence)}", "1.0.0", Instruction(request.AnalysisType, request.Objective), evidence.Sources,
@@ -28,7 +28,7 @@ public sealed class SupportAgentAnalysisService(
             severe || result.Status != AgentAiRunStatuses.Completed || missing.Length > 0);
     }
 
-    private async Task<Evidence> BuildEvidenceAsync(Guid companyId, RoleAgentAnalysisRequest request, DateTime now, CancellationToken ct)
+    private async Task<Evidence> BuildEvidenceAsync(Guid companyId, Guid agentId, RoleAgentAnalysisRequest request, DateTime now, CancellationToken ct)
     {
         var type = request.AnalysisType.Trim().ToLowerInvariant();
         var sources = new List<AgentAiSource>();
@@ -68,7 +68,7 @@ public sealed class SupportAgentAnalysisService(
             if (!request.SubjectId.HasValue) missing.Add("Support case subject ID");
             else
             {
-                var context = await knowledge.RetrieveAsync(companyId, request.SubjectId.Value, ct);
+                var context = await knowledge.RetrieveAsync(companyId, request.SubjectId.Value, ct, agentId);
                 foreach (var item in context.Sources.Take(20))
                 {
                     var id = item.EntityId.HasValue ? $"{item.Type}:{item.EntityId:N}" : $"{item.Type}:{sources.Count + 1}";

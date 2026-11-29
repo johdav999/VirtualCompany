@@ -55,6 +55,15 @@ public sealed class CustomerInvoiceDraftCalculationPolicy : ICustomerInvoiceDraf
             blockers.Add(new(CustomerInvoiceDraftReasonCodes.CustomerProfileMissing,
                 "Complete the customer billing profile before preparing an invoice for issue.", input.CustomerId));
 
+        if (pack?.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey &&
+            (statutory?.IsFormatComplete != true || statutory.IsUserAttested != true || statutory.CountryCode != "GB" ||
+             statutory.VatRegistrationEffectiveFrom is null || statutory.VatRegistrationEffectiveFrom > input.IssueDate ||
+             statutory.VatRegistrationEffectiveTo < input.IssueDate ||
+             customer?.BillingPostalCode.StartsWith("BT", StringComparison.OrdinalIgnoreCase) == true ||
+             input.SupplyDate > input.IssueDate || input.IssueDate.DayNumber - input.SupplyDate.DayNumber > 14))
+            blockers.Add(new(CustomerInvoiceDraftReasonCodes.UnsupportedTax,
+                "UK VAT requires an effective attested GB registration, a Great Britain customer, and an invoice tax point within 14 days of supply."));
+
         var precision = configuration?.RoundingPrecision ?? 2;
         var roundingMode = configuration?.RoundingMode ?? AccountingRoundingModeValues.MidpointToEven;
         var packKey = pack?.Definition.PackKey ?? "unavailable";

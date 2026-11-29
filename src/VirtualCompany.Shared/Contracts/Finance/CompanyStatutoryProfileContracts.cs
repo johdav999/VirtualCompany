@@ -5,6 +5,7 @@ public sealed record CompanyStatutoryProfileDto(Guid Id, Guid CompanyId, string?
     public Guid CompanyId { get; set; } = CompanyId;
     public string? LegalName { get; set; } = LegalName;
     public string? SwedishOrganisationNumber { get; set; } = SwedishOrganisationNumber;
+    public string? CompanyRegistrationNumber { get; set; }
     public string? VatRegistrationNumber { get; set; } = VatRegistrationNumber;
     public string VatRegistrationStatus { get; set; } = VatRegistrationStatus;
     public StatutoryAddressDto RegisteredAddress { get; set; } = RegisteredAddress;

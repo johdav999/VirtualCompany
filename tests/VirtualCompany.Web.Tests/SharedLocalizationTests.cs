@@ -7,8 +7,11 @@ using Microsoft.Extensions.Localization;
 using VirtualCompany.Web.Localization.Shared;
 using VirtualCompany.Web.Localization.Agents;
 using VirtualCompany.Web.Localization.Finance;
+using VirtualCompany.Web.Localization.Marketing;
+using VirtualCompany.Web.Localization.Operations;
 using VirtualCompany.Web.Localization.Sales;
 using VirtualCompany.Web.Localization.Support;
+using VirtualCompany.Web.Localization.Teams;
 
 namespace VirtualCompany.Web.Tests;
 
@@ -22,8 +25,11 @@ public sealed class SharedLocalizationTests
         typeof(ValidationResources),
         typeof(AgentsResources),
         typeof(FinanceResources),
+        typeof(MarketingResources),
+        typeof(OperationsResources),
         typeof(SalesResources),
-        typeof(SupportResources)
+        typeof(SupportResources),
+        typeof(TeamsResources)
     };
 
     [Theory]
@@ -128,6 +134,11 @@ public sealed class SharedLocalizationTests
     [InlineData(typeof(FinanceResources), "OverviewRoleFinanceManager", "Ekonomiansvarig")]
     [InlineData(typeof(CommonResources), "OnboardingPageTitle", "Skapa företagsyta")]
     [InlineData(typeof(CommonResources), "DashboardLatestBriefing", "Senaste briefing")]
+    [InlineData(typeof(CommonResources), "Refresh", "Uppdatera")]
+    [InlineData(typeof(FinanceResources), "OpenBillingProfile", "Öppna faktureringsprofil")]
+    [InlineData(typeof(SalesResources), "Opportunity", "Affärsmöjlighet")]
+    [InlineData(typeof(MarketingResources), "Workspace", "Arbetsyta för marknadsföring")]
+    [InlineData(typeof(TeamsResources), "Share", "Dela i mötet")]
     public void SwedishOverviewAndOnboardingResources_AreLocalized(Type markerType, string key, string expected)
     {
         var manager = new ResourceManager(markerType);

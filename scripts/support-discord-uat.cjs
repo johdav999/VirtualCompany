@@ -1,10 +1,11 @@
 const { chromium } = require('C:/Users/Johan/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const evidence = path.resolve('docs/verification/support-discord/evidence/browser'); fs.mkdirSync(evidence, { recursive: true });
+const evidence = path.resolve(process.env.VC_DISCORD_UAT_EVIDENCE ?? 'docs/verification/support-discord/evidence/browser'); fs.mkdirSync(evidence, { recursive: true });
 fs.writeFileSync(path.join(evidence, 'page-errors.log'), '');
 const api = 'http://localhost:5341', web = 'http://localhost:5342', company = '91919191-9191-9191-9191-919191919191';
 const headers = { 'X-Dev-Auth-Subject': 'discord-owner', 'X-Dev-Auth-Email': 'discord-owner@example.com', 'X-Company-Id': company };
-const state = { provider: 'controlled Discord boundary; real API, Web, approval and outbox; disposable SQLite', checks: [] }; let browser, page;
+const guildId = '100000000000000001', channelId = '100000000000000002';
+const state = { provider: 'controlled Discord and OpenAI boundaries; real API, Web, approval and outbox; disposable SQLite', checks: [] }; let browser, page;
 (async () => {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); page = await context.newPage();
@@ -15,12 +16,36 @@ const state = { provider: 'controlled Discord boundary; real API, Web, approval 
   await page.waitForTimeout(700); if (await page.locator('#ui-culture').inputValue() !== 'en-GB') { await page.locator('#ui-culture').selectOption('en-GB'); await page.locator('.user-preferences-form button[type=submit]').click(); await page.waitForTimeout(700); }
   await page.goto(`${web}/settings/support-discord?companyId=${company}`); await page.locator('[data-testid=discord-settings]').waitFor();
   await page.getByRole('heading', { name: 'Discord support', exact: true }).waitFor(); await capture('01-setup.png');
-  await call('/_uat/discord/connect', 'POST'); await page.reload(); await page.locator('#discord-support-channel').waitFor();
+  await page.route(url => url.origin === 'https://discord.com' && url.pathname === '/oauth2/authorize', async route => {
+    const authorize = new URL(route.request().url());
+    assert.equal(authorize.searchParams.get('guild_id'), guildId);
+    assert.equal(authorize.searchParams.get('disable_guild_select'), 'true');
+    const callback = new URL('/api/support/discord/oauth/callback', api);
+    callback.search = new URLSearchParams({ state: authorize.searchParams.get('state'), code: 'controlled-code', guild_id: guildId });
+    await route.fulfill({ status: 302, headers: { location: callback.href } });
+  });
+  await page.locator('#discord-channel-link').fill(`https://discord.com/channels/${guildId}/${channelId}`);
+  await page.getByRole('button', { name: 'Connect Discord', exact: true }).click();
+  await page.locator('#discord-support-channel').waitFor();
   await page.waitForFunction(() => { const select = document.querySelector('#discord-support-channel'); return select && !select.disabled && !select.closest('fieldset').disabled; });
-  await page.locator('#discord-support-channel').selectOption('100000000000000002'); await page.locator('#discord-staff-role').selectOption('100000000000000003');
-  await page.getByRole('button', { name: 'Save ticket settings', exact: true }).click(); await page.getByRole('status').filter({ hasText: 'Ticket settings saved' }).waitFor();
-  state.checks.push('Administrator settings save and reload'); await capture('02-connected-settings.png');
-  const intake = await call('/_uat/discord/intake', 'POST'); state.caseId = intake.caseId;
+  assert.equal(await page.locator('#discord-support-channel').inputValue(), channelId);
+  assert.equal(await page.locator('#discord-staff-role').isVisible(), false);
+  state.checks.push('Channel link preselects the Discord server and channel with staff access collapsed'); await capture('02-connected-settings.png');
+  await call('/_uat/discord/restrict', 'POST');
+  await page.getByRole('button', { name: 'Start monitoring', exact: true }).click();
+  const permissions = page.getByRole('alert').filter({ hasText: 'Read Message History' });
+  await permissions.waitFor();
+  assert.match(await permissions.innerText(), /customer-support/);
+  assert.doesNotMatch(await permissions.innerText(), /Reference:|Reload current state/);
+  await capture('02-permission-remediation.png');
+  await call('/_uat/discord/restore', 'POST');
+  await page.getByRole('button', { name: 'Check again', exact: true }).click();
+  await page.getByText('Monitoring #customer-support', { exact: true }).waitFor();
+  const settings = await call('/api/support/discord');
+  assert.equal(settings.connection.staffRoleId, null); assert.equal(settings.connection.automaticIntakeEnabled, true);
+  state.checks.push('Permission remediation and role-free monitoring'); await capture('02-monitoring.png');
+  const intake = await call('/_uat/discord/automatic-intake', 'POST'); state.caseId = intake.caseId;
+  state.checks.push('A new Discord post creates a private case without /support');
   await page.goto(`${web}/support/cases/${intake.caseId}?companyId=${company}`); const panel = page.locator('[data-testid=discord-case-panel]'); await panel.waitFor();
   await panel.getByRole('link', { name: 'Open conversation in Discord' }).waitFor(); assert(!(await page.locator('input[type=email]').count()));
   const text = page.locator('textarea[id^=support-draft-]').first(); await text.waitFor(); await text.fill('Please use the secure account recovery page. Keep account and billing details in verified channels.');

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using VirtualCompany.Application.Reporting;
 using System.Text.Json;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Documents;
@@ -285,6 +286,11 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             FinanceInputSchemas.CategorizeTransactions(), FinanceOutputSchemas.WithDataProperty("categorizationBatch")),
         FinanceDefinition("approve_invoice", ToolActionType.Execute, FinanceInputSchemas.ApproveInvoice(), FinanceOutputSchemas.WithDataProperty("invoice")),
         FinanceDefinition("post_paid_supplier_bill_expense", ToolActionType.Execute, FinanceInputSchemas.PostPaidSupplierBillExpense(), FinanceOutputSchemas.WithDataProperty("expensePosting")),
+
+        ..VirtualCompany.Application.Reporting.ReportAgentToolIds.All.Select(tool =>
+            FinanceDefinition(tool, ToolActionType.Read,
+                VirtualCompany.Infrastructure.Operations.Reporting.FinanceReportingAgentReadService.Schema(tool),
+                FinanceOutputSchemas.WithDataProperty("report"))),
 
         ..FinanceLedgerAgentReadToolIds.All.Select(tool =>
             FinanceDefinition(tool, ToolActionType.Read, FinanceInputSchemas.LedgerRead(tool),
@@ -638,6 +644,9 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
         };
         string[] evidence = toolName switch
         {
+            ReportAgentToolIds.Catalog => ["report_catalog", "parameter_options", "source_availability"],
+            ReportAgentToolIds.Preview => ["report_result", "calculation_version", "source_evidence", "coverage_warnings"],
+            ReportAgentToolIds.ReadRun => ["retained_report_run", "checksum", "source_evidence", "coverage_warnings"],
             "get_cash_balance" => ["authoritative_cash_snapshot"],
             "get_profit_and_loss_summary" => ["posted_ledger_entries", "fiscal_period"],
             "recommend_transaction_category" or "categorize_transaction" or FinanceGuardedCommandToolIds.CategorizeTransactions or "evaluate_transaction_anomaly" =>
@@ -656,6 +665,9 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
         };
         var purpose = toolName switch
         {
+            ReportAgentToolIds.Catalog => "Discover authorized Finance reports and their supported parameters and source availability.",
+            ReportAgentToolIds.Preview => "Calculate a Finance report through the shared reporting engine with authoritative values and evidence.",
+            ReportAgentToolIds.ReadRun => "Read a retained Finance report or monthly report pack by run ID, including its checksum and evidence.",
             "get_cash_balance" => "Read the current authoritative cash balance.",
             "list_transactions" => "List bounded Finance transactions for a requested period.",
             "resolve_finance_agent_query" => "Resolve a supported Finance analysis question from authoritative data.",
@@ -697,6 +709,9 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             "recommend_invoice_approval_decision" => "Review invoice 1042.",
             "evaluate_transaction_anomaly" => "Is this transaction unusual?",
             FinanceAgentAnalysisToolIds.Analyze => "Analyze cash, payables, receivables, accounting treatment, close blockers, or operating cadence.",
+            ReportAgentToolIds.Catalog => "Which financial reports can we generate, and which fiscal periods are available?",
+            ReportAgentToolIds.Preview => "Preview the budget variance report using this budget version and fiscal period.",
+            ReportAgentToolIds.ReadRun => "Explain the liquidity warning in this saved report run.",
             FinanceLedgerAgentReadToolIds.LookupAccounts => "Find account 6540.",
             FinanceLedgerAgentReadToolIds.ReadFiscalPeriods => "Is August 2026 closed?",
             FinanceLedgerAgentReadToolIds.SearchJournals => "Show August journals in voucher series A.",

@@ -44,7 +44,8 @@ public sealed class SupportKnowledgeContextProvider : ISupportKnowledgeContextPr
         _companyContext = companyContext;
     }
 
-    public async Task<SupportKnowledgeContext> RetrieveAsync(Guid companyId, Guid supportCaseId, CancellationToken cancellationToken)
+    public async Task<SupportKnowledgeContext> RetrieveAsync(Guid companyId, Guid supportCaseId,
+        CancellationToken cancellationToken, Guid? agentId = null)
     {
         var supportCase = await _dbContext.SupportCases.AsNoTracking()
             .Include(x => x.Messages)
@@ -63,14 +64,15 @@ public sealed class SupportKnowledgeContextProvider : ISupportKnowledgeContextPr
         var queryText = string.Join(' ', queryTerms);
         if (!string.IsNullOrWhiteSpace(queryText))
         {
-            var accessContext=new CompanyKnowledgeAccessContext(companyId, DataScopes: ["support", "knowledge"]);
+            agentId ??= await SelectSupportAgentAsync(_dbContext, companyId, supportCase.AssignedAgentId, cancellationToken);
+            var accessContext = new CompanyKnowledgeAccessContext(companyId, DataScopes: ["support", "knowledge"], AgentId: agentId);
             // Native background drafting carries the real originating membership, not an HTTP principal.
             // Re-read it so revoked membership/role changes never inherit the queued actor's old access.
             if(_companyContext?.Membership is { } actor && actor.CompanyId==companyId)
             {
                 var current=await _dbContext.CompanyMemberships.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x=>x.CompanyId==companyId&&x.Id==actor.MembershipId&&x.UserId==actor.UserId&&x.Status==CompanyMembershipStatus.Active,cancellationToken)
                     ??throw new UnauthorizedAccessException("The originating Support actor no longer has company access.");
-                accessContext=new(companyId,current.Id,current.UserId,current.Role.ToStorageValue(),["support","knowledge"]);
+                accessContext = accessContext with { MembershipId = current.Id, UserId = current.UserId, MembershipRole = current.Role.ToStorageValue() };
             }
             var searchResults = _knowledgeSearch is null
                 ? await SearchIndexedKnowledgeForTestsAsync(companyId, queryTerms, cancellationToken)
@@ -81,6 +83,10 @@ public sealed class SupportKnowledgeContextProvider : ISupportKnowledgeContextPr
                         20,
                         accessContext),
                     cancellationToken);
+            // A company member can browse a published repository, but a Support workflow needs an agent grant.
+            if (agentId is null)
+                searchResults = searchResults.Where(x => x.SourceDocument?.SourceType != CompanyKnowledgeDocumentSourceType.Microsoft365Repository.ToStorageValue()).ToArray();
+
             sources.AddRange(RankCustomerFacingResults(searchResults, queryTerms)
                 .Take(4)
                 .Select(x => new SupportKnowledgeSourceReference(
@@ -134,6 +140,16 @@ public sealed class SupportKnowledgeContextProvider : ISupportKnowledgeContextPr
             : "Retrieved support case context, customer memory, similar outcomes, and relevant knowledge snippets for grounded drafting.";
         return new SupportKnowledgeContext(supportCase.Id, sources, memories, similarCases, confidence, rationale);
     }
+
+    internal static Task<Guid?> SelectSupportAgentAsync(VirtualCompanyDbContext db, Guid companyId,
+        Guid? assignedAgentId, CancellationToken cancellationToken) =>
+        db.Agents.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.Department == "Support" && x.Status == AgentStatus.Active)
+            .OrderByDescending(x => x.Id == assignedAgentId)
+            .ThenBy(x => x.DisplayName)
+            .ThenBy(x => x.Id)
+            .Select(x => (Guid?)x.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<IReadOnlyList<CompanyKnowledgeSearchResultDto>> SearchIndexedKnowledgeForTestsAsync(
         Guid companyId,

@@ -75,7 +75,7 @@
                                     }
                                     else
                                     {
-                                        <span class="@($"invoice-status-badge invoice-status-badge--{invoice.AccountingStatusTone}")">Accounting: @invoice.AccountingStatusLabel</span>
+                                        <span class="@($"invoice-status-badge invoice-status-badge--{invoice.AccountingStatusTone}")">@FinanceText["InvoiceAccountingStatus", invoice.AccountingStatusLabel]</span>
                                     }
                                     @if (!string.IsNullOrWhiteSpace(invoice.ReviewBadgeLabel))
                                     {

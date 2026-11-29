@@ -19,7 +19,7 @@ using VirtualCompany.Infrastructure.Tenancy;
 
 namespace VirtualCompany.Finance.Tests;
 
-public sealed class VatReturnServiceTests
+public sealed partial class VatReturnServiceTests
 {
     [Fact]
     public async Task Swedish_return_calculates_golden_boxes_reconciles_and_replays_idempotently()
@@ -202,6 +202,8 @@ public sealed class VatReturnServiceTests
         private readonly FinanceAccount _outputVat;
         private readonly FinanceAccount _inputVat;
         private readonly FiscalPeriod _fiscal;
+        public bool British { get; private set; }
+        private string Currency => British ? "GBP" : "SEK";
 
         private Fixture(SqliteConnection connection, VirtualCompanyDbContext context, VatReturnService service,
             Guid companyId, Guid userId, FinanceAccount revenue, FinanceAccount expense,
@@ -218,7 +220,7 @@ public sealed class VatReturnServiceTests
         public Guid CompanyId { get; }
         public Guid UserId { get; }
 
-        public static async Task<Fixture> CreateAsync()
+        public static async Task<Fixture> CreateAsync(bool british = false)
         {
             var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
             await connection.OpenAsync();
@@ -235,19 +237,19 @@ public sealed class VatReturnServiceTests
             context.FiscalPeriods.Add(fiscal);
             FinanceAccount Account(string code, string name, string type, string accountClass,
                 string normal, string? role = null) => new(Guid.NewGuid(), companyId, code, name, type,
-                "SEK", 0m, now, accountClass: accountClass, normalBalance: normal,
+                british ? "GBP" : "SEK", 0m, now, accountClass: accountClass, normalBalance: normal,
                 effectiveFrom: new DateOnly(2026, 1, 1), isPostingEnabled: true,
                 controlAccountRole: role, restrictManualPosting: role is not null);
             var revenue = Account("3001", "Sales", "revenue", FinanceAccountClassValues.Income, FinanceNormalBalanceValues.Credit);
             var expense = Account("4001", "Purchases", "expense", FinanceAccountClassValues.Expense, FinanceNormalBalanceValues.Debit);
             var receivable = Account("1510", "Receivable", "asset", FinanceAccountClassValues.Asset, FinanceNormalBalanceValues.Debit, AccountingAccountRoleKeys.AccountsReceivable);
             var payable = Account("2440", "Payable", "liability", FinanceAccountClassValues.Liability, FinanceNormalBalanceValues.Credit, AccountingAccountRoleKeys.AccountsPayable);
-            var output = Account("2611", "Output VAT", "liability", FinanceAccountClassValues.Liability, FinanceNormalBalanceValues.Credit, AccountingAccountRoleKeys.TaxOutput25);
+            var output = Account("2611", "Output VAT", "liability", FinanceAccountClassValues.Liability, FinanceNormalBalanceValues.Credit, british ? UnitedKingdomDomesticVatPolicyPack.OutputRole : AccountingAccountRoleKeys.TaxOutput25);
             var input = Account("2641", "Input VAT", "asset", FinanceAccountClassValues.Asset, FinanceNormalBalanceValues.Debit, AccountingAccountRoleKeys.TaxInput);
             context.FinanceAccounts.AddRange(revenue, expense, receivable, payable, output, input);
-            var pack = new SwedishCandidateAccountingPolicyPack();
+            IAccountingPolicyPack pack = british ? new UnitedKingdomDomesticVatPolicyPack() : new SwedishCandidateAccountingPolicyPack();
             context.AccountingConfigurations.Add(new AccountingConfiguration(Guid.NewGuid(), companyId,
-                "SEK", 1, 1, pack.Definition.PackKey, pack.Definition.Version, new DateOnly(2026, 1, 1),
+                british ? "GBP" : "SEK", 1, 1, pack.Definition.PackKey, pack.Definition.Version, new DateOnly(2026, 1, 1),
                 2, AccountingRoundingModeValues.MidpointToEven, userId, now));
             await context.SaveChangesAsync();
             var service = new VatReturnService(context, new MembershipResolver(companyId, userId),
@@ -255,12 +257,12 @@ public sealed class VatReturnServiceTests
                 new ApprovalService(context), new MemoryStorage(), new AuditEventWriter(context),
                 new FixedClock(now));
             return new(connection, context, service, companyId, userId, revenue, expense, receivable,
-                payable, output, input, fiscal);
+                payable, output, input, fiscal) { British = british };
         }
 
         public Task<VatFilingPeriodDto> CreateFilingPeriodAsync() => Service.CreateFilingPeriodAsync(
             new CreateVatFilingPeriodCommand(CompanyId, "2026-08", new DateOnly(2026, 8, 1),
-                new DateOnly(2026, 8, 31), "SEK", _fiscal.Id, UserId), CancellationToken.None);
+                new DateOnly(2026, 8, 31), Currency, _fiscal.Id, UserId), CancellationToken.None);
 
         public Task AddSalesAsync(string voucher, decimal basis, decimal tax) => AddEntryAsync(voucher,
             "customer_invoice", basis + tax,
@@ -296,15 +298,22 @@ public sealed class VatReturnServiceTests
         {
             var entry = new LedgerEntry(Guid.NewGuid(), CompanyId, _fiscal.Id, voucher, _now,
                 LedgerEntryStatuses.Posted, sourceType: sourceType, sourceId: Guid.NewGuid().ToString("D"),
-                postingDate: new DateOnly(2026, 8, 24), baseCurrency: "SEK", sourceVersion: "1",
-                policyPackKey: AccountingPolicyPackDefaults.SwedishCandidatePackKey,
-                policyPackVersion: AccountingPolicyPackDefaults.SwedishCandidateVersion);
+                postingDate: new DateOnly(2026, 8, 24), baseCurrency: Currency, sourceVersion: "1",
+                policyPackKey: British ? UnitedKingdomDomesticVatPolicyPack.PackKey : AccountingPolicyPackDefaults.SwedishCandidatePackKey,
+                policyPackVersion: British ? UnitedKingdomDomesticVatPolicyPack.Version : AccountingPolicyPackDefaults.SwedishCandidateVersion);
             foreach (var line in lines) entry.Lines.Add(new LedgerEntryLine(Guid.NewGuid(), CompanyId,
-                entry.Id, line.Account.Id, line.Debit, line.Credit, "SEK", description: voucher,
-                createdUtc: _now, taxFactsJson: line.Facts));
+                entry.Id, line.Account.Id, line.Debit, line.Credit, Currency, description: voucher,
+                createdUtc: _now, taxFactsJson: British ? BritishFacts(line.Facts) : line.Facts));
             Context.LedgerEntries.Add(entry);
             await Context.SaveChangesAsync();
         }
+
+        private static string? BritishFacts(string? value) => value?
+            .Replace(AccountingPolicyPackDefaults.SwedishCandidatePackKey, UnitedKingdomDomesticVatPolicyPack.PackKey)
+            .Replace(AccountingPolicyPackDefaults.SwedishCandidateVersion, UnitedKingdomDomesticVatPolicyPack.Version)
+            .Replace("se_domestic_sales_25", UnitedKingdomDomesticVatPolicyPack.SalesRule)
+            .Replace("se_domestic_purchase_25_full_recovery", UnitedKingdomDomesticVatPolicyPack.PurchaseRule)
+            .Replace("SEK", "GBP").Replace("05,10", "1,6").Replace("48", "4,7");
 
         private static string SalesFacts(decimal basis, decimal tax,
             string documentType = "customer_invoice", string currency = "SEK") => $$"""{"schemaVersion":"2.0","policyPackKey":"{{AccountingPolicyPackDefaults.SwedishCandidatePackKey}}","policyPackVersion":"{{AccountingPolicyPackDefaults.SwedishCandidateVersion}}","taxRuleKey":"se_domestic_sales_25","taxRuleVersion":"2026.1","direction":"sales","documentType":"{{documentType}}","documentCurrency":"{{currency}}","taxableBasis":"{{basis.ToString(CultureInfo.InvariantCulture)}}","taxAmount":"{{tax.ToString(CultureInfo.InvariantCulture)}}","vatBoxes":"05,10"}""";

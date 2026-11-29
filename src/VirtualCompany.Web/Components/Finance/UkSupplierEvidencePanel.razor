@@ -1,0 +1,67 @@
+@inject FinanceApiClient FinanceApi
+
+<section class="pilot-card" aria-labelledby="uk-supplier-evidence-title">
+    <h2 id="uk-supplier-evidence-title">@FinanceText["UkVatEvidenceTitle"]</h2>
+    <p>@FinanceText["UkVatEvidenceIntro"]</p>
+    @if (Error is not null) { <p role="alert">@Error</p> }
+    @if (Receipt is not null) { <p role="status">@FinanceText["UkVatEvidenceReceipt", Receipt.DocumentNumber, Receipt.SnapshotHash]</p> }
+    <fieldset disabled="@Busy">
+        <label>@FinanceText["UkVatEvidenceBill"]<select @bind="BillId" @bind:after="SelectBillAsync"><option value="@Guid.Empty">@FinanceText["UkVatEvidenceSelectBill"]</option>@foreach (var bill in Bills.Where(x => x.Currency == "GBP")) { <option value="@bill.Id">@bill.BillNumber · @bill.Amount.ToString("N2") GBP</option> }</select></label>
+        @if (Bill is not null)
+        {
+            <a href="@($"/finance/bills/{Bill.Id:D}?companyId={CompanyId:D}")">@FinanceText["UkVatEvidenceAttach"]</a>
+            <p>@Bill.CounterpartyName · @Bill.BillNumber · @Bill.Amount.ToString("N2") GBP</p>
+            <div @onchange="Invalidate">
+                <div class="pilot-fields"><label>@FinanceText["UkVatEvidenceSupplierName"]<input @bind="Document.CounterpartyLegalName" /></label><label>@FinanceText["UkVatEvidenceSupplierVatNumber"]<input @bind="Document.CounterpartyVatIdentifier" /></label>
+                <label>@FinanceText["UkVatEvidenceAddress"]<input @bind="Document.CounterpartyAddressLine1" /></label><label>@FinanceText["UkVatEvidencePostalCode"]<input @bind="Document.CounterpartyPostalCode" /></label><label>@FinanceText["UkVatEvidenceCity"]<input @bind="Document.CounterpartyCity" /></label>
+                <label>@FinanceText["UkVatEvidenceInvoiceDate"]<input type="date" @bind="Document.IssueDate" /></label><label>@FinanceText["UkVatEvidenceSupplyDate"]<input type="date" @bind="Document.SupplyDate" /></label><label>@FinanceText["UkVatEvidencePaymentTerms"]<input @bind="Document.PaymentTerms" /></label></div>
+                @foreach (var line in Document.Lines)
+                {
+                    <div class="pilot-fields"><label>@FinanceText["UkVatEvidenceDescription"]<input @bind="line.Description" /></label><label>@FinanceText["UkVatEvidenceNetAmount"]<input type="number" step="0.01" @bind="line.NetAmount" /></label><label>@FinanceText["UkVatEvidenceVatAmount"]<input type="number" step="0.01" @bind="line.VatAmount" /></label></div>
+                }
+                <button @onclick="AddLine">@FinanceText["UkVatEvidenceAddLine"]</button>
+                <label class="pilot-check"><input type="checkbox" @bind="Document.UkDomesticVatAttested" />@FinanceText["UkVatEvidenceConfirm"]</label>
+            </div>
+            <button @onclick="PreviewAsync">@FinanceText["UkVatEvidenceReview"]</button>
+            @if (Preview is not null)
+            {
+                @foreach (var issue in Preview.Issues) { <p role="alert">@issue.Explanation</p> }
+                <p>@FinanceText["UkVatEvidenceReviewedTotal", Document.GrossTotal.ToString("N2")]</p>
+                <button disabled="@(!Preview.IsAllowed)" @onclick="RegisterAsync">@FinanceText["UkVatEvidenceRegister"]</button>
+            }
+        }
+    </fieldset>
+</section>
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    private IReadOnlyList<FinanceBillResponse> Bills = [];
+    private FinanceBillDetailResponse? Bill; private Guid BillId; private bool Busy; private string? Error;
+    private StatutoryDocumentApiRequest Document = new(); private StatutoryDocumentPolicyDecisionResponse? Preview;
+    private StatutoryIssuedDocumentResponse? Receipt; private string? ReviewedJson;
+    protected override async Task OnParametersSetAsync() { await Run(async () => { Bills = await FinanceApi.GetBillsAsync(CompanyId, 200); Bill = null; BillId = Guid.Empty; Invalidate(); }); }
+    private void Invalidate() { Preview = null; ReviewedJson = null; Receipt = null; }
+    private async Task Run(Func<Task> action) { Busy = true; Error = null; try { await action(); } catch (Exception ex) when (ex is FinanceApiException or HttpRequestException) { Error = ex.Message; } finally { Busy = false; } }
+    private Task SelectBillAsync() => Run(async () =>
+    {
+        Invalidate(); Bill = BillId == Guid.Empty ? null : await FinanceApi.GetBillDetailAsync(CompanyId, BillId); if (Bill is null) return;
+        var date = DateOnly.FromDateTime(Bill.ReceivedUtc);
+        Document = new() { Authority = "imported", DocumentType = "supplier_invoice", CounterpartyId = Bill.CounterpartyId,
+            CounterpartyLegalName = Bill.CounterpartyName, CounterpartyCountryCode = "GB", Currency = "GBP", ProviderDocumentNumber = Bill.BillNumber,
+            IssueDate = date, SupplyDate = date, AccountingDate = date, DueDate = DateOnly.FromDateTime(Bill.DueUtc),
+            Lines = [new() { Description = "", Quantity = 1, VatRate = 20 }] };
+    });
+    private void AddLine() { Invalidate(); Document.Lines.Add(new() { Quantity = 1, VatRate = 20 }); }
+    private Task PreviewAsync() => Run(async () =>
+    {
+        Invalidate(); Document.AccountingDate = Document.IssueDate;
+        foreach (var line in Document.Lines) line.UnitPrice = line.NetAmount;
+        Document.NetTotal = Document.Lines.Sum(x => x.NetAmount); Document.VatTotal = Document.Lines.Sum(x => x.VatAmount); Document.GrossTotal = Document.NetTotal + Document.VatTotal;
+        Preview = await FinanceApi.PreviewStatutoryDocumentAsync(CompanyId, Document); ReviewedJson = System.Text.Json.JsonSerializer.Serialize(Document);
+    });
+    private Task RegisterAsync() => Run(async () =>
+    {
+        if (Bill is null || Preview?.IsAllowed != true || ReviewedJson != System.Text.Json.JsonSerializer.Serialize(Document)) { Invalidate(); return; }
+        Receipt = await FinanceApi.RegisterImportedStatutoryDocumentAsync(CompanyId, new() { SourceRecordId = Bill.Id, BusinessKey = $"uk-supplier-evidence:{Bill.Id:N}", Document = Document });
+        Preview = null;
+    });
+}

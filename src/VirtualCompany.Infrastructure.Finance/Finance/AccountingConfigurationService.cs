@@ -46,7 +46,10 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
         var pack = _packResolver.Resolve(command.PolicyPackKey, command.PolicyPackVersion);
         var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
 
-        if (string.Equals(pack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase))
+        if (UnitedKingdomBookkeepingPolicyPack.CurrencyIssue(pack, command.BaseCurrency) is { } currencyIssue)
+            throw new AccountingConfigurationException(currencyIssue.ReasonCode, currencyIssue.Explanation);
+
+        if ((string.Equals(pack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) || pack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey))
         {
             var profile = await _dbContext.CompanyStatutoryProfiles.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.CompanyId == command.CompanyId, cancellationToken);
@@ -55,7 +58,7 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
             {
                 throw new CompanyStatutoryProfileException(
                     CompanyStatutoryProfileReasonCodes.InvalidProfile,
-                    "Complete and attest the Swedish statutory profile before creating this accounting configuration.");
+                    "Complete and attest the statutory profile before creating this accounting configuration.");
             }
             if (!string.Equals(profile!.AccountingCurrency, command.BaseCurrency, StringComparison.OrdinalIgnoreCase))
             {
@@ -197,6 +200,8 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
         }
 
         var issues = new List<AccountingConfigurationIssueDto>();
+        if (UnitedKingdomBookkeepingPolicyPack.CurrencyIssue(targetPack, configuration.BaseCurrency) is { } currencyIssue)
+            issues.Add(currencyIssue);
         if (string.Equals(currentPack.Definition.PackKey, targetPack.Definition.PackKey, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(currentPack.Definition.Version, targetPack.Definition.Version, StringComparison.OrdinalIgnoreCase))
         {
@@ -216,7 +221,7 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
         }
 
         issues.AddRange(await BuildRoleAssignmentIssuesAsync(query.CompanyId, targetPack, assignments, query.EffectiveFrom, cancellationToken));
-        if (string.Equals(targetPack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase))
+        if ((string.Equals(targetPack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) || targetPack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey))
         {
             var profile = await _dbContext.CompanyStatutoryProfiles.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.CompanyId == query.CompanyId, cancellationToken);
@@ -412,11 +417,13 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
     {
         var pack = _packResolver.Resolve(configuration.PolicyPackKey, configuration.PolicyPackVersion);
         var issues = BuildIssues(pack, configuration.AccountRoles.Select(role => role.RoleKey)).ToList();
+        if (UnitedKingdomBookkeepingPolicyPack.CurrencyIssue(pack, configuration.BaseCurrency) is { } currencyIssue)
+            issues.Add(currencyIssue);
         var warnings = BuildWarnings(pack);
         var statutoryProfile = await _dbContext.CompanyStatutoryProfiles.AsNoTracking()
             .SingleOrDefaultAsync(profile => profile.CompanyId == configuration.CompanyId, cancellationToken);
         var statutoryStatus = CompanyStatutoryProfileService.BuildStatus(configuration.CompanyId, statutoryProfile);
-        var isSwedishPack = string.Equals(pack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase);
+        var isSwedishPack = (string.Equals(pack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) || pack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey);
         if (isSwedishPack)
         {
             issues.AddRange(statutoryStatus.MissingFacts.Select(fact => new AccountingConfigurationIssueDto(
@@ -595,6 +602,13 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
 
     private static void EnsureSwedishVatLaunchScope(IAccountingPolicyPack pack, CompanyStatutoryProfile profile)
     {
+        if (pack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey)
+        {
+            if (!profile.IsFormatComplete || profile.CountryCode != "GB" || profile.VatRegistrationStatus != "registered")
+                throw new CompanyStatutoryProfileException(CompanyStatutoryProfileReasonCodes.InvalidProfile,
+                    "UK VAT requires an attested, VAT-registered GB company using GBP accrual accounting.");
+            return;
+        }
         if (!IsSwedishVatLaunchPack(pack)) return;
         if (profile.CountryCode != "SE" || profile.AccountingCurrency != "SEK" ||
             profile.BookkeepingMethod != StatutoryBookkeepingMethodValues.Accrual)
@@ -605,6 +619,10 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
     private static void AddSwedishVatLaunchScopeIssues(IAccountingPolicyPack pack, CompanyStatutoryProfile? profile,
         ICollection<AccountingConfigurationIssueDto> issues)
     {
+        if (pack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey &&
+            (profile is null || !profile.IsFormatComplete || profile.CountryCode != "GB" || profile.VatRegistrationStatus != "registered"))
+            issues.Add(new(CompanyStatutoryProfileReasonCodes.InvalidProfile,
+                "UK VAT requires a VAT-registered GB company using GBP accrual accounting."));
         if (!IsSwedishVatLaunchPack(pack) || profile is null) return;
         if (profile.CountryCode != "SE")
             issues.Add(new(CompanyStatutoryProfileReasonCodes.InvalidProfile,
@@ -679,7 +697,7 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
             PolicyPackValidationState: "not_selected",
             MissingLegalFacts: swedishCompany ? statutoryStatus.MissingFacts : [],
             NextActions: swedishCompany
-                ? ["Complete the Swedish statutory profile, then preview an accounting policy pack before setup."]
+                ? ["Complete the statutory profile, then preview an accounting policy pack before setup."]
                 : ["Preview and create an accounting configuration."]);
     }
 
@@ -688,8 +706,8 @@ public sealed class AccountingConfigurationService : IAccountingConfigurationSer
         StatutoryProfileFactKeys.LegalName => "Add the company's registered legal name.",
         StatutoryProfileFactKeys.OrganisationNumber => "Add a structurally valid Swedish organisation number. This checks format only, not registry status.",
         StatutoryProfileFactKeys.RegisteredAddress => "Complete the registered address.",
-        StatutoryProfileFactKeys.CountryCode => "Set the statutory country code to SE for the Swedish candidate pack.",
-        StatutoryProfileFactKeys.AccountingCurrency => "Set the accounting currency to SEK for the Swedish candidate pack.",
+        StatutoryProfileFactKeys.CountryCode => "Set the statutory country code to SE for the selected country pack.",
+        StatutoryProfileFactKeys.AccountingCurrency => "Set the accounting currency to SEK for the selected country pack.",
         StatutoryProfileFactKeys.FiscalYearBasis => "Select the company's fiscal-year basis.",
         StatutoryProfileFactKeys.BookkeepingMethod => "Select the bookkeeping method that applies to the company.",
         StatutoryProfileFactKeys.OrganisationRegistrationDate => "Add the organisation registration effective date.",

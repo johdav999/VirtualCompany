@@ -58,7 +58,9 @@ public sealed class FinancialStatementWorkspaceService(
                 .Select(x => $"{x.AccountCode} · {x.Message}"));
         }
         if (current.IsClosed && current.Snapshot is null) warnings.Add("Legacy closed-period data has no retained statement version; exact version drill-down is unavailable.");
-        if (bas is null) warnings.Add("BAS subdivisions require a Swedish accounting policy. Accounts use their retained statement classifications.");
+        if (configuration?.PolicyPackKey is UnitedKingdomBookkeepingPolicyPack.PackKey or UnitedKingdomDomesticVatPolicyPack.PackKey)
+            warnings.Add("UK management report based on retained account classifications. This is not a statutory FRS 102/105 report or tax return.");
+        else if (bas is null) warnings.Add("BAS subdivisions require a Swedish accounting policy. Accounts use their retained statement classifications.");
         var rows = FinancialStatementWorkspaceLayout.Build(query.ReportKind, current.Lines, comparison?.Lines, bas);
         if (rows.Any(x => x.Key == "unclassified")) warnings.Add("Unclassified statement lines require review.");
         var keys = type == FinancialStatementType.ProfitAndLoss ? new[] { "sales", "operating", "net" } : ["assets", "equity", "debt"];

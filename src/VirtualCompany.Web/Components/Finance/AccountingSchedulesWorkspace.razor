@@ -9,7 +9,7 @@
     </header>
 
     @if (!string.IsNullOrWhiteSpace(Message)) { <div class="alert alert-success" role="status">@Message</div> }
-    @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert alert-danger" role="alert"><strong>@FinanceText["ScheduleActionFailed"]</strong><div>@Error</div><button class="btn btn-sm btn-outline-danger" type="button" @onclick="LoadAsync">@CommonText["TryAgain"]</button></div> }
+    @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert alert-danger" role="alert"><strong>@FinanceText["ScheduleActionFailed"]</strong><div>@Error</div><button class="btn btn-sm btn-outline-danger" type="button" @onclick="LoadAsync">@CommonText["Retry"]</button></div> }
 
     <div class="schedule-kpis" aria-label="@FinanceText["ScheduleSummary"]">
         <article><span>↻</span><div><small>@FinanceText["ActiveSchedules"]</small><strong>@(List?.ActiveCount ?? 0)</strong></div></article>
@@ -21,7 +21,7 @@
     @if (IsEditing)
     {
         <section class="schedule-editor" aria-label="@FinanceText["NewAccountingSchedule"]">
-            <div class="schedule-section-heading"><div><h4>@FinanceText[EditingScheduleId.HasValue ? "EditAccountingSchedule" : "NewAccountingSchedule"]</h4><p>@FinanceText["ScheduleEditorHelp"]</p></div><button class="btn-close" type="button" aria-label="@FinanceText["Close"]" @onclick="CancelCreate"></button></div>
+            <div class="schedule-section-heading"><div><h4>@FinanceText[EditingScheduleId.HasValue ? "EditAccountingSchedule" : "NewAccountingSchedule"]</h4><p>@FinanceText["ScheduleEditorHelp"]</p></div><button class="btn-close" type="button" aria-label="@CommonText["Close"]" @onclick="CancelCreate"></button></div>
             <div class="schedule-form-grid">
                 <label><span>@FinanceText["ScheduleCode"]</span><input class="form-control" maxlength="40" @bind="Draft.Code" /></label>
                 <label class="wide"><span>@FinanceText["Name"]</span><input class="form-control" maxlength="160" @bind="Draft.Name" /></label>

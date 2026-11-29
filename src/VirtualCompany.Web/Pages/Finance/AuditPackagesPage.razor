@@ -1,15 +1,15 @@
 @page "/finance/accounting/audit-packages"
 @inherits FinancePageBase
 
-<PageTitle>Audit packages</PageTitle>
+<PageTitle>@FinanceText["AuditPackagesUiTitle"]</PageTitle>
 <FinancePageLayout IsLoading="@IsLoading" AccessState="@AccessState" ErrorMessage="@ErrorMessage"
-                   Title="Audit packages" Description="Create and independently verify immutable evidence packages for closed periods."
-                   LoadingMessage="Loading audit packages…">
+                   Title="@FinanceText["AuditPackagesUiTitle"]" Description="@FinanceText["AuditPackagesUiDescription"]"
+                   LoadingMessage="@FinanceText["AuditPackagesUiLoading"]">
     <AccountingNavigation CompanyId="@AccessState.CompanyId" />
     <header class="audit-packages__hero">
-        <div><span class="dashboard-kicker">Closed-period evidence</span><h2>Audit packages</h2><p>Trace reported balances to journals, sources, approvals, reconciliations, policy versions, and accessible documents without database access.</p></div>
+        <div><span class="dashboard-kicker">@FinanceText["AuditPackagesUiClosedEvidence"]</span><h2>@FinanceText["AuditPackagesUiTitle"]</h2><p>@FinanceText["AuditPackagesUiIntro"]</p></div>
         <div class="audit-packages__period">
-            <label for="audit-period">Closed period</label>
+            <label for="audit-period">@FinanceText["AuditPackagesUiClosedPeriod"]</label>
             <select id="audit-period" class="form-select" @bind="SelectedPeriodId" @bind:after="PeriodChangedAsync">
                 @foreach (var period in ClosedPeriods) { <option value="@period.Id">@period.Name</option> }
             </select>
@@ -19,11 +19,11 @@
     @if (!string.IsNullOrWhiteSpace(WorkspaceMessage))
     { <div class="alert @(HasError ? "alert-danger" : "alert-info")" role="status">@WorkspaceMessage</div> }
 
-    <section class="audit-packages__kpis" aria-label="Audit package readiness">
-        <article><span>Package readiness</span><strong class="@ReadinessClass">@ReadinessLabel</strong><small>@RequiredEvidenceSummary</small></article>
-        <article><span>Evidence completeness</span><strong>@EvidencePercentage%</strong><small>@IncludedCount of @ArtifactCount items included</small></article>
-        <article><span>Retention</span><strong>@RetentionLabel</strong><small>@RetentionDetail</small></article>
-        <article><span>Last verification</span><strong>@LastVerificationLabel</strong><small>@LastVerificationDetail</small></article>
+    <section class="audit-packages__kpis" aria-label="@FinanceText["AuditPackagesUiReadinessAria"]">
+        <article><span>@FinanceText["AuditPackagesUiReadiness"]</span><strong class="@ReadinessClass">@ReadinessLabel</strong><small>@RequiredEvidenceSummary</small></article>
+        <article><span>@FinanceText["AuditPackagesUiCompleteness"]</span><strong>@EvidencePercentage%</strong><small>@FinanceText["AuditPackagesUiIncludedCount", IncludedCount, ArtifactCount]</small></article>
+        <article><span>@FinanceText["AuditPackagesUiRetention"]</span><strong>@RetentionLabel</strong><small>@RetentionDetail</small></article>
+        <article><span>@FinanceText["AuditPackagesUiLastVerification"]</span><strong>@LastVerificationLabel</strong><small>@LastVerificationDetail</small></article>
     </section>
 
     <section class="audit-packages__action @(HasBlockingEvidence ? "blocked" : null)">
@@ -32,21 +32,21 @@
             <p>@ActionExplanation</p>
         </div>
         <div class="audit-packages__action-buttons">
-            <button class="btn btn-outline-secondary" type="button" disabled="@IsWorking" @onclick="RefreshAsync">Refresh</button>
+            <button class="btn btn-outline-secondary" type="button" disabled="@IsWorking" @onclick="RefreshAsync">@FinanceText["AuditPackagesUiRefresh"]</button>
             @if (CanManage && SelectedPeriodId != Guid.Empty)
-            { <button class="btn btn-primary" type="button" disabled="@(IsWorking || CurrentPackage is not null)" @onclick="RequestAsync">Request final package</button> }
+            { <button class="btn btn-primary" type="button" disabled="@(IsWorking || CurrentPackage is not null)" @onclick="RequestAsync">@FinanceText["AuditPackagesUiRequestFinal"]</button> }
         </div>
     </section>
 
     <div class="audit-packages__workspace">
         <main>
             <section class="audit-packages__table-card">
-                <div class="section-heading"><div><span class="dashboard-kicker">Immutable results</span><h3>Audit packages</h3></div><span>@(Workspace?.Packages.Count ?? 0) package(s)</span></div>
+                <div class="section-heading"><div><span class="dashboard-kicker">@FinanceText["AuditPackagesUiImmutableResults"]</span><h3>@FinanceText["AuditPackagesUiTitle"]</h3></div><span>@FinanceText["AuditPackagesUiPackageCount", Workspace?.Packages.Count ?? 0]</span></div>
                 @if (Workspace?.Packages.Count is null or 0)
-                { <div class="empty-state"><strong>No package has been requested</strong><p>Choose a closed period and request a package. A separate authorized reviewer must approve generation.</p></div> }
+                { <div class="empty-state"><strong>@FinanceText["AuditPackagesUiNoRequests"]</strong><p>@FinanceText["AuditPackagesUiNoRequestsHelp"]</p></div> }
                 else
                 {
-                    <div class="table-scroll"><table><thead><tr><th>Period</th><th>Scope / version</th><th>Status</th><th>Checksum (SHA-256)</th><th>Retention</th><th>Actions</th></tr></thead>
+                    <div class="table-scroll"><table><thead><tr><th>@FinanceText["AuditPackagesUiPeriod"]</th><th>@FinanceText["AuditPackagesUiScopeVersion"]</th><th>@FinanceText["AuditPackagesUiStatus"]</th><th>@FinanceText["AuditPackagesUiChecksum"]</th><th>@FinanceText["AuditPackagesUiRetention"]</th><th>@FinanceText["AuditPackagesUiActions"]</th></tr></thead>
                     <tbody>@foreach (var package in Workspace!.Packages)
                     {
                         <tr class="@(Selected?.Id == package.Id ? "selected" : null)" @onclick="() => Select(package)">
@@ -57,11 +57,11 @@
                             <td>@package.RetainUntilUtc.ToLocalTime().ToString("d")</td>
                             <td><div class="row-actions" @onclick:stopPropagation="true">
                                 @if (CanApprove && package.Status == "pending_approval" && package.RequestedByUserId != CurrentUserId)
-                                { <button class="btn btn-sm btn-primary" disabled="@IsWorking" @onclick="() => ApproveAsync(package)">Approve</button> }
+                                { <button class="btn btn-sm btn-primary" disabled="@IsWorking" @onclick="() => ApproveAsync(package)">@FinanceText["AuditPackagesUiApprove"]</button> }
                                 @if (package.Status is "final" or "incomplete")
-                                { <button class="btn btn-sm btn-outline-primary" disabled="@IsWorking" @onclick="() => DownloadAsync(package)">Download</button><button class="btn btn-sm btn-outline-secondary" disabled="@IsWorking" @onclick="() => VerifyAsync(package)">Verify</button> }
+                                { <button class="btn btn-sm btn-outline-primary" disabled="@IsWorking" @onclick="() => DownloadAsync(package)">@FinanceText["AuditPackagesUiDownload"]</button><button class="btn btn-sm btn-outline-secondary" disabled="@IsWorking" @onclick="() => VerifyAsync(package)">@FinanceText["AuditPackagesUiVerify"]</button> }
                                 @if (CanManage && package.Status is "queued" or "retry_scheduled")
-                                { <button class="btn btn-sm btn-outline-danger" disabled="@IsWorking" @onclick="() => CancelAsync(package)">Cancel</button> }
+                                { <button class="btn btn-sm btn-outline-danger" disabled="@IsWorking" @onclick="() => CancelAsync(package)">@FinanceText["AuditPackagesUiCancel"]</button> }
                             </div></td>
                         </tr>
                     }</tbody></table></div>
@@ -69,12 +69,12 @@
             </section>
 
             <section class="audit-packages__evidence">
-                <div class="section-heading"><div><span class="dashboard-kicker">Selected snapshot</span><h3>Evidence readiness</h3></div><code>@ShortHash(Selected?.ManifestChecksum)</code></div>
+                <div class="section-heading"><div><span class="dashboard-kicker">@FinanceText["AuditPackagesUiSnapshot"]</span><h3>@FinanceText["AuditPackagesUiEvidenceReadiness"]</h3></div><code>@ShortHash(Selected?.ManifestChecksum)</code></div>
                 <div class="audit-packages__evidence-grid">
-                    <article class="included"><span>Included</span><strong>@IncludedCount</strong><small>Checksum-verifiable items</small></article>
-                    <article class="missing"><span>Missing</span><strong>@MissingCount</strong><small>Required source not found</small></article>
-                    <article class="inaccessible"><span>Inaccessible</span><strong>@InaccessibleCount</strong><small>Not copied beyond requester access</small></article>
-                    <article class="corrupt"><span>Corrupt</span><strong>@CorruptCount</strong><small>Hash mismatch or invalid object</small></article>
+                    <article class="included"><span>@FinanceText["AuditPackagesUiIncluded"]</span><strong>@IncludedCount</strong><small>@FinanceText["AuditPackagesUiVerifiable"]</small></article>
+                    <article class="missing"><span>@FinanceText["AuditPackagesUiMissing"]</span><strong>@MissingCount</strong><small>@FinanceText["AuditPackagesUiMissingHelp"]</small></article>
+                    <article class="inaccessible"><span>@FinanceText["AuditPackagesUiInaccessible"]</span><strong>@InaccessibleCount</strong><small>@FinanceText["AuditPackagesUiInaccessibleHelp"]</small></article>
+                    <article class="corrupt"><span>@FinanceText["AuditPackagesUiCorrupt"]</span><strong>@CorruptCount</strong><small>@FinanceText["AuditPackagesUiCorruptHelp"]</small></article>
                 </div>
                 @if (Selected?.Artifacts.Count > 0)
                 {
@@ -87,12 +87,12 @@
         </main>
 
         <aside class="audit-packages__insight">
-            <span class="dashboard-kicker">Finance Manager insight</span>
+            <span class="dashboard-kicker">@FinanceText["AuditPackagesUiAdvisor"]</span>
             <h3>@InsightHeading</h3><p>@InsightText</p>
-            <dl><dt>Frozen scope</dt><dd>@(Selected?.ScopeVersion ?? "Not requested")</dd><dt>Package checksum</dt><dd><code>@ShortHash(Selected?.PackageChecksum)</code></dd><dt>Manifest checksum</dt><dd><code>@ShortHash(Selected?.ManifestChecksum)</code></dd><dt>Attempts</dt><dd>@(Selected?.AttemptCount ?? 0) / @(Selected?.MaxAttempts ?? 0)</dd></dl>
-            <div class="audit-packages__notice"><strong>Control boundary</strong><p>Package creation never broadens document access and never copies raw provider credentials. Technical verification is separate from human accountant approval.</p></div>
+            <dl><dt>@FinanceText["AuditPackagesUiFrozenScope"]</dt><dd>@(Selected?.ScopeVersion ?? FinanceText["AuditPackagesUiNotRequested"].Value)</dd><dt>@FinanceText["AuditPackagesUiPackageChecksum"]</dt><dd><code>@ShortHash(Selected?.PackageChecksum)</code></dd><dt>@FinanceText["AuditPackagesUiManifestChecksum"]</dt><dd><code>@ShortHash(Selected?.ManifestChecksum)</code></dd><dt>@FinanceText["AuditPackagesUiAttempts"]</dt><dd>@(Selected?.AttemptCount ?? 0) / @(Selected?.MaxAttempts ?? 0)</dd></dl>
+            <div class="audit-packages__notice"><strong>@FinanceText["AuditPackagesUiControlBoundary"]</strong><p>@FinanceText["AuditPackagesUiControlDescription"]</p></div>
             @if (Selected?.Verifications.FirstOrDefault() is { } verification)
-            { <div class="verification-result @(verification.IsValid ? "valid" : "invalid")"><strong>@(verification.IsValid ? "Integrity verified" : "Verification failed")</strong><p>@verification.SafeSummary</p><small>@verification.VerifiedUtc.ToLocalTime().ToString("g")</small></div> }
+            { <div class="verification-result @(verification.IsValid ? "valid" : "invalid")"><strong>@FinanceText[verification.IsValid ? "AuditPackagesUiIntegrityVerified" : "AuditPackagesUiVerificationFailed"]</strong><p>@verification.SafeSummary</p><small>@verification.VerifiedUtc.ToLocalTime().ToString("g")</small></div> }
         </aside>
     </div>
 </FinancePageLayout>

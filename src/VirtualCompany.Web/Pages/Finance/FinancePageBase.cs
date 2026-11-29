@@ -44,7 +44,7 @@ public abstract class FinancePageBase : ComponentBase
     protected CurrentUserContextViewModel? CurrentUserContext { get; private set; }
     protected string? ErrorMessage { get; private set; }
     protected FinanceAccessState AccessState { get; private set; } =
-        FinanceAccessState.Forbidden("Finance access is unavailable.");
+        FinanceAccessState.Forbidden("Finance access is unavailable.", "FinanceAccessUnavailable");
 
     protected string BuildFinancePath(string path) => AccessState.CompanyId is Guid company
         ? FinanceJourneyRoutes.Build(path, company, Navigation.Uri) : path;
@@ -59,7 +59,7 @@ public abstract class FinancePageBase : ComponentBase
         IsLoading = true;
         ErrorMessage = null;
         var read = ++contextVersion; var location = Navigation.Uri;
-        CurrentUserContext = null; AccessState = FinanceAccessState.Forbidden("Finance access is unavailable.");
+        CurrentUserContext = null; AccessState = FinanceAccessState.Forbidden("Finance access is unavailable.", "FinanceAccessUnavailable");
 
         try
         {
@@ -80,7 +80,7 @@ public abstract class FinancePageBase : ComponentBase
             if (read != contextVersion || location != Navigation.Uri) return;
             ErrorMessage = ex.Message;
             CurrentUserContext = null;
-            AccessState = FinanceAccessState.Forbidden("Finance is unavailable while the active company context cannot be resolved.");
+            AccessState = FinanceAccessState.Forbidden("Finance is unavailable while the active company context cannot be resolved.", "FinanceAccessContextUnavailable");
         }
         finally { if (read == contextVersion) IsLoading = false; }
     }

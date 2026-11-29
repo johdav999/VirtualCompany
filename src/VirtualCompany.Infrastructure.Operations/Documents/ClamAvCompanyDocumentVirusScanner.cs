@@ -20,6 +20,26 @@ public sealed class ClamAvCompanyDocumentVirusScanner(ICompanyDocumentStorage st
 {
     private readonly CompanyDocumentVirusScannerOptions _options = configured.Value;
 
+    public async Task<bool> IsAvailableAsync(CancellationToken cancellationToken)
+    {
+        if (!_options.Enabled) return false;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(_options.TimeoutSeconds, 1, 5)));
+        try
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync(_options.Host, _options.Port, timeout.Token);
+            await using var network = client.GetStream();
+            await network.WriteAsync("nPING\n"u8.ToArray(), timeout.Token);
+            using var reader = new StreamReader(network, Encoding.ASCII, leaveOpen: true);
+            return string.Equals(await reader.ReadLineAsync(timeout.Token), "PONG", StringComparison.Ordinal);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return false; }
+        catch (SocketException) { return false; }
+        catch (IOException) { return false; }
+    }
+
     public async Task<CompanyDocumentVirusScanResult> ScanAsync(CompanyDocumentVirusScanRequest request, CancellationToken cancellationToken)
     {
         if (!_options.Enabled)

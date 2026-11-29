@@ -282,6 +282,7 @@ public static class FinancialStatementMappingCompatibility
                 FinancialStatementLineClassification.ContraRevenue or
                 FinancialStatementLineClassification.CostOfSales or
                 FinancialStatementLineClassification.OperatingExpense or
+                FinancialStatementLineClassification.DepreciationAndAmortization or
                 FinancialStatementLineClassification.NonOperatingIncome or
                 FinancialStatementLineClassification.NonOperatingExpense or
                 FinancialStatementLineClassification.IncomeTax,

@@ -575,7 +575,13 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
                 })
             }), OriginalIssuedDocumentId: originalIssuedDocumentId,
             ApprovalIds: draft.ApprovalRequestId.HasValue ? [draft.ApprovalRequestId.Value] : [],
-            SourceVersion: draft.Version);
+            SourceVersion: draft.Version)
+        {
+            UkDomesticVatAttested = draft.PolicyPackKey == UnitedKingdomDomesticVatPolicyPack.PackKey &&
+                draft.Lines.All(x => x.TaxEvidenceJson.Contains(UnitedKingdomDomesticVatPolicyPack.TaxPointEvidence, StringComparison.Ordinal) &&
+                    x.TaxEvidenceJson.Contains(UnitedKingdomDomesticVatPolicyPack.DomesticEvidence, StringComparison.Ordinal) &&
+                    x.TaxEvidenceJson.Contains(UnitedKingdomDomesticVatPolicyPack.EntityEvidence, StringComparison.Ordinal))
+        };
     }
 
     private static IssuedStatutoryDocument BuildIssuedDocument(CustomerInvoiceDraft draft,
@@ -592,7 +598,7 @@ public sealed class CustomerInvoiceDraftService : ICustomerInvoiceDraftService
                 draft.SupplyDate, draft.DueDate, draft.Currency, draft.BuyerReference, draft.SellerReference,
                 draft.Notes, draft.DeliveryIntent, draft.NetTotal, draft.DiscountTotal, draft.TaxTotal,
                 draft.GrossTotal, draft.RoundingAmount },
-            seller = new { statutory.LegalName, statutory.SwedishOrganisationNumber, statutory.VatRegistrationNumber,
+            seller = new { statutory.LegalName, statutory.SwedishOrganisationNumber, statutory.CompanyRegistrationNumber, statutory.VatRegistrationNumber,
                 statutory.RegisteredAddressLine1, statutory.RegisteredAddressLine2, statutory.RegisteredPostalCode,
                 statutory.RegisteredCity, statutory.RegisteredCountryCode },
             buyer = new { customer.LegalName, customer.VatIdentifier, customer.BillingAddressLine1,

@@ -1,7 +1,9 @@
+using System.Data;
 using System.Text.Json.Nodes;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -59,17 +61,19 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         var supportCase = await _dbContext.SupportCases.Include(x => x.Messages).Include(x => x.Events).FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == supportCaseId, cancellationToken);
         if (supportCase is null) return null;
 
-        var context = await _knowledgeContextProvider.RetrieveAsync(companyId, supportCase.Id, cancellationToken);
+        var agentId = await SupportKnowledgeContextProvider.SelectSupportAgentAsync(
+            _dbContext, companyId, supportCase.AssignedAgentId, cancellationToken);
+        var context = await _knowledgeContextProvider.RetrieveAsync(companyId, supportCase.Id, cancellationToken, agentId);
         var lastInbound = supportCase.Messages.Where(x => x.Direction == SupportMessageDirections.Inbound).OrderByDescending(x => x.OccurredUtc).FirstOrDefault();
         var answerability = ResolveAnswerability(supportCase, context, request.ForceReview);
         var confidence = Math.Min(0.92m, Math.Max(0.48m, answerability + 0.08m));
-        var composition = await BuildGroundedDraftBodyAsync(companyId, userId, supportCase, context, lastInbound, cancellationToken);
+        var composition = await BuildGroundedDraftBodyAsync(companyId, userId, agentId, supportCase, context, lastInbound, cancellationToken);
         if (!composition.UsedAi)
         {
             confidence = Math.Min(confidence, 0.68m);
         }
         var body = composition.Body;
-        var sourceJson = BuildSourceReferencesJson(context);
+        var sourceJson = BuildSourceReferencesJson(context, agentId);
         var rationale = !composition.UsedAi && context.HasTrustedGrounding
             ? "Approved sources can answer this question, but automated reply generation did not complete. Human review is required."
             : answerability < 0.7m
@@ -112,6 +116,7 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
     private async Task<DraftComposition> BuildGroundedDraftBodyAsync(
         Guid companyId,
         Guid userId,
+        Guid? agentId,
         SupportCase supportCase,
         SupportKnowledgeContext context,
         SupportMessage? lastInbound,
@@ -122,42 +127,34 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
             .Take(6)
             .ToList();
 
-        if (_reasoningGateway is not null && trustedSources.Count > 0)
+        if (_reasoningGateway is not null && trustedSources.Count > 0 && agentId.HasValue)
         {
-            var agentId = supportCase.AssignedAgentId ?? await _dbContext.Agents.AsNoTracking()
-                .Where(x => x.CompanyId == companyId && x.Department == "Support")
-                .OrderBy(x => x.DisplayName)
-                .Select(x => (Guid?)x.Id)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (agentId.HasValue)
-            {
-                var question = TrimForPrompt(lastInbound?.Body ?? supportCase.Description ?? supportCase.Subject, 3000);
-                var result = await _reasoningGateway.ReasonAsync(
-                    new AgentReasoningRequest(
-                        companyId,
-                        agentId.Value,
-                        "support.reply_drafting",
-                        "1.0",
-                        "support-reply-v2",
-                        "1.0",
-                        $"Write a concise, accurate customer-facing support email that directly answers this message: {question} Use only confirmed facts from the supplied sources. Explain relevant product functions and automation limits in plain language. Do not expose source excerpts, source IDs, implementation plans, prompts, schemas, internal statuses, or technical instructions. Do not promise unavailable functionality or full autonomy. If evidence is insufficient, say exactly what requires human confirmation. Include a suitable greeting and sign off as Ben, Virtual Company Support. Put the complete email in the summary field.",
-                        trustedSources.Select((source, index) => new AgentAiSource(
-                            $"knowledge:{source.DocumentId?.ToString("N") ?? "unknown"}:{source.EntityId?.ToString("N") ?? index.ToString()}",
-                            source.Type,
-                            source.Label,
-                            TrimForPrompt(source.Excerpt!, 1600))).ToArray(),
-                        [],
-                        [],
-                        userId == Guid.Empty ? null : userId,
-                        CorrelationId: $"support-draft:{supportCase.Id:N}:{Guid.NewGuid():N}",
-                        IncludeClaims: false),
-                    cancellationToken);
+            var question = TrimForPrompt(lastInbound?.Body ?? supportCase.Description ?? supportCase.Subject, 3000);
+            var result = await _reasoningGateway.ReasonAsync(
+                new AgentReasoningRequest(
+                    companyId,
+                    agentId.Value,
+                    "support.reply_drafting",
+                    "1.0",
+                    "support-reply-v2",
+                    "1.0",
+                    $"Write a concise, accurate customer-facing support email that directly answers this message: {question} Use only confirmed facts from the supplied sources. Explain relevant product functions and automation limits in plain language. Do not expose source excerpts, source IDs, implementation plans, prompts, schemas, internal statuses, or technical instructions. Do not promise unavailable functionality or full autonomy. If evidence is insufficient, say exactly what requires human confirmation. Include a suitable greeting and sign off as Ben, Virtual Company Support. Put the complete email in the summary field.",
+                    trustedSources.Select((source, index) => new AgentAiSource(
+                        $"knowledge:{source.DocumentId?.ToString("N") ?? "unknown"}:{source.EntityId?.ToString("N") ?? index.ToString()}",
+                        source.Type,
+                        source.Label,
+                        TrimForPrompt(source.Excerpt!, 1600))).ToArray(),
+                    [],
+                    [],
+                    userId == Guid.Empty ? null : userId,
+                    CorrelationId: $"support-draft:{supportCase.Id:N}:{Guid.NewGuid():N}",
+                    IncludeClaims: false),
+                cancellationToken);
 
-                if (result.Status is AgentAiRunStatuses.Completed or AgentAiRunStatuses.NeedsReview &&
-                    IsUsableCustomerDraft(result.Summary))
-                {
-                    return new DraftComposition(result.Summary.Trim(), true);
-                }
+            if (result.Status is AgentAiRunStatuses.Completed or AgentAiRunStatuses.NeedsReview &&
+                IsUsableCustomerDraft(result.Summary))
+            {
+                return new DraftComposition(result.Summary.Trim(), true);
             }
         }
 
@@ -190,7 +187,7 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         "read and follow"
     ];
 
-    private static string BuildSourceReferencesJson(SupportKnowledgeContext context)
+    private static string BuildSourceReferencesJson(SupportKnowledgeContext context, Guid? agentId)
     {
         var array = new JsonArray();
         foreach (var source in context.Sources)
@@ -204,7 +201,8 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
                 ["relevance"] = source.Relevance,
                 ["trusted"] = source.IsTrusted,
                 ["documentId"] = source.DocumentId?.ToString("D"),
-                ["sourceReference"] = source.SourceReference
+                ["sourceReference"] = source.SourceReference,
+                ["agentId"] = source.Type == "knowledge_chunk" ? agentId?.ToString("D") : null
             });
         }
 
@@ -249,10 +247,15 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         }
         if (string.Equals(supportCase.Source, "Discord", StringComparison.OrdinalIgnoreCase) && draft.DraftBody.Length > 2000)
             throw new InvalidOperationException("Discord replies must contain at most 2,000 characters. Shorten the draft before approval.");
-        draft.Approve(userId);
-        await _audit.WriteAsync(new AuditEventWriteRequest(companyId, AuditActorTypes.Human, userId, "support.reply.approved", "support_reply_draft", draft.Id.ToString("D"), AuditEventOutcomes.Approved, request.Note ?? "Support reply approved.", ["support"]), cancellationToken);
+        await RecordApprovalAsync(draft, userId, request.Note, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return await ProjectDraftAsync(companyId, draft, cancellationToken);
+    }
+
+    private Task RecordApprovalAsync(SupportReplyDraft draft, Guid userId, string? note, CancellationToken cancellationToken)
+    {
+        draft.Approve(userId);
+        return _audit.WriteAsync(new AuditEventWriteRequest(draft.CompanyId, AuditActorTypes.Human, userId, "support.reply.approved", "support_reply_draft", draft.Id.ToString("D"), AuditEventOutcomes.Approved, note ?? "Support reply approved.", ["support"]), cancellationToken);
     }
 
     public async Task<SupportReplyDraftDto?> RejectDraftAsync(Guid companyId, Guid userId, Guid draftId, SupportActionRequest request, CancellationToken cancellationToken)
@@ -265,17 +268,57 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         return await ProjectDraftAsync(companyId, draft, cancellationToken);
     }
 
-    public async Task<SupportCaseDetailResponse?> SendDraftAsync(Guid companyId, Guid userId, Guid draftId, SendSupportReplyDraftRequest request, CancellationToken cancellationToken)
+    public Task<SupportCaseDetailResponse?> SendDraftAsync(Guid companyId, Guid userId, Guid draftId, SendSupportReplyDraftRequest request, CancellationToken cancellationToken) =>
+        SendDraftCoreAsync(companyId, userId, draftId, request, null, cancellationToken);
+
+    public Task<SupportCaseDetailResponse?> ApproveAndSendDraftAsync(Guid companyId, Guid userId, Guid draftId,
+        ApproveAndSendSupportReplyDraftRequest request, CancellationToken cancellationToken) =>
+        _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(token =>
+        {
+            // On a database retry, read the current draft and discard the failed attempt's tracked changes.
+            _dbContext.ChangeTracker.Clear();
+            return SendDraftCoreAsync(companyId, userId, draftId, request.Delivery with { Autonomous = false },
+                request.ReviewedDraftUpdatedUtc, token);
+        }, cancellationToken);
+
+    private async Task<SupportCaseDetailResponse?> SendDraftCoreAsync(Guid companyId, Guid userId, Guid draftId,
+        SendSupportReplyDraftRequest request, DateTime? reviewedDraftUpdatedUtc, CancellationToken cancellationToken)
     {
+        var approve = reviewedDraftUpdatedUtc.HasValue;
+        if (approve && _outboxEnqueuer is null)
+            throw new SupportReplyDraftSubmissionException("support.reply.queue_unavailable", "Reply delivery is unavailable. Try again once the delivery queue is available.");
+
+        await using var reviewTransaction = approve
+            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
+        if (reviewTransaction is not null && _dbContext.Database.IsSqlServer())
+            await LockDraftSubmissionAsync(companyId, draftId, cancellationToken);
+
         var draft = await _dbContext.SupportReplyDrafts.FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == draftId, cancellationToken);
         if (draft is null) return null;
         var supportCase = await _dbContext.SupportCases.Include(x => x.Messages).Include(x => x.Events).FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == draft.SupportCaseId, cancellationToken);
         if (supportCase is null) return null;
+        var idempotencyKey = $"support:{companyId:N}:{supportCase.Id:N}:{draft.Id:N}";
+        if (approve)
+        {
+            // An acknowledged or retried submission returns the existing delivery without approving it again.
+            if (draft.Status == SupportReplyDraftStatuses.Approved &&
+                (draft.SentUtc.HasValue || await _dbContext.CompanyOutboxMessages.AnyAsync(x => x.CompanyId == companyId &&
+                    x.Topic == CompanyOutboxTopics.SupportReplyDeliveryRequested && x.IdempotencyKey == idempotencyKey, cancellationToken)))
+                return await new SupportCaseService(_dbContext, _audit).GetCaseAsync(companyId, supportCase.Id, cancellationToken);
+
+            if (draft.UpdatedUtc != reviewedDraftUpdatedUtc ||
+                draft.Status is not (SupportReplyDraftStatuses.Draft or SupportReplyDraftStatuses.NeedsReview) || draft.SentUtc.HasValue)
+                throw new SupportReplyDraftSubmissionException("support.reply.draft_changed", "This reply draft has changed. Reload the case and review the current draft before sending.");
+        }
+
         var safety = await EvaluateAndRecordSafetyAsync(companyId, draft, supportCase.Id, cancellationToken);
         if (safety.Decision != "allow")
         {
             await _audit.WriteAsync(new AuditEventWriteRequest(companyId, request.Autonomous ? AuditActorTypes.Agent : AuditActorTypes.Human, request.Autonomous ? null : userId, "support.reply.send_blocked", "support_reply_draft", draft.Id.ToString("D"), AuditEventOutcomes.Blocked, string.Join(" ", safety.Explanations), ["support", "safety"], Metadata: new Dictionary<string, string?> { ["policyVersion"] = safety.PolicyVersion, ["decision"] = safety.Decision }), cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
+            if (reviewTransaction is not null)
+                await reviewTransaction.CommitAsync(cancellationToken);
             throw new InvalidOperationException("This reply needs changes before it can be sent: " + string.Join(" ", safety.Explanations));
         }
         if (request.Autonomous && !SupportAutomaticReplyEligibility.Allows(supportCase,draft))
@@ -283,7 +326,7 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
             await _audit.WriteAsync(new AuditEventWriteRequest(companyId, AuditActorTypes.Human, userId, "support.reply.send_blocked", "support_reply_draft", draft.Id.ToString("D"), AuditEventOutcomes.Blocked, "Support reply requires review before sending.", ["support"]), cancellationToken);
             throw new InvalidOperationException("This reply requires review before it can be sent.");
         }
-        if (!request.Autonomous && draft.Status != SupportReplyDraftStatuses.Approved)
+        if (!request.Autonomous && !approve && draft.Status != SupportReplyDraftStatuses.Approved)
         {
             throw new InvalidOperationException("Only approved support reply drafts can be sent.");
         }
@@ -301,9 +344,11 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         var subject = FirstNonEmpty(request.Subject, supportCase.Subject);
         var originalMessageId = FirstNonEmpty(request.OriginalMessageId, latestInbound?.ProviderMessageId, supportCase.ProviderMessageId, supportCase.CaseNumber);
         var providerThreadId = FirstNonEmptyOrNull(request.ProviderThreadId, latestInbound?.ProviderThreadId, supportCase.ProviderThreadId);
-        var idempotencyKey = $"support:{companyId:N}:{supportCase.Id:N}:{draft.Id:N}";
         if (_outboxEnqueuer is not null)
         {
+            if (approve)
+                await RecordApprovalAsync(draft, userId, null, cancellationToken);
+
             _outboxEnqueuer.Enqueue(
                 companyId,
                 CompanyOutboxTopics.SupportReplyDeliveryRequested,
@@ -338,6 +383,8 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
                 ["support", "mailbox", "outbox"],
                 Metadata: new Dictionary<string, string?> { ["idempotencyKey"] = idempotencyKey }), cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
+            if (reviewTransaction is not null)
+                await reviewTransaction.CommitAsync(cancellationToken);
             return await new SupportCaseService(_dbContext, _audit).GetCaseAsync(companyId, supportCase.Id, cancellationToken);
         }
 
@@ -383,6 +430,25 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         await _audit.WriteAsync(new AuditEventWriteRequest(companyId, request.Autonomous ? AuditActorTypes.Agent : AuditActorTypes.Human, request.Autonomous ? null : userId, "support.reply.sent", "support_case", supportCase.Id.ToString("D"), AuditEventOutcomes.Succeeded, "Support reply sent through the connected mailbox provider.", ["support", "mailbox"], Metadata: new Dictionary<string, string?> { ["provider"] = sendResult.Provider, ["mailboxConnectionId"] = sendResult.MailboxConnectionId.ToString("D"), ["providerMessageId"] = sendResult.ProviderMessageId, ["providerThreadId"] = sendResult.ProviderThreadId }, DataSourcesUsed: [new AuditDataSourceUsed("support_reply_draft", draft.Id.ToString("D"), "Support reply draft", null)]), cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return await new SupportCaseService(_dbContext, _audit).GetCaseAsync(companyId, supportCase.Id, cancellationToken);
+    }
+
+    private async Task LockDraftSubmissionAsync(Guid companyId, Guid draftId, CancellationToken cancellationToken)
+    {
+        var resource = $"vc:support:reply-submission:{companyId:N}:{draftId:N}";
+        try
+        {
+            // Serialize attempts before they read the draft or take a shared lock on the outbox key.
+            await _dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                DECLARE @result int;
+                EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode=N'Exclusive',
+                    @LockOwner=N'Transaction', @LockTimeout=10000;
+                IF @result < 0 THROW 50001, 'Support reply submission lock unavailable.', 1;
+                """, cancellationToken);
+        }
+        catch (SqlException ex) when (ex.Number == 50001)
+        {
+            throw new SupportReplyDraftSubmissionException("support.reply.submission_busy", "This reply is being submitted. Reload the case to check delivery before retrying.");
+        }
     }
 
     private static string FirstNonEmpty(params string?[] values) =>

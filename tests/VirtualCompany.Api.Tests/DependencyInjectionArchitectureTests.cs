@@ -138,6 +138,7 @@ public sealed class DependencyInjectionArchitectureTests
         "SupportOperationsBackgroundService",
         "SupportDiscordBackgroundService",
         "SupportDiscordGatewayService",
+        "SupportDiscordIntakeBackgroundService",
         "TeamsMediaHostLifecycleService",
         "TeamsPresenterStartupValidationService",
         "TriggerEvaluationBackgroundService",

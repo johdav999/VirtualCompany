@@ -1,0 +1,99 @@
+@page "/finance/reports"
+@inherits FinancePageBase
+@rendermode InteractiveServer
+@using VirtualCompany.Shared.Reporting
+
+<PageTitle>@FinanceText["ReportingPageTitle"]</PageTitle>
+<FinancePageLayout IsLoading="@IsLoading" AccessState="@AccessState" ErrorMessage="@ErrorMessage" Title="@FinanceText["ReportingTitle"]" ShowShellHeader="false" ShowShellNavigation="false" ReportStyle="true">
+    <main class="report-hub" data-testid="report-hub" aria-busy="@busy">
+        <header class="report-hub-header"><div><h1>@FinanceText["ReportingTitle"]</h1><p>@FinanceText["ReportingIntro"]</p></div><button type="button" class="btn btn-outline-primary" disabled="@busy" @onclick="RefreshAsync">@CommonText["Refresh"]</button></header>
+        <nav class="report-tabs" aria-label="@FinanceText["ReportingViews"]">@foreach (var view in new[] { "Catalog", "History", "Schedules" })
+            { <button type="button" class="@(tab == view ? "active" : null)" aria-current="@(tab == view ? "page" : null)" disabled="@busy" @onclick="() => ChangeTab(view)">@FinanceText[$"ReportingTab_{view}"]</button> }
+        </nav>
+        @if (message is not null) { <p class="report-message" role="status">@message</p> }
+        @if (failure is not null) { <div class="alert alert-danger" role="alert">@failure <button class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="RefreshAsync">@FinanceText["ReportingRefreshReports"]</button></div> }
+        @if (tab == "Catalog")
+        {
+            <div class="report-catalog-layout">
+                <aside class="report-card report-catalog" aria-label="@FinanceText["ReportingCatalog"]"><h2>@FinanceText["ReportingTitle"]</h2>
+                    @if (catalog.Count == 0) { <p>@FinanceText["ReportingCatalogEmpty"]</p> }
+                    @foreach (var entry in catalog) { <button type="button" class="@(selectedKey == entry.Key ? "selected" : null)" aria-pressed="@(selectedKey == entry.Key)" disabled="@busy" @onclick="() => SelectReport(entry.Key)">@Presentation.Title(entry.Key, entry.Title)</button> }
+                </aside>
+                <div class="report-main">
+                    @if (Selected is { } selected)
+                    {
+                        <section class="report-card"><h2>@Presentation.Title(selected.Key, selected.Title)</h2><p>@Presentation.Description(selected.Key, selected.Description)</p>
+                            @if (!selected.Available) { <p class="report-unavailable" role="status">@Presentation.UnavailableReason(selected)</p> }
+                            <ReportParameterFields Definitions="@selected.Parameters" Values="@parameters" Disabled="@busy" OnChanged="ParametersChanged" />
+                            <div class="report-actions"><button class="btn btn-outline-primary" disabled="@(busy || !selected.Available)" @onclick="PreviewAsync">@FinanceText["Preview"]</button><button class="btn btn-primary" disabled="@(busy || !selected.Available)" @onclick="GenerateAsync">@FinanceText["ReportingGenerate"]</button></div>
+                        </section>
+                    }
+                    @if (preview is not null) { <ReportResultView Result="@preview" /> }
+                    else { <section class="report-card report-empty"><h2>@FinanceText["ReportingChooseFilters"]</h2><p>@FinanceText["ReportingEmptyPreview"]</p></section> }
+                </div>
+                <aside class="report-card report-evidence-rail"><h2>@FinanceText["ReportingEvidence"]</h2><p>@FinanceText["ReportingEvidenceDescription"]</p><p>@FinanceText["ReportingRetainedEvidence"]</p><a href="@BuildAccountingPath(FinanceRoutes.AccountingReports)">@FinanceText["ReportingAccountingReports"]</a></aside>
+            </div>
+        }
+        @if (tab == "History")
+        {
+            <section class="report-card"><h2>@FinanceText["ReportingSaved"]</h2>
+                @if (history.Count == 0) { <p class="report-empty">@FinanceText["ReportingNoSaved"]</p> }
+                else
+                {
+                    <div class="report-scroll" tabindex="0" role="region" aria-label="@FinanceText["ReportingSaved"]"><table><thead><tr><th>@FinanceText["ReportingSingleReport"]</th><th>@FinanceText["ReportingCreatedUtc"]</th><th>@CommonText["Status"]</th><th>@FinanceText["ReportingStartedBy"]</th><th></th></tr></thead><tbody>
+                        @foreach (var item in history) { <tr><td>@Presentation.Title(item.ReportKey, item.Title)</td><td>@Date(item.CreatedUtc)</td><td><span class="report-status">@Status(item.Status)</span></td><td>@Status(item.Trigger)</td><td><button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="() => OpenRunAsync(item.Id)">@FinanceText["ReportingOpen"]</button></td></tr> }
+                    </tbody></table></div>
+                    <div class="report-actions"><button class="btn btn-sm btn-outline-secondary" disabled="@(busy || historySkip == 0)" @onclick="() => PageHistoryAsync(-25)">@FinanceText["ReportingPrevious"]</button><span>@FinanceText["ReportingShowingRange", historySkip + 1, historySkip + history.Count]</span><button class="btn btn-sm btn-outline-secondary" disabled="@(busy || history.Count < 25)" @onclick="() => PageHistoryAsync(25)">@FinanceText["ReportingNext"]</button></div>
+                }
+            </section>
+            @if (run is not null)
+            {
+                <section class="report-card report-run-header"><div><h2>@Presentation.Title(run.Summary.ReportKey, run.Summary.Title)</h2><p role="status">@Status(run.Summary.Status) · @Date(run.Summary.CreatedUtc) UTC</p></div>
+                    @if (Pending(run)) { <button class="btn btn-outline-primary" disabled="@busy" @onclick="() => OpenRunAsync(run.Summary.Id)">@FinanceText["ReportingCheckProgress"]</button> }
+                    @if (run.Summary.Status == "completed") { <div class="report-actions" aria-label="@FinanceText["ReportingDownloadSaved"]">@foreach (var format in new[] { "csv", "json", "pdf", "xlsx" }) { <button class="btn btn-outline-primary" disabled="@busy" @onclick="() => DownloadAsync(format)">@format.ToUpperInvariant()</button> }</div> }
+                    @if (!string.IsNullOrWhiteSpace(run.Summary.FailureMessage)) { <p class="report-unavailable" role="alert">@Presentation.Error(run.Summary.FailureCode, run.Summary.FailureMessage)</p> }
+                </section>
+                @if (run.Result is not null) { <ReportResultView Result="@run.Result" /> }
+                @if (run.Summary.Checksum is not null) { <details class="report-card"><summary>@FinanceText["ReportingEvidenceChecksum"]</summary><code class="report-checksum">@run.Summary.Checksum</code></details> }
+            }
+        }
+        @if (tab == "Schedules")
+        {
+            <section class="report-card"><div class="report-heading"><h2>@FinanceText["ReportingSchedules"]</h2><button class="btn btn-primary" disabled="@busy" @onclick="NewSchedule">@FinanceText["ReportingNewSchedule"]</button></div>
+                @if (schedules.Count == 0) { <p class="report-empty">@FinanceText["ReportingNoSchedules"]</p> }
+                else { <div class="report-scroll" tabindex="0" role="region" aria-label="@FinanceText["ReportingSchedules"]"><table><thead><tr><th>@FinanceText["Schedule"]</th><th>@CommonText["Status"]</th><th>@FinanceText["ReportingNextRunUtc"]</th><th>@FinanceText["ReportingLastOutcome"]</th><th></th></tr></thead><tbody>
+                    @foreach (var schedule in schedules) { <tr><td>@schedule.Name</td><td>@Status(schedule.Enabled ? "active" : "paused")</td><td>@Date(schedule.NextRunUtc)</td><td>@(schedule.LastOutcome is { } outcome ? Status(outcome) : FinanceText["ReportingAwaitingRun"].Value)</td><td><button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="() => EditSchedule(schedule)">@FinanceText["ReportingEdit"]</button></td></tr> }
+                </tbody></table></div> }
+            </section>
+            @if (editingSchedule)
+            {
+                <section class="report-card"><h2>@FinanceText[scheduleId.HasValue ? "ReportingEditSchedule" : "ReportingNewReportSchedule"]</h2>
+                    <div class="schedule-fields"><label>@FinanceText["ReportingName"]<input maxlength="160" @bind="scheduleName" disabled="@busy" /></label><label>@FinanceText["ReportingTimeZone"]<input @bind="timeZone" disabled="@busy" placeholder="Europe/Stockholm" /></label>
+                        <label>@FinanceText["ReportingFrequency"]<select @bind="frequency" disabled="@busy"><option value="monthly">@FinanceText["ReportingMonthly"]</option><option value="daily">@FinanceText["ReportingDaily"]</option></select></label>
+                        <label>@FinanceText["Period"]<select @bind="periodPolicy" disabled="@busy"><option value="previous_month">@FinanceText["ReportingPreviousMonth"]</option><option value="current_day">@FinanceText["ReportingCurrentDay"]</option><option value="fixed">@FinanceText["ReportingSavedFilters"]</option></select></label>
+                        @if (frequency == "monthly") { <label>@FinanceText["ReportingDayOfMonth"]<input type="number" min="1" max="@(businessDays ? 20 : 28)" @bind="scheduleDay" disabled="@busy" /></label> }
+                        <label>@FinanceText["ReportingHour"]<input type="number" min="0" max="23" @bind="scheduleHour" disabled="@busy" /></label><label>@FinanceText["ReportingMinute"]<input type="number" min="0" max="59" @bind="scheduleMinute" disabled="@busy" /></label>
+                        <label class="schedule-check"><input type="checkbox" @bind="businessDays" disabled="@busy" />@FinanceText["ReportingBusinessDays"]</label><label class="schedule-check"><input type="checkbox" @bind="scheduleEnabled" disabled="@busy" />@FinanceText["ReportingScheduleEnabled"]</label>
+                        <label class="schedule-wide">@FinanceText["ReportingHolidays"]<textarea rows="3" @bind="holidaysText" disabled="@busy"></textarea></label>
+                    </div>
+                    <fieldset disabled="@busy"><legend>@FinanceText["ReportingSelectedReports"]</legend><div class="schedule-report-choices">@foreach (var entry in catalog.Where(x => x.CanSchedule && x.Available)) { <label><input type="checkbox" checked="@scheduleKeys.Contains(entry.Key)" @onchange="e => ToggleScheduleReport(entry.Key, e)" />@Presentation.Title(entry.Key, entry.Title)</label> }</div></fieldset>
+                    @if (periodPolicy == "previous_month") { <p>@FinanceText["ReportingResolvedFilters"]</p> }
+                    <ReportParameterFields Definitions="@ScheduleDefinitions" Values="@scheduleParameters" Disabled="@busy" />
+                    <fieldset disabled="@busy"><legend>@FinanceText["ReportingMonitor"]</legend><label class="schedule-check"><input type="checkbox" @bind="monitorEnabled" @bind:after="MonitorChanged" />@FinanceText["ReportingNotifyFinance"]</label>
+                        @if (monitorEnabled)
+                        {
+                            <div class="schedule-fields"><label>@FinanceText["ReportingMonitorCurrency"]<input maxlength="3" @bind="monitorCurrency" /></label><label>@FinanceText["ReportingCashThreshold"]<input type="number" step="0.01" @bind="monitorThreshold" /></label>
+                                <label>@FinanceText["ReportingApprovedGrant"]<select @bind="monitorGrant"><option value="">@FinanceText["ReportingChooseGrant"]</option>
+                                    @if (!string.IsNullOrEmpty(monitorGrant) && !monitorGrants.Any(x => x.Id.ToString() == monitorGrant)) { <option value="@monitorGrant">@FinanceText["ReportingGrantIneligible"]</option> }
+                                    @foreach (var grant in monitorGrants) { <option value="@grant.Id">@FinanceText["ReportingGrantFreshness", grant.Label, grant.EvidenceFreshnessMinutes]</option> }
+                                </select></label></div>
+                            @if (monitorGrants.Count == 0) { <p class="report-unavailable">@FinanceText["ReportingNoGrants"]</p> }
+                            <p>@FinanceText["ReportingMonitorDescription"]</p>
+                        }
+                    </fieldset>
+                    <div class="report-actions"><button class="btn btn-primary" disabled="@(busy || scheduleKeys.Count == 0)" @onclick="SaveScheduleAsync">@FinanceText["SaveSchedule"]</button><button class="btn btn-outline-secondary" disabled="@busy" @onclick="() => editingSchedule = false">@FinanceText["Cancel"]</button></div>
+                </section>
+            }
+        }
+    </main>
+</FinancePageLayout>

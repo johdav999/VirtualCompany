@@ -3,13 +3,15 @@
 @inject OnboardingApiClient OnboardingApiClient
 @inject NavigationManager Navigation
 
-<PageTitle>Audit Detail</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["AuditDetailTitle"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Audit detail</h1>
-        <p class="text-body-secondary mb-0">Loading audit event...</p>
+        <h1>@OpsText["AuditDetailHeading"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["AuditDetailLoading"]</p>
     </section>
 }
 else if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -17,7 +19,7 @@ else if (!string.IsNullOrWhiteSpace(errorMessage))
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <h1>Audit detail unavailable</h1>
+                <h1>@OpsText["AuditDetailUnavailable"]</h1>
                 <p class="text-body-secondary mb-0">@errorMessage</p>
             </div>
         </div>
@@ -28,46 +30,46 @@ else if (detail is not null)
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <span class="dashboard-kicker">Audit detail</span>
+                <span class="dashboard-kicker">@OpsText["AuditDetailHeading"]</span>
                 <h1>@detail.Action</h1>
                 <p class="text-body-secondary mb-0">@DisplayTarget(detail)</p>
 
                 <div class="dashboard-actions mt-4">
-                    <a class="btn btn-outline-secondary" href="@($"/audit?companyId={CompanyId}")">Back to audit history</a>
+                    <a class="btn btn-outline-secondary" href="@($"/audit?companyId={CompanyId}")">@OpsText["AuditDetailBack"]</a>
                 </div>
 
                 <dl class="mt-4 mb-0">
-                    <dt>Actor</dt>
+                    <dt>@OpsText["AuditDetailActor"]</dt>
                     <dd>@DisplayActor(detail)</dd>
-                    <dt>Outcome</dt>
+                    <dt>@OpsText["AuditDetailOutcome"]</dt>
                     <dd><span class="badge text-bg-light">@detail.Outcome</span></dd>
-                    <dt>Occurred</dt>
+                    <dt>@OpsText["AuditDetailOccurred"]</dt>
                     <dd>@detail.OccurredAt.ToLocalTime().ToString("f")</dd>
                     @if (!string.IsNullOrWhiteSpace(detail.CorrelationId))
                     {
-                        <dt>Correlation</dt>
+                        <dt>@OpsText["AuditDetailCorrelation"]</dt>
                         <dd>@detail.CorrelationId</dd>
                     }
                 </dl>
             </div>
 
             <div class="wizard-card wizard-card--compact">
-                <h2 class="h5">Summary</h2>
+                <h2 class="h5">@OpsText["AuditDetailSummary"]</h2>
                 <p class="text-body-secondary mb-3">@DisplaySummary(detail)</p>
                 @if (!string.IsNullOrWhiteSpace(detail.Explanation.WhyThisAction))
                 {
-                    <h3 class="h6">Why this happened</h3>
+                    <h3 class="h6">@OpsText["AuditDetailReason"]</h3>
                     <p class="text-body-secondary mb-3">@detail.Explanation.WhyThisAction</p>
                 }
                 @if (!string.IsNullOrWhiteSpace(detail.Explanation.Outcome))
                 {
-                    <h3 class="h6">Outcome</h3>
+                    <h3 class="h6">@OpsText["AuditDetailOutcome"]</h3>
                     <p class="text-body-secondary mb-0">@detail.Explanation.Outcome</p>
                 }
             </div>
 
             <div class="wizard-card wizard-card--compact">
-                <h2 class="h5">Data used</h2>
+                <h2 class="h5">@OpsText["AuditDetailData"]</h2>
                 @if (detail.Explanation.DataSources.Count > 0)
                 {
                     <ul class="list-unstyled mb-3">
@@ -78,12 +80,12 @@ else if (detail is not null)
                     </ul>
                 }
 
-                <h3 class="h6">References</h3>
+                <h3 class="h6">@OpsText["AuditDetailReferences"]</h3>
                 @if (detail.SourceReferences.Count == 0 &&
                     detail.DataSources.Count == 0 &&
                     detail.Explanation.DataSources.Count == 0)
                 {
-                    <p class="text-body-secondary mb-0">No source references were recorded.</p>
+                    <p class="text-body-secondary mb-0">@OpsText["AuditDetailNoReferences"]</p>
                 }
                 else
                 {
@@ -105,7 +107,7 @@ else if (detail is not null)
             @if (detail.LinkedApprovals.Count > 0)
             {
                 <div class="wizard-card wizard-card--compact">
-                    <h2 class="h5">Linked approvals</h2>
+                    <h2 class="h5">@OpsText["AuditDetailApprovals"]</h2>
                     <div class="list-group">
                         @foreach (var approval in detail.LinkedApprovals)
                         {
@@ -133,7 +135,7 @@ else if (detail is not null)
             @if (detail.LinkedToolExecutions.Count > 0)
             {
                 <div class="wizard-card wizard-card--compact">
-                    <h2 class="h5">Linked tool executions</h2>
+                    <h2 class="h5">@OpsText["AuditDetailTools"]</h2>
                     <div class="list-group">
                         @foreach (var execution in detail.LinkedToolExecutions)
                         {
@@ -162,7 +164,7 @@ else if (detail is not null)
             @if (detail.AffectedEntities.Count > 0)
             {
                 <div class="wizard-card wizard-card--compact">
-                    <h2 class="h5">Affected entities</h2>
+                    <h2 class="h5">@OpsText["AuditDetailEntities"]</h2>
                     <div class="d-flex flex-wrap gap-2">
                         @foreach (var entity in detail.AffectedEntities)
                         {
@@ -202,7 +204,7 @@ else if (detail is not null)
                 }
                 else
                 {
-                    errorMessage = "Choose a company before opening an audit event.";
+                    errorMessage = OpsText["AuditDetailChooseCompany"].Value;
                 }
 
                 return;

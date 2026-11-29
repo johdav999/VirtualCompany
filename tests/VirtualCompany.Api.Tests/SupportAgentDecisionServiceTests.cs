@@ -109,6 +109,6 @@ public sealed class SupportAgentDecisionServiceTests
     private sealed class StubKnowledge(SupportKnowledgeContext context) : ISupportKnowledgeContextProvider
     {
         public Task<SupportKnowledgeContext> RetrieveAsync(Guid companyId, Guid supportCaseId,
-            CancellationToken cancellationToken) => Task.FromResult(context);
+            CancellationToken cancellationToken, Guid? agentId = null) => Task.FromResult(context);
     }
 }

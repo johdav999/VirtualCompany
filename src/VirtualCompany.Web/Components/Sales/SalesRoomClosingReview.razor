@@ -5,105 +5,104 @@
 @inject NavigationManager Navigation
 
 <main class="closing-review">
-    <a href="@SalesJourneyRoutes.Build($"/app/sales/rooms/{RoomId:D}", CompanyId, Navigation.Uri)">Back to meeting</a>
-    <h1>Review this meeting</h1>
-    <p>Only consented evidence is available. Ending the call does not authorize a message or a sales-record change.</p>
+    <a href="@SalesJourneyRoutes.Build($"/app/sales/rooms/{RoomId:D}", CompanyId, Navigation.Uri)">@SalesText["ClosingBack"]</a>
+    <h1>@SalesText["ClosingTitle"]</h1>
+    <p>@SalesText["ClosingIntro"]</p>
     @if (error is not null) { <p class="review-alert" role="alert">@error</p> }
-    @if (busy) { <p role="status">Saving or loading meeting review…</p> }
+    @if (busy) { <p role="status">@SalesText["ClosingLoading"]</p> }
     @if (review is null)
     {
-        <button disabled="@busy" @onclick="Load">@(error is null ? "Load review" : "Retry loading review")</button>
+        <button disabled="@busy" @onclick="Load">@SalesText[error is null ? "ClosingLoad" : "ClosingRetry"]</button>
     }
     else
     {
-        <p class="review-alert" role="status">@(review.Coverage == "expired" ? "The evidence retention period has expired." :
-            "Partial capture — review gaps before preparing minutes. Speech without retention consent and unfinished speech at call end are excluded.")</p>
-        @if (review.State is not ("ended" or "ending")) { <p role="status">End the call before preparing its closing review.</p> }
+        <p class="review-alert" role="status">@SalesText[review.Coverage == "expired" ? "ClosingExpired" : "ClosingPartial"]</p>
+        @if (review.State is not ("ended" or "ending")) { <p role="status">@SalesText["ClosingEndCallFirst"]</p> }
         <div class="review-columns">
             <section class="review-card">
-                <h2>Retained discussion</h2>
-                <p>Select only accurate excerpts suitable for the customer summary.</p>
-                @if (review.Segments.Count == 0) { <p class="review-empty">No retained discussion. No missing speech will be reconstructed.</p> }
+                <h2>@SalesText["ClosingDiscussion"]</h2>
+                <p>@SalesText["ClosingSelectExcerpts"]</p>
+                @if (review.Segments.Count == 0) { <p class="review-empty">@SalesText["ClosingEmptyDiscussion"]</p> }
                 @foreach (var segment in review.Segments)
                 {
                     <article id="@segment.Id.ToString("N")" class="review-excerpt">
-                        <strong>@(segment.SpeakerLabel ?? "Participant")</strong>
+                        <strong>@(segment.SpeakerLabel ?? SalesText["ClosingParticipant"].Value)</strong>
                         <time>@segment.StartedUtc.ToLocalTime().ToString("HH:mm:ss")</time>
                         <p>@segment.Content</p>
                         <label><input type="checkbox" checked="@selected.Contains(segment.Id)" disabled="@(busy || !CanReview)"
-                            @onchange="e => Select(segment.Id, e.Value is true)" /> Reviewed for customer summary</label>
+                            @onchange="e => Select(segment.Id, e.Value is true)" /> @SalesText["ClosingReviewedExcerpt"]</label>
                     </article>
                 }
-                @if (review.Segments.Count > 0) { <button disabled="@(busy || !CanReview)" @onclick="SaveEvidence">Save excerpt review</button> }
+                @if (review.Segments.Count > 0) { <button disabled="@(busy || !CanReview)" @onclick="SaveEvidence">@SalesText["ClosingSaveExcerpts"]</button> }
             </section>
             <section class="review-card">
-                <h2>Next steps</h2>
-                <p>Review customer minutes, internal notes and proposed actions before approval.</p>
-                <button class="review-primary" disabled="@(busy || !CanReview || review.AgentId is null || review.MeetingStatus == "completed")" @onclick="Prepare">@(review.Closing is null ? "Prepare closing draft" : "Prepare a new draft")</button>
-                @if (review.AgentId is null) { <p>Select the Sales presenter in meeting preparation before generating a draft.</p> }
-                <p>Only saved excerpt selections enter the customer draft. Generated actions remain proposals.</p>
+                <h2>@SalesText["ClosingNext"]</h2>
+                <p>@SalesText["ClosingReviewHelp"]</p>
+                <button class="review-primary" disabled="@(busy || !CanReview || review.AgentId is null || review.MeetingStatus == "completed")" @onclick="Prepare">@SalesText[review.Closing is null ? "ClosingPrepare" : "ClosingPrepareNew"]</button>
+                @if (review.AgentId is null) { <p>@SalesText["ClosingSelectPresenter"]</p> }
+                <p>@SalesText["ClosingDraftScope"]</p>
                 @if (review.Closing is { } completeDraft)
                 {
-                    <button disabled="@(busy || !CanReview || review.MeetingStatus == "completed" || completeDraft.CustomerMinutes.Status != "approved")" @onclick="CompleteMeeting">Complete meeting record</button>
-                    @if (review.MeetingStatus == "completed") { <p role="status">Meeting record completed.</p> }
+                    <button disabled="@(busy || !CanReview || review.MeetingStatus == "completed" || completeDraft.CustomerMinutes.Status != "approved")" @onclick="CompleteMeeting">@SalesText["ClosingComplete"]</button>
+                    @if (review.MeetingStatus == "completed") { <p role="status">@SalesText["ClosingCompleted"]</p> }
                 }
-                <button disabled="@busy" @onclick="Load">Refresh review</button>
+                <button disabled="@busy" @onclick="Load">@SalesText["ClosingRefresh"]</button>
             </section>
         </div>
         @if (review.Closing is { } closing)
         {
             <section class="review-card">
-                <h2>Customer minutes</h2>
-                <p>@Status(closing.CustomerMinutes.Status) · Version @closing.CustomerMinutes.ArtifactVersion</p>
-                @if (closing.CustomerMinutes.EvidenceCaptureVersion != review.CaptureVersion) { <p class="review-alert">The evidence changed. Prepare a new draft before delivery.</p> }
-                @if (closing.CustomerMinutes.Items.Count == 0) { <p>No supported customer statements or actions were found. Review the evidence before proceeding.</p> }
+                <h2>@SalesText["ClosingMinutes"]</h2>
+                <p>@SalesText["ClosingVersion", Status(closing.CustomerMinutes.Status), closing.CustomerMinutes.ArtifactVersion]</p>
+                @if (closing.CustomerMinutes.EvidenceCaptureVersion != review.CaptureVersion) { <p class="review-alert">@SalesText["ClosingEvidenceChanged"]</p> }
+                @if (closing.CustomerMinutes.Items.Count == 0) { <p>@SalesText["ClosingNoStatements"]</p> }
                 @foreach (var item in closing.CustomerMinutes.Items)
                 {
                     <label class="review-item">@Label(item.Type)
                         <textarea aria-label="@($"{Label(item.Type)} {item.Order + 1}") maxlength="4000" value="@Text(item.Id, item.Content)"
                             disabled="@(busy || closing.CustomerMinutes.Status == "approved")" @onchange="e => edits[item.Id] = e.Value?.ToString() ?? string.Empty">@Text(item.Id, item.Content)</textarea>
                     </label>
-                    <p class="review-source">@if (item.SourceId.StartsWith("transcript:")) { <a href="@("#" + item.SourceId["transcript:".Length..])">Review source excerpt</a> } else { <span>Source: meeting evidence</span> }</p>
+                    <p class="review-source">@if (item.SourceId.StartsWith("transcript:")) { <a href="@("#" + item.SourceId["transcript:".Length..])">@SalesText["ClosingReviewExcerpt"]</a> } else { <span>@SalesText["ClosingEvidenceSource"]</span> }</p>
                 }
                 <div class="review-actions">
-                    <button disabled="@(busy || !CanReview || closing.CustomerMinutes.Status == "approved")" @onclick="SaveMinutes">Save reviewed minutes</button>
-                    <button disabled="@(busy || !CanReview || closing.CustomerMinutes.Status != "draft")" @onclick="SubmitMinutes">Submit minutes for review</button>
-                    <button disabled="@(busy || !CanReview || closing.CustomerMinutes.Status != "in_review" || closing.CustomerMinutes.Items.Any(i => i.RequiresReview))" @onclick="ApproveMinutes">Approve customer minutes</button>
+                    <button disabled="@(busy || !CanReview || closing.CustomerMinutes.Status == "approved")" @onclick="SaveMinutes">@SalesText["ClosingSaveMinutes"]</button>
+                    <button disabled="@(busy || !CanReview || closing.CustomerMinutes.Status != "draft")" @onclick="SubmitMinutes">@SalesText["ClosingSubmitMinutes"]</button>
+                    <button disabled="@(busy || !CanReview || closing.CustomerMinutes.Status != "in_review" || closing.CustomerMinutes.Items.Any(i => i.RequiresReview))" @onclick="ApproveMinutes">@SalesText["ClosingApproveMinutes"]</button>
                 </div>
-                <p>Saving confirms that you reviewed each statement. Approval alone does not send an email.</p>
+                <p>@SalesText["ClosingApprovalHelp"]</p>
             </section>
             <details class="review-card">
-                <summary>Internal notes — private to your company</summary>
-                @if (closing.InternalIntelligence.Items.Count == 0) { <p>No internal notes were generated from the available evidence.</p> }
+                <summary>@SalesText["ClosingInternalNotes"]</summary>
+                @if (closing.InternalIntelligence.Items.Count == 0) { <p>@SalesText["ClosingInternalEmpty"]</p> }
                 @foreach (var item in closing.InternalIntelligence.Items)
                 {
-                    <label class="review-item">@Label(item.Type)<textarea aria-label="@($"Internal note {item.Order + 1}") maxlength="4000"
+                    <label class="review-item">@Label(item.Type)<textarea aria-label="@SalesText["ClosingInternalNumber", item.Order + 1] maxlength="4000"
                         value="@Text(item.Id, item.Content)" disabled="@(busy || closing.InternalIntelligence.Status == "approved")"
                         @onchange="e => edits[item.Id] = e.Value?.ToString() ?? string.Empty">@Text(item.Id, item.Content)</textarea></label>
                 }
-                <button disabled="@(busy || !CanReview || closing.InternalIntelligence.Status == "approved")" @onclick="SaveInternal">Save reviewed internal notes</button>
-                <p>These notes are excluded from customer minutes and email.</p>
+                <button disabled="@(busy || !CanReview || closing.InternalIntelligence.Status == "approved")" @onclick="SaveInternal">@SalesText["ClosingSaveInternal"]</button>
+                <p>@SalesText["ClosingInternalPrivacy"]</p>
             </details>
             <section class="review-card">
-                <h2>Reviewed follow-up</h2>
-                <label class="review-item">Recipient email<input type="email" @bind="recipient" disabled="@busy" /></label>
+                <h2>@SalesText["ClosingReviewedFollowup"]</h2>
+                <label class="review-item">@SalesText["ClosingRecipient"]<input type="email" @bind="recipient" disabled="@busy" /></label>
                 <button disabled="@(busy || !CanReview || closing.CustomerMinutes.Status != "approved" || closing.CustomerMinutes.Items.Count == 0 ||
-                    closing.CustomerMinutes.EvidenceCaptureVersion != review.CaptureVersion || review.EvidenceArtifactId is null || string.IsNullOrWhiteSpace(recipient))" @onclick="ProposeDelivery">Create delivery proposal</button>
-                @if (review.EvidenceArtifactId is null) { <p>Prepare the meeting presentation evidence before proposing customer delivery.</p> }
-                <p>Confirm the exact recipient and approved minutes. An owner must approve delivery in Work.</p>
+                    closing.CustomerMinutes.EvidenceCaptureVersion != review.CaptureVersion || review.EvidenceArtifactId is null || string.IsNullOrWhiteSpace(recipient))" @onclick="ProposeDelivery">@SalesText["ClosingPropose"]</button>
+                @if (review.EvidenceArtifactId is null) { <p>@SalesText["ClosingPrepareEvidence"]</p> }
+                <p>@SalesText["ClosingConfirmRecipient"]</p>
                 @foreach (var proposal in proposals)
                 {
                     <article class="review-excerpt">
                         <strong>@proposal.AfterDisplayValue</strong><p>@Status(proposal.Status)</p>
                         @if (proposal.LastErrorSummary is not null) { <p role="alert">@proposal.LastErrorSummary</p> }
-                        <button disabled="@(busy || proposal.Status is not ("draft" or "waiting_for_approval"))" @onclick="() => RequestApproval(proposal)">@(proposal.Status == "draft" ? "Request owner approval" : "Check owner approval")</button>
-                        @if (proposal.Status == "waiting_for_approval") { <a href="@SalesJourneyRoutes.Build($"/work?tab=approvals&itemId={proposal.ApprovalRequestId}", CompanyId, Navigation.Uri)">Open approvals</a> }
-                        <button disabled="@(busy || proposal.Status != "approved")" @onclick="() => QueueDelivery(proposal)">Queue approved delivery</button>
+                        <button disabled="@(busy || proposal.Status is not ("draft" or "waiting_for_approval"))" @onclick="() => RequestApproval(proposal)">@SalesText[proposal.Status == "draft" ? "ClosingRequestOwner" : "ClosingCheckOwner"]</button>
+                        @if (proposal.Status == "waiting_for_approval") { <a href="@SalesJourneyRoutes.Build($"/work?tab=approvals&itemId={proposal.ApprovalRequestId}", CompanyId, Navigation.Uri)">@SalesText["ClosingOpenApprovals"]</a> }
+                        <button disabled="@(busy || proposal.Status != "approved")" @onclick="() => QueueDelivery(proposal)">@SalesText["ClosingQueue"]</button>
                     </article>
                 }
             </section>
         }
-        <footer class="review-card">Withdrawal stops future capture. Earlier evidence follows the meeting retention policy until @review.RetentionUntilUtc.ToLocalTime().ToString("d"). Audio and video are not recorded.</footer>
+        <footer class="review-card">@SalesText["ClosingRetention", review.RetentionUntilUtc.ToLocalTime()]</footer>
     }
 </main>
 
@@ -120,9 +119,23 @@
     protected override async Task OnParametersSetAsync() => await Load();
     private void Select(Guid id, bool value) { if (value) selected.Add(id); else selected.Remove(id); }
     private string Text(Guid id, string fallback) => edits.GetValueOrDefault(id, fallback);
-    private static string Label(string value) => value.Replace('_', ' ');
-    private static string Status(string value) => value switch { "draft" => "Draft", "in_review" => "In review", "approved" => "Approved",
-        "waiting_for_approval" => "Waiting for owner approval", "queued" => "Queued for delivery", "executed" => "Delivered", "reconciliation_required" => "Delivery outcome needs reconciliation", _ => Label(value) };
+    private string Label(string value) => value switch
+    {
+        "decision" => SalesText["ClosingDecision"],
+        "action" or "action_item" => SalesText["ClosingAction"],
+        "summary" => SalesText["ClosingSummary"],
+        "question" => SalesText["ClosingQuestion"],
+        _ => value.Replace('_', ' ')
+    };
+    private string Status(string value) => value switch
+    {
+        "in_review" => SalesText["ClosingInReview"],
+        "waiting_for_approval" => SalesText["ClosingWaitingOwner"],
+        "queued" => SalesText["ClosingQueued"],
+        "executed" => SalesText["StatusDelivered"],
+        "reconciliation_required" => SalesText["ClosingOutcomeUnknown"],
+        _ => SalesStatusPresenter.Present(value, SalesText)
+    };
     private async Task Reload()
     {
         review = await Rooms.CaptureReviewAsync(CompanyId, RoomId);

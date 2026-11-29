@@ -41,7 +41,7 @@ internal sealed class VatReturnConfiguration : IEntityTypeConfiguration<VatRetur
         b.Property(x => x.OutputVatExact).HasColumnName("output_vat_exact").HasPrecision(19, 6);
         b.Property(x => x.InputVatExact).HasColumnName("input_vat_exact").HasPrecision(19, 6);
         b.Property(x => x.SettlementExact).HasColumnName("settlement_exact").HasPrecision(19, 6);
-        b.Property(x => x.SettlementFilingAmount).HasColumnName("settlement_filing_amount");
+        b.Property(x => x.SettlementFilingAmount).HasColumnName("settlement_filing_amount").HasPrecision(19, 2);
         b.Property(x => x.ApprovalRequestId).HasColumnName("approval_request_id");
         b.Property(x => x.FinalizedByUserId).HasColumnName("finalized_by_user_id"); b.Property(x => x.FinalizedUtc).HasColumnName("finalized_at");
         b.Property(x => x.PackageStorageKey).HasColumnName("package_storage_key").HasMaxLength(500);
@@ -68,7 +68,7 @@ internal sealed class VatReturnBoxResultConfiguration : IEntityTypeConfiguration
         b.ToTable("vat_return_box_results"); b.HasKey(x => x.Id);
         b.Property(x => x.Id).HasColumnName("id"); b.Property(x => x.CompanyId).HasColumnName("company_id"); b.Property(x => x.VatReturnId).HasColumnName("vat_return_id");
         b.Property(x => x.BoxCode).HasColumnName("box_code").HasMaxLength(8); b.Property(x => x.FactType).HasColumnName("fact_type").HasMaxLength(40);
-        b.Property(x => x.ExactAmount).HasColumnName("exact_amount").HasPrecision(19, 6); b.Property(x => x.FilingAmount).HasColumnName("filing_amount");
+        b.Property(x => x.ExactAmount).HasColumnName("exact_amount").HasPrecision(19, 6); b.Property(x => x.FilingAmount).HasColumnName("filing_amount").HasPrecision(19, 2);
         b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(3); b.Property(x => x.SourceCount).HasColumnName("source_count");
         b.HasIndex(x => new { x.CompanyId, x.VatReturnId, x.BoxCode }).IsUnique();
         b.HasOne(x => x.VatReturn).WithMany(x => x.Boxes).HasForeignKey(x => new { x.CompanyId, x.VatReturnId }).HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Cascade);

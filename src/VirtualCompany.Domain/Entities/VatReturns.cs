@@ -93,7 +93,7 @@ public sealed class VatReturn : ICompanyOwnedEntity
     public decimal OutputVatExact { get; private set; }
     public decimal InputVatExact { get; private set; }
     public decimal SettlementExact { get; private set; }
-    public long SettlementFilingAmount { get; private set; }
+    public decimal SettlementFilingAmount { get; private set; }
     public Guid? ApprovalRequestId { get; private set; }
     public Guid? FinalizedByUserId { get; private set; }
     public DateTime? FinalizedUtc { get; private set; }
@@ -115,7 +115,7 @@ public sealed class VatReturn : ICompanyOwnedEntity
 
     public void ReplaceCalculation(DateTime cutoffUtc, string inputHash, string checksum,
         int includedSourceCount, int excludedSourceCount, decimal outputVat, decimal inputVat,
-        decimal settlement, long filingSettlement, bool hasBlockingIssues)
+        decimal settlement, decimal filingSettlement, bool hasBlockingIssues)
     {
         if (Status == VatReturnStatuses.Locked)
             throw new InvalidOperationException("A locked VAT return is immutable.");
@@ -178,7 +178,7 @@ public sealed class VatReturnBoxResult : ICompanyOwnedEntity
 {
     private VatReturnBoxResult() { }
     public VatReturnBoxResult(Guid id, Guid companyId, Guid vatReturnId, string boxCode,
-        string factType, decimal exactAmount, long filingAmount, string currency, int sourceCount)
+        string factType, decimal exactAmount, decimal filingAmount, string currency, int sourceCount)
     {
         Id = id == Guid.Empty ? Guid.NewGuid() : id; CompanyId = companyId; VatReturnId = vatReturnId;
         BoxCode = boxCode; FactType = factType; ExactAmount = exactAmount; FilingAmount = filingAmount;
@@ -190,7 +190,7 @@ public sealed class VatReturnBoxResult : ICompanyOwnedEntity
     public string BoxCode { get; private set; } = null!;
     public string FactType { get; private set; } = null!;
     public decimal ExactAmount { get; private set; }
-    public long FilingAmount { get; private set; }
+    public decimal FilingAmount { get; private set; }
     public string Currency { get; private set; } = null!;
     public int SourceCount { get; private set; }
     public VatReturn VatReturn { get; private set; } = null!;

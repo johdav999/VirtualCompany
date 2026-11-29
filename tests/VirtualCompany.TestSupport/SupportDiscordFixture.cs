@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
+using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Support;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Companies;
@@ -28,10 +29,19 @@ public sealed class SupportDiscordFixture : TestWebApplicationFactory
     public static readonly Guid Owner = Guid.Parse("93939393-9393-9393-9393-939393939393");
     public const string Guild = "100000000000000001", Lobby = "100000000000000002", Role = "100000000000000003", Customer = "100000000000000004", Bot = "100000000000000005", App = "100000000000000006";
     private static readonly Ed25519PrivateKeyParameters SigningKey = new(Enumerable.Range(1, 32).Select(x => (byte)x).ToArray(), 0);
-    public readonly ControlledDiscordApi Discord = new();
-    public SupportDiscordFixture(string? sql = null) : base(TimeProvider.System, Configuration(), sqlServerConnectionString: sql) { }
-    private static Dictionary<string, string?> Configuration() => new()
+    public readonly ControlledDiscordApi Discord;
+    private readonly IAgentReasoningGateway? _reasoning;
+    public SupportDiscordFixture(string? sql = null, IAgentReasoningGateway? reasoning = null, TimeProvider? clock = null,
+        bool sqlRetries = false, ControlledDiscordApi? discord = null)
+        : base(clock ?? TimeProvider.System, Configuration(sqlRetries), sqlServerConnectionString: sql)
     {
+        _reasoning = reasoning;
+        Discord = discord ?? new();
+    }
+
+    private static Dictionary<string, string?> Configuration(bool sqlRetries) => new()
+    {
+        ["Testing:SqlRetries"] = sqlRetries ? "true" : "false",
         ["SupportDiscord:Enabled"] = "true", ["SupportDiscord:ApplicationId"] = App,
         ["SupportDiscord:PublicKey"] = Convert.ToHexString(SigningKey.GeneratePublicKey().GetEncoded()),
         ["SupportDiscord:ClientSecret"] = "controlled-test-secret", ["SupportDiscord:BotToken"] = "controlled-test-bot",
@@ -49,7 +59,11 @@ public sealed class SupportDiscordFixture : TestWebApplicationFactory
                 builder.UseContentRoot(root); break;
             }
         }
-        builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<IDiscordSupportApi>(Discord)));
+        builder.ConfigureServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<IDiscordSupportApi>(Discord));
+            if (_reasoning is not null) services.Replace(ServiceDescriptor.Singleton<IAgentReasoningGateway>(_reasoning));
+        });
     }
     public Task SeedCompanyAsync() => SeedAsync(db =>
     {
@@ -129,16 +143,21 @@ public sealed class SupportDiscordFixture : TestWebApplicationFactory
         await TickAsync();
         return await ExecuteDbContextAsync(db => db.SupportDiscordTickets.IgnoreQueryFilters().Where(x => x.InteractionId == id).Select(x => x.SupportCaseId).SingleAsync());
     }
-    public async Task<SupportReplyDeliveryRequestedMessage> QueueReplyAsync(Guid caseId, string body = "Please use the secure account recovery page.", bool resolve = false)
-    {
-        var draftId = Guid.NewGuid();
-        await ExecuteDbContextAsync(async db =>
+    public Task<SupportReplyDraft> SeedReplyDraftAsync(Guid caseId, string body = "Please use the secure account recovery page.") =>
+        ExecuteDbContextAsync(async db =>
         {
             var chunk = await db.CompanyKnowledgeChunks.IgnoreQueryFilters().SingleAsync(x => x.CompanyId == Company);
             var sources = new JsonArray(new JsonObject { ["type"] = "knowledge_chunk", ["documentId"] = chunk.DocumentId.ToString(), ["entityId"] = chunk.Id.ToString(), ["trusted"] = true, ["excerpt"] = chunk.Content });
-            db.SupportReplyDrafts.Add(new(draftId, Company, caseId, body, "helpful", .9m, .9m, "Reviewed knowledge", sources.ToJsonString(), null, Owner));
+            var draft = new SupportReplyDraft(Guid.NewGuid(), Company, caseId, body, "helpful", .9m, .9m,
+                "Reviewed knowledge", sources.ToJsonString(), null, Owner);
+            db.SupportReplyDrafts.Add(draft);
             await db.SaveChangesAsync();
+            return draft;
         });
+
+    public async Task<SupportReplyDeliveryRequestedMessage> QueueReplyAsync(Guid caseId, string body = "Please use the secure account recovery page.", bool resolve = false)
+    {
+        var draftId = (await SeedReplyDraftAsync(caseId, body)).Id;
         using var client = Client();
         (await client.PostAsJsonAsync($"api/support/reply-drafts/{draftId}/approve", new SupportActionRequest())).EnsureSuccessStatusCode();
         (await client.PostAsJsonAsync($"api/support/reply-drafts/{draftId}/send", new SendSupportReplyDraftRequest(ResolveAfterSend: resolve, ToEmail: "ignored@example.com", ProviderThreadId: "ignored-provider-thread"))).EnsureSuccessStatusCode();
@@ -158,27 +177,62 @@ public sealed class SupportDiscordFixture : TestWebApplicationFactory
 public sealed class ControlledDiscordApi : IDiscordSupportApi
 {
     public bool RefuseAccess, LoseCreationAcknowledgement, LosePostAcknowledgement, HidePosts;
+    public bool LoseHandoffAcknowledgement;
+    public SupportDiscordException? HandoffFailure;
+    public SupportDiscordException? SettingsFailure;
     public int Creates, Posts;
+    public readonly List<(string Channel, string SourceMessage, DiscordConversationMessage Reply)> Handoffs = [];
     public readonly Dictionary<string, string> Tickets = new();
+    public readonly Dictionary<string, string?> TicketStaffRoles = new();
     public readonly Dictionary<string, List<DiscordConversationMessage>> Messages = new();
     public readonly Dictionary<string, string> Names = new();
     public Task<DiscordInstallationIdentity> ExchangeAsync(string code, string? guild, CancellationToken ct) => Task.FromResult(new DiscordInstallationIdentity(SupportDiscordFixture.Customer, SupportDiscordFixture.Guild));
     public Task<DiscordGuildSetup> GetSetupAsync(string guild, CancellationToken ct) { Check(); return Task.FromResult(new DiscordGuildSetup(guild, "Controlled community", SupportDiscordFixture.Bot, [new(SupportDiscordFixture.Lobby, "customer-support")], [new(SupportDiscordFixture.Role, "Support team")])); }
-    public Task ValidateSettingsAsync(string guild, string channel, string role, CancellationToken ct)
-    { Check(); if (guild != SupportDiscordFixture.Guild || channel != SupportDiscordFixture.Lobby || role != SupportDiscordFixture.Role) throw new SupportDiscordException("scope", "Select a channel and staff role from this server."); return Task.CompletedTask; }
+    public Task ValidateSettingsAsync(string guild, string channel, string? role, CancellationToken ct, bool monitorMessages = false)
+    {
+        Check();
+        if (SettingsFailure is { } failure) throw failure;
+        if (guild != SupportDiscordFixture.Guild || channel != SupportDiscordFixture.Lobby || role is not null && role != SupportDiscordFixture.Role)
+            throw new SupportDiscordException("scope", "Select a channel and optional staff role from this server.");
+        return Task.CompletedTask;
+    }
     public Task RegisterCommandAsync(string guild, CancellationToken ct) { Check(); return Task.CompletedTask; }
     public Task<string?> FindTicketAsync(string guild, string marker, CancellationToken ct) { Check(); return Task.FromResult(Tickets.GetValueOrDefault(marker)); }
-    public Task<string> CreateTicketAsync(string guild, string lobby, string role, string requester, string name, string marker, CancellationToken ct)
+    public Task<string> CreateTicketAsync(string guild, string lobby, string? role, string requester, string name, string marker, CancellationToken ct)
     {
         Check(); Creates++; var channel = (300000000000000000UL + (ulong)Creates).ToString(); Tickets.Add(marker, channel); Messages[channel] = []; Names[channel] = name;
+        TicketStaffRoles[channel] = role;
         if (LoseCreationAcknowledgement) throw new SupportDiscordException("lost_create", "Discord did not confirm channel creation.", ambiguous: true);
         return Task.FromResult(channel);
     }
-    public Task ValidateTicketAsync(string guild, string channel, string role, string requester, CancellationToken ct) { Check(); return Task.CompletedTask; }
+    public Task ValidateTicketAsync(string guild, string channel, string? role, string requester, CancellationToken ct)
+    {
+        Check();
+        if (!TicketStaffRoles.TryGetValue(channel, out var pinnedRole) || pinnedRole != role)
+            throw new SupportDiscordException("discord_ticket_privacy_changed", "The private ticket's staff role does not match.");
+        return Task.CompletedTask;
+    }
     public Task<IReadOnlyList<DiscordConversationMessage>> ReadMessagesAsync(string channel, string? after, CancellationToken ct)
-    { Check(); return Task.FromResult<IReadOnlyList<DiscordConversationMessage>>(Messages[channel].Where(x => after is null || ulong.Parse(x.Id) > ulong.Parse(after)).OrderBy(x => ulong.Parse(x.Id)).Take(100).ToArray()); }
+    { Check(); return Task.FromResult<IReadOnlyList<DiscordConversationMessage>>(Messages.GetValueOrDefault(channel, []).Where(x => after is null || ulong.Parse(x.Id) > ulong.Parse(after)).OrderBy(x => ulong.Parse(x.Id)).Take(100).ToArray()); }
     public Task<DiscordConversationMessage?> FindReplyAsync(string channel, string nonce, DateTime since, CancellationToken ct)
     { Check(); return Task.FromResult(HidePosts ? null : Messages[channel].SingleOrDefault(x => x.Bot && x.UserId == SupportDiscordFixture.Bot && x.Nonce == nonce)); }
+    public Task<DiscordConversationMessage?> FindTicketLinkAsync(string channel, string sourceMessage, string ticketLink, DateTime sinceUtc, CancellationToken ct)
+    {
+        Check();
+        return Task.FromResult(Handoffs.Where(x => x.Channel == channel && x.SourceMessage == sourceMessage &&
+            x.Reply.Body.EndsWith("<" + ticketLink + ">", StringComparison.Ordinal)).Select(x => x.Reply).SingleOrDefault());
+    }
+    public Task<string> SendTicketLinkAsync(string channel, string sourceMessage, string body, string nonce, CancellationToken ct)
+    {
+        Check();
+        if (HandoffFailure is { } failure) throw failure;
+        var id = (500000000000000001UL + (ulong)Handoffs.Count).ToString();
+        var message = new DiscordConversationMessage(id, SupportDiscordFixture.Bot, body, nonce, true, [], DateTime.UtcNow, ReplyToMessageId: sourceMessage);
+        Messages[channel].Add(message);
+        Handoffs.Add((channel, sourceMessage, message));
+        if (LoseHandoffAcknowledgement) throw new SupportDiscordException("lost_handoff", "Discord did not confirm the ticket link.", ambiguous: true);
+        return Task.FromResult(id);
+    }
     public Task<string> SendReplyAsync(string channel, string body, string nonce, CancellationToken ct)
     {
         Check(); Posts++; var id = (400000000000000000UL + (ulong)Posts).ToString(); Messages[channel].Add(new(id, SupportDiscordFixture.Bot, body, nonce, true, [], DateTime.UtcNow));

@@ -1,25 +1,33 @@
 @using VirtualCompany.Shared.Contracts.Support
 @using VirtualCompany.Web.Localization.Shared
+@using VirtualCompany.Web.Localization.Support
 @inject SupportApiClient Api
 @inject IStringLocalizer<SupportDiscordResources> Text
+@inject IStringLocalizer<SupportResources> SupportText
 @implements IDisposable
 
-<section class="border rounded bg-white p-3 mb-4" data-testid="discord-case-panel">
-    <h2 class="h5">@Text["Conversation"] <span class="badge text-bg-light">Discord</span></h2>
+<section class="case-discord" data-testid="discord-case-panel">
+    <h2><SupportCaseIcon Name="discord" /> @Text["Conversation"]</h2>
     @if (loading) { <p role="status">@Text["Loading"]</p> }
     @if (error is not null) { <p class="alert alert-warning" role="alert">@error</p> }
     @if (ticket is not null)
     {
-        <p>@StateLabel</p>
-        @if (ticket.ConversationUrl is { } url) { <p><a href="@url" target="_blank" rel="noopener noreferrer">@Text["OpenConversation"]</a></p> }
-        <p class="text-body-secondary">@Text["ReplyHint"]</p>
+        <p class="case-discord-state">@StateLabel</p>
+        @if (ticket.ConversationUrl is { } url)
+        {
+            <a class="case-discord-link" href="@url" target="_blank" rel="noopener noreferrer"><SupportCaseIcon Name="external" /> @Text["OpenConversation"]</a>
+        }
         @if (ticket.FailureSummary is { } failure) { <p class="alert alert-warning">@failure</p> }
         @if (ticket.DeliveryFailure is { } deliveryFailure) { <p class="alert alert-warning">@deliveryFailure</p> }
         @if (ticket.DeliveryState == "failed") { <p>@Text["KnownFailure"]</p> }
         @if (ticket.CanRetryCreation || ticket.CanReconcile) { <button class="btn btn-outline-primary" @onclick="RecoverAsync" disabled="@busy">@(ticket.CanRetryCreation ? Text["RetryTicket"] : Text["Reconcile"])</button> }
     }
-    <button class="btn btn-link" @onclick="LoadAsync" disabled="@busy">@Text["Reload"]</button>
-    <p class="small text-body-secondary mb-0">@Text["Privacy"]</p>
+    <details class="case-discord-details">
+        <summary>@SupportText["CaseDiscordDetails"]</summary>
+        <p>@Text["ReplyHint"]</p>
+        <p>@Text["Privacy"]</p>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="LoadAsync" disabled="@(busy || loading)">@Text["Reload"]</button>
+    </details>
 </section>
 @code {
     [Parameter] public Guid CompanyId { get; set; }

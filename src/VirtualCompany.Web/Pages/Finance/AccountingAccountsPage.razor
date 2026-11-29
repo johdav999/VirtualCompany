@@ -12,7 +12,10 @@
         @if (CanManageAccounting)
         {
             <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-outline-primary" href="/finance/accounting/accounts/bas">@FinanceText["BrowseBasCatalogue"]</a>
+                @if (ShowBasCatalogue)
+                {
+                    <a class="btn btn-outline-primary" href="/finance/accounting/accounts/bas">@FinanceText["BrowseBasCatalogue"]</a>
+                }
                 <button class="btn btn-primary" type="button" @onclick="BeginCreate">@FinanceText["AddAccount"]</button>
             </div>
         }
@@ -24,7 +27,7 @@
     }
     @if (!string.IsNullOrWhiteSpace(ActionError))
     {
-        <div class="alert alert-danger" role="alert"><strong>@FinanceText["AccountingActionFailed"]</strong><div>@ActionError</div><button class="btn btn-sm btn-outline-danger mt-2" type="button" @onclick="ReloadAsync">@CommonText["TryAgain"]</button></div>
+        <div class="alert alert-danger" role="alert"><strong>@FinanceText["AccountingActionFailed"]</strong><div>@ActionError</div><button class="btn btn-sm btn-outline-danger mt-2" type="button" @onclick="ReloadAsync">@CommonText["Retry"]</button></div>
     }
 
     <section class="accounting-governance-summary" aria-label="@FinanceText["AccountingAdministration"]">

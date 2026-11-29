@@ -5,25 +5,27 @@
 @inject WorkflowApiClient WorkflowApiClient
 @inject NavigationManager Navigation
 
-<PageTitle>Workflows</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["WorkflowsTitle"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Workflow catalog</h1>
-        <p class="text-body-secondary mb-0">Loading predefined workflows...</p>
+        <h1>@OpsText["WorkflowsCatalog"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["WorkflowsLoading"]</p>
     </section>
 }
 else if (CompanyId is null)
 {
     <section class="py-4 dashboard-hero">
         <div class="wizard-card">
-            <h1>Select a company</h1>
-            <p class="text-body-secondary">Choose the company where you want to review predefined workflows.</p>
+            <h1>@OpsText["WorkflowsSelect"]</h1>
+            <p class="text-body-secondary">@OpsText["WorkflowsChoose"]</p>
 
             @if (activeMemberships.Count == 0)
             {
-                <p class="mb-0">No active company memberships are available yet.</p>
+                <p class="mb-0">@OpsText["WorkflowsNoMembership"]</p>
             }
             else
             {
@@ -46,9 +48,9 @@ else
     <section class="py-4 dashboard-hero">
         <div class="agent-layout">
             <div class="wizard-card">
-                <span class="dashboard-kicker">Predefined catalog</span>
-                <h1>Workflows for @(companyAccess?.CompanyName ?? "your company")</h1>
-                <p class="text-body-secondary">Choose from approved workflow templates. Freeform workflow builders and custom step graphs are not available in v1.</p>
+                <span class="dashboard-kicker">@OpsText["WorkflowsPredefined"]</span>
+                <h1>@OpsText["WorkflowsHeading", companyAccess?.CompanyName ?? OpsText["WorkflowsYourCompany"].Value]</h1>
+                <p class="text-body-secondary">@OpsText["WorkflowsIntro"]</p>
 
                 <form class="agent-filter-bar mt-4" method="get">
                     <input type="hidden" name="companyId" value="@CompanyId" />
@@ -61,12 +63,12 @@ else
                         <input type="hidden" name="exceptionId" value="@exceptionId" />
                     }
                     <div>
-                        <label class="form-label" for="workflow-state-filter">Instance state</label>
+                        <label class="form-label" for="workflow-state-filter">@OpsText["WorkflowsStateFilter"]</label>
                         <input id="workflow-state-filter" class="form-control" name="state" value="@State" placeholder="failed, blocked, started" />
                     </div>
                     <div class="dashboard-actions">
-                        <button class="btn btn-primary" type="submit">Apply filter</button>
-                        <a class="btn btn-outline-secondary" href="@($"/workflows?companyId={CompanyId}")">Clear</a>
+                        <button class="btn btn-primary" type="submit">@OpsText["WorkflowsApply"]</button>
+                        <a class="btn btn-outline-secondary" href="@($"/workflows?companyId={CompanyId}")">@OpsText["WorkflowsClear"]</a>
                     </div>
                 </form>
 
@@ -102,47 +104,47 @@ else
             </div>
 
             <div class="wizard-card wizard-card--compact">
-                <h2 class="h4 mb-3">Instance detail</h2>
+                <h2 class="h4 mb-3">@OpsText["WorkflowsDetails"]</h2>
                 @if (selectedInstance is null)
                 {
-                    <p class="text-body-secondary mb-0">Select a workflow instance below or drill in from the dashboard.</p>
+                    <p class="text-body-secondary mb-0">@OpsText["WorkflowsSelectInstance"]</p>
                 }
                 else
                 {
                     <dl class="kv-list">
-                        <dt>Workflow</dt><dd>@selectedInstance.DefinitionName</dd>
-                        <dt>State</dt><dd>@ToDisplayText(selectedInstance.State)</dd>
-                        <dt>Current step</dt><dd>@(selectedInstance.CurrentStep ?? "Not set")</dd>
-                        <dt>Updated</dt><dd>@selectedInstance.UpdatedAt.ToLocalTime().ToString("g")</dd>
+                        <dt>@OpsText["WorkflowsWorkflow"]</dt><dd>@selectedInstance.DefinitionName</dd>
+                        <dt>@OpsText["WorkflowsState"]</dt><dd>@ToDisplayText(selectedInstance.State)</dd>
+                        <dt>@OpsText["WorkflowsStep"]</dt><dd>@(selectedInstance.CurrentStep ?? OpsText["WorkflowsUnset"].Value)</dd>
+                        <dt>@OpsText["WorkflowsUpdated"]</dt><dd>@selectedInstance.UpdatedAt.ToLocalTime().ToString("g")</dd>
                     </dl>
                 }
             </div>
 
             <div class="wizard-card">
-                <h2 class="h4 mb-3">Launch</h2>
+                <h2 class="h4 mb-3">@OpsText["WorkflowsLaunch"]</h2>
 
                 @if (selectedWorkflow is null)
                 {
-                    <p class="text-body-secondary mb-0">Select a workflow to view launch options.</p>
+                    <p class="text-body-secondary mb-0">@OpsText["WorkflowsSelectToLaunch"]</p>
                 }
                 else
                 {
                     <dl class="kv-list">
-                        <dt>Code</dt>
+                        <dt>@OpsText["WorkflowsCode"]</dt>
                         <dd>@selectedWorkflow.Code</dd>
-                        <dt>Trigger</dt>
+                        <dt>@OpsText["WorkflowsTrigger"]</dt>
                         <dd>@selectedWorkflow.TriggerType</dd>
-                        <dt>Steps</dt>
+                        <dt>@OpsText["WorkflowsSteps"]</dt>
                         <dd>@string.Join(", ", selectedWorkflow.SupportedStepHandlers)</dd>
                     </dl>
 
                     @if (string.Equals(selectedWorkflow.TriggerType, "manual", StringComparison.OrdinalIgnoreCase))
                     {
-                        <button class="btn btn-primary" type="button" disabled="@isStarting" @onclick="StartSelectedWorkflowAsync">Start workflow</button>
+                        <button class="btn btn-primary" type="button" disabled="@isStarting" @onclick="StartSelectedWorkflowAsync">@OpsText["WorkflowsStart"]</button>
                     }
                     else
                     {
-                        <p class="text-body-secondary mb-0">This workflow starts from its configured @selectedWorkflow.TriggerType trigger.</p>
+                        <p class="text-body-secondary mb-0">@OpsText["WorkflowsAutomaticTrigger", selectedWorkflow.TriggerType]</p>
                     }
                 }
             </div>
@@ -151,14 +153,14 @@ else
         <div class="wizard-card mt-4">
             <div class="agent-roster-header">
                 <div>
-                    <span class="dashboard-kicker">Instance review</span>
-                    <h2 class="h4 mb-0 mt-2">Recent workflow instances</h2>
+                    <span class="dashboard-kicker">@OpsText["WorkflowsInstanceReview"]</span>
+                    <h2 class="h4 mb-0 mt-2">@OpsText["WorkflowsRecent"]</h2>
                 </div>
             </div>
 
             @if (instances.Count == 0)
             {
-                <p class="text-body-secondary mb-0 mt-3">No workflow instances have started yet.</p>
+                <p class="text-body-secondary mb-0 mt-3">@OpsText["WorkflowsEmpty"]</p>
             }
             else
             {
@@ -166,11 +168,11 @@ else
                     <table class="table align-middle">
                         <thead>
                             <tr>
-                                <th>Workflow</th>
-                                <th>State</th>
-                                <th>Current step</th>
-                                <th>Trigger</th>
-                                <th>Started</th>
+                                <th>@OpsText["WorkflowsWorkflow"]</th>
+                                <th>@OpsText["WorkflowsState"]</th>
+                                <th>@OpsText["WorkflowsStep"]</th>
+                                <th>@OpsText["WorkflowsTrigger"]</th>
+                                <th>@OpsText["WorkflowsStarted"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -183,7 +185,7 @@ else
                                         </a>
                                     </td>
                                     <td><span class="badge @GetStateBadge(instance.State)">@ToDisplayText(instance.State)</span></td>
-                                    <td>@(instance.CurrentStep ?? "Not set")</td>
+                                    <td>@(instance.CurrentStep ?? OpsText["WorkflowsUnset"].Value)</td>
                                     <td>@instance.TriggerSource</td>
                                     <td>@instance.StartedAt.ToLocalTime().ToString("g")</td>
                                 </tr>
@@ -297,7 +299,7 @@ else
                 }
             });
             instances.Insert(0, instance);
-            successMessage = $"Started {definition.Name}.";
+            successMessage = OpsText["WorkflowsStartedMessage", definition.Name].Value;
         }
         catch (OnboardingApiException ex)
         {

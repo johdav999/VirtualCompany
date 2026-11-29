@@ -1,9 +1,12 @@
 @page "/settings/document-repositories"
 @rendermode InteractiveServer
+@using VirtualCompany.Application.Documents
+@using VirtualCompany.Web.Localization.Operations
 @inject IDocumentRepositoryApiClient RepositoryApi
 @inject AgentApiClient AgentApi
 @inject OnboardingApiClient OnboardingApiClient
 @inject NavigationManager Navigation
+@inject IStringLocalizer<OperationsResources> RepositoryText
 
 <PageTitle>Document repositories</PageTitle>
 
@@ -108,21 +111,40 @@
         {
             <section class="repository-browser" aria-labelledby="repository-browser-title">
                 <div class="repository-section-heading">
-                    <div><span class="repository-step">2</span><div><h2 id="repository-browser-title">Choose the published root</h2><p>Only this folder and its descendants can be imported. Shortcuts outside the approved boundary are blocked.</p></div></div>
-                    <button class="repository-icon-button bi bi-x-lg" type="button" aria-label="Close folder browser" @onclick="CloseBrowser"></button>
+                    <div><div>
+                        <h2 id="repository-browser-title">@RepositoryText["RepositoryFilesTitle"]</h2>
+                        <p>@RepositoryText["RepositoryFilesDescription"]</p>
+                        @if (browsePage?.FolderName is { Length: > 0 } folderName) { <p><strong>@folderName</strong></p> }
+                        @if (browsePage?.FolderWebUrl is { Length: > 0 } folderUrl)
+                        {
+                            <a href="@folderUrl" target="_blank" rel="noopener noreferrer">@RepositoryText["RepositoryOpenFolder"] <span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a>
+                        }
+                    </div></div>
+                    <button class="repository-icon-button bi bi-x-lg" type="button" aria-label="@RepositoryText["RepositoryCloseFiles"]" @onclick="CloseBrowser"></button>
                 </div>
-                @if (isBrowsing) { <div class="repository-inline-loading"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading folders…</div> }
-                else if (browseItems.Count == 0) { <div class="repository-browser-empty">No child folders are available under this root.</div> }
-                else
+                @if (isBrowsing) { <div class="repository-inline-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> @RepositoryText["RepositoryFilesLoading"]</div> }
+                else if (browsePage is { Items.Count: 0 }) { <div class="repository-browser-empty">@RepositoryText["RepositoryFilesEmpty"]</div> }
+                else if (browsePage is { } page)
                 {
                     <div class="repository-folder-list">
-                        @foreach (var folder in browseItems.Where(x => x.IsFolder))
+                        @foreach (var folder in page.Items.Where(x => x.IsFolder))
                         {
-                            <div><button type="button" @onclick="() => BrowseFolderAsync(folder)"><span class="bi bi-folder" aria-hidden="true"></span><span>@folder.Name</span></button><button class="btn btn-outline-primary btn-sm" type="button" disabled="@isBusy" @onclick="() => UseFolderAsync(folder)">Use this folder</button></div>
+                            <div><button type="button" @onclick="() => BrowseAsync(folder.ItemId)"><span class="bi bi-folder" aria-hidden="true"></span><span>@folder.Name</span></button><button class="btn btn-outline-primary btn-sm" type="button" disabled="@isBusy" @onclick="() => UseFolderAsync(folder)">@RepositoryText["RepositoryUseFolder"]</button></div>
+                        }
+                        @foreach (var file in page.Items.Where(x => !x.IsFolder))
+                        {
+                            <div class="repository-file" data-testid="repository-file">
+                                <span><span class="bi bi-file-earmark" aria-hidden="true"></span> @file.Name</span>
+                                <span>@FileStatus(file) @if (file.IndexedUtc is DateTime indexedUtc) { <span>· @FormatTime(indexedUtc)</span> }</span>
+                            </div>
                         }
                     </div>
+                    @if (page.IsTruncated) { <p role="status">@RepositoryText["RepositoryFilesTruncated"]</p> }
                 }
-                <div class="repository-browser-actions"><button class="btn btn-outline-secondary" type="button" @onclick="BrowseConfiguredRootAsync">Back to configured root</button><button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="() => StartImportAsync(browseConnection)">Use current root and start import</button></div>
+                <div class="repository-browser-actions">
+                    <button class="btn btn-outline-secondary" type="button" disabled="@isBrowsing" @onclick="BrowseConfiguredRootAsync">@RepositoryText[browsePage?.ParentItemId == browseConnection.RootItemId ? "RepositoryRefreshFiles" : "RepositoryBackToRoot"]</button>
+                    <button class="btn btn-primary" type="button" disabled="@(isBusy || isBrowsing)" @onclick="() => StartImportAsync(browseConnection)">@RepositoryText["RepositoryImportRoot"]</button>
+                </div>
             </section>
         }
 
@@ -144,7 +166,7 @@
                             <article class="repository-card @CardClass(connection)" data-testid="repository-card">
                                 <header>
                                     <div class="repository-provider"><span class="bi bi-microsoft" aria-hidden="true"></span></div>
-                                    <div class="repository-identity"><div><h2>@connection.DisplayName</h2><a href="https://www.microsoft365.com/" target="_blank" rel="noopener noreferrer">Open Microsoft 365 <span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a></div><p>@ProviderLabel(connection.ProviderKind)</p></div>
+                                    <div class="repository-identity"><div><h2>@connection.DisplayName</h2></div><p>@ProviderLabel(connection.ProviderKind)</p></div>
                                     <div class="repository-badges"><span>@(connection.IsReadOnly ? "Read only" : "Approved writes")</span><span class="@StatusClass(connection)">@StatusLabel(connection)</span></div>
                                 </header>
                                 @if (!string.IsNullOrWhiteSpace(connection.LastValidationSummary)) { <div class="repository-warning"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><div><strong>@ValidationTitle(connection)</strong><p>@connection.LastValidationSummary</p></div></div> }
@@ -192,7 +214,7 @@
                                     </section>
                                 }
                                 <footer>
-                                    @if (connection.LifecycleState == "active") { <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="() => StartSynchronizationAsync(connection, false)"><span class="bi bi-arrow-repeat" aria-hidden="true"></span> Sync now</button><button class="btn btn-outline-primary" type="button" disabled="@isBusy" @onclick="() => OpenBrowserAsync(connection)">Choose root</button> }
+                                    @if (connection.LifecycleState == "active") { <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="() => StartSynchronizationAsync(connection, false)"><span class="bi bi-arrow-repeat" aria-hidden="true"></span> Sync now</button><button class="btn btn-outline-primary" type="button" disabled="@(isBusy || isBrowsing)" @onclick="() => OpenBrowserAsync(connection)">@RepositoryText["RepositoryBrowseFiles"]</button> }
                                     @if (connection.LifecycleState != "disconnected") { <button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick="() => BeginEdit(connection)">Edit access</button> }
                                     @if (connection.LifecycleState is "unavailable" or "pending_validation") { <button class="btn btn-outline-primary" type="button" disabled="@isBusy" @onclick="() => ValidateAsync(connection)">Validate again</button> }
                                     @if (connection.CredentialMode == "platform_managed" && connection.LifecycleState == "unavailable") { <button class="btn btn-outline-primary" type="button" disabled="@isBusy" @onclick="OpenGuided">Reconnect Microsoft 365</button> }
@@ -220,7 +242,7 @@
     [SupplyParameterFromQuery(Name = "microsoft365Session")] public string? Microsoft365Session { get; set; }
     private IReadOnlyList<DocumentRepositoryConnectionViewModel> connections = [];
     private IReadOnlyList<CompanyAgentSummaryViewModel> agents = [];
-    private IReadOnlyList<DocumentRepositoryBrowseItemViewModel> browseItems = [];
+    private DocumentRepositoryBrowseResult? browsePage;
     private readonly Dictionary<Guid, string> credentialReferences = [];
     private readonly ConfigureDocumentRepositoryRequest edit = new();
     private Guid? editingId;
@@ -319,17 +341,35 @@
 
     private async Task OpenBrowserAsync(DocumentRepositoryConnectionViewModel connection) { browseConnection = connection; await BrowseConfiguredRootAsync(); }
     private async Task BrowseConfiguredRootAsync() { if (browseConnection is not null) await BrowseAsync(browseConnection.RootItemId); }
-    private async Task BrowseFolderAsync(DocumentRepositoryBrowseItemViewModel folder) => await BrowseAsync(folder.ItemId);
     private async Task BrowseAsync(string itemId)
     {
-        if (CompanyId is not Guid companyId || browseConnection is null) return; isBrowsing = true; errorMessage = null;
-        try { var result = await RepositoryApi.BrowseAsync(companyId, browseConnection.Id, itemId); browseItems = result.Items; }
-        catch (DocumentRepositoryApiException ex) { errorMessage = ex.Message; browseItems = []; }
+        if (CompanyId is not Guid companyId || browseConnection is not { } connection || isBrowsing) return;
+        isBrowsing = true;
+        errorMessage = null;
+        browsePage = null;
+        try
+        {
+            var result = await RepositoryApi.BrowseAsync(companyId, connection.Id, itemId);
+            if (browseConnection?.Id == connection.Id) browsePage = result;
+        }
+        catch (DocumentRepositoryApiException ex) { errorMessage = ex.Message; }
         finally { isBrowsing = false; }
     }
-    private void CloseBrowser() { browseConnection = null; browseItems = []; }
+    private void CloseBrowser() { browseConnection = null; browsePage = null; }
 
-    private async Task UseFolderAsync(DocumentRepositoryBrowseItemViewModel folder)
+    private string FileStatus(DocumentRepositoryBrowseItem file) => RepositoryText[(file.ScanStatus, file.IndexingStatus) switch
+    {
+        ("clean", "indexed") => "RepositoryFileIndexed",
+        ("clean", "failed") => "RepositoryFileIndexingFailed",
+        ("clean", _) => "RepositoryFileScanned",
+        ("blocked", _) => "RepositoryFileBlocked",
+        ("error", _) => "RepositoryFileScanFailed",
+        ("pending", _) => "RepositoryFileAwaitingScan",
+        (_, "indexed") => "RepositoryFileIndexedUnknownScan",
+        _ => "RepositoryFileScanUnknown"
+    }];
+
+    private async Task UseFolderAsync(DocumentRepositoryBrowseItem folder)
     {
         if (browseConnection is null) return;
         BeginEdit(browseConnection);
@@ -339,8 +379,7 @@
         {
             showEditor = true;
             errorMessage = "Enter the secure credential reference, then save and validate this root change.";
-            browseConnection = null;
-            browseItems = [];
+            CloseBrowser();
             return;
         }
 

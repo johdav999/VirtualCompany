@@ -57,7 +57,7 @@ public partial class MarketingDashboard
         {
             var context = await OnboardingApi.GetCurrentUserContextAsync(CompanyId);
             resolvedCompanyId = CompanyId ?? context?.ActiveCompany?.CompanyId ?? context?.Memberships.FirstOrDefault()?.CompanyId;
-            if (resolvedCompanyId is not Guid companyId) throw new MarketingApiException("Choose a company before opening Marketing.");
+            if (resolvedCompanyId is not Guid companyId) throw new MarketingApiException(MarketingText["ChooseCompany"]);
             if (CompanyId is null) Navigation.NavigateTo($"/marketing?companyId={companyId:D}", true);
             if (!string.IsNullOrWhiteSpace(Section) && tabs.FirstOrDefault(x => x.Equals(Section, StringComparison.OrdinalIgnoreCase)) is { } requestedTab) activeTab = requestedTab;
             var to = DateTime.UtcNow.AddDays(1);
@@ -286,7 +286,7 @@ public partial class MarketingDashboard
                     new(contentState.EditingVersion, f.Title, f.Purpose, f.Audience, f.Channel, f.Language,
                         f.CallToAction, f.MeasurableObjective, f.FunnelStage, f.KeyMessage, f.Offer));
                 contentState.SelectedBriefId = updated.Id;
-                contentState.SaveNotice = $"Saved brief v{updated.Version}. Existing videos keep their original brief version. Review the updated brief before producing new content.";
+                contentState.SaveNotice = MarketingText["BriefSavedNotice", updated.Version].Value;
             }
             else
             {
@@ -296,7 +296,7 @@ public partial class MarketingDashboard
             "[]", contentState.ContentForm.Offer, "[]", "[]", "{}", "Not specified", $"[\"{contentState.ContentForm.Channel}\"]",
             "{\"count\":3}", "{\"citationsRequired\":true}", "{\"managerReviewRequired\":true}"));
                 contentState.SelectedBriefId = created.Id;
-                contentState.SaveNotice = "Brief created. Choose Video to start production.";
+                contentState.SaveNotice = MarketingText["BriefCreatedNotice"].Value;
             }
             contentState.EditorOpen = false;
             contentState.EditingBriefId = null;
@@ -397,7 +397,7 @@ public partial class MarketingDashboard
         finally { isSaving = false; }
     }
 
-    private static string SafeMessage(Exception ex) => ex is MarketingApiException ? ex.Message : "Marketing could not complete that request. Refresh and try again.";
+    private string SafeMessage(Exception ex) => ex is MarketingApiException ? ex.Message : MarketingText["RequestFailed"];
     private async Task SubmitContentAsync(Guid id)
     {
         if (resolvedCompanyId is not Guid companyId) return;

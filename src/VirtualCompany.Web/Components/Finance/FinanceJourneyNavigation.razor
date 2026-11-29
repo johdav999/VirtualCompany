@@ -1,10 +1,10 @@
 @inject NavigationManager Navigation
-<nav class="@(ReportStyle ? "finance-journey" : "d-flex flex-wrap gap-2 mb-3")" aria-label="Finance journey">
-    <a class="@(ReportStyle ? "finance-journey__return" : "btn btn-outline-primary")" data-testid="finance-journey-return" href="@FinanceJourneyRoutes.Back(Navigation.Uri, CompanyId)">← Back to previous view</a>
-    @foreach (var item in new[] { ("/finance/receivables-aging", "Receivables aging"), ("/finance/payables-aging", "Payables aging"), ("/finance/cash-forecast", "Cash forecast"), ("/finance/reports/variance", "Actual versus plan"), ("/finance/reports/rolling-forecast", "Rolling forecast") })
+<nav class="@(ReportStyle ? "finance-journey" : "d-flex flex-wrap gap-2 mb-3")" aria-label="@FinanceText["FinanceJourneyAria"]">
+    <a class="@(ReportStyle ? "finance-journey__return" : "btn btn-outline-primary")" data-testid="finance-journey-return" href="@FinanceJourneyRoutes.Back(Navigation.Uri, CompanyId)">@FinanceText["FinanceJourneyBack"]</a>
+    @foreach (var item in new[] { ("/finance/reports", "ReportingTitle"), ("/finance/receivables-aging", "OperationalReceivablesTitle"), ("/finance/payables-aging", "OperationalPayablesTitle"), ("/finance/cash-forecast", "FinanceJourneyCashForecast"), ("/finance/reports/variance", "FinanceJourneyActualVersusPlan"), ("/finance/reports/rolling-forecast", "FinanceJourneyRollingForecast") })
     {
         var active = new Uri(Navigation.Uri).AbsolutePath == item.Item1;
-        <a class="@(ReportStyle ? "finance-journey__link" + (active ? " is-active" : "") : "btn btn-outline-secondary")" aria-current="@(active ? "page" : null)" href="@Link(item.Item1)">@item.Item2</a>
+        <a class="@(ReportStyle ? "finance-journey__link" + (active ? " is-active" : "") : "btn btn-outline-secondary")" aria-current="@(active ? "page" : null)" href="@Link(item.Item1)">@FinanceText[item.Item2]</a>
     }
 </nav>
 @code {

@@ -21,7 +21,7 @@
     }
     @if (!string.IsNullOrWhiteSpace(ActionError))
     {
-        <div class="alert alert-danger" role="alert"><strong>@FinanceText["AccountingActionFailed"]</strong><div>@ActionError</div><button class="btn btn-sm btn-outline-danger mt-2" type="button" @onclick="ReloadAsync">@CommonText["TryAgain"]</button></div>
+        <div class="alert alert-danger" role="alert"><strong>@FinanceText["AccountingActionFailed"]</strong><div>@ActionError</div><button class="btn btn-sm btn-outline-danger mt-2" type="button" @onclick="ReloadAsync">@CommonText["Retry"]</button></div>
     }
 
     <section class="accounting-period-kpis" aria-label="@FinanceText["PeriodSummary"]">

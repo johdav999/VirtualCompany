@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Application.Support;
+using VirtualCompany.Application.Companies;
 using SupportCaseStatuses = VirtualCompany.Domain.Entities.SupportCaseStatuses;
 using VirtualCompany.Shared.Contracts.Support;
 using static VirtualCompany.Api.Tests.SupportDiscordFixture;
@@ -68,6 +70,49 @@ public sealed class SupportDiscordTests
         await f.TickAsync();
         Assert.Equal("ready", await f.ExecuteDbContextAsync(db => db.SupportDiscordTickets.IgnoreQueryFilters().Select(x => x.ProvisionState).SingleAsync())); Assert.Equal(1, f.Discord.Creates);
     }
+    [Fact]
+    public async Task Approve_and_send_checks_the_reviewed_version_and_queues_one_private_reply()
+    {
+        using var f = new SupportDiscordFixture();
+        await f.SeedCompanyAsync();
+        await f.ConnectAsync();
+        var caseId = await f.CreateTicketAsync();
+        var draft = await f.SeedReplyDraftAsync(caseId);
+        var path = $"api/support/reply-drafts/{draft.Id}/approve-and-send";
+        var submission = new ApproveAndSendSupportReplyDraftRequest(draft.UpdatedUtc, new(ToEmail: "ignored@example.com"));
+        using var owner = f.Client();
+        using var otherCompany = f.Client(company: Other);
+        using var restricted = f.Client("discord-member");
+        using var forbidden = await restricted.PostAsJsonAsync(path, submission);
+        using var notFound = await otherCompany.PostAsJsonAsync(path, submission);
+        using var stale = await owner.PostAsJsonAsync(path, submission with { ReviewedDraftUpdatedUtc = draft.UpdatedUtc.AddSeconds(-1) });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal("support.reply.draft_changed", (await stale.Content.ReadFromJsonAsync<JsonObject>())!["code"]!.GetValue<string>());
+        Assert.Equal(draft.Status, await f.ExecuteDbContextAsync(db => db.SupportReplyDrafts.IgnoreQueryFilters().Where(x => x.Id == draft.Id).Select(x => x.Status).SingleAsync()));
+
+        using var queued = await owner.PostAsJsonAsync(path, submission);
+        using var replayed = await owner.PostAsJsonAsync(path, submission);
+        queued.EnsureSuccessStatusCode();
+        replayed.EnsureSuccessStatusCode();
+        var response = (await queued.Content.ReadFromJsonAsync<SupportCaseDetailResponse>())!;
+        var approved = Assert.Single(response.ReplyDrafts, x => x.Id == draft.Id);
+        Assert.Equal("approved", approved.Status);
+        Assert.True(approved.DeliveryRequested);
+        Assert.Null(approved.SentUtc);
+        Assert.Equal(0, f.Discord.Posts);
+        var message = await f.ExecuteDbContextAsync(async db =>
+        {
+            var item = await db.CompanyOutboxMessages.IgnoreQueryFilters().SingleAsync(x =>
+                x.CompanyId == SupportDiscordFixture.Company && x.Topic == CompanyOutboxTopics.SupportReplyDeliveryRequested);
+            return JsonSerializer.Deserialize<SupportReplyDeliveryRequestedMessage>(item.PayloadJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        });
+        await f.DispatchAsync(message);
+        Assert.Equal(1, f.Discord.Posts);
+        Assert.Equal(draft.DraftBody, Assert.Single(f.Discord.Messages[Assert.Single(f.Discord.Tickets.Values)]).Body);
+    }
+
     [Fact]
     public async Task Approved_native_outbox_reply_posts_once_to_pinned_ticket_and_resolves()
     {

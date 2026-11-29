@@ -10,12 +10,12 @@
 @inject NavigationManager Navigation
 @inject IOptions<TeamsMeetingUiOptions> UiOptions
 
-<PageTitle>presenter meeting controls</PageTitle>
+<PageTitle>@TeamsText["ControlsTitle"]</PageTitle>
 
-<section class="meeting-panel" aria-label="Private presenter presentation controls">
+<section class="meeting-panel" aria-label="@TeamsText["PrivateControls"]">
     <header class="meeting-panel__header">
         <div class="meeting-panel__avatar" aria-hidden="true">A</div>
-        <div><strong>presenter</strong><span>Sales presenter</span></div>
+        <div><strong>@TeamsText["Presenter"]</strong><span>@TeamsText["SalesPresenter"]</span></div>
         <span class="meeting-panel__connection meeting-panel__connection--@Presentation.State.ToString().ToLowerInvariant()" role="status">@ConnectionLabel</span>
     </header>
 
@@ -27,25 +27,25 @@
     @if (organizerState is not null)
     {
         <section class="meeting-panel__lifecycle" aria-labelledby="alex-lifecycle-title">
-            <div class="meeting-panel__lifecycle-heading"><div><small>ORGANIZER CONTROL</small><h1 id="alex-lifecycle-title">Bring presenter into this meeting</h1></div><button type="button" @onclick="RefreshOrganizerAsync" disabled="@busy" aria-label="Refresh presenter meeting state">↻</button></div>
+            <div class="meeting-panel__lifecycle-heading"><div><small>@TeamsText["OrganizerControl"]</small><h1 id="alex-lifecycle-title">@TeamsText["BringPresenter"]</h1></div><button type="button" @onclick="RefreshOrganizerAsync" disabled="@busy" aria-label="@TeamsText["RefreshState"]">↻</button></div>
             <div class="meeting-panel__consent @(organizerState.ConsentStatus == "granted" ? "is-active" : "is-blocked")" role="status" aria-live="polite">
-                <span aria-hidden="true">●</span><strong>@(organizerState.ConsentStatus == "granted" ? "Meeting consent granted" : "Meeting media blocked")</strong>
-                <small>@(organizerState.Call?.MediaStartAuthorized == true ? "presenter can currently hear or speak." : "presenter cannot hear or speak.")</small>
+                <span aria-hidden="true">●</span><strong>@(organizerState.ConsentStatus == "granted" ? TeamsText["ConsentGranted"].Value : TeamsText["MediaBlocked"].Value)</strong>
+                <small>@(organizerState.Call?.MediaStartAuthorized == true ? TeamsText["CanHearSpeak"].Value : TeamsText["CannotHearSpeak"].Value)</small>
             </div>
             <p class="meeting-panel__disclosure">@organizerState.AttendeeDisclosure</p>
             <div class="meeting-panel__lifecycle-actions">
-                @if (!string.IsNullOrWhiteSpace(organizerState.MeetingJoinUrl)) { <a href="@organizerState.MeetingJoinUrl" target="_blank" rel="noopener noreferrer">Open Teams meeting</a> }
-                @if (!string.IsNullOrWhiteSpace(organizerState.Rollout.InstallUrl)) { <a href="@organizerState.Rollout.InstallUrl" target="_blank" rel="noopener noreferrer">Open / install Teams app</a> }
+                @if (!string.IsNullOrWhiteSpace(organizerState.MeetingJoinUrl)) { <a href="@organizerState.MeetingJoinUrl" target="_blank" rel="noopener noreferrer">@TeamsText["OpenTeamsMeeting"]</a> }
+                @if (!string.IsNullOrWhiteSpace(organizerState.Rollout.InstallUrl)) { <a href="@organizerState.Rollout.InstallUrl" target="_blank" rel="noopener noreferrer">@TeamsText["InstallTeamsApp"]</a> }
                 @if (organizerState.Call is null || organizerState.Call.State is "ended" or "failed" or "rejected")
                 {
-                    <button type="button" class="meeting-panel__primary" @onclick="RequestJoinAsync" disabled="@(busy || !organizerState.Rollout.Allowed || !organizerState.IsOrganizer)">Request presenter to join</button>
+                    <button type="button" class="meeting-panel__primary" @onclick="RequestJoinAsync" disabled="@(busy || !organizerState.Rollout.Allowed || !organizerState.IsOrganizer)">@TeamsText["RequestJoin"]</button>
                 }
                 else if (organizerState.Call.State == "connected" && !organizerState.Call.MediaStartAuthorized)
                 {
-                    <button type="button" class="meeting-panel__primary" @onclick="StartTeamsAudioAsync" disabled="@(busy || organizerState.ConsentStatus != "granted")">Start presenter audio</button>
+                    <button type="button" class="meeting-panel__primary" @onclick="StartTeamsAudioAsync" disabled="@(busy || organizerState.ConsentStatus != "granted")">@TeamsText["StartAudio"]</button>
                 }
-                @if (organizerState.Call?.State == "reconciliation_required") { <button type="button" @onclick="ReconcileAsync" disabled="@busy">Reconcile state</button> }
-                @if (organizerState.Call is { State: not "ended" and not "failed" and not "rejected" }) { <button type="button" @onclick="RemoveAlexAsync" disabled="@busy">Remove / leave</button> }
+                @if (organizerState.Call?.State == "reconciliation_required") { <button type="button" @onclick="ReconcileAsync" disabled="@busy">@TeamsText["ReconcileState"]</button> }
+                @if (organizerState.Call is { State: not "ended" and not "failed" and not "rejected" }) { <button type="button" @onclick="RemoveAlexAsync" disabled="@busy">@TeamsText["Leave"]</button> }
             </div>
             <div class="meeting-panel__guidance @(organizerState.Guidance.RequiresNativeTeamsAction ? "is-native" : null)">
                 <strong>@organizerState.Guidance.Title</strong><p>@organizerState.Guidance.Message</p>
@@ -57,25 +57,25 @@
     @if (snapshot is null)
     {
         <div class="meeting-panel__empty" role="alert">
-            <h1>Meeting controls unavailable</h1>
-            <p>@(loading ? "Loading the authoritative meeting state…" : "Use an authorized organizer link for this meeting.")</p>
+            <h1>@TeamsText["ControlsUnavailable"]</h1>
+            <p>@(loading ? TeamsText["LoadingMeeting"].Value : TeamsText["UseOrganizerLink"].Value)</p>
         </div>
     }
     else
     {
         <div class="meeting-panel__share">
-            <div><strong>Shared meeting stage</strong><span>@StageStatus</span></div>
-            <button type="button" class="meeting-panel__primary" @onclick="ShareAsync" disabled="@busy">Share to meeting</button>
+            <div><strong>@TeamsText["SharedStage"]</strong><span>@StageStatus</span></div>
+            <button type="button" class="meeting-panel__primary" @onclick="ShareAsync" disabled="@busy">@TeamsText["Share"]</button>
         </div>
 
-        <section class="meeting-panel__preview" aria-label="Current slide preview">
+        <section class="meeting-panel__preview" aria-label="@TeamsText["SlidePreview"]">
             @if (!string.IsNullOrWhiteSpace(previewImage))
             {
-                <img src="@previewImage" alt="@($"Preview of slide {snapshot.Stage.SlideNumber}: {snapshot.Stage.SlideTitle}")" />
+                <img src="@previewImage" alt="@TeamsText["PreviewAlt", snapshot.Stage.SlideNumber, snapshot.Stage.SlideTitle ?? TeamsText["UntitledSlide"].Value]" />
             }
             else
             {
-                <div class="meeting-panel__text-preview"><small>Slide @snapshot.Stage.SlideNumber</small><strong>@snapshot.Stage.SlideTitle</strong><p>@snapshot.Stage.SlideText</p></div>
+                <div class="meeting-panel__text-preview"><small>@TeamsText["SlideNumber", snapshot.Stage.SlideNumber]</small><strong>@snapshot.Stage.SlideTitle</strong><p>@snapshot.Stage.SlideText</p></div>
             }
             <div><strong>@($"{snapshot.Stage.SlideNumber} / {snapshot.Stage.SlideCount}")</strong><span>@snapshot.Stage.SlideTitle</span></div>
         </section>
@@ -85,72 +85,72 @@
             <span>@RenderStatus</span>
         </div>
 
-        <div class="meeting-panel__signals" aria-label="Meeting and presenter status">
-            <span>Meeting <strong>@snapshot.Stage.SessionStatus</strong></span>
-            <span>presenter audio <strong>@(voiceStatus?.State ?? "typed fallback")</strong></span>
+        <div class="meeting-panel__signals" aria-label="@TeamsText["MeetingStatus"]">
+            <span>@TeamsText["Meeting"] <strong>@snapshot.Stage.SessionStatus</strong></span>
+            <span>@TeamsText["PresenterAudio"] <strong>@(voiceStatus?.State ?? TeamsText["TypedAlternative"].Value)</strong></span>
         </div>
 
         <section class="meeting-panel__section">
-            <h2>Presentation control</h2>
-            <div class="meeting-panel__segmented" role="group" aria-label="presenter autonomy mode">
+            <h2>@TeamsText["PresentationControl"]</h2>
+            <div class="meeting-panel__segmented" role="group" aria-label="@TeamsText["AutonomyMode"]">
                 @foreach (var mode in new[] { "manual", "assisted", "autonomous" })
                 {
                     <button type="button" class="@(snapshot.ControlMode == mode ? "is-active" : null)" aria-pressed="@(snapshot.ControlMode == mode)" @onclick="() => ChangeModeAsync(mode)" disabled="@busy">@Title(mode)</button>
                 }
             </div>
             <p class="meeting-panel__help">@ModeHelp</p>
-            <small class="meeting-panel__authority">Enabled by @ControlOwner @ControlUpdatedLabel</small>
+            <small class="meeting-panel__authority">@TeamsText["EnabledBy", ControlOwner, ControlUpdatedLabel]</small>
             @if (snapshot.ControlMode == "assisted" && !string.IsNullOrWhiteSpace(snapshot.TransitionText))
             {
-                <div class="meeting-panel__proposal"><strong>presenter proposes next</strong><p>@snapshot.TransitionText</p><div><button type="button" @onclick='() => ExecuteAsync("presentation.next")' disabled="@busy">Approve next</button><button type="button" @onclick="RejectProposalAsync" disabled="@busy">Reject and keep control</button></div></div>
+                <div class="meeting-panel__proposal"><strong>@TeamsText["PresenterProposesNext"]</strong><p>@snapshot.TransitionText</p><div><button type="button" @onclick='() => ExecuteAsync("presentation.next")' disabled="@busy">@TeamsText["ApproveNext"]</button><button type="button" @onclick="RejectProposalAsync" disabled="@busy">@TeamsText["RejectKeepControl"]</button></div></div>
             }
         </section>
 
         <section class="meeting-panel__section">
-            <h2>Slide controls</h2>
+            <h2>@TeamsText["SlideControls"]</h2>
             <div class="meeting-panel__controls">
-                <button type="button" @onclick='() => ExecuteAsync("presentation.previous")' disabled="@busy">← Previous</button>
-                <button type="button" @onclick='() => ExecuteAsync("presentation.next")' disabled="@busy">Next →</button>
-                <button type="button" @onclick="TogglePauseAsync" disabled="@busy">@(IsPaused ? "Resume" : "Pause")</button>
+                <button type="button" @onclick='() => ExecuteAsync("presentation.previous")' disabled="@busy">@TeamsText["Previous"]</button>
+                <button type="button" @onclick='() => ExecuteAsync("presentation.next")' disabled="@busy">@TeamsText["Next"]</button>
+                <button type="button" @onclick="TogglePauseAsync" disabled="@busy">@(IsPaused ? TeamsText["Resume"].Value : TeamsText["Pause"].Value)</button>
             </div>
             <div class="meeting-panel__goto">
-                <label for="goto-slide">Go to slide</label>
+                <label for="goto-slide">@TeamsText["GoToSlide"]</label>
                 <input id="goto-slide" type="number" min="1" max="@snapshot.Stage.SlideCount" @bind="gotoSlide" />
-                <button type="button" @onclick="GotoAsync" disabled="@busy">Go</button>
+                <button type="button" @onclick="GotoAsync" disabled="@busy">@TeamsText["Go"]</button>
             </div>
         </section>
 
         <section class="meeting-panel__section meeting-panel__private-note">
-            <span>PRIVATE · ORGANIZER ONLY</span>
-            <h2>Talking point</h2>
+            <span>@TeamsText["PrivateOrganizer"]</span>
+            <h2>@TeamsText["TalkingPoint"]</h2>
             <p>@snapshot.Objective</p>
             @if (!string.IsNullOrWhiteSpace(snapshot.SpeakerNotes)) { <p class="meeting-panel__notes">@snapshot.SpeakerNotes</p> }
-            @if (!string.IsNullOrWhiteSpace(snapshot.TransitionText)) { <small>Suggested transition: @snapshot.TransitionText</small> }
+            @if (!string.IsNullOrWhiteSpace(snapshot.TransitionText)) { <small>@TeamsText["SuggestedTransition", snapshot.TransitionText]</small> }
         </section>
 
         <section class="meeting-panel__section">
-            <h2>Typed fallback &amp; slide search</h2>
+            <h2>@TeamsText["TypedFallback"]</h2>
             <div class="meeting-panel__search">
-                <label class="visually-hidden" for="slide-search">Find a relevant slide</label>
-                <input id="slide-search" placeholder="Find a slide by topic…" @bind="searchText" @onkeydown="SearchKeyDown" />
-                <button type="button" @onclick="SearchAsync" disabled="@busy">Search</button>
+                <label class="visually-hidden" for="slide-search">@TeamsText["FindSlide"]</label>
+                <input id="slide-search" placeholder="@TeamsText["FindTopic"]" @bind="searchText" @onkeydown="SearchKeyDown" />
+                <button type="button" @onclick="SearchAsync" disabled="@busy">@TeamsText["Search"]</button>
             </div>
             @if (searchResults.Count > 0)
             {
                 <ul class="meeting-panel__results">
                     @foreach (var result in searchResults)
                     {
-                        <li><button type="button" @onclick="() => GotoResultAsync(result.SlideNumber)" disabled="@busy"><strong>Slide @result.SlideNumber · @result.Title</strong><span>@result.Snippet</span></button></li>
+                        <li><button type="button" @onclick="() => GotoResultAsync(result.SlideNumber)" disabled="@busy"><strong>@TeamsText["SlideNumber", result.SlideNumber] · @result.Title</strong><span>@result.Snippet</span></button></li>
                     }
                 </ul>
             }
         </section>
 
         <footer class="meeting-panel__footer">
-            <button type="button" class="meeting-panel__take-control" @onclick="TakeControlAsync" disabled="@busy">Pause presenter · Take control</button>
-            <button type="button" @onclick="StopTeamsAudioAsync" disabled="@(busy || organizerState?.Call?.MediaStartAuthorized != true)">Mute / stop presenter audio</button>
-            <button type="button" @onclick="RevokeConsentAsync" disabled="@(busy || organizerState?.Call is null || organizerState?.ConsentStatus == "revoked")">Revoke meeting consent</button>
-            <button type="button" @onclick="StopSharingHelp">Stop sharing</button>
+            <button type="button" class="meeting-panel__take-control" @onclick="TakeControlAsync" disabled="@busy">@TeamsText["TakeControl"]</button>
+            <button type="button" @onclick="StopTeamsAudioAsync" disabled="@(busy || organizerState?.Call?.MediaStartAuthorized != true)">@TeamsText["StopAudio"]</button>
+            <button type="button" @onclick="RevokeConsentAsync" disabled="@(busy || organizerState?.Call is null || organizerState?.ConsentStatus == "revoked")">@TeamsText["RevokeConsent"]</button>
+            <button type="button" @onclick="StopSharingHelp">@TeamsText["StopSharing"]</button>
         </footer>
     }
 </section>
@@ -175,30 +175,30 @@
 
     private string ConnectionLabel => Presentation.State switch
     {
-        SalesPresentationConnectionState.Connected => "Synced",
-        SalesPresentationConnectionState.Reconnecting => "Reconnecting",
-        SalesPresentationConnectionState.Degraded => "Degraded",
+        SalesPresentationConnectionState.Connected => TeamsText["Synced"].Value,
+        SalesPresentationConnectionState.Reconnecting => TeamsText["Reconnecting"].Value,
+        SalesPresentationConnectionState.Degraded => TeamsText["Degraded"].Value,
         _ => Presentation.State.ToString()
     };
     private string StageStatus => teamsContext?.InTeams != true
-        ? "Browser diagnostic · sharing requires Teams"
-        : teamsContext?.CanShareToStage == true ? "Ready for organizer-authorized sharing" : "Teams permission not granted";
+        ? TeamsText["BrowserDiagnostic"].Value
+        : teamsContext?.CanShareToStage == true ? TeamsText["ReadyToShare"].Value : TeamsText["PermissionDenied"].Value;
     private string RenderStatus => lastRender?.PresentationVersion == snapshot?.Stage.Version
-        ? $"Stage render confirmed at {lastRender!.RenderedUtc.ToLocalTime():HH:mm:ss}"
-        : "Waiting for the shared stage to confirm this exact slide version";
+        ? TeamsText["StageConfirmed", lastRender!.RenderedUtc.ToLocalTime()].Value
+        : TeamsText["AwaitStageConfirmation"].Value;
     private string PresenterSummary => lastRender?.PresentationVersion == snapshot?.Stage.Version
-        ? $"Slide {snapshot!.Stage.SlideNumber} displayed · presenter presenting talking point {snapshot.TalkingPointIndex + 1}"
-        : $"Slide {snapshot!.Stage.SlideNumber} selected · presenter narration paused until display confirmation";
+        ? TeamsText["PresentedTalkingPoint", snapshot!.Stage.SlideNumber, snapshot.TalkingPointIndex + 1].Value
+        : TeamsText["NarrationPaused", snapshot!.Stage.SlideNumber].Value;
     private bool IsPaused => snapshot?.Stage.SessionStatus.Contains("pause", StringComparison.OrdinalIgnoreCase) == true || snapshot?.ResumeMarker is not null;
     private string ModeHelp => snapshot?.ControlMode switch
     {
-        "autonomous" => "presenter may advance after the final talking point. Human controls always preempt stale narration.",
-        "assisted" => "presenter proposes transitions; you confirm them with the slide controls.",
-        _ => "presenter narrates only. Slide changes require a human control."
+        "autonomous" => TeamsText["AutonomousHelp"].Value,
+        "assisted" => TeamsText["AssistedHelp"].Value,
+        _ => TeamsText["ManualHelp"].Value
     };
     private string ControlOwner => Guid.TryParse(teamsContext?.UserId, out var teamsUserId) &&
-        snapshot?.ControlModeUpdatedByUserId == teamsUserId ? "you" : "the meeting organizer";
-    private string ControlUpdatedLabel => snapshot?.ControlModeUpdatedUtc is { } updated ? $"at {updated.ToLocalTime():g}" : string.Empty;
+        snapshot?.ControlModeUpdatedByUserId == teamsUserId ? TeamsText["You"].Value : TeamsText["TheOrganizer"].Value;
+    private string ControlUpdatedLabel => snapshot?.ControlModeUpdatedUtc is { } updated ? TeamsText["UpdatedAt", updated.ToLocalTime()].Value : string.Empty;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -209,15 +209,15 @@
         {
             teamsContext = await Teams.InitializeAsync();
             if (teamsContext.InTeams && !teamsContext.HasSsoToken)
-                throw new InvalidOperationException("Teams sign-in did not return an SSO token.");
+                throw new InvalidOperationException(TeamsText["MissingSso"].Value);
             if (!teamsContext.InTeams && !UiOptions.Value.BrowserDiagnosticsEnabled)
-                throw new InvalidOperationException("This organizer surface must be opened inside the installed Teams app.");
+                throw new InvalidOperationException(TeamsText["OpenInsideTeams"].Value);
             if (CompanyId is not { } companyId || companyId == Guid.Empty)
-                throw new InvalidOperationException("The authorized company context is missing from this meeting link.");
+                throw new InvalidOperationException(TeamsText["MissingCompanyContext"].Value);
 
             organizerState = await Calls.GetOrganizerStateAsync(companyId, MeetingSessionId);
             var current = await Presentation.GetCurrentAsync(companyId, MeetingSessionId)
-                ?? throw new InvalidOperationException("No processed presentation is active for this meeting.");
+                ?? throw new InvalidOperationException(TeamsText["NoActivePresentation"].Value);
             snapshot = current.Private;
             gotoSlide = snapshot.Stage.SlideNumber;
             voiceStatus = await Voice.GetStatusAsync(companyId, MeetingSessionId);
@@ -253,7 +253,7 @@
         catch (SalesPresentationRuntimeClientException)
         {
             stageGrant = null;
-            message = "Shared stage is disabled or unavailable. Private presentation controls remain available.";
+            message = TeamsText["StageUnavailable"].Value;
         }
     }
 
@@ -277,7 +277,7 @@
                 $"teams/meetings/{MeetingSessionId:D}/stage",
                 new Dictionary<string, object?> { ["stageToken"] = stageGrant.AccessToken });
             var result = await Teams.ShareToMeetingAsync(stageUrl);
-            message = result.Succeeded ? "Teams accepted the stage share. Waiting for the stage render confirmation." : result.Message;
+            message = result.Succeeded ? TeamsText["StageShareAccepted"].Value : result.Message;
         }
         catch (Exception exception) { message = exception.Message; }
         finally { busy = false; }
@@ -294,19 +294,19 @@
                 toolName == "presentation.pause" ? $"slide:{snapshot.Stage.SlideNumber}:talking-point:{snapshot.TalkingPointIndex}" : snapshot.ResumeMarker);
             var result = await Presentation.ExecuteAsync(companyId, MeetingSessionId, toolName, command);
             snapshot = result.Snapshot.Private;
-            message = result.Disposition == "accepted" ? "Authoritative presentation state updated." : $"Command {result.Disposition}; state refreshed.";
+            message = result.Disposition == "accepted" ? TeamsText["StateUpdated"].Value : TeamsText["CommandRefreshed", result.Disposition].Value;
         }
         catch (SalesPresentationRuntimeClientException exception)
         {
             message = exception.StatusCode == System.Net.HttpStatusCode.Conflict
-                ? "The presentation changed first. The authoritative state is being reloaded." : exception.Message;
+                ? TeamsText["PresentationChanged"].Value : exception.Message;
             var current = await Presentation.GetCurrentAsync(companyId, MeetingSessionId);
             snapshot = current?.Private;
             if (current is null)
             {
                 stageGrant = null;
                 previewImage = null;
-                message = "No processed presentation is active for this meeting. Return to preparation and activate a deck.";
+                message = TeamsText["ActivatePresentation"].Value;
             }
         }
         finally { busy = false; }
@@ -325,7 +325,7 @@
             await Presentation.SetControlModeAsync(companyId, MeetingSessionId, mode, snapshot.Stage.Version);
             var current = await Presentation.GetCurrentAsync(companyId, MeetingSessionId);
             if (current is not null) snapshot = current.Private;
-            message = $"{Title(mode)} mode is active.";
+            message = TeamsText["ModeActive", Title(mode)].Value;
         }
         catch (Exception exception) { message = exception.Message; }
         finally { busy = false; }
@@ -341,31 +341,31 @@
     private async Task RequestJoinAsync()
     {
         if (CompanyId is not { } companyId) return;
-        await RunCallAsync(async () => { var call = organizerState?.Call; await Calls.JoinAsync(companyId, MeetingSessionId, call?.Version); message = "presenter join requested. Waiting for Microsoft Teams provider state."; });
+        await RunCallAsync(async () => { var call = organizerState?.Call; await Calls.JoinAsync(companyId, MeetingSessionId, call?.Version); message = TeamsText["JoinRequested"].Value; });
     }
 
     private async Task ReconcileAsync()
     {
         if (CompanyId is not { } companyId || organizerState?.Call is not { } call) return;
-        await RunCallAsync(async () => { await Calls.ReconcileAsync(companyId, MeetingSessionId, call.Version); message = "Reconciliation requested. Success will appear only after provider confirmation."; });
+        await RunCallAsync(async () => { await Calls.ReconcileAsync(companyId, MeetingSessionId, call.Version); message = TeamsText["ReconciliationRequested"].Value; });
     }
 
     private async Task StartTeamsAudioAsync()
     {
         if (CompanyId is not { } companyId || organizerState?.Call is not { } call) return;
-        await RunCallAsync(async () => { await Calls.StartAudioAsync(companyId, MeetingSessionId, call.Version); message = "presenter audio was explicitly authorized. The active indicator remains visible while media can run."; });
+        await RunCallAsync(async () => { await Calls.StartAudioAsync(companyId, MeetingSessionId, call.Version); message = TeamsText["AudioAuthorized"].Value; });
     }
 
     private async Task StopTeamsAudioAsync()
     {
         if (CompanyId is not { } companyId || organizerState?.Call is not { } call) return;
-        await RunCallAsync(async () => { await Calls.StopAudioAsync(companyId, MeetingSessionId, call.Version); message = "presenter meeting audio stopped. Typed presentation controls remain available."; });
+        await RunCallAsync(async () => { await Calls.StopAudioAsync(companyId, MeetingSessionId, call.Version); message = TeamsText["AudioStopped"].Value; });
     }
 
     private async Task RemoveAlexAsync()
     {
         if (CompanyId is not { } companyId || organizerState?.Call is not { } call) return;
-        await RunCallAsync(async () => { await Calls.LeaveAsync(companyId, MeetingSessionId, call.Version, "organizer_removed"); message = "presenter leave requested. Waiting for Microsoft Teams provider confirmation."; });
+        await RunCallAsync(async () => { await Calls.LeaveAsync(companyId, MeetingSessionId, call.Version, "organizer_removed"); message = TeamsText["LeaveRequested"].Value; });
     }
 
     private async Task RevokeConsentAsync()
@@ -404,21 +404,21 @@
             }
             if (voiceStatus?.VoiceSessionId is { } voiceId)
                 voiceStatus = (await Voice.CancelResponseAsync(companyId, MeetingSessionId, new(voiceId, null)))?.Status ?? voiceStatus;
-            message = "You have control. Autonomous transitions and stale narration were preempted; re-enable autonomy explicitly when ready.";
+            message = TeamsText["UserHasControl"].Value;
         }
         catch (Exception exception) { message = exception.Message; }
         finally { busy = false; }
     }
 
     private Task RejectProposalAsync() => ChangeModeAsync("manual");
-    private static string ReasonGuidance(string? code, string fallback) => code switch
+    private string ReasonGuidance(string? code, string fallback) => code switch
     {
-        "teams_presenter.tenant_mismatch" => "Open the app from the approved Teams tenant for this company.",
-        "teams_presenter.demo_tenant_blocked" => "Live Teams side effects are disabled for demo companies. Use the typed presentation workflow.",
-        "teams_presenter.live_uat_required" => "A platform administrator must approve live restrictive-policy UAT before this pilot can run.",
-        "teams_presenter.global_capacity_reached" => "The meeting limit is reached. Retry after another presenter meeting ends.",
-        "teams_presenter.cost_limit_reached" => "The monthly presenter meeting budget is unavailable or exhausted. Continue with typed presentation controls.",
-        "teams_call.consent_required" => "Record explicit meeting-media consent before inviting or starting presenter audio.",
+        "teams_presenter.tenant_mismatch" => TeamsText["ApprovedTenant"].Value,
+        "teams_presenter.demo_tenant_blocked" => TeamsText["DemoBlocked"].Value,
+        "teams_presenter.live_uat_required" => TeamsText["LiveUatRequired"].Value,
+        "teams_presenter.global_capacity_reached" => TeamsText["CapacityReached"].Value,
+        "teams_presenter.cost_limit_reached" => TeamsText["CostLimitReached"].Value,
+        "teams_call.consent_required" => TeamsText["ConsentRequired"].Value,
         _ => fallback
     };
 
@@ -432,7 +432,7 @@
     }
     private async Task SearchKeyDown(KeyboardEventArgs args) { if (args.Key == "Enter") await SearchAsync(); }
 
-    private void StopSharingHelp() => message = "Use Teams’ Stop presenting control. Teams does not let this app silently remove another participant’s shared stage.";
+    private void StopSharingHelp() => message = TeamsText["StopSharingHelp"].Value;
     private void OnConnectionStateChanged(SalesPresentationConnectionState state)
     {
         if (state == SalesPresentationConnectionState.Connected)
@@ -452,23 +452,29 @@
             {
                 stageGrant = null;
                 previewImage = null;
-                message = "The active deck changed or is no longer available. Return to preparation and activate a processed deck.";
+                message = TeamsText["DeckChanged"].Value;
             }
             else
             {
                 gotoSlide = snapshot!.Stage.SlideNumber;
                 await RefreshGrantAndPreviewAsync(companyId);
-                message = "Authoritative presentation state reconnected.";
+                message = TeamsText["StateReconnected"].Value;
             }
         }
         catch (Exception exception)
         {
-            message = $"Presentation state could not be refreshed: {exception.Message}";
+            message = TeamsText["StateRefreshFailed", exception.Message].Value;
         }
         await InvokeAsync(StateHasChanged);
     }
     private void OnStageRenderAcknowledged(SalesPresentationRenderAcknowledgementViewModel value) { lastRender = value; _ = InvokeAsync(StateHasChanged); }
-    private static string Title(string value) => char.ToUpperInvariant(value[0]) + value[1..];
+    private string Title(string value) => value switch
+    {
+        "manual" => TeamsText["ManualMode"],
+        "assisted" => TeamsText["AssistedMode"],
+        "autonomous" => TeamsText["AutonomousMode"],
+        _ => value
+    };
 
     public async ValueTask DisposeAsync()
     {

@@ -1,4 +1,6 @@
+using System.Resources;
 using System.Web;
+using VirtualCompany.Web.Localization.Operations;
 
 namespace VirtualCompany.Web.Services;
 
@@ -80,7 +82,27 @@ public static class AgentWorkRoutes
         }
         return uri.AbsolutePath + "?" + query + uri.Fragment;
     }
-    public static string State(string value) => value switch { "planned" => "Planned", "in_progress" => "In progress",
-        "awaiting_approval" => "Waiting for approval", "completed" => "Completed", "blocked" => "Blocked", "failed" => "Failed", "paused" => "Paused", _ => "State unavailable" };
-    public static string Area(string value) => value switch { "company" => "Company", "finance" => "Finance", "sales" => "Sales", "marketing" => "Marketing", "support" => "Customer Support", _ => "Responsibility not recorded" };
+    private static readonly ResourceManager WorkText = new(typeof(OperationsResources));
+
+    public static string State(string value) => WorkText.GetString(value switch
+    {
+        "planned" => "AgentWorkStatePlanned",
+        "in_progress" => "AgentWorkStateInProgress",
+        "awaiting_approval" => "AgentWorkStateAwaitingApproval",
+        "completed" => "AgentWorkStateCompleted",
+        "blocked" => "AgentWorkStateBlocked",
+        "failed" => "AgentWorkStateFailed",
+        "paused" => "AgentWorkStatePaused",
+        _ => "AgentWorkStateUnavailable"
+    })!;
+
+    public static string Area(string value) => WorkText.GetString(value switch
+    {
+        "company" => "AgentWorkAreaCompany",
+        "finance" => "AgentWorkAreaFinance",
+        "sales" => "AgentWorkAreaSales",
+        "marketing" => "AgentWorkAreaMarketing",
+        "support" => "AgentWorkAreaSupport",
+        _ => "AgentWorkAreaUnrecorded"
+    })!;
 }

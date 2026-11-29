@@ -1,11 +1,11 @@
 <label class="meeting-type-picker">
-    <span>Meeting type</span>
+    <span>@SalesText["LeadMeetingType"]</span>
     <select class="sales-input" value="@Value" @onchange="Changed" aria-describedby="browser-meeting-type-help">
-        <option value="calendar_online">Calendar online meeting (@CalendarMeetingLabel)</option>
-        <option value="browser" disabled="@(!BrowserReady)">Browser meeting</option>
-        <option value="none">No online meeting</option>
+        <option value="calendar_online">@SalesText["MeetingPickerCalendar", CalendarMeetingLabel]</option>
+        <option value="browser" disabled="@(!BrowserReady)">@SalesText["LaunchBrowserGuest"]</option>
+        <option value="none">@SalesText["LeadMeetingTypeNone"]</option>
     </select>
-    <small id="browser-meeting-type-help">@(Value=="browser" ? "Customers join using our meeting link. An AI assistant may present; audio processing requires consent. Schedule within seven days." : "Your calendar and meeting type are selected separately.")</small>
+    <small id="browser-meeting-type-help">@SalesText[Value == "browser" ? "MeetingPickerConsent" : "MeetingPickerHelp"]</small>
     @if(!BrowserReady && !string.IsNullOrWhiteSpace(UnavailableReason)){<small role="status">@UnavailableReason</small>}
 </label>
 @code {

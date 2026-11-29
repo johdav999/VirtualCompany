@@ -1,9 +1,10 @@
 <section class="vat-workspace" aria-labelledby="vat-workspace-title" aria-busy="@IsLoading">
+    @if (IsUnitedKingdom) { <div class="alert alert-warning" role="note">@FinanceText["UkVatDraftNotice"]</div> }
     <header class="vat-workspace__header">
         <div>
-            <span class="dashboard-kicker">@FinanceText["SwedishVatKicker"]</span>
-            <h2 id="vat-workspace-title">@FinanceText["VatAndStatutoryExports"]</h2>
-            <p>@FinanceText["VatWorkspaceDescription"]</p>
+            <span class="dashboard-kicker">@FinanceText[IsUnitedKingdom ? "UkVatKicker" : "SwedishVatKicker"]</span>
+            <h2 id="vat-workspace-title">@FinanceText[IsUnitedKingdom ? "UkVatTitle" : "VatAndStatutoryExports"]</h2>
+            <p>@FinanceText[IsUnitedKingdom ? "UkVatDescription" : "VatWorkspaceDescription"]</p>
         </div>
         <div class="vat-workspace__period">
             <label for="vat-filing-period">@FinanceText["VatFilingPeriod"]</label>
@@ -29,7 +30,7 @@
         <button type="button" class="@(ActiveTab == "return" ? "active" : null)" aria-pressed="@(ActiveTab == "return")" @onclick='() => ActiveTab = "return"'>@FinanceText["VatReturn"]</button>
         <button type="button" class="@(ActiveTab == "sources" ? "active" : null)" aria-pressed="@(ActiveTab == "sources")" @onclick='() => ActiveTab = "sources"'>@FinanceText["SourcesAndReconciliation"]</button>
         <button type="button" class="@(ActiveTab == "corrections" ? "active" : null)" aria-pressed="@(ActiveTab == "corrections")" @onclick='() => ActiveTab = "corrections"'>@FinanceText["Corrections"]</button>
-        <button type="button" class="@(ActiveTab == "exports" ? "active" : null)" aria-pressed="@(ActiveTab == "exports")" @onclick='() => ActiveTab = "exports"'>@FinanceText["StatutoryExports"]</button>
+        @if (!IsUnitedKingdom) { <button type="button" class="@(ActiveTab == "exports" ? "active" : null)" aria-pressed="@(ActiveTab == "exports")" @onclick='() => ActiveTab = "exports"'>@FinanceText["StatutoryExports"]</button> }
     </nav>
 
     @if (IsLoading)
@@ -126,7 +127,7 @@
         <div class="vat-overview-grid">
             <section class="vat-card vat-summary-card">
                 <div class="vat-card__header"><div><span class="status-badge @StatusClass(CurrentReturn.Status)">@StatusLabel(CurrentReturn.Status)</span><h3>@FinanceText["VatReturnForPeriod", CurrentReturn.PeriodCode]</h3></div>@if (CurrentReturn.IsStale) { <span class="status-badge status-badge-warning">@FinanceText["StaleData"]</span> }</div>
-                <span>@FinanceText[CurrentReturn.SettlementExact >= 0 ? "VatPayable" : "VatRefundable"]</span><strong class="vat-settlement">@Money(Math.Abs(CurrentReturn.SettlementExact), CurrentReturn.Currency)</strong><small>@FinanceText["VatFilingRounded", CurrentReturn.SettlementFilingAmount]</small>
+                <span>@FinanceText[CurrentReturn.SettlementExact >= 0 ? "VatPayable" : "VatRefundable"]</span><strong class="vat-settlement">@Money(Math.Abs(CurrentReturn.SettlementExact), CurrentReturn.Currency)</strong><small>@FinanceText["VatFilingRounded", CurrentReturn.SettlementAmountWithPence ?? CurrentReturn.SettlementFilingAmount]</small>
             </section>
             <section class="vat-card"><h3>@FinanceText["ReadinessSummary"]</h3><dl class="vat-readiness-list"><div><dt>@FinanceText["IncludedSources"]</dt><dd>@CurrentReturn.IncludedSourceCount</dd></div><div><dt>@FinanceText["ExcludedSources"]</dt><dd>@CurrentReturn.ExcludedSourceCount</dd></div><div><dt>@FinanceText["ApprovalStatus"]</dt><dd>@(string.IsNullOrWhiteSpace(CurrentReturn.ApprovalStatus) ? FinanceText["NotRequested"] : StatusLabel(CurrentReturn.ApprovalStatus))</dd></div><div><dt>@FinanceText["Reconciliation"]</dt><dd>@FinanceText[ControlAccounts?.IsReconciled == true ? "Reconciled" : "NeedsReview"]</dd></div></dl></section>
             <section class="vat-card vat-action-card"><h3>@FinanceText["WhatYouCanDo"]</h3><p>@NextActionText</p><div class="vat-action-card__buttons">@if (CanManage && HasAction("calculate")) { <button class="btn btn-primary" @onclick="OnCalculate" disabled="@IsActing">@FinanceText["CalculateVatReturn"]</button> }@if (CanManage && HasAction("recalculate")) { <button class="btn btn-primary" @onclick="OnCalculate" disabled="@IsActing">@FinanceText["RecalculateVatReturn"]</button> }@if (CanManage && HasAction("request_approval")) { <button class="btn btn-primary" @onclick="OnRequestApproval" disabled="@IsActing">@FinanceText["RequestApproval"]</button> }@if (CanManage && HasAction("finalize")) { <button class="btn btn-primary" @onclick="OnFinalize" disabled="@IsActing">@FinanceText["FinalizeVatReturn"]</button> }@if (HasAction("download_package") && CurrentReturn.CanDownloadPackage) { <a class="btn btn-outline-primary" href="@PackageDownloadUrl">@FinanceText["DownloadVatPackage"]</a> }</div>@if (!CanManage) { <small>@FinanceText["AccountingAdminRequiredForVatActions"]</small> } else if (!HasAnyPrimaryAction) { <small>@FinanceText["ActionUnavailableFromReturnState"]</small> }</section>
@@ -138,13 +139,14 @@
         }
 
         <div class="vat-results-layout">
-            <section class="vat-card"><div class="vat-card__header"><div><h3>@FinanceText["VatBoxResults"]</h3><p>@FinanceText["VatBoxResultsHelp"]</p></div></div>@if (CurrentReturn.Boxes.Count == 0) { <div class="vat-workspace__state compact"><h3>@FinanceText["NoVatBoxResults"]</h3><p>@FinanceText["NoVatBoxResultsHelp"]</p></div> } else { <div class="table-responsive"><table class="table vat-table"><thead><tr><th>@FinanceText["VatBox"]</th><th>@FinanceText["Description"]</th><th>@FinanceText["Sources"]</th><th>@FinanceText["ExactAmount"]</th><th>@FinanceText["FilingAmount"]</th></tr></thead><tbody>@foreach (var box in CurrentReturn.Boxes) { <tr><td><strong>@box.BoxCode</strong></td><td>@BoxDescription(box)</td><td>@box.SourceCount</td><td>@Money(box.ExactAmount, CurrentReturn.Currency)</td><td><strong>@Money(box.FilingAmount, CurrentReturn.Currency)</strong></td></tr> }</tbody></table></div> }</section>
+            <section class="vat-card"><div class="vat-card__header"><div><h3>@FinanceText["VatBoxResults"]</h3><p>@FinanceText["VatBoxResultsHelp"]</p></div></div>@if (CurrentReturn.Boxes.Count == 0) { <div class="vat-workspace__state compact"><h3>@FinanceText["NoVatBoxResults"]</h3><p>@FinanceText["NoVatBoxResultsHelp"]</p></div> } else { <div class="table-responsive"><table class="table vat-table"><thead><tr><th>@FinanceText["VatBox"]</th><th>@FinanceText["Description"]</th><th>@FinanceText["Sources"]</th><th>@FinanceText["ExactAmount"]</th><th>@FinanceText["FilingAmount"]</th></tr></thead><tbody>@foreach (var box in CurrentReturn.Boxes) { <tr><td><strong>@box.BoxCode</strong></td><td>@BoxDescription(box)</td><td>@box.SourceCount</td><td>@Money(box.ExactAmount, CurrentReturn.Currency)</td><td><strong>@Money(box.FilingAmountWithPence ?? box.FilingAmount, CurrentReturn.Currency)</strong></td></tr> }</tbody></table></div> }</section>
             @LauraCard
         </div>
     }
 </section>
 
 @code {
+    [Parameter] public bool IsUnitedKingdom { get; set; }
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public bool IsActing { get; set; }
     [Parameter] public bool CanManage { get; set; }
@@ -183,6 +185,6 @@
     private string StatusLabel(string status) => FinanceStatusPresenter.Present(status, FinanceText, CommonText);
     private static string StatusClass(string status) => status.Trim().ToLowerInvariant() switch { "approved" or "locked" or "completed" => "status-badge-success", "failed" => "status-badge-danger", "needs_review" or "retry_scheduled" => "status-badge-warning", _ => "" };
     private string ExportTypeLabel(string value) => value switch { AccountingExportApiValues.Sie4B => FinanceText["Sie4BExport"], AccountingExportApiValues.SwedishStatutoryArchive => FinanceText["SwedishStatutoryArchive"], _ => FinanceText["AccountingExport"] };
-    private string BoxDescription(VatReturnBoxResultResponse box) => FinanceText["VatBoxDescription", box.BoxCode, StatusLabel(box.FactType)];
+    private string BoxDescription(VatReturnBoxResultResponse box) => IsUnitedKingdom ? FinanceText["UkVatBox" + box.BoxCode] : FinanceText["VatBoxDescription", box.BoxCode, StatusLabel(box.FactType)];
     private static string Money(decimal? amount, string? currency) => amount.HasValue ? $"{amount.Value:N2} {currency}".Trim() : "—";
 }

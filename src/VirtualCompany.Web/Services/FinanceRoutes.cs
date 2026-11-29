@@ -50,6 +50,7 @@ public static class FinanceRoutes
     public const string Mailbox = "/finance/mailbox";
     public const string Balances = "/finance/balances";
     public const string MonthlySummary = "/finance/monthly-summary";
+    public const string Reports = "/finance/reports";
     public const string Issues = "/finance/issues";
     public const string IssueDetail = "/finance/issues/{AnomalyId:guid}";
     public const string Anomalies = "/finance/anomalies";
@@ -102,6 +103,7 @@ public static class FinanceRoutes
         [
             new("Overview", Home, "Review key finance actions and open the operational finance workspace."),
             new("Ask Laura", AgentWorkbench, "Supervise evidence-backed Finance requests from plan to outcome."),
+            new("Reports", Reports, "Generate financial reports, review saved results, and manage schedules."),
             new("Cash", CashPosition, "Track cash, liquidity, balances, and monthly results.", ActivePathPrefixes: [CashPosition, Balances, MonthlySummary]),
             new("Customer invoices", Invoices, "Track invoice review and collection workflows.", ActivePathPrefixes: [Invoices, Reviews, Receivables, "/finance/customers"]),
             new("Supplier bills", SupplierBills, "Review supplier bills and bill intake work.", ActivePathPrefixes: [SupplierBills, Bills, BillInbox]),

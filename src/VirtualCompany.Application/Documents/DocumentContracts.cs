@@ -129,6 +129,7 @@ public sealed record CompanyDocumentVirusScanResult(
 
 public interface ICompanyDocumentVirusScanner
 {
+    Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     Task<CompanyDocumentVirusScanResult> ScanAsync(CompanyDocumentVirusScanRequest request, CancellationToken cancellationToken);
 }
 

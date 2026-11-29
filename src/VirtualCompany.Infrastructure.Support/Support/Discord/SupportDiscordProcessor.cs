@@ -16,7 +16,7 @@ namespace VirtualCompany.Infrastructure.Support;
 public sealed class SupportDiscordProcessor(VirtualCompanyDbContext db, IDiscordSupportApi api, ICompanyExecutionScopeFactory scopes,
     ISupportTriageService triage, ISupportAgentOrchestrationService agents, ISupportDiscordReplySender replies,
     IOptionsMonitor<SupportDiscordOptions> options, TimeProvider clock, IAuditEventWriter audit, ILogger<SupportDiscordProcessor> logger,
-    ICompanyContextAccessor companyContext) : ISupportDiscordProcessor
+    ICompanyContextAccessor companyContext, SupportDiscordTicketHandoff handoff) : ISupportDiscordProcessor
 {
     public async Task ProcessAsync(CancellationToken ct)
     {
@@ -39,6 +39,7 @@ public sealed class SupportDiscordProcessor(VirtualCompanyDbContext db, IDiscord
                         await ProvisionAsync(connection, ticket, ct);
                         if (ticket.ChannelId is null) { ticket.Polled(Now); await db.SaveChangesAsync(ct); continue; }
                         await api.ValidateTicketAsync(connection.GuildId, ticket.ChannelId, ticket.StaffRoleId, ticket.RequesterId, ct);
+                        await handoff.ProcessAsync(connection, ticket, ct);
                         var supportCase = await db.SupportCases.SingleAsync(x => x.CompanyId == company && x.Id == ticket.SupportCaseId, ct);
                         if (supportCase.Status != ticket.SyncedCaseStatus)
                         {
@@ -54,8 +55,13 @@ public sealed class SupportDiscordProcessor(VirtualCompanyDbContext db, IDiscord
                         }
                         ticket.Polled(Now); await db.SaveChangesAsync(ct);
                     }
-                    var events = await db.SupportDiscordInboxEvents.Where(x => x.CompanyId == company && !x.Processed).OrderBy(x => x.OccurredUtc).ThenBy(x => x.Id).Take(100).ToListAsync(ct);
-                    foreach (var item in events) await ApplyMessageAsync(company, item, ct);
+                    var eventIds = await db.SupportDiscordInboxEvents.Where(x => x.CompanyId == company && !x.Processed)
+                        .OrderBy(x => x.OccurredUtc).ThenBy(x => x.Id).Select(x => x.Id).Take(100).ToListAsync(ct);
+                    foreach (var eventId in eventIds)
+                        await db.Database.CreateExecutionStrategy().ExecuteAsync(token => ApplyMessageAsync(company, eventId, token), ct);
+
+                    // Processing a durable inbox event can reset the context on retry.
+                    connection = await db.SupportDiscordConnections.SingleAsync(x => x.CompanyId == company, ct);
                     connection.Synced(Now); await db.SaveChangesAsync(ct);
                 }
                 // AI work runs outside the provider/configuration lock. Its native
@@ -137,8 +143,8 @@ public sealed class SupportDiscordProcessor(VirtualCompanyDbContext db, IDiscord
     private async Task StageMessageAsync(SupportDiscordConnection connection, SupportDiscordTicket ticket, DiscordConversationMessage message, string kind, CancellationToken ct, bool advanceCursor = false)
     {
         if (message.Bot) { if (advanceCursor) { ticket.Seen(message.Id); await db.SaveChangesAsync(ct); } return; }
-        var staff = message.UserId != ticket.RequesterId &&
-            (message.Roles.Contains(ticket.StaffRoleId) || (await api.ReadMemberRolesAsync(connection.GuildId, message.UserId, ct)).Contains(ticket.StaffRoleId));
+        var staff = message.UserId != ticket.RequesterId && ticket.StaffRoleId is { } role &&
+            (message.Roles.Contains(role) || (await api.ReadMemberRolesAsync(connection.GuildId, message.UserId, ct)).Contains(role));
         if (message.UserId != ticket.RequesterId && !staff)
         { if (advanceCursor) { ticket.Seen(message.Id); await db.SaveChangesAsync(ct); } return; }
         var key = message.Id + ":" + kind + ":" + DiscordSupportIds.Hash(kind == "create" ? "original" : message.Revision ?? "original")[..24];
@@ -149,15 +155,20 @@ public sealed class SupportDiscordProcessor(VirtualCompanyDbContext db, IDiscord
         if (advanceCursor) ticket.Seen(message.Id);
         await db.SaveChangesAsync(ct);
     }
-    private async Task ApplyMessageAsync(Guid company, SupportDiscordInboxEvent item, CancellationToken ct)
+    private async Task ApplyMessageAsync(Guid company, Guid eventId, CancellationToken ct)
     {
+        db.ChangeTracker.Clear();
+        var item = await db.SupportDiscordInboxEvents.SingleOrDefaultAsync(
+            x => x.CompanyId == company && x.Id == eventId && !x.Processed, ct);
+        if (item is null) return;
+
         var ticket = await db.SupportDiscordTickets.SingleAsync(x => x.CompanyId == company && x.Id == item.TicketId, ct);
         var connection = await db.SupportDiscordConnections.SingleAsync(x => x.CompanyId == company && x.Id == ticket.ConnectionId, ct);
         if (ticket.ChannelId is null) return;
         await api.ValidateTicketAsync(connection.GuildId, ticket.ChannelId, ticket.StaffRoleId, ticket.RequesterId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var supportCase = await db.SupportCases.Include(x => x.ReplyDrafts).SingleAsync(x => x.CompanyId == company && x.Id == ticket.SupportCaseId, ct);
         var existing = await db.SupportMessages.SingleOrDefaultAsync(x => x.CompanyId == company && x.SupportCaseId == ticket.SupportCaseId && x.ProviderMessageId == "discord:message:" + item.MessageId, ct);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var changed = false;
         if (item.Kind == "create" && existing is null)
         {

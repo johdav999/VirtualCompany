@@ -9,41 +9,41 @@
 @inject SalesApiClient SalesApi
 @inject NavigationManager Navigation
 
-<PageTitle>Marketing</PageTitle>
+<PageTitle>@MarketingText["Marketing"]</PageTitle>
 
 <main class="vc-page marketing-page @(activeTab == "Content" ? "marketing-page--content" : "")">
     <header class="vc-page-header marketing-header">
         <div>
-            <span class="vc-kicker">MARKETING</span>
-            <h1>Marketing workspace</h1>
-            <p>Plan measurable growth, coordinate campaigns and content, and hand qualified demand to Sales.</p>
+            <span class="vc-kicker">@MarketingText["MarketingKicker"]</span>
+            <h1>@MarketingText["Workspace"]</h1>
+            <p>@MarketingText["WorkspaceDescription"]</p>
         </div>
         <div class="marketing-header__actions">
-            <a class="btn btn-outline-primary" href="@PreviousView">Back to previous view</a>
-            <a class="btn btn-outline-primary" href="@WithCompany("/company-operation")">Company operation</a>
-            <button class="btn btn-outline-primary" disabled="@isLoading" @onclick="LoadAsync">Refresh</button>
-            <button class="btn btn-primary" disabled="@(isLoading || marketingAgentId is null)" @onclick="RunAnalysisAsync">Ask Maya for priorities</button>
+            <a class="btn btn-outline-primary" href="@PreviousView">@MarketingText["BackToPrevious"]</a>
+            <a class="btn btn-outline-primary" href="@WithCompany("/company-operation")">@MarketingText["CompanyOperation"]</a>
+            <button class="btn btn-outline-primary" disabled="@isLoading" @onclick="LoadAsync">@MarketingText["Refresh"]</button>
+            <button class="btn btn-primary" disabled="@(isLoading || marketingAgentId is null)" @onclick="RunAnalysisAsync">@MarketingText["AskMaya"]</button>
         </div>
     </header>
 
-    <nav class="vc-section-tabs marketing-tabs" aria-label="Marketing sections">
+    <nav class="vc-section-tabs marketing-tabs" aria-label="@MarketingText["Sections"]">
         @foreach (var tab in tabs)
         {
-            <a class="@(activeTab == tab ? "active" : null)" href="@WithCompany($"/marketing?section={tab}")" data-enhance-nav="false">@tab</a>
+            <a class="@(activeTab == tab ? "active" : null)" href="@WithCompany($"/marketing?section={tab}")" data-enhance-nav="false">@MarketingText["Tab" + tab]</a>
         }
     </nav>
-    <nav class="vc-section-tabs" aria-label="Operational Marketing reports">@foreach (var kind in new[] { "delivery", "spend", "leads" }) { <a href="@MarketingJourneyRoutes.Report(resolvedCompanyId ?? CompanyId ?? Guid.Empty, kind, WorkspaceOrigin)">@(kind == "delivery" ? "Campaign delivery" : kind == "spend" ? "Spend versus budget" : "Available lead results")</a> }<a href="@WithCompany("/marketing/reports/management")">Performance and budget proposals</a></nav>
+    <nav class="vc-section-tabs" aria-label="@MarketingText["OperationalReports"]">@foreach (var kind in new[] { "delivery", "spend", "leads" }) { <a href="@MarketingJourneyRoutes.Report(resolvedCompanyId ?? CompanyId ?? Guid.Empty, kind, WorkspaceOrigin)">@MarketingText[kind == "delivery" ? "CampaignDelivery" : kind == "spend" ? "SpendVersusBudget" : "LeadResults"]</a> }<a href="@WithCompany("/marketing/reports/management")">@MarketingText["PerformanceAndBudget"]</a></nav>
 
     @if (isLoading)
     {
-        <section class="vc-panel marketing-state" aria-live="polite">Loading current marketing data...</section>
+        <section class="vc-panel marketing-state" aria-live="polite">@MarketingText["Loading"]</section>
     }
     else if (!string.IsNullOrWhiteSpace(errorMessage))
     {
         <section class="vc-panel marketing-state marketing-state--error" role="alert">
-            <h2>Marketing is unavailable</h2>
+            <h2>@MarketingText["Unavailable"]</h2>
             <p>@errorMessage</p>
-            <button class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+            <button class="btn btn-primary" @onclick="LoadAsync">@MarketingText["Retry"]</button>
         </section>
     }
     else if (dashboard is not null)

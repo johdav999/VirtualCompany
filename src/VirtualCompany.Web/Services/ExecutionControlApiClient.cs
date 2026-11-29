@@ -24,7 +24,7 @@ public sealed class ExecutionControlApiClient(ICompanyApiTransport transport,boo
         if(offline)throw new OnboardingApiException("Execution controls require a backend connection.");
         try {
             using var response=await transport.SendAsync(company,method,$"api/companies/{company:D}/execution-controls{suffix}",body is null?null:JsonContent.Create(body),ct);
-            if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)throw new OnboardingApiException("You do not have permission for this execution scope.");
+            if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)throw new OnboardingApiException("You do not have permission for this execution scope.", null, (int)response.StatusCode);
             if(!response.IsSuccessStatusCode) {var problem=await response.Content.ReadFromJsonAsync<Problem>(cancellationToken:ct);throw new OnboardingApiException(problem?.Detail??"Execution controls are unavailable. Refresh before retrying.");}
             return await response.Content.ReadFromJsonAsync<T>(cancellationToken:ct)??throw new OnboardingApiException("No execution state was returned.");
         }catch(Exception ex)when(ex is HttpRequestException or JsonException || ex is TaskCanceledException&&!ct.IsCancellationRequested){throw new OnboardingApiException("Execution controls could not be reached. Refresh to check whether your last command applied.");}

@@ -4,7 +4,9 @@
 @using VirtualCompany.Web.Components.Dashboard
 @inject OnboardingApiClient Onboarding
 @inject NavigationManager Navigation
-<PageTitle>Strategic scenarios</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["DashboardStrategicTitle"]</PageTitle>
 @if (company is Guid id) { <StrategicScenarioWorkspace @key="@($"{id}:{Year}:{Scenario}:{Compare}")" CompanyId="id" FiscalYear="Year" ScenarioId="Scenario" CompareId="Compare" /> }
 else { <p role="status">@message</p> }
 @code {

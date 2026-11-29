@@ -1,29 +1,29 @@
 @using VirtualCompany.Web.Services
-@if(!Report.CompleteSourceCoverage){<p class="quality-notice">The values below describe the recorded bounded sample. Full company totals are unavailable.</p>}
+@if(!Report.CompleteSourceCoverage){<p class="quality-notice">@SupportText["QualityScopeNotice"]</p>}
 <div class="quality-metrics">
-    <article><span>Arrivals</span><strong>@Report.Metrics.Arrivals</strong><small>Prior @Report.Previous.Arrivals · created cohort</small></article>
-    <article><span>Recorded resolution cohort</span><strong>@Report.Metrics.ResolvedCases</strong><small>Prior @Report.Previous.ResolvedCases · distinct cases</small></article>
-    <article><span>Reopened after resolution</span><strong>@Report.Metrics.ReopenedCases of @Report.Metrics.ResolvedCases · @N(Report.Metrics.ReopenRate)%</strong><small>Prior @N(Report.Previous.ReopenRate)% · follow-up through @D(Report.FollowupEndUtc)</small></article>
-    <article><span>Mean first response</span><strong>@N(Report.Metrics.MeanResponseMinutes) min</strong><small>@Report.Metrics.ResponseSample answered arrival-cohort cases; business replay @N(Report.Metrics.MeanResponseBusinessMinutes) min</small></article>
+    <article><span>@SupportText["QualityArrivals"]</span><strong>@Report.Metrics.Arrivals</strong><small>@SupportText["QualityPriorArrivals", Report.Previous.Arrivals]</small></article>
+    <article><span>@SupportText["QualityResolutionHeading"]</span><strong>@Report.Metrics.ResolvedCases</strong><small>@SupportText["QualityPriorResolved", Report.Previous.ResolvedCases]</small></article>
+    <article><span>@SupportText["QualityReopened"]</span><strong>@SupportText["QualityReopenedShare", Report.Metrics.ReopenedCases, Report.Metrics.ResolvedCases, N(Report.Metrics.ReopenRate)]</strong><small>@SupportText["QualityPriorReopened", N(Report.Previous.ReopenRate), D(Report.FollowupEndUtc)]</small></article>
+    <article><span>@SupportText["QualityFirstResponse"]</span><strong>@SupportText["QualityResponseMinutesValue", N(Report.Metrics.MeanResponseMinutes)]</strong><small>@SupportText["QualityResponseSample", Report.Metrics.ResponseSample, N(Report.Metrics.MeanResponseBusinessMinutes)]</small></article>
 </div>
 <section class="vc-panel quality-evidence">
-    <h2>Recorded cohort evidence</h2><p>@Report.Query.Year-@Report.Query.Month.ToString("00") · @Report.Period.TimeZoneId · as of @D(Report.AsOfUtc). Mean resolution @N(Report.Metrics.MeanResolutionMinutes) elapsed minutes / @Report.Metrics.ResolutionSample cases.</p>
-    @if(!Report.CompleteSourceCoverage){<div class="alert alert-warning">Recorded sample only: the source bound was reached. Company totals and capacity planning are unavailable.</div>}
-    <p>Scroll across the table to inspect every cohort flag and timestamp. Waiting remains part of elapsed service time.</p>
-    <div class="quality-scroll" tabindex="0" aria-label="Support cohort table"><table><thead><tr><th>Case</th><th>Subject / group</th><th>Created</th><th>Arrival</th><th>Resolution cohort</th><th>Reopened after resolution</th><th>Response minutes</th><th>Evidence</th></tr></thead><tbody>
+    <h2>@SupportText["QualityRecordedEvidence"]</h2><p>@SupportText["QualityEvidencePeriod", Report.Query.Year, Report.Query.Month, Report.Period.TimeZoneId, D(Report.AsOfUtc), N(Report.Metrics.MeanResolutionMinutes), Report.Metrics.ResolutionSample]</p>
+    @if(!Report.CompleteSourceCoverage){<div class="alert alert-warning">@SupportText["QualitySourceBound"]</div>}
+    <p>@SupportText["QualityScrollHelp"]</p>
+    <div class="quality-scroll" tabindex="0" aria-label="@SupportText["QualityCohortTable"]"><table><thead><tr><th>@SupportText["QualityCase"]</th><th>@SupportText["QualitySubjectGroup"]</th><th>@SupportText["QualityCreated"]</th><th>@SupportText["QualityArrival"]</th><th>@SupportText["QualityResolutionCohort"]</th><th>@SupportText["QualityReopened"]</th><th>@SupportText["QualityResponseMinutes"]</th><th>@SupportText["QualityEvidence"]</th></tr></thead><tbody>
     @foreach(var c in Report.Cases.Where(x=>x.Arrival||x.ResolutionCohort)){
-        <tr><th scope="row">@c.Number</th><td class="subject">@c.Subject<br/>@c.Group · @(c.ReviewedGroup?"Reviewed":"System proposed")</td><td>@D(c.CreatedUtc)</td><td>@(c.Arrival&&!c.Merged?"Included":c.Merged?"Merged alias excluded":"Outside cohort")</td><td>@(c.ResolutionCohort?D(c.ResolutionUtc):"Outside cohort")</td><td>@D(c.ReopenedUtc)</td><td>@N(c.ResponseMinutes)</td><td><a href="@Source(c.DeepLink)">Open case</a><details><summary>Recorded events</summary>@foreach(var e in c.Sources){<p class="quality-sources">@D(e.OccurredUtc) · @e.Summary <small>Source @e.Id</small></p>}</details></td></tr>
+        <tr><th scope="row">@c.Number</th><td class="subject">@c.Subject<br/>@(c.ReviewedGroup ? c.Group : SupportStatusPresenter.Present(c.Group, SupportText)) · @(c.ReviewedGroup ? SupportText["QualityReviewed"] : SupportText["QualityProposed"])</td><td>@D(c.CreatedUtc)</td><td>@SupportText[c.Arrival && !c.Merged ? "QualityIncluded" : c.Merged ? "QualityExcludedMerge" : "QualityOutsideCohort"]</td><td>@(c.ResolutionCohort ? D(c.ResolutionUtc) : SupportText["QualityOutsideCohort"].Value)</td><td>@D(c.ReopenedUtc)</td><td>@N(c.ResponseMinutes)</td><td><a href="@Source(c.DeepLink)">@SupportText["QualityOpenCase"]</a><details><summary>@SupportText["QualityRecordedEvents"]</summary>@foreach(var e in c.Sources){<p class="quality-sources">@D(e.OccurredUtc) · @e.Summary <small>@SupportText["QualityEventSource", e.Id]</small></p>}</details></td></tr>
     }</tbody></table></div>
-    @if(!Report.Cases.Any(x=>x.Arrival||x.ResolutionCohort)){<p>No recorded cases match this period cohort. Missing samples remain unavailable.</p>}
-    <details><summary>Cohort and waiting-time definitions</summary><p>@Report.Definition</p><p>@Report.Coverage</p></details>
+    @if(!Report.Cases.Any(x=>x.Arrival||x.ResolutionCohort)){<p>@SupportText["QualityNoCohortCases"]</p>}
+    <details><summary>@SupportText["QualityDefinitions"]</summary><p>@Report.Definition</p><p>@Report.Coverage</p></details>
 </section>
-<section class="vc-panel quality-backlog"><h2>Backlog and history coverage</h2>
-    @foreach(var b in Report.Backlog){<p>At @D(b.CutoffUtc): backlog @(b.Open?.ToString()??"Unavailable"), waiting @(b.Waiting?.ToString()??"Unavailable"). @b.KnownOpen known open, @b.UnknownCases cases without usable historical state.</p>}
-    <p>Coverage starts at each recorded state observation. A current case status never fills a missing historical balance.</p>
+<section class="vc-panel quality-backlog"><h2>@SupportText["QualityBacklogHistory"]</h2>
+    @foreach(var b in Report.Backlog){<p>@SupportText["QualityBacklogValues", D(b.CutoffUtc), b.Open?.ToString() ?? SupportText["QualityUnavailable"].Value, b.Waiting?.ToString() ?? SupportText["QualityUnavailable"].Value, b.KnownOpen, b.UnknownCases]</p>}
+    <p>@SupportText["QualityBacklogCoverage"]</p>
 </section>
 @code{
     [Parameter,EditorRequired]public SupportQualityReport Report{get;set;}=null!;
     [Parameter]public Func<string,string> Source{get;set;}=x=>x;
-    private static string N(decimal? n)=>n?.ToString("N2",System.Globalization.CultureInfo.InvariantCulture)??"Unavailable";
-    private static string D(DateTime? d)=>d?.ToString("yyyy-MM-dd HH:mm")+(d.HasValue?" UTC":"Unavailable");
+    private string N(decimal? value) => value.HasValue ? LocalNumber.Decimal(value.Value, 2) : SupportText["QualityUnavailable"];
+    private string D(DateTime? value) => value.HasValue ? value.Value.ToString("yyyy-MM-dd HH:mm") + " UTC" : SupportText["QualityUnavailable"];
 }

@@ -5,57 +5,59 @@
 @inject NavigationManager Navigation
 @inject Microsoft.JSInterop.IJSRuntime JS
 @using Microsoft.JSInterop
-<PageTitle>Agent supervision</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["AgentSupervisionReportsTitle"]</PageTitle>
 <section class="vc-page supervision-reports">
-    <header class="vc-page-header"><div><span class="vc-kicker">AGENT TEAM</span><h1>Agent supervision</h1><p>Trace recorded work, decisions and outcomes.</p></div><a href="@($"/agents/staff?companyId={CompanyId:D}")">Back to agent team</a></header>
-    @if(CompanyId==Guid.Empty){<p role="alert">Choose a company before opening supervision reports.</p>}
+    <header class="vc-page-header"><div><span class="vc-kicker">@OpsText["AgentSupervisionReportsKicker"]</span><h1>@OpsText["AgentSupervisionReportsTitle"]</h1><p>@OpsText["AgentSupervisionReportsIntro"]</p></div><a href="@($"/agents/staff?companyId={CompanyId:D}")">@OpsText["AgentSupervisionReportsBack"]</a></header>
+    @if(CompanyId==Guid.Empty){<p role="alert">@OpsText["AgentSupervisionReportsChooseCompany"]</p>}
     else
     {
-        @if(Error is not null){<div class="vc-panel" role="alert">@Error <button class="btn btn-outline-primary" @onclick="Reload" disabled="@Busy">Refresh report</button></div>}
-        @if(Report is null){<p role="status">@(Busy?"Loading permitted supervision evidence…":"Report unavailable. Refresh before reviewing measures.")</p>}
+        @if(Error is not null){<div class="vc-panel" role="alert">@Error <button class="btn btn-outline-primary" @onclick="Reload" disabled="@Busy">@OpsText["AgentSupervisionReportsRefresh"]</button></div>}
+        @if(Report is null){<p role="status">@(Busy?OpsText["AgentSupervisionReportsLoading"].Value:OpsText["AgentSupervisionReportsUnavailable"].Value)</p>}
         else
         {
             <form class="vc-panel supervision-filters" @onsubmit="ApplyFilters" @onsubmit:preventDefault>
-                <label>From date<input type="date" class="form-control" value="@InputFrom" @onchange="e=>InputFrom=e.Value?.ToString()??string.Empty" disabled="@Busy" /></label>
-                <label>Through date<input type="date" class="form-control" value="@InputTo" @onchange="e=>InputTo=e.Value?.ToString()??string.Empty" disabled="@Busy" /></label>
-                <label>Responsibility<select class="form-select" @bind="InputResponsibility" disabled="@Busy"><option value="">All permitted responsibilities</option>@foreach(var area in Report.Responsibilities){<option value="@area">@area</option>}</select></label>
-                <label>Task type<select class="form-select" @bind="InputTaskType" disabled="@Busy"><option value="">All permitted types</option>@foreach(var type in Report.TaskTypes){<option value="@type">@type</option>}</select></label>
-                <label>Agent<select class="form-select" @bind="InputAgent" disabled="@Busy"><option value="">All, including unattributed records</option>@foreach(var agent in Report.Agents){<option value="@agent.Id">@agent.Name</option>}</select></label>
-                <button class="btn btn-primary" type="submit" disabled="@Busy">Apply filters</button>
+                <label>@OpsText["AgentSupervisionReportsFrom"]<input type="date" class="form-control" value="@InputFrom" @onchange="e=>InputFrom=e.Value?.ToString()??string.Empty" disabled="@Busy" /></label>
+                <label>@OpsText["AgentSupervisionReportsTo"]<input type="date" class="form-control" value="@InputTo" @onchange="e=>InputTo=e.Value?.ToString()??string.Empty" disabled="@Busy" /></label>
+                <label>@OpsText["AgentSupervisionReportsResponsibility"]<select class="form-select" @bind="InputResponsibility" disabled="@Busy"><option value="">@OpsText["AgentSupervisionReportsAllResponsibilities"]</option>@foreach(var area in Report.Responsibilities){<option value="@area">@area</option>}</select></label>
+                <label>@OpsText["AgentSupervisionReportsTaskType"]<select class="form-select" @bind="InputTaskType" disabled="@Busy"><option value="">@OpsText["AgentSupervisionReportsAllTypes"]</option>@foreach(var type in Report.TaskTypes){<option value="@type">@type</option>}</select></label>
+                <label>@OpsText["AgentSupervisionReportsAgent"]<select class="form-select" @bind="InputAgent" disabled="@Busy"><option value="">@OpsText["AgentSupervisionReportsAllAgents"]</option>@foreach(var agent in Report.Agents){<option value="@agent.Id">@agent.Name</option>}</select></label>
+                <button class="btn btn-primary" type="submit" disabled="@Busy">@OpsText["AgentSupervisionReportsApply"]</button>
             </form>
-            <nav class="supervision-views" aria-label="Supervision report views">
-                @foreach(var option in Views){<a class="@(View==option.Code?"selected":"")" aria-current="@(View==option.Code?"page":null)" href="@ReportLink(option.Code,null)">@option.Name</a>}
+            <nav class="supervision-views" aria-label="@OpsText["AgentSupervisionReportsReportViews"]">
+                @foreach(var option in Views){<a class="@(View==option.Code?"selected":"")" aria-current="@(View==option.Code?"page":null)" href="@ReportLink(option.Code,null)">@OpsText[option.Name]</a>}
             </nav>
-            <p class="supervision-observed">Observed @Report.ObservedUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC · company timezone @Report.Timezone. Inclusive local dates; current work state is observed now. Counts and seconds, without currency amounts.</p>
+            <p class="supervision-observed">@OpsText["AgentSupervisionReportsObserved", Report.ObservedUtc.ToString("yyyy-MM-dd HH:mm:ss"), Report.Timezone]</p>
             <div class="supervision-measures">
                 @foreach(var measure in Report.Measures.Where(x=>x.View==View))
                 {
-                    <a class="vc-panel supervision-measure @(Metric==measure.Code?"selected":"")" href="@ReportLink(View,measure.Code)"><span>@measure.Name</span><strong>@(measure.Count?.ToString()??"Unavailable")</strong><small>@measure.Denominator @measure.DenominatorMeaning.ToLowerInvariant()</small></a>
+                    <a class="vc-panel supervision-measure @(Metric==measure.Code?"selected":"")" href="@ReportLink(View,measure.Code)"><span>@measure.Name</span><strong>@(measure.Count?.ToString()??OpsText["AgentSupervisionReportsNoMeasure"].Value)</strong><small>@measure.Denominator @measure.DenominatorMeaning.ToLowerInvariant()</small></a>
                 }
             </div>
-            <details class="vc-panel supervision-coverage" open="@Report.Partial"><summary>@(Report.Partial?"Partial retained source coverage":"Source coverage and outcome meaning")</summary>@foreach(var note in Report.Coverage){<p>@note</p>}</details>
-            @if(Metric is not null){<a href="@ReportLink(View,null)">Back to all measures in this view</a>}
+            <details class="vc-panel supervision-coverage" open="@Report.Partial"><summary>@(Report.Partial?OpsText["AgentSupervisionReportsPartialCoverage"].Value:OpsText["AgentSupervisionReportsCoverage"].Value)</summary>@foreach(var note in Report.Coverage){<p>@note</p>}</details>
+            @if(Metric is not null){<a href="@ReportLink(View,null)">@OpsText["AgentSupervisionReportsBackMeasures"]</a>}
             <div class="supervision-evidence-layout">
                 <section class="vc-panel supervision-evidence">
-                    <div class="supervision-section-header"><h2>Evidence behind these measures</h2><button class="btn btn-outline-primary" @onclick="Export" disabled="@Busy">Download these permitted rows</button></div>
-                    <p>@Report.Rows.Count permitted detail rows · current page @(Page+1). Measures have different units; do not add them into a business-outcome total.</p>
+                    <div class="supervision-section-header"><h2>@OpsText["AgentSupervisionReportsEvidence"]</h2><button class="btn btn-outline-primary" @onclick="Export" disabled="@Busy">@OpsText["AgentSupervisionReportsDownload"]</button></div>
+                    <p>@OpsText["AgentSupervisionReportsRowCount", Report.Rows.Count, Page + 1]</p>
                     @if(ExportStatus is not null){<p role="status">@ExportStatus</p>}
-                    @if(Report.Rows.Count==0){<p>No retained evidence rows match these filters. Unavailable measures remain unavailable.</p>}
+                    @if(Report.Rows.Count==0){<p>@OpsText["AgentSupervisionReportsEmpty"]</p>}
                     @foreach(var row in Report.Rows.Skip(Page*PageSize).Take(PageSize))
                     {
                         <article class="supervision-row">
                             <div><strong>@row.Title</strong><p>@row.AgentName · @row.Responsibility · @row.TaskType</p><span class="supervision-stage">@row.EvidenceStage.Replace('_',' ')</span></div>
-                            <div><strong>@row.State</strong><p>@row.RecordedUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC</p>@if(row.SecondsInPeriod.HasValue){<p>@row.SecondsInPeriod.Value.ToString("0.##") seconds in period · @(row.Ongoing?"ongoing interval":"resolved interval")</p>}@if(row.TotalSeconds.HasValue){<p>@row.TotalSeconds.Value.ToString("0.##") total calendar seconds</p>}</div>
-                            <div class="supervision-actions"><a href="@WorkLink(row)">Open exact work</a>@if(row.ApprovalId.HasValue){<a href="@ApprovalLink(row)">Review decision and history</a>}
-                                <details><summary>Recorded evidence (@row.Evidence.Count)</summary>@foreach(var item in row.Evidence){<p><strong>@item.Source.Replace('_',' ')</strong> · @item.OccurredUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC<br />@item.Description @if(item.Source=="collaboration_contribution"&&row.WorkKind is "task" or "initiative"){<a href="@ContributionLink(row,item)">Open retained contribution</a>}</p>}</details>
+                            <div><strong>@row.State</strong><p>@row.RecordedUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC</p>@if(row.SecondsInPeriod.HasValue){<p>@OpsText["AgentSupervisionReportsSeconds", row.SecondsInPeriod.Value.ToString("0.##"), OpsText[row.Ongoing ? "AgentSupervisionReportsOngoing" : "AgentSupervisionReportsResolved"].Value]</p>}@if(row.TotalSeconds.HasValue){<p>@OpsText["AgentSupervisionReportsCalendarSeconds", row.TotalSeconds.Value.ToString("0.##")]</p>}</div>
+                            <div class="supervision-actions"><a href="@WorkLink(row)">@OpsText["AgentSupervisionReportsOpenWork"]</a>@if(row.ApprovalId.HasValue){<a href="@ApprovalLink(row)">@OpsText["AgentSupervisionReportsReviewDecision"]</a>}
+                                <details><summary>@OpsText["AgentSupervisionReportsRecordedEvidence", row.Evidence.Count]</summary>@foreach(var item in row.Evidence){<p><strong>@item.Source.Replace('_',' ')</strong> · @item.OccurredUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC<br />@item.Description @if(item.Source=="collaboration_contribution"&&row.WorkKind is "task" or "initiative"){<a href="@ContributionLink(row,item)">@OpsText["AgentSupervisionReportsOpenContribution"]</a>}</p>}</details>
                             </div>
                         </article>
                     }
-                    @if(Report.Rows.Count>PageSize){<nav aria-label="Evidence pages"><button class="btn btn-outline-primary" disabled="@(Page==0||Busy)" @onclick="()=>Page--">Previous rows</button><button class="btn btn-outline-primary" disabled="@((Page+1)*PageSize>=Report.Rows.Count||Busy)" @onclick="()=>Page++">Next rows</button></nav>}
+                    @if(Report.Rows.Count>PageSize){<nav aria-label="@OpsText["AgentSupervisionReportsPages"]"><button class="btn btn-outline-primary" disabled="@(Page==0||Busy)" @onclick="()=>Page--">@OpsText["AgentSupervisionReportsPrevious"]</button><button class="btn btn-outline-primary" disabled="@((Page+1)*PageSize>=Report.Rows.Count||Busy)" @onclick="()=>Page++">@OpsText["AgentSupervisionReportsNext"]</button></nav>}
                 </section>
-                <aside class="vc-panel supervision-definitions"><h2>How this is measured</h2>
+                <aside class="vc-panel supervision-definitions"><h2>@OpsText["AgentSupervisionReportsDefinition"]</h2>
                     @foreach(var measure in Report.Measures.Where(x=>x.View==View&&(Metric is null||Metric==x.Code)))
-                    {<section><h3>@measure.Name</h3><p>@measure.Definition</p><p>@measure.Coverage</p>@if(measure.SecondsInPeriod.HasValue){<p>@measure.SecondsInPeriod.Value.ToString("0.##") total seconds inside this period.</p>}@if(measure.AverageTotalSeconds.HasValue){<p>@measure.AverageTotalSeconds.Value.ToString("0.##") average total calendar seconds for measurable intervals.</p>}</section>}
+                    {<section><h3>@measure.Name</h3><p>@measure.Definition</p><p>@measure.Coverage</p>@if(measure.SecondsInPeriod.HasValue){<p>@OpsText["AgentSupervisionReportsPeriodSeconds", measure.SecondsInPeriod.Value.ToString("0.##")]</p>}@if(measure.AverageTotalSeconds.HasValue){<p>@OpsText["AgentSupervisionReportsAverageSeconds", measure.AverageTotalSeconds.Value.ToString("0.##")]</p>}</section>}
                 </aside>
             </div>
         }
@@ -70,12 +72,12 @@
     [SupplyParameterFromQuery]public Guid? AgentId{get;set;}
     [SupplyParameterFromQuery]public string View{get;set;}="work";
     [SupplyParameterFromQuery]public string? Metric{get;set;}
-    private static readonly (string Code,string Name)[] Views=[("work","Work in progress"),("outcomes","Outcomes & reliability"),("bottlenecks","Bottlenecks"),("authority","Authority")];
+    private static readonly (string Code,string Name)[] Views=[("work","AgentSupervisionReportsViewWork"),("outcomes","AgentSupervisionReportsViewOutcomes"),("bottlenecks","AgentSupervisionReportsViewBottlenecks"),("authority","AgentSupervisionReportsViewAuthority")];
     private AgentSupervisionReport? Report;private string? Error,ExportStatus;private bool Busy;private int Generation,Page;private const int PageSize=25;
     private string InputFrom="",InputTo="",InputResponsibility="",InputTaskType="",InputAgent="";
     protected override Task OnParametersSetAsync()=>Reload();
     private AgentSupervisionQuery Query()=>new(CompanyId,Parse(From),Parse(To),Empty(Responsibility),Empty(TaskType),AgentId,string.IsNullOrWhiteSpace(View)?"work":View,Empty(Metric));
-    private static DateOnly? Parse(string? value)=>string.IsNullOrWhiteSpace(value)?null:DateOnly.TryParseExact(value,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var date)?date:throw new ArgumentException("Choose valid report dates.");
+    private DateOnly? Parse(string? value)=>string.IsNullOrWhiteSpace(value)?null:DateOnly.TryParseExact(value,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var date)?date:throw new ArgumentException(OpsText["AgentSupervisionReportsDateError"].Value);
     private static string? Empty(string? value)=>string.IsNullOrWhiteSpace(value)?null:value;
     private async Task Reload()
     {
@@ -92,7 +94,7 @@
     private async Task Export()
     {
         if(Report is null||Busy)return;var generation=Generation;Busy=true;Error=null;ExportStatus=null;
-        try{var csv=await Reports.Export(Report.Query);if(generation!=Generation)return;Report=csv.Report;Page=0;await using var module=await JS.InvokeAsync<IJSObjectReference>("import","./js/reportDownload.js");if(generation!=Generation)return;await module.InvokeVoidAsync("downloadReport",csv.FileName,csv.Content);if(generation==Generation)ExportStatus=$"Download prepared for {csv.Report.Rows.Count} permitted rows.";}
+        try{var csv=await Reports.Export(Report.Query);if(generation!=Generation)return;Report=csv.Report;Page=0;await using var module=await JS.InvokeAsync<IJSObjectReference>("import","./js/reportDownload.js");if(generation!=Generation)return;await module.InvokeVoidAsync("downloadReport",csv.FileName,csv.Content);if(generation==Generation)ExportStatus=OpsText["AgentSupervisionReportsDownloadPrepared", csv.Report.Rows.Count].Value;}
         catch(OnboardingApiException ex){if(generation==Generation){Report=null;Error=ex.Message;}}
         catch(JSException ex){if(generation==Generation)Error=ex.Message;}
         finally{if(generation==Generation)Busy=false;}

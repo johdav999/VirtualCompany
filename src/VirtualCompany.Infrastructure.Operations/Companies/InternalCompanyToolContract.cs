@@ -6,6 +6,8 @@ using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Application.Tasks;
+using VirtualCompany.Application.Reporting;
+using VirtualCompany.Infrastructure.Operations.Reporting;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 
@@ -30,6 +32,7 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
     private readonly IFinanceGuardedCommandService _financeGuardedCommandService;
     private readonly IAccountingProviderSwitchAgentService _accountingProviderSwitchAgentService;
     private readonly ILeadGenerationService _leadGenerationService;
+    private readonly FinanceReportingAgentReadService? _reportingReads;
 
     public InternalCompanyToolContract(
         ICompanyTaskQueryService taskQueryService,
@@ -48,7 +51,8 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
         IFinanceOperationalProposalAgentService financeOperationalProposalAgentService,
         IFinanceGuardedCommandService financeGuardedCommandService,
         IAccountingProviderSwitchAgentService accountingProviderSwitchAgentService,
-        ILeadGenerationService leadGenerationService)
+        ILeadGenerationService leadGenerationService,
+        FinanceReportingAgentReadService? reportingReads = null)
     {
         _taskQueryService = taskQueryService;
         _taskCommandService = taskCommandService;
@@ -67,6 +71,7 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
         _financeGuardedCommandService = financeGuardedCommandService;
         _accountingProviderSwitchAgentService = accountingProviderSwitchAgentService;
         _leadGenerationService = leadGenerationService;
+        _reportingReads = reportingReads;
     }
 
     public async Task<InternalToolExecutionResponse> ExecuteAsync(
@@ -124,6 +129,7 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
                 "recommend_invoice_approval_decision" => await ExecuteRecommendInvoiceApprovalDecisionAsync(request, cancellationToken),
                 "evaluate_transaction_anomaly" => await ExecuteEvaluateTransactionAnomalyAsync(request, cancellationToken),
                 FinanceAgentAnalysisToolIds.Analyze => await ExecuteFinanceAnalysisAsync(request, cancellationToken),
+                _ when ReportAgentToolIds.All.Contains(request.ToolName) && _reportingReads is not null => await _reportingReads.ExecuteAsync(request, cancellationToken),
                 FinanceLedgerAgentReadToolIds.LookupAccounts => await _financeLedgerAgentReadService.ExecuteAsync(request, cancellationToken),
                 FinanceLedgerAgentReadToolIds.ReadFiscalPeriods => await _financeLedgerAgentReadService.ExecuteAsync(request, cancellationToken),
                 FinanceLedgerAgentReadToolIds.SearchJournals => await _financeLedgerAgentReadService.ExecuteAsync(request, cancellationToken),

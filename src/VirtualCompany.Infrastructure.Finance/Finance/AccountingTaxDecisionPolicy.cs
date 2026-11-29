@@ -28,7 +28,9 @@ public sealed class AccountingTaxDecisionPolicy : IAccountingTaxDecisionPolicy
             return Block(AccountingTaxDecisionReasonCodes.RuleUnavailable,
                 pack.Definition.CountryOrRegion == "SE"
                     ? "No approved Swedish VAT rule covers this transaction. Select a supported, evidence-backed case after an approved VAT specification has been installed."
-                    : "The selected tax rule is not available for the accounting date and transaction facts.");
+                    : pack.Definition.PackKey == UnitedKingdomBookkeepingPolicyPack.PackKey
+                        ? "UK VAT calculation and tax-aware document posting are unavailable in this bookkeeping pack. No zero-rate or exemption has been assumed."
+                        : "The selected tax rule is not available for the accounting date and transaction facts.");
         if (candidates.Length > 1 && candidates[0].EffectiveFrom == candidates[1].EffectiveFrom)
             return Block(AccountingTaxDecisionReasonCodes.AmbiguousRule,
                 "More than one tax rule matches the same transaction facts and effective date. Posting is blocked until the policy pack is corrected.");
@@ -45,6 +47,17 @@ public sealed class AccountingTaxDecisionPolicy : IAccountingTaxDecisionPolicy
             if (scopeBlock is not null) return scopeBlock;
         }
 
+        if (pack.Definition.CountryOrRegion == "GB")
+        {
+            if (input.CompanyCountryCode != "GB" || input.AccountingCurrency != "GBP" || input.DocumentCurrency != "GBP" ||
+                input.BookkeepingMethod != StatutoryBookkeepingMethodValues.Accrual ||
+                input.CompanyVatRegistrationStatus != StatutoryVatRegistrationStatusValues.Registered)
+                return Block("uk_vat_scope_unsupported", "GB VAT requires a current, attested GB registration, GBP documents and accrual accounting.");
+            if (input.RoundingPrecision != 2)
+                return Block("uk_vat_rounding_unsupported", "UK VAT requires two-decimal precision.");
+            if (suppliedEvidence.Any(x => string.IsNullOrWhiteSpace(x.SourceReference)))
+                return Block(AccountingTaxDecisionReasonCodes.EvidenceMissing, "UK VAT evidence must retain a source reference for each attestation.");
+        }
         var requiredEvidence = rule.RequiredEvidence ?? [];
         var supplied = suppliedEvidence.Select(item => item.Classification).ToHashSet(Comparer);
         var missing = requiredEvidence.Where(item => !supplied.Contains(item)).ToArray();
@@ -55,19 +68,20 @@ public sealed class AccountingTaxDecisionPolicy : IAccountingTaxDecisionPolicy
                 rule.Treatment, rule.LiabilityAccountRoleKey, rule.RecoverableAccountRoleKey,
                 rule.Recoverability, rule.VatBoxMappings ?? [], Evidence(supplied), suppliedEvidence);
 
-        var amount = Round(input.LineAmount, input.RoundingPrecision, input.RoundingMode);
+        var roundingMode = pack.Definition.CountryOrRegion == "GB" ? AccountingRoundingModeValues.AwayFromZero : input.RoundingMode;
+        var amount = Round(input.LineAmount, input.RoundingPrecision, roundingMode);
         var rate = rule.AmountMethod == CustomerInvoiceTaxMethodValues.Exempt ? 0m : rule.Rate!.Value;
         var basis = rule.AmountMethod == CustomerInvoiceTaxMethodValues.Inclusive
-            ? Round(amount / (1m + rate), input.RoundingPrecision, input.RoundingMode)
+            ? Round(amount / (1m + rate), input.RoundingPrecision, roundingMode)
             : amount;
         var tax = rule.AmountMethod switch
         {
-            CustomerInvoiceTaxMethodValues.Exclusive => Round(basis * rate, input.RoundingPrecision, input.RoundingMode),
-            CustomerInvoiceTaxMethodValues.Inclusive => Round(amount - basis, input.RoundingPrecision, input.RoundingMode),
+            CustomerInvoiceTaxMethodValues.Exclusive => Round(basis * rate, input.RoundingPrecision, roundingMode),
+            CustomerInvoiceTaxMethodValues.Inclusive => Round(amount - basis, input.RoundingPrecision, roundingMode),
             _ => 0m
         };
         var gross = rule.AmountMethod == CustomerInvoiceTaxMethodValues.Exclusive
-            ? Round(basis + tax, input.RoundingPrecision, input.RoundingMode)
+            ? Round(basis + tax, input.RoundingPrecision, roundingMode)
             : amount;
 
         return new(true, AccountingTaxDecisionReasonCodes.Allowed, $"Applied {rule.DisplayName}.",

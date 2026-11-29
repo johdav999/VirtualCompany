@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Resources;
+using VirtualCompany.Web.Localization.Teams;
+
 namespace VirtualCompany.Web.Tests;
 
 public sealed class TeamsMeetingSurfaceTests
@@ -27,7 +31,7 @@ public sealed class TeamsMeetingSurfaceTests
         var source = Read("src", "VirtualCompany.Web", "Pages", "Teams", "MeetingSidePanel.razor");
         var css = Read("src", "VirtualCompany.Web", "Pages", "Teams", "MeetingSidePanel.razor.css");
 
-        Assert.Contains("Share to meeting", source, StringComparison.Ordinal);
+        AssertLocalizedAction("Share", "Share to meeting");
         Assert.Contains("presentation.previous", source, StringComparison.Ordinal);
         Assert.Contains("presentation.next", source, StringComparison.Ordinal);
         Assert.Contains("presentation.goto", source, StringComparison.Ordinal);
@@ -39,14 +43,22 @@ public sealed class TeamsMeetingSurfaceTests
         Assert.Contains("disabled=\"@busy\"", source, StringComparison.Ordinal);
         Assert.Contains("aria-live=\"polite\"", source, StringComparison.Ordinal);
         Assert.Contains("min-height:44px", css.Replace(" ", string.Empty), StringComparison.Ordinal);
-        Assert.Contains("Use Teams’ Stop presenting control", source, StringComparison.Ordinal);
-        Assert.Contains("Request presenter to join", source, StringComparison.Ordinal);
-        Assert.Contains("Start presenter audio", source, StringComparison.Ordinal);
-        Assert.Contains("Pause presenter · Take control", source, StringComparison.Ordinal);
-        Assert.Contains("Revoke meeting consent", source, StringComparison.Ordinal);
-        Assert.Contains("waiting for Microsoft Teams provider", source, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Approve next", source, StringComparison.Ordinal);
-        Assert.Contains("Reject and keep control", source, StringComparison.Ordinal);
+        AssertLocalizedAction("StopSharingHelp", "Use Teams’ Stop presenting control");
+        AssertLocalizedAction("RequestJoin", "Request presenter to join");
+        AssertLocalizedAction("StartAudio", "Start presenter audio");
+        AssertLocalizedAction("TakeControl", "Pause presenter · Take control");
+        AssertLocalizedAction("RevokeConsent", "Revoke meeting consent");
+        AssertLocalizedAction("JoinRequested", "Waiting for Microsoft Teams provider");
+        AssertLocalizedAction("ApproveNext", "Approve next");
+        AssertLocalizedAction("RejectKeepControl", "Reject and keep control");
+
+        void AssertLocalizedAction(string key, string english)
+        {
+            var resources = new ResourceManager(typeof(TeamsResources));
+            Assert.Contains($"TeamsText[\"{key}\"]", source, StringComparison.Ordinal);
+            Assert.Contains(english, resources.GetString(key, CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            Assert.False(string.IsNullOrWhiteSpace(resources.GetString(key, CultureInfo.GetCultureInfo("sv-SE"))));
+        }
     }
 
     [Fact]

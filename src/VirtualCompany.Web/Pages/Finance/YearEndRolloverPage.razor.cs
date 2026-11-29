@@ -91,14 +91,14 @@ public partial class YearEndRolloverPage : FinancePageBase
         if (Selected is { } selected)
             Selected = await Api.RefreshYearEndReadinessAsync(companyId, selected.Id, selected.Version, Key("refresh"));
         else await LoadWorkspaceAsync(companyId);
-        WorkspaceMessage = "Authoritative year-end evidence was refreshed; prior approvals were invalidated if facts changed.";
+        WorkspaceMessage = FinanceText["YearEndUiRefreshed"].Value;
     });
 
     private Task PrepareAsync() => WorkAsync(async companyId =>
     {
         Draft.IdempotencyKey = Key("prepare");
         Selected = await Api.PrepareYearEndRunAsync(companyId, Draft);
-        WorkspaceMessage = BlockerCount == 0 ? "Readiness snapshot retained and ready for submission." : "Readiness snapshot retained with blocking checks.";
+        WorkspaceMessage = BlockerCount == 0 ? FinanceText["YearEndUiSnapshotReady"].Value : FinanceText["YearEndUiSnapshotBlocked"].Value;
     });
 
     private Task SubmitAsync() => EvidenceWorkAsync("submit", (company, run, hash, key) => Api.SubmitYearEndRunAsync(company, run.Id, run.Version, hash, key));
@@ -122,7 +122,7 @@ public partial class YearEndRolloverPage : FinancePageBase
         EventDraft.IdempotencyKey = Key("event");
         Selected = await Api.RecordYearEndSubsequentEventAsync(companyId, Selected.Id, EventDraft);
         EventDraft = new() { EventDate = DateOnly.FromDateTime(DateTime.Today), OwnerUserId = CurrentUserContext?.User.Id ?? Guid.Empty };
-        ShowEventForm = false; WorkspaceMessage = "Subsequent event retained separately from prior-year evidence.";
+        ShowEventForm = false; WorkspaceMessage = FinanceText["YearEndUiEventSaved"].Value;
     });
 
     private Task SubmitEventAsync(YearEndSubsequentEventResponse item) => WorkAsync(async companyId =>
@@ -151,14 +151,14 @@ public partial class YearEndRolloverPage : FinancePageBase
         Guid? reopenId = Guid.TryParse(ReopenRequestText, out var reopen) ? reopen : null;
         Selected = await Api.LinkYearEndCorrectionAsync(companyId, Selected.Id, ResolvingEvent.Id,
             ResolvingEvent.Version, journalId, reopenId, ResolutionReason, Key("event-resolution"));
-        ResolvingEvent = null; WorkspaceMessage = "The approved subsequent event was resolved with an immutable correction link.";
+        ResolvingEvent = null; WorkspaceMessage = FinanceText["YearEndUiEventResolved"].Value;
     });
 
     private Task EvidenceWorkAsync(string action, Func<Guid, YearEndRunResponse, string, string, Task<YearEndRunResponse>> operation) => WorkAsync(async companyId =>
     {
         if (Selected?.CurrentReadiness?.EvidenceHash is not { Length: > 0 } hash) return;
         Selected = await operation(companyId, Selected, hash, Key(action));
-        WorkspaceMessage = action switch { "execute" => "Both year-end journals were committed atomically.", "reconcile" => "Opening balances matched by account, currency, and dimension.", _ => $"Year-end action '{Label(action)}' recorded." };
+        WorkspaceMessage = action switch { "execute" => FinanceText["YearEndUiJournalsPosted"].Value, "reconcile" => FinanceText["YearEndUiOpeningVerified"].Value, _ => FinanceText["YearEndUiActionRecorded", Label(action)].Value };
     });
 
     private async Task WorkAsync(Func<Guid, Task> action)
@@ -175,8 +175,8 @@ public partial class YearEndRolloverPage : FinancePageBase
         get
         {
             var statuses = new[] { "ready", "pending_approval", "approved", "executed", "reconciled", "completed" };
-            var labels = new[] { "Readiness", "Submission", "Approval", "Journal execution", "Opening verification", "Finalized" };
-            var detail = new[] { "Checks and evidence hash", "Exact snapshot frozen", "Independent sign-off", "Atomic posting chain", "Zero-difference proof", "Immutable completion" };
+            var labels = new[] { FinanceText["YearEndUiStepReadiness"].Value, FinanceText["YearEndUiStepSubmission"].Value, FinanceText["YearEndUiStepApproval"].Value, FinanceText["YearEndUiStepJournalExecution"].Value, FinanceText["YearEndUiStepOpeningVerification"].Value, FinanceText["YearEndUiStepFinalized"].Value };
+            var detail = new[] { FinanceText["YearEndUiStepChecks"].Value, FinanceText["YearEndUiStepFrozen"].Value, FinanceText["YearEndUiStepSignOff"].Value, FinanceText["YearEndUiStepPosting"].Value, FinanceText["YearEndUiStepNoDifference"].Value, FinanceText["YearEndUiStepCompletion"].Value };
             var current = Selected is null ? -1 : Array.IndexOf(statuses, Selected.Status);
             if (Selected?.Status == "draft") current = -1;
             if (Selected?.Status == "failed") current = Math.Max(0, Array.IndexOf(statuses, "executed"));
@@ -189,7 +189,7 @@ public partial class YearEndRolloverPage : FinancePageBase
     private static string Label(string value) => value.Replace('_', ' ');
     private static string Money(decimal value) => value.ToString("N2");
     private static string Short(Guid value) => value.ToString("N")[..8];
-    private static string ShortHash(string? value) => string.IsNullOrWhiteSpace(value) ? "No evidence" : value.Length > 14 ? value[..14] + "…" : value;
+    private string ShortHash(string? value) => string.IsNullOrWhiteSpace(value) ? FinanceText["YearEndUiNoEvidence"].Value : value.Length > 14 ? value[..14] + "…" : value;
     private static string ShortDimension(string value) => value.Length > 32 ? value[..32] + "…" : value;
     private static string Key(string action) => $"year-end-ui-{action}-{Guid.NewGuid():N}";
     private sealed record LifecycleStep(int Number, string Label, string Detail, string Status);

@@ -48,17 +48,17 @@ public sealed class SupportAgentOrchestrationService : ISupportAgentOrchestratio
 
     public async Task<SupportAgentExecutionDto?> RunAsync(Guid companyId, Guid userId, Guid supportCaseId, RunSupportAgentRequest request, CancellationToken cancellationToken)
     {
-        var exists = await _dbContext.SupportCases.AsNoTracking().AnyAsync(x => x.CompanyId == companyId && x.Id == supportCaseId, cancellationToken);
-        if (!exists) return null;
+        var supportCase = await _dbContext.SupportCases.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.Id == supportCaseId)
+            .Select(x => new { x.AssignedAgentId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (supportCase is null) return null;
         var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey) ? $"support-agent:{supportCaseId:N}" : request.IdempotencyKey.Trim();
         var execution = await _dbContext.SupportAgentExecutions.FirstOrDefaultAsync(x => x.CompanyId == companyId && x.IdempotencyKey == idempotencyKey, cancellationToken);
         if (execution is { Status: "completed" }) return Map(execution);
 
-        var agentId = await _dbContext.Agents.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.Department == "Support")
-            .OrderByDescending(x => x.UpdatedUtc)
-            .Select(x => (Guid?)x.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var agentId = await SupportKnowledgeContextProvider.SelectSupportAgentAsync(
+            _dbContext, companyId, supportCase.AssignedAgentId, cancellationToken);
         if (execution is null)
         {
             execution = new SupportAgentExecution(Guid.NewGuid(), companyId, supportCaseId, agentId, idempotencyKey);

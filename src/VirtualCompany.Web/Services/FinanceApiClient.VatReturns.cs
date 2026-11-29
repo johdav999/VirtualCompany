@@ -9,12 +9,12 @@ public sealed partial class FinanceApiClient
 
     public Task<VatFilingPeriodResponse> CreateVatFilingPeriodAsync(Guid companyId, string periodCode,
         DateOnly startDate, DateOnly endDate, Guid? fiscalPeriodId, CancellationToken cancellationToken = default,
-        DateOnly? dueDate = null)
+        DateOnly? dueDate = null, string currency = "SEK")
     {
         EnsureOnlineMutation();
         return SendCompanyScopedAsync<object, VatFilingPeriodResponse>(companyId, HttpMethod.Post,
             $"internal/companies/{companyId}/finance/accounting/vat/filing-periods",
-            new { periodCode, startDate, endDate, currency = "SEK", fiscalPeriodId, dueDate }, cancellationToken);
+            new { periodCode, startDate, endDate, currency, fiscalPeriodId, dueDate }, cancellationToken);
     }
 
     public async Task<IReadOnlyList<VatReturnResponse>> GetVatReturnsAsync(Guid companyId,

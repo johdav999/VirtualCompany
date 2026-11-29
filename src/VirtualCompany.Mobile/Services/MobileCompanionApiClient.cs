@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using VirtualCompany.Mobile.Localization;
 using VirtualCompany.Shared.Mobile;
 
 namespace VirtualCompany.Mobile.Services;
@@ -176,7 +177,7 @@ public sealed class MobileCompanionApiClient
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var result = await response.Content.ReadFromJsonAsync<T>(SerializerOptions, cancellationToken);
-        return result ?? throw new MobileCompanionApiException("The server returned an empty response.");
+        return result ?? throw new MobileCompanionApiException(MobileTextExtension.Get("EmptyResponse"));
     }
 
     private async Task<MobileCompanionApiException> CreateExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -185,7 +186,7 @@ public sealed class MobileCompanionApiClient
         if (!string.Equals(contentType, "application/json", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(contentType, "application/problem+json", StringComparison.OrdinalIgnoreCase))
         {
-            return new MobileCompanionApiException($"The request failed with status code {(int)response.StatusCode}.");
+            return new MobileCompanionApiException(MobileTextExtension.Format("RequestFailed", (int)response.StatusCode));
         }
 
         var problem = await response.Content.ReadFromJsonAsync<ApiProblemResponse>(SerializerOptions, cancellationToken);
@@ -199,20 +200,20 @@ public sealed class MobileCompanionApiClient
                     : string.IsNullOrWhiteSpace(errorText) ? summary : $"{summary} {errorText}");
         }
 
-        return new MobileCompanionApiException(problem?.Detail ?? problem?.Title ?? $"The request failed with status code {(int)response.StatusCode}.");
+        return new MobileCompanionApiException(problem?.Detail ?? problem?.Title ?? MobileTextExtension.Format("RequestFailed", (int)response.StatusCode));
     }
 
     private MobileCompanionApiException CreateNetworkException(HttpRequestException ex)
     {
-        var baseAddress = httpClient.BaseAddress?.ToString().TrimEnd('/') ?? "the configured API";
-        return new MobileCompanionApiException($"The mobile app could not reach the backend API at {baseAddress}. Check the API URL and network access.");
+        var baseAddress = httpClient.BaseAddress?.ToString().TrimEnd('/') ?? MobileTextExtension.Get("ConfiguredApi");
+        return new MobileCompanionApiException(MobileTextExtension.Format("ApiUnreachable", baseAddress));
     }
 
     private void EnsureBaseAddress()
     {
         if (httpClient.BaseAddress is null)
         {
-            throw new MobileCompanionApiException("Enter an API base URL before calling the backend.");
+            throw new MobileCompanionApiException(MobileTextExtension.Get("BaseUrlRequired"));
         }
     }
 

@@ -10,12 +10,12 @@ public sealed class YearEndRolloverSurfaceTests
         var client = Read("src", "VirtualCompany.Web", "Services", "FinanceApiClient.YearEndRollover.cs");
 
         Assert.Contains("@page \"/finance/accounting/year-end\"", page, StringComparison.Ordinal);
-        Assert.Contains("Six controlled gates", page, StringComparison.Ordinal);
-        Assert.Contains("Approve independently", page, StringComparison.Ordinal);
-        Assert.Contains("account, currency, and dimension", page, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Prior year remains immutable", page, StringComparison.Ordinal);
-        Assert.Contains("Subsequent events", page, StringComparison.Ordinal);
-        Assert.Contains("Opening activation is blocked", page, StringComparison.Ordinal);
+        Assert.Contains("YearEndUiGates", page, StringComparison.Ordinal);
+        Assert.Contains("YearEndUiApproveIndependently", page, StringComparison.Ordinal);
+        Assert.Contains("YearEndUiOpeningByAccount", page, StringComparison.Ordinal);
+        Assert.Contains("YearEndUiPriorYear", page, StringComparison.Ordinal);
+        Assert.Contains("YearEndUiSubsequentEvents", page, StringComparison.Ordinal);
+        Assert.Contains("YearEndUiOpeningBlocked", page, StringComparison.Ordinal);
         Assert.Contains("EvidenceWorkAsync", code, StringComparison.Ordinal);
         Assert.Contains("ExpectedEvidenceHash", client, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("subsequent-events", client, StringComparison.Ordinal);

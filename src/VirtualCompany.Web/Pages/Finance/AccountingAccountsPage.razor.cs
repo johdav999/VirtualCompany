@@ -35,6 +35,7 @@ public partial class AccountingAccountsPage : FinancePageBase
     private string RenameValue { get; set; } = string.Empty;
     private NewAccountModel NewAccount { get; set; } = NewAccountModel.CreateDefault();
     private bool CanManageAccounting => FinanceAccess.CanManageAccounting(AccessState.MembershipRole);
+    private bool ShowBasCatalogue { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -196,6 +197,8 @@ public partial class AccountingAccountsPage : FinancePageBase
     {
         try
         {
+            var setup = await FinanceApiClient.GetAccountingSetupStatusAsync(companyId);
+            ShowBasCatalogue = setup?.Configuration?.PolicyPackKey is not ("uk-limited-company-bookkeeping" or "uk-domestic-vat-candidate");
             SeriesPolicies = await FinanceApiClient.GetAccountingSeriesPoliciesAsync(companyId);
             CommerceCapability = await FinanceApiClient.GetCommerceAccountingCapabilityAsync(companyId);
             var dimensions = await FinanceApiClient.GetAccountingDimensionWorkspaceAsync(companyId);

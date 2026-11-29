@@ -24,6 +24,8 @@ public sealed record FinanceAccessState(
     string Message,
     IReadOnlyList<FinanceCompanyOption> AvailableCompanies)
 {
+    public string? MessageResourceKey { get; init; }
+
     public bool IsAllowed => Kind == FinanceAccessStateKind.Allowed;
     public bool IsForbidden => Kind == FinanceAccessStateKind.Forbidden;
     public bool RequiresCompanySelection => Kind == FinanceAccessStateKind.CompanySelectionRequired;
@@ -31,13 +33,14 @@ public sealed record FinanceAccessState(
     public static FinanceAccessState Allowed(Guid companyId, string companyName, string membershipRole) =>
         new(FinanceAccessStateKind.Allowed, companyId, companyName, membershipRole, string.Empty, []);
 
-    public static FinanceAccessState Forbidden(string message) =>
-        new(FinanceAccessStateKind.Forbidden, null, null, null, message, []);
+    public static FinanceAccessState Forbidden(string message, string? messageResourceKey = null) =>
+        new(FinanceAccessStateKind.Forbidden, null, null, null, message, []) { MessageResourceKey = messageResourceKey };
 
     public static FinanceAccessState CompanySelectionRequired(
         string message,
-        IReadOnlyList<FinanceCompanyOption> availableCompanies) =>
-        new(FinanceAccessStateKind.CompanySelectionRequired, null, null, null, message, availableCompanies);
+        IReadOnlyList<FinanceCompanyOption> availableCompanies,
+        string? messageResourceKey = null) =>
+        new(FinanceAccessStateKind.CompanySelectionRequired, null, null, null, message, availableCompanies) { MessageResourceKey = messageResourceKey };
 }
 
 public sealed class FinanceAccessResolver
@@ -60,13 +63,13 @@ public sealed class FinanceAccessResolver
             {
                 return HasFinanceViewAccess(activeCompany.MembershipRole)
                     ? FinanceAccessState.Allowed(activeCompany.CompanyId, activeCompany.CompanyName, activeCompany.MembershipRole)
-                    : FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the selected company.");
+                    : FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the selected company.", "FinanceAccessSelectedPermission");
             }
 
             var requestedMembership = activeMemberships.FirstOrDefault(membership => membership.CompanyId == companyId);
             if (requestedMembership is null)
             {
-                return FinanceAccessState.Forbidden("Finance pages are only available inside a company you can access.");
+                return FinanceAccessState.Forbidden("Finance pages are only available inside a company you can access.", "FinanceAccessCompanyUnavailable");
             }
 
             return HasFinanceViewAccess(requestedMembership.MembershipRole)
@@ -74,7 +77,7 @@ public sealed class FinanceAccessResolver
                     requestedMembership.CompanyId,
                     requestedMembership.CompanyName,
                     requestedMembership.MembershipRole)
-                : FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the selected company.");
+                : FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the selected company.", "FinanceAccessSelectedPermission");
         }
 
         if (currentUser?.ActiveCompany is { } resolvedCompany && IsActive(resolvedCompany.Status))
@@ -84,7 +87,7 @@ public sealed class FinanceAccessResolver
                     resolvedCompany.CompanyId,
                     resolvedCompany.CompanyName,
                     resolvedCompany.MembershipRole)
-                : FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the active company.");
+                : FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the active company.", "FinanceAccessActivePermission");
         }
 
         if (financeMemberships.Count == 1)
@@ -108,12 +111,12 @@ public sealed class FinanceAccessResolver
                         membership.MembershipRole,
                         membership.CompanyCreatedUtc,
                         membership.OnboardingStatus))
-                    .ToList());
+                    .ToList(), "FinanceAccessChooseCompany");
         }
 
         return activeMemberships.Count > 0
-            ? FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the selected company.")
-            : FinanceAccessState.Forbidden("Finance access requires an active company membership.");
+            ? FinanceAccessState.Forbidden("Finance access requires the finance.view permission for the selected company.", "FinanceAccessSelectedPermission")
+            : FinanceAccessState.Forbidden("Finance access requires an active company membership.", "FinanceAccessMembershipRequired");
     }
 
     public bool CanShowNavigation(CurrentUserContextViewModel? currentUser) =>

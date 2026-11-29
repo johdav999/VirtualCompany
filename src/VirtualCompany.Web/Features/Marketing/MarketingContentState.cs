@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Marketing;
 using VirtualCompany.Web.Services;
 using System.ComponentModel.DataAnnotations;
 
@@ -21,7 +22,7 @@ public sealed class MarketingContentState
     public sealed class ContentFormModel
     {
         [Required, StringLength(200)] public string Title { get; set; } = "";
-        [Required, StringLength(2000, ErrorMessage = "Purpose must be 2,000 characters or fewer. Shorten it before creating the brief.")]
+        [Required, StringLength(2000, ErrorMessageResourceName = nameof(MarketingValidationMessages.PurposeLengthError), ErrorMessageResourceType = typeof(MarketingValidationMessages))]
         public string Purpose { get; set; } = "";
         [Required, StringLength(1000)] public string Audience { get; set; } = "";
         [Required, StringLength(40)] public string Channel { get; set; } = "email";

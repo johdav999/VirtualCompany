@@ -75,6 +75,8 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
         var templateChart = ResolveChart(pack, query.ChartTemplateKey);
         var periods = BuildMonthlyPeriods(query.FiscalYearStart);
         var issues = new List<AccountingConfigurationIssueDto>();
+        if (UnitedKingdomBookkeepingPolicyPack.CurrencyIssue(pack, currency) is { } currencyIssue)
+            issues.Add(currencyIssue);
         var warnings = new List<AccountingConfigurationIssueDto>();
         var chart = await ResolveSetupChartAsync(
             query.CompanyId,
@@ -87,12 +89,12 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
         var statutoryProfile = await _dbContext.CompanyStatutoryProfiles.AsNoTracking()
             .SingleOrDefaultAsync(profile => profile.CompanyId == query.CompanyId, cancellationToken);
         var statutoryStatus = CompanyStatutoryProfileService.BuildStatus(query.CompanyId, statutoryProfile);
-        var isSwedishPack = string.Equals(pack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase);
+        var isSwedishPack = (string.Equals(pack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) || pack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey);
         if (isSwedishPack)
         {
             issues.AddRange(statutoryStatus.MissingFacts.Select(fact => new AccountingConfigurationIssueDto(
                 CompanyStatutoryProfileReasonCodes.InvalidProfile,
-                "Complete the statutory profile fact before selecting the Swedish candidate pack.",
+                "Complete the statutory profile fact before selecting the selected country pack.",
                 fact)));
             if (statutoryProfile is not null &&
                 !string.Equals(statutoryProfile.AccountingCurrency, currency, StringComparison.OrdinalIgnoreCase))
@@ -111,6 +113,12 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
                     StatutoryProfileFactKeys.BookkeepingMethod));
             }
         }
+
+        if (pack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey &&
+            (statutoryProfile is null || !statutoryProfile.IsFormatComplete || statutoryProfile.CountryCode != "GB" ||
+             statutoryProfile.VatRegistrationStatus != "registered" || !statutoryProfile.IsUserAttested))
+            issues.Add(new(CompanyStatutoryProfileReasonCodes.InvalidProfile,
+                "Complete and attest a VAT-registered GB legal profile with GBP accrual accounting."));
 
         var existingConfiguration = await _dbContext.AccountingConfigurations
             .AsNoTracking()
@@ -167,7 +175,7 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
                 DisplayNormalBalance(account.NormalBalance),
                 role?.DisplayName,
                 role?.IsControlAccount == true,
-                ResolveReportingPlacement(pack, account.AccountClass));
+                account.ReportingClassification?.Replace('_', ' ') ?? ResolveReportingPlacement(pack, account.AccountClass));
         }).ToArray();
 
         return new AccountingSetupPreviewDto(
@@ -303,7 +311,7 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
 
                 if (!mappings.Any(mapping => mapping.FinanceAccountId == account.Id && mapping.IsActive))
                 {
-                    var mapping = CreateDefaultStatementMapping(command.CompanyId, account, nowUtc);
+                    var mapping = CreateDefaultStatementMapping(command.CompanyId, account, nowUtc, template.ReportingClassification);
                     mappings.Add(mapping);
                     _dbContext.FinancialStatementMappings.Add(mapping);
                 }
@@ -356,7 +364,7 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
                     pack.Definition.Version,
                     command.FiscalYearStart,
                     2,
-                    AccountingRoundingModeValues.MidpointToEven,
+                    pack.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey ? AccountingRoundingModeValues.AwayFromZero : AccountingRoundingModeValues.MidpointToEven,
                     accountRoleIds,
                     command.ActorUserId,
                     command.CorrelationId),
@@ -1529,7 +1537,8 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
         return assignments;
     }
 
-    private static FinancialStatementMapping CreateDefaultStatementMapping(Guid companyId, FinanceAccount account, DateTime nowUtc)
+    private static FinancialStatementMapping CreateDefaultStatementMapping(Guid companyId, FinanceAccount account, DateTime nowUtc,
+        string? reportingClassification = null)
     {
         var accountClass = FinanceAccountClassValues.NormalizeOptional(account.AccountClass)
             ?? throw new InvalidOperationException("An accounting account requires a class before it can be mapped.");
@@ -1542,6 +1551,18 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
             FinanceAccountClassValues.Expense => (FinancialStatementType.ProfitAndLoss, FinancialStatementReportSection.ProfitAndLossOperatingExpenses, FinancialStatementLineClassification.OperatingExpense),
             _ => throw new ArgumentOutOfRangeException(nameof(account.AccountClass), "Account class is not supported for financial reporting.")
         };
+        if (reportingClassification is not null)
+        {
+            line = FinancialStatementLineClassificationValues.Parse(reportingClassification);
+            section = line switch
+            {
+                FinancialStatementLineClassification.CostOfSales => FinancialStatementReportSection.ProfitAndLossCostOfSales,
+                FinancialStatementLineClassification.NonOperatingIncome or FinancialStatementLineClassification.NonOperatingExpense
+                    => FinancialStatementReportSection.ProfitAndLossOtherIncomeExpense,
+                FinancialStatementLineClassification.IncomeTax => FinancialStatementReportSection.ProfitAndLossTaxes,
+                _ => section
+            };
+        }
         return new FinancialStatementMapping(Guid.NewGuid(), companyId, account.Id, statement, section, line, true, nowUtc, nowUtc);
     }
 

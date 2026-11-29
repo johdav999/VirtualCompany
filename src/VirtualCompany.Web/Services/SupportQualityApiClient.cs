@@ -1,9 +1,13 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Resources;
+using VirtualCompany.Web.Localization.Support;
 namespace VirtualCompany.Web.Services;
 
 public sealed class SupportQualityApiClient(ICompanyApiTransport transport,bool offline=false)
 {
+    private static readonly ResourceManager Resources = new(typeof(SupportResources));
     private static readonly System.Text.Json.JsonSerializerOptions Options=new(System.Text.Json.JsonSerializerDefaults.Web){Converters={new System.Text.Json.Serialization.JsonStringEnumConverter()}};
     public static string Parameters(SupportQualityQuery q)=>$"year={q.Year}&month={q.Month}&category={Uri.EscapeDataString(q.Category??"")}";
     public static void Validate(SupportQualityReport r,Guid company)
@@ -28,13 +32,33 @@ public sealed class SupportQualityApiClient(ICompanyApiTransport transport,bool 
     {if(r?.Summary is null||r.Preview?.Result is null||r.Preview.Assumptions is null||r.Checksum?.Length!=64)throw new InvalidDataException("Retained Support evidence is missing.");Validate(r.Preview.Report,company);}
     private async Task<T> Send<T>(Guid company,HttpMethod method,string path,object? body,CancellationToken ct)
     {
-        if(company==Guid.Empty)throw new ArgumentException("Choose a company.");if(offline)throw new InvalidOperationException("Support quality requires the connected API.");
+        if (company == Guid.Empty) throw new ArgumentException(Localized("QualityRequestCompany"));
+        if (offline) throw new InvalidOperationException(Localized("QualityRequestOffline"));
         using var response=await transport.SendAsync(company,method,"api/support/quality"+path,body is null?null:JsonContent.Create(body,options:Options),ct);
         if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)throw new TodayWorkspaceAccessException(response.StatusCode);
         if(!response.IsSuccessStatusCode){
             string? detail=null;try{using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));if(json.RootElement.TryGetProperty("detail",out var d))detail=d.GetString();}catch(System.Text.Json.JsonException){}
-            throw new InvalidOperationException(detail??response.StatusCode switch{HttpStatusCode.NotFound=>"This case or proposal is unavailable in the current company.",HttpStatusCode.Conflict=>"Support sources changed. Reload or preview again before saving.",HttpStatusCode.UnprocessableEntity=>"Original Support evidence cannot be reproduced.",HttpStatusCode.BadRequest=>"Check the cohort and capacity assumptions.",_=>"Support request failed. Retry when the connection is available."});
+            throw new InvalidOperationException(DescribeFailure(response.StatusCode, detail));
         }
         try{return await response.Content.ReadFromJsonAsync<T>(Options,ct)??throw new InvalidDataException("Empty Support response.");}catch(System.Text.Json.JsonException ex){throw new InvalidDataException("Support response cannot be read.",ex);}
     }
+
+    private static string DescribeFailure(HttpStatusCode status, string? detail)
+    {
+        var culture = CultureInfo.CurrentUICulture;
+        if (culture.TwoLetterISOLanguageName != "sv" && detail is not null)
+            return detail;
+
+        var key = status switch
+        {
+            HttpStatusCode.NotFound => "QualityRequestNotFound",
+            HttpStatusCode.Conflict => "QualityRequestConflict",
+            HttpStatusCode.UnprocessableEntity => "QualityRequestUnprocessable",
+            HttpStatusCode.BadRequest => "QualityRequestBadInput",
+            _ => "QualityRequestFailed"
+        };
+        return Localized(key);
+    }
+
+    private static string Localized(string key) => Resources.GetString(key, CultureInfo.CurrentUICulture)!;
 }

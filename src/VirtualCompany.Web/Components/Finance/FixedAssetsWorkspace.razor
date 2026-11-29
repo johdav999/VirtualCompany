@@ -6,7 +6,7 @@
         <div><span class="dashboard-kicker">@FinanceText["FixedAssetRegister"]</span><h3>@FinanceText["FixedAssets"]</h3><p>@FinanceText["FixedAssetsDescription"]</p></div>
         <span class="fixed-assets-reconcile @(Reconciliation?.IsReconciled == true ? "ok" : "warn")">@(Reconciliation?.IsReconciled == true ? FinanceText["ReconciledToLedger"] : FinanceText["NeedsReview"])</span>
     </header>
-    @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert alert-danger" role="alert"><span>@Error</span><button class="btn btn-sm btn-outline-danger" type="button" @onclick="ReloadAsync">@CommonText["TryAgain"]</button></div> }
+    @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert alert-danger" role="alert"><span>@Error</span><button class="btn btn-sm btn-outline-danger" type="button" @onclick="ReloadAsync">@CommonText["Retry"]</button></div> }
     @if (!string.IsNullOrWhiteSpace(Message)) { <div class="alert alert-success" role="status">@Message</div> }
     <div class="fixed-assets-kpis">
         <article><small>@FinanceText["AcquisitionCost"]</small><strong>@Money(List?.AcquisitionCost)</strong><span>@FinanceText["AssetsRegistered", List?.TotalCount ?? 0]</span></article>

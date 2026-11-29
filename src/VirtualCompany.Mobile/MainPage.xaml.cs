@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using VirtualCompany.Mobile.Services;
+using VirtualCompany.Mobile.Localization;
 using VirtualCompany.Shared.Mobile;
 
 namespace VirtualCompany.Mobile;
@@ -26,11 +27,11 @@ public partial class MainPage : ContentPage
 	{
 		InitializeComponent();
         BindingContext = this;
-        ProductDirectionLabel.Text = MobileCompanionScope.ProductDirectionDescription;
-        SupportedFeaturesLabel.Text = MobileCompanionScope.CompanionScopeDescription;
-        ResponsiveBridgeLabel.Text = MobileCompanionScope.ResponsiveWebBridgeMessage;
-        ApiReuseLabel.Text = MobileCompanionScope.SharedBackendApiReuseMessage;
-        WebFirstAdministrationLabel.Text = MobileCompanionScope.WebFirstAdministrationMessage;
+        ProductDirectionLabel.Text = MobileTextExtension.Get("ProductDirectionDescription");
+        SupportedFeaturesLabel.Text = MobileTextExtension.Get("CompanionScopeDescription");
+        ResponsiveBridgeLabel.Text = MobileTextExtension.Get("ResponsiveWebBridgeMessage");
+        ApiReuseLabel.Text = MobileTextExtension.Get("SharedBackendApiReuseMessage");
+        WebFirstAdministrationLabel.Text = MobileTextExtension.Get("WebFirstAdministrationMessage");
         Loaded += async (_, _) => await BootstrapAsync();
 	}
 
@@ -43,10 +44,10 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        await RunOperationAsync("Loading inbox...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get("LoadingInbox"), async () =>
         {
             await LoadCompanionAsync(companyId);
-            StatusLabel.Text = "Companion refreshed.";
+            StatusLabel.Text = MobileTextExtension.Get("Refreshed");
         });
     }
 
@@ -57,7 +58,7 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        await RunOperationAsync("Signing in...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get("SigningIn"), async () =>
         {
             var context = await apiClient.GetCurrentUserAsync();
             activeUserScope = context.User.Id == Guid.Empty ? context.User.Email : context.User.Id.ToString("N");
@@ -72,10 +73,10 @@ public partial class MainPage : ContentPage
 
             if (selectedCompany is null)
             {
-                CompanyStatusLabel.Text = "Choose a company to continue.";
+                CompanyStatusLabel.Text = MobileTextExtension.Get("ChooseCompany");
                 StatusLabel.Text = context.CompanySelectionRequired
-                    ? "Select a company."
-                    : "No company memberships were returned for this user.";
+                    ? MobileTextExtension.Get("SelectCompanyPrompt")
+                    : MobileTextExtension.Get("NoMemberships");
                 return;
             }
 
@@ -88,7 +89,7 @@ public partial class MainPage : ContentPage
     {
         if (CompanyPicker.SelectedItem is CompanyMembershipDto membership)
         {
-            await RunOperationAsync($"Switching to {membership.CompanyName}...", async () =>
+            await RunOperationAsync(MobileTextExtension.Format("SwitchingCompany", membership.CompanyName), async () =>
             {
                 await SelectCompanyAsync(membership.CompanyId);
             });
@@ -104,7 +105,7 @@ public partial class MainPage : ContentPage
         Preferences.Default.Set("mobile.selectedCompanyId", selection.CompanyId.ToString());
         await FlushPendingWritesAsync(selection.CompanyId);
         await LoadCompanionAsync(selection.CompanyId);
-        StatusLabel.Text = $"{selection.ActiveCompany.CompanyName} selected.";
+        StatusLabel.Text = MobileTextExtension.Format("CompanySelected", selection.ActiveCompany.CompanyName);
     }
 
     private async Task LoadCompanionAsync(Guid companyId)
@@ -123,15 +124,15 @@ public partial class MainPage : ContentPage
         catch (MobileCompanionApiException) when (localCache is not null)
         {
             await RestoreCachedCompanionAsync();
-            StatusLabel.Text = "Offline. Showing last successful mobile sync.";
+            StatusLabel.Text = MobileTextExtension.Get("OfflineSync");
             return;
         }
 
         var inbox = await inboxTask;
         PendingApprovals.ReplaceWith(inbox.PendingApprovals);
         Notifications.ReplaceWith(inbox.Alerts);
-        InboxSummaryLabel.Text = $"{inbox.UnreadCount} unread";
-        ApprovalSummaryLabel.Text = $"{inbox.PendingApprovalCount} pending approval(s).";
+        InboxSummaryLabel.Text = MobileTextExtension.Format("Unread", inbox.UnreadCount);
+        ApprovalSummaryLabel.Text = MobileTextExtension.Format("PendingApprovals", inbox.PendingApprovalCount);
         if (localCache is not null)
         {
             await localCache.SaveAsync("inbox", inbox);
@@ -150,8 +151,8 @@ public partial class MainPage : ContentPage
         var briefing = await briefingTask;
         if (briefing.Id is null)
         {
-            BriefingTitleLabel.Text = "No daily briefing available.";
-            BriefingSummaryLabel.Text = "Refresh later after the briefing pipeline runs.";
+            BriefingTitleLabel.Text = MobileTextExtension.Get("NoDailyBriefing");
+            BriefingSummaryLabel.Text = MobileTextExtension.Get("RefreshBriefingLater");
             BriefingHighlights.Clear();
         }
         else
@@ -187,8 +188,8 @@ public partial class MainPage : ContentPage
         {
             PendingApprovals.ReplaceWith(inbox.PendingApprovals);
             Notifications.ReplaceWith(inbox.Alerts);
-            InboxSummaryLabel.Text = $"{inbox.UnreadCount} unread";
-            ApprovalSummaryLabel.Text = $"{inbox.PendingApprovalCount} pending approval(s).";
+            InboxSummaryLabel.Text = MobileTextExtension.Format("Unread", inbox.UnreadCount);
+            ApprovalSummaryLabel.Text = MobileTextExtension.Format("PendingApprovals", inbox.PendingApprovalCount);
         }
 
         if (await localCache.TryReadAsync<MobileHomeSummaryResponse>("summary") is { } mobileSummary)
@@ -201,8 +202,8 @@ public partial class MainPage : ContentPage
 
         if (await localCache.TryReadAsync<MobileBriefingDto>("briefing") is { } briefing)
         {
-            BriefingTitleLabel.Text = briefing.Title ?? "No daily briefing available.";
-            BriefingSummaryLabel.Text = briefing.Summary ?? "Refresh later after the briefing pipeline runs.";
+            BriefingTitleLabel.Text = briefing.Title ?? MobileTextExtension.Get("NoDailyBriefing");
+            BriefingSummaryLabel.Text = briefing.Summary ?? MobileTextExtension.Get("RefreshBriefingLater");
             BriefingHighlights.ReplaceWith(briefing.Highlights.Select(x => new BriefingSourceReferenceDto { Label = x }));
         }
 
@@ -237,11 +238,11 @@ public partial class MainPage : ContentPage
 
         if (approval.CurrentStep is null)
         {
-            StatusLabel.Text = "This approval does not have a current decision step.";
+            StatusLabel.Text = MobileTextExtension.Get("NoDecisionStep");
             return;
         }
 
-        await RunOperationAsync($"{decision} approval...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get(decision == "approve" ? "Approving" : "Rejecting"), async () =>
         {
             var clientRequestId = Guid.NewGuid();
             var request = new ApprovalDecisionCommandDto
@@ -261,7 +262,7 @@ public partial class MainPage : ContentPage
                     StepId = approval.CurrentStep.Id,
                     Decision = decision
                 });
-                StatusLabel.Text = $"Offline. Approval {decision} queued for retry.";
+                StatusLabel.Text = MobileTextExtension.Get(decision == "approve" ? "ApprovalQueued" : "RejectionQueued");
                 return;
             }
 
@@ -272,8 +273,8 @@ public partial class MainPage : ContentPage
             var inbox = await apiClient.GetInboxAsync(companyId);
             PendingApprovals.ReplaceWith(inbox.PendingApprovals);
             Notifications.ReplaceWith(inbox.Alerts);
-            ApprovalSummaryLabel.Text = $"{inbox.PendingApprovalCount} pending approval(s).";
-            StatusLabel.Text = $"Approval {decision}d.";
+            ApprovalSummaryLabel.Text = MobileTextExtension.Format("PendingApprovals", inbox.PendingApprovalCount);
+            StatusLabel.Text = MobileTextExtension.Get(decision == "approve" ? "ApprovalSaved" : "RejectionSaved");
         });
     }
 
@@ -300,7 +301,7 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        await RunOperationAsync("Updating alert...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get("UpdatingAlert"), async () =>
         {
             var updated = await apiClient.SetNotificationStatusAsync(companyId, notification.Id, status);
             var index = Notifications.IndexOf(notification);
@@ -321,7 +322,7 @@ public partial class MainPage : ContentPage
                 };
             }
 
-            StatusLabel.Text = "Alert updated.";
+            StatusLabel.Text = MobileTextExtension.Get("AlertUpdated");
         });
     }
 
@@ -342,16 +343,16 @@ public partial class MainPage : ContentPage
 
         if (!Guid.TryParse(AgentIdEntry.Text, out var agentId))
         {
-            StatusLabel.Text = "Enter a valid agent ID.";
+            StatusLabel.Text = MobileTextExtension.Get("InvalidAgentId");
             return;
         }
 
-        await RunOperationAsync("Opening chat...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get("OpeningChat"), async () =>
         {
             activeConversation = await apiClient.OpenConversationAsync(companyId, agentId);
             AgentIdEntry.Text = activeConversation.AgentId.ToString();
             await LoadMessagesAsync(companyId, activeConversation.Id);
-            StatusLabel.Text = $"Chat opened with {activeConversation.AgentDisplayName}.";
+            StatusLabel.Text = MobileTextExtension.Format("ChatOpened", activeConversation.AgentDisplayName);
         });
     }
 
@@ -362,11 +363,11 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        await RunOperationAsync("Loading conversations...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get("LoadingConversations"), async () =>
         {
             var page = await apiClient.GetDirectConversationsAsync(companyId);
             Conversations.ReplaceWith(page.Items);
-            StatusLabel.Text = "Recent conversations loaded.";
+            StatusLabel.Text = MobileTextExtension.Get("ConversationsLoaded");
         });
     }
 
@@ -382,12 +383,12 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        await RunOperationAsync("Loading chat...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get("LoadingChat"), async () =>
         {
             activeConversation = new DirectConversationDto { Id = conversation.Id, AgentId = conversation.AgentId, AgentDisplayName = conversation.AgentDisplayName, AgentRoleName = conversation.AgentRoleName };
             AgentIdEntry.Text = conversation.AgentId.ToString();
             await LoadMessagesAsync(companyId, conversation.Id);
-            StatusLabel.Text = $"Chat loaded with {conversation.AgentDisplayName}.";
+            StatusLabel.Text = MobileTextExtension.Format("ChatLoaded", conversation.AgentDisplayName);
         });
     }
 
@@ -400,18 +401,18 @@ public partial class MainPage : ContentPage
 
         if (activeConversation is null)
         {
-            StatusLabel.Text = "Open or select a chat before sending.";
+            StatusLabel.Text = MobileTextExtension.Get("ChatRequired");
             return;
         }
 
         var body = MessageEditor.Text?.Trim();
         if (string.IsNullOrWhiteSpace(body))
         {
-            StatusLabel.Text = "Enter a message.";
+            StatusLabel.Text = MobileTextExtension.Get("EnterMessage");
             return;
         }
 
-        await RunOperationAsync("Sending message...", async () =>
+        await RunOperationAsync(MobileTextExtension.Get("SendingMessage"), async () =>
         {
             var clientRequestId = Guid.NewGuid();
             if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet && localCache is not null)
@@ -424,7 +425,7 @@ public partial class MainPage : ContentPage
                 });
                 Messages.Add(new MobileMessageListItemDto { Id = clientRequestId, SenderType = "pending", Body = body, CreatedAt = DateTime.UtcNow });
                 MessageEditor.Text = string.Empty;
-                StatusLabel.Text = "Offline. Message queued for retry.";
+                StatusLabel.Text = MobileTextExtension.Get("MessageQueued");
                 return;
             }
 
@@ -440,7 +441,7 @@ public partial class MainPage : ContentPage
                 Messages.Add(new MobileMessageListItemDto { Id = result.AgentMessage.Id, SenderType = result.AgentMessage.SenderType, Body = result.AgentMessage.Body, CreatedAt = result.AgentMessage.CreatedAt });
             }
             MessageEditor.Text = string.Empty;
-            StatusLabel.Text = "Message sent.";
+            StatusLabel.Text = MobileTextExtension.Get("MessageSent");
         });
     }
 
@@ -460,14 +461,14 @@ public partial class MainPage : ContentPage
         var baseUrl = force ? ApiBaseUrlEntry.Text?.Trim() : storedBaseUrl;
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseAddress))
         {
-            StatusLabel.Text = "Enter a valid API base URL.";
+            StatusLabel.Text = MobileTextExtension.Get("InvalidBaseUrl");
             return false;
         }
 
         var subject = DevelopmentSubjectEntry.Text?.Trim();
         if (string.IsNullOrWhiteSpace(subject))
         {
-            StatusLabel.Text = "Enter a development subject.";
+            StatusLabel.Text = MobileTextExtension.Get("SubjectRequired");
             return false;
         }
 
@@ -487,7 +488,7 @@ public partial class MainPage : ContentPage
         }
 
         companyId = default;
-        StatusLabel.Text = "Select a company first.";
+        StatusLabel.Text = MobileTextExtension.Get("CompanyRequired");
         return false;
     }
 
@@ -500,7 +501,7 @@ public partial class MainPage : ContentPage
         }
         catch (UnauthorizedAccessException)
         {
-            StatusLabel.Text = "Session expired or unauthorized. Sign in again.";
+            StatusLabel.Text = MobileTextExtension.Get("Unauthorized");
         }
         catch (MobileCompanionApiException ex)
         {
@@ -508,7 +509,7 @@ public partial class MainPage : ContentPage
         }
         catch (OperationCanceledException)
         {
-            StatusLabel.Text = "Operation canceled.";
+            StatusLabel.Text = MobileTextExtension.Get("Canceled");
         }
     }
 

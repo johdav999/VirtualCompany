@@ -1,0 +1,42 @@
+@using VirtualCompany.Shared.Reporting
+@using VirtualCompany.Web.Localization.Finance
+@using System.Globalization
+
+<div class="report-fields">
+    @foreach (var parameter in Definitions)
+    {
+        <label @key="parameter.Key">
+            <span>@Presentation.Parameter(parameter.Key, parameter.Label) @(parameter.Required ? "*" : "")</span>
+            @if (parameter.Options is { Count: > 0 })
+            {
+                <select value="@Value(parameter.Key)" disabled="@Disabled" required="@parameter.Required" @onchange="e => Changed(parameter.Key, e)">
+                    <option value="">@FinanceText["ReportingChooseParameter", Presentation.Parameter(parameter.Key, parameter.Label).ToLower(CultureInfo.CurrentUICulture)]</option>
+                    @foreach (var option in parameter.Options) { <option value="@option.Value">@Presentation.Option(parameter.Key, option)</option> }
+                </select>
+            }
+            else
+            {
+                <input type="@InputType(parameter.Type)" value="@Value(parameter.Key)" disabled="@Disabled" required="@parameter.Required"
+                       step="@(InputType(parameter.Type) == "number" ? "any" : null)" @onchange="e => Changed(parameter.Key, e)" />
+            }
+        </label>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<ReportParameterDefinition> Definitions { get; set; } = [];
+    [Parameter] public Dictionary<string, string> Values { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    private FinanceReportPresentation Presentation => new(FinanceText);
+    private string Value(string key) => Values.GetValueOrDefault(key, "");
+    private static string InputType(string type) => type.ToLowerInvariant() switch
+    {
+        "date" => "date", "integer" or "number" or "decimal" or "int" => "number", _ => "text"
+    };
+    private async Task Changed(string key, ChangeEventArgs args)
+    {
+        Values[key] = args.Value?.ToString() ?? "";
+        await OnChanged.InvokeAsync();
+    }
+}

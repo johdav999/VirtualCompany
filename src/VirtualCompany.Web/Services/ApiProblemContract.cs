@@ -27,7 +27,7 @@ public sealed class ApiProblemMessageResolver(IStringLocalizer<CommonResources> 
     {
         if (problem is null) return fallbackMessage;
         var presentation = LocalizedProblemPresenter.Present(problem.Code, problem.Detail ?? problem.Message ?? problem.Title, problem.TraceId ?? problem.CorrelationId, text, problem.Arguments);
-        return string.IsNullOrWhiteSpace(presentation.TraceId)
+        return string.IsNullOrWhiteSpace(presentation.TraceId) || LocalizedProblemPresenter.IsDiscordPermissionProblem(problem.Code)
             ? presentation.Message
             : text["ProblemWithTrace", presentation.Message, presentation.TraceId];
     }

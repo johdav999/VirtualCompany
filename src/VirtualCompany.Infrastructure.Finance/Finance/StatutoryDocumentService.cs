@@ -299,7 +299,7 @@ public sealed class StatutoryDocumentService : IStatutoryDocumentService
         Guid? seriesId, string? fiscalYearKey, long? sequence, Guid? originalId, Guid actorId, DateTime now)
     {
         var approvals = (input.ApprovalIds ?? []).Where(x => x != Guid.Empty).Distinct().Order().ToArray();
-        var companyParty = new PartySnapshot(context.Profile.LegalName, context.Profile.SwedishOrganisationNumber,
+        var companyParty = new PartySnapshot(context.Profile.LegalName, context.Profile.CountryCode == "GB" ? context.Profile.CompanyRegistrationNumber : context.Profile.SwedishOrganisationNumber,
             context.Profile.VatRegistrationNumber, context.Profile.RegisteredAddressLine1,
             context.Profile.RegisteredAddressLine2, context.Profile.RegisteredPostalCode,
             context.Profile.RegisteredCity, context.Profile.RegisteredCountryCode);
@@ -309,7 +309,7 @@ public sealed class StatutoryDocumentService : IStatutoryDocumentService
         var isSupplierDocument = input.DocumentType is StatutoryDocumentTypes.SupplierInvoice or StatutoryDocumentTypes.SupplierCredit;
         var snapshot = JsonSerializer.Serialize(new
         {
-            schemaVersion = "swedish-statutory-documents-2026.1", documentNumber = number,
+            schemaVersion = context.Profile.CountryCode == "GB" ? "gb-statutory-documents-2026.1" : "swedish-statutory-documents-2026.1", documentNumber = number,
             document = input, seller = isSupplierDocument ? counterparty : companyParty,
             buyer = isSupplierDocument ? companyParty : counterparty, approvals
         });

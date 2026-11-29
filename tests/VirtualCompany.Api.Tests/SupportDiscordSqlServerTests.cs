@@ -1,10 +1,15 @@
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using VirtualCompany.Application.Companies;
+using VirtualCompany.Application.Support;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Infrastructure.Persistence;
+using VirtualCompany.Infrastructure.Support;
+using VirtualCompany.Shared.Contracts.Support;
 
 namespace VirtualCompany.Api.Tests;
 
@@ -33,15 +38,62 @@ public sealed class SupportDiscordSqlServerTests
             foreach (var batch in Regex.Split(script, @"^GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase).Where(x => !string.IsNullOrWhiteSpace(x))) await db.Database.ExecuteSqlRawAsync(batch);
             var retained = await db.SupportMessages.IgnoreQueryFilters().SingleAsync(x => x.Id == legacyMessage);
             Assert.Equal("Keep original message", retained.Body); Assert.False(retained.ProviderDeleted); Assert.Null(retained.ProviderUpdatedUtc);
-            using var f = new SupportDiscordFixture(connection.ConnectionString); await f.SeedCompanyAsync(); await f.ConnectAsync();
+            await db.GetService<IMigrator>().MigrateAsync(migrations.Single(x => x.EndsWith("_AddDiscordTicketHandoff")));
+            using var f = new SupportDiscordFixture(connection.ConnectionString); await f.SeedCompanyAsync();
+            var settings = (await f.ConnectAsync()).Connection!;
+            Assert.False(settings.AutomaticIntakeEnabled);
             using var a = f.Client(); using var b = f.Client(); using var ra = SupportDiscordFixture.Signed(SupportDiscordFixture.Intake()); using var rb = SupportDiscordFixture.Signed(SupportDiscordFixture.Intake());
             var responses = await Task.WhenAll(a.SendAsync(ra), b.SendAsync(rb)); foreach (var response in responses) { response.EnsureSuccessStatusCode(); response.Dispose(); }
             await Task.WhenAll(f.TickAsync(), f.TickAsync());
             var caseId = await f.ExecuteDbContextAsync(context => context.SupportDiscordTickets.IgnoreQueryFilters().Select(x => x.SupportCaseId).SingleAsync());
             var message = await f.QueueReplyAsync(caseId); await Task.WhenAll(f.DispatchAsync(message), f.DispatchAsync(message));
             Assert.Equal(1, f.Discord.Creates); Assert.Equal(1, f.Discord.Posts);
+            Assert.Empty(f.Discord.Handoffs);
             Assert.Equal(1, await f.ExecuteDbContextAsync(context => context.SupportMessages.IgnoreQueryFilters().CountAsync(x => x.ReplyDraftId == message.DraftId)));
             Assert.False(db.Database.HasPendingModelChanges());
+
+            // Exercise the ticket inbox with the SQL retry strategy used by the running API.
+            const string followUpId = "500000000000000001";
+            const string followUp = "That fixed it for me.";
+            var channel = Assert.Single(f.Discord.Tickets.Values);
+            f.Discord.Messages[channel].Add(new DiscordConversationMessage(followUpId, SupportDiscordFixture.Customer,
+                followUp, null, false, [], DateTime.UtcNow));
+            using var retrying = new SupportDiscordFixture(connection.ConnectionString, sqlRetries: true, discord: f.Discord);
+            await retrying.TickAsync();
+            await retrying.TickAsync();
+            await retrying.ExecuteDbContextAsync(async context =>
+            {
+                var syncedCase = await context.SupportCases.IgnoreQueryFilters().SingleAsync(x => x.Id == caseId);
+                Assert.NotEqual(SupportCaseStatuses.Resolved, syncedCase.Status);
+                var inbound = await context.SupportMessages.IgnoreQueryFilters().SingleAsync(x =>
+                    x.CompanyId == SupportDiscordFixture.Company && x.SupportCaseId == caseId &&
+                    x.ProviderMessageId == "discord:message:" + followUpId);
+                Assert.Equal(followUp, inbound.Body);
+                Assert.Equal("inbound", inbound.Direction);
+                Assert.True(await context.SupportDiscordInboxEvents.IgnoreQueryFilters()
+                    .Where(x => x.CompanyId == SupportDiscordFixture.Company && x.MessageId == followUpId)
+                    .Select(x => x.Processed).SingleAsync());
+                Assert.Null(await context.SupportDiscordConnections.IgnoreQueryFilters()
+                    .Where(x => x.CompanyId == SupportDiscordFixture.Company).Select(x => x.FailureSummary).SingleAsync());
+            });
+
+            var withoutRole = new ConfigureSupportDiscordRequest(SupportDiscordFixture.Lobby, null, settings.Version);
+            using var configured = await a.PostAsJsonAsync("api/support/discord/settings", withoutRole);
+            configured.EnsureSuccessStatusCode();
+            var workspaceTicket = await f.CreateTicketAsync("200000000000000002");
+            Assert.Null(await f.ExecuteDbContextAsync(context => context.SupportDiscordTickets.IgnoreQueryFilters()
+                .Where(x => x.SupportCaseId == workspaceTicket).Select(x => x.StaffRoleId).SingleAsync()));
+            var reviewedDraft = await f.SeedReplyDraftAsync(workspaceTicket);
+            var submission = new ApproveAndSendSupportReplyDraftRequest(reviewedDraft.UpdatedUtc, new());
+            var submitPath = $"api/support/reply-drafts/{reviewedDraft.Id}/approve-and-send";
+            var submissions = await Task.WhenAll(a.PostAsJsonAsync(submitPath, submission), b.PostAsJsonAsync(submitPath, submission));
+            foreach (var response in submissions) { using (response) response.EnsureSuccessStatusCode(); }
+            Assert.Equal(1, await f.ExecuteDbContextAsync(context => context.CompanyOutboxMessages.IgnoreQueryFilters()
+                .CountAsync(x => x.CompanyId == SupportDiscordFixture.Company && x.Topic == CompanyOutboxTopics.SupportReplyDeliveryRequested &&
+                    x.PayloadJson.Contains(reviewedDraft.Id.ToString()))));
+            var previousIntakeMigration = migrations.Single(x => x.EndsWith("_AddDiscordAutomaticIntake"));
+            var blockedRollback = await Assert.ThrowsAsync<SqlException>(() => db.GetService<IMigrator>().MigrateAsync(previousIntakeMigration));
+            Assert.Equal(50000, blockedRollback.Number);
         }
         finally
         {

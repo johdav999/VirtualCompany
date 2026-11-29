@@ -1,60 +1,61 @@
 @page "/support/reports"
 @rendermode InteractiveServer
 @inherits SupportPageBase
+@using System.Globalization
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<PageTitle>Support service commitments</PageTitle>
+<PageTitle>@SupportText["CommitmentsTitle"]</PageTitle>
 <section class="support-report py-4" data-testid="support-operational-report">
     <header class="d-flex flex-wrap justify-content-between gap-3">
-        <div><span class="dashboard-kicker">Support</span><h1>Service commitments</h1><p>Current cases and recorded deadlines. Choose the next response or handoff.</p></div>
-        <div class="d-flex flex-wrap align-items-start gap-2"><a class="btn btn-outline-secondary" href="@BackPath">Back to support</a><a class="btn btn-outline-secondary" href="@OverviewPath">Back to Overview</a><button class="btn btn-primary" @onclick="ExportAsync" disabled="@(loading || exporting || report is null)">Export CSV</button></div>
+        <div><span class="dashboard-kicker">Support</span><h1>@SupportText["CommitmentsHeading"]</h1><p>@SupportText["CommitmentsDescription"]</p></div>
+        <div class="d-flex flex-wrap align-items-start gap-2"><a class="btn btn-outline-secondary" href="@BackPath">@SupportText["CommitmentsBack"]</a><a class="btn btn-outline-secondary" href="@OverviewPath">@SupportText["CommitmentsOverview"]</a><button class="btn btn-primary" @onclick="ExportAsync" disabled="@(loading || exporting || report is null)">@SupportText["CommitmentsExport"]</button></div>
     </header>
-    <nav class="vc-section-tabs my-3" aria-label="Support reports">
-        <a href="@RecordPath("/support/reports/quality")">Support quality</a>
-        <a href="@RecordPath("/support/reports/capacity")">Capacity proposals</a>
+    <nav class="vc-section-tabs my-3" aria-label="@SupportText["CommitmentsReports"]">
+        <a href="@RecordPath("/support/reports/quality")">@SupportText["QualityTitle"]</a>
+        <a href="@RecordPath("/support/reports/capacity")">@SupportText["CommitmentsCapacity"]</a>
         @foreach (var view in new[] { "sla", "backlog", "unresolved", "aging" })
         { <a class="@(View == view ? "active" : null)" href="@ViewPath(view)">@Label(view)</a> }
     </nav>
     <section class="vc-panel support-report-filters">
-        <label>Search<input class="form-control" @bind="search" /></label>
-        <label>Status<select class="form-select" @bind="status"><option value="">All</option>@foreach (var value in new[] { "new", "triaged", "waiting_for_customer", "waiting_internal", "awaiting_approval", "escalated", "reopened" }) { <option value="@value">@SupportStatusPresenter.Present(value, SupportText)</option> }</select></label>
-        <label>Owner<select class="form-select" @bind="owner"><option value="">All</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option></select></label>
-        <label>Age<select class="form-select" @bind="ageBucket"><option value="">All</option><option value="under-1d">Under 1 day</option><option value="1-7d">1–7 days</option><option value="7-30d">7–30 days</option><option value="30d-plus">30 days or more</option></select></label>
-        <button class="btn btn-primary" @onclick="ApplyAsync" disabled="@loading">Apply</button>
-        <button class="btn btn-outline-secondary" @onclick="ClearAsync" disabled="@loading">Clear</button>
+        <label>@SupportText["Search"]<input class="form-control" @bind="search" /></label>
+        <label>@SupportText["Status"]<select class="form-select" @bind="status"><option value="">@SupportText["All"]</option>@foreach (var value in new[] { "new", "triaged", "waiting_for_customer", "waiting_internal", "awaiting_approval", "escalated", "reopened" }) { <option value="@value">@SupportStatusPresenter.Present(value, SupportText)</option> }</select></label>
+        <label>@SupportText["Owner"]<select class="form-select" @bind="owner"><option value="">@SupportText["All"]</option><option value="mine">@SupportText["AssignedToMe"]</option><option value="unassigned">@SupportText["Unassigned"]</option></select></label>
+        <label>@SupportText["CommitmentsAge"]<select class="form-select" @bind="ageBucket"><option value="">@SupportText["All"]</option><option value="under-1d">@SupportText["CommitmentsUnderDay"]</option><option value="1-7d">@SupportText["CommitmentsWeek"]</option><option value="7-30d">@SupportText["CommitmentsMonth"]</option><option value="30d-plus">@SupportText["CommitmentsOverMonth"]</option></select></label>
+        <button class="btn btn-primary" @onclick="ApplyAsync" disabled="@loading">@SupportText["Apply"]</button>
+        <button class="btn btn-outline-secondary" @onclick="ClearAsync" disabled="@loading">@SupportText["Clear"]</button>
     </section>
     @if (!string.IsNullOrWhiteSpace(PriorityQuery) || !string.IsNullOrWhiteSpace(CategoryQuery))
-    { <p class="small">Queue scope: priority @(PriorityQuery ?? "all"), category @(CategoryQuery ?? "all"). Clear removes these filters.</p> }
-    @if (loading) { <p role="status">Loading support evidence…</p> }
+    { <p class="small">@SupportText["CommitmentsFilters", FilterLabel(PriorityQuery), FilterLabel(CategoryQuery)]</p> }
+    @if (loading) { <p role="status">@SupportText["CommitmentsLoading"]</p> }
     else if (error is not null || ShellErrorMessage is not null)
-    { <div class="alert alert-danger" role="alert">@(error ?? ShellErrorMessage)<button class="btn btn-outline-secondary ms-2" @onclick="LoadAsync">Retry</button></div> }
+    { <div class="alert alert-danger" role="alert">@(error ?? ShellErrorMessage)<button class="btn btn-outline-secondary ms-2" @onclick="LoadAsync">@SupportText["CommitmentsRetry"]</button></div> }
     else if (report is not null)
     {
-        <p class="small text-body-secondary mt-3">As of @LocalDateTime.DateTime(report.AsOfUtc) · Calendar: @report.Calendar.TimeZoneId · Current recorded case state; no historical reconstruction.</p>
+        <p class="small text-body-secondary mt-3">@SupportText["CommitmentsTimestamp", LocalDateTime.DateTime(report.AsOfUtc), report.Calendar.TimeZoneId]</p>
         <div class="support-report-metrics">
-            @Metric("Included cases", report.Cases.Count) @Metric("At risk", report.AtRisk) @Metric("Breached", report.Breached) @Metric("Waiting", report.Waiting)
+            @Metric(SupportText["CommitmentsIncluded"], report.Cases.Count) @Metric(SupportText["CommitmentsAtRisk"], report.AtRisk) @Metric(SupportText["CommitmentsBreached"], report.Breached) @Metric(SupportText["CommitmentsWaiting"], report.Waiting)
         </div>
         <div class="support-report-layout mt-3">
             <section class="vc-panel support-report-cases">
                 <h2>@Label(View)</h2><p>@report.Definition</p>
-                @if (report.Cases.Count == 0) { <p class="alert alert-info">No cases match this scope. Change the filters or return to the queue.</p> }
+                @if (report.Cases.Count == 0) { <p class="alert alert-info">@SupportText["CommitmentsNoCases"]</p> }
                 else
                 {
-                    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Case / customer</th><th>Owner</th><th>Status</th><th>Next deadline</th><th>Elapsed age</th><th></th></tr></thead><tbody>
+                    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>@SupportText["CommitmentsCaseCustomer"]</th><th>@SupportText["Owner"]</th><th>@SupportText["Status"]</th><th>@SupportText["CommitmentsDeadline"]</th><th>@SupportText["CommitmentsElapsedAge"]</th><th></th></tr></thead><tbody>
                         @foreach (var row in report.Cases)
                         {
-                            <tr><td><strong>@row.Case.CaseNumber</strong><div>@row.Case.Subject</div><small>@(row.Case.CustomerName ?? row.Case.ContactName ?? "Unmatched customer")</small></td><td>@row.Owner</td>
-                            <td>@row.Case.StatusLabel @if(row.Case.IsSlaBreached) { <span class="badge text-bg-danger">Breached</span> } else if(row.Case.IsSlaRisk) { <span class="badge text-bg-warning">At risk</span> }</td>
-                            <td>@(row.NextDeadlineUtc is DateTime due ? LocalDateTime.DateTime(due) : "No outstanding target") @if(row.MissingTarget) { <span class="badge text-bg-warning">Target missing</span> }</td>
-                            <td>@row.AgeHours.ToString("N2") hours</td><td><a class="btn btn-sm btn-outline-primary" href="@RecordPath($"/support/cases/{row.Case.Id:D}")">Open case</a></td></tr>
+                            <tr><td><strong>@row.Case.CaseNumber</strong><div>@row.Case.Subject</div><small>@(row.Case.CustomerName ?? row.Case.ContactName ?? SupportText["CommitmentsUnknownCustomer"].Value)</small></td><td>@row.Owner</td>
+                            <td>@SupportStatusPresenter.Present(row.Case.Status, SupportText) @if(row.Case.IsSlaBreached) { <span class="badge text-bg-danger">@SupportText["CommitmentsBreached"]</span> } else if(row.Case.IsSlaRisk) { <span class="badge text-bg-warning">@SupportText["CommitmentsAtRisk"]</span> }</td>
+                            <td>@(row.NextDeadlineUtc is DateTime due ? LocalDateTime.DateTime(due) : SupportText["CommitmentsNoTarget"].Value) @if(row.MissingTarget) { <span class="badge text-bg-warning">@SupportText["CommitmentsMissingTarget"]</span> }</td>
+                            <td>@SupportText["CommitmentsHours", row.AgeHours]</td><td><a class="btn btn-sm btn-outline-primary" href="@RecordPath($"/support/cases/{row.Case.Id:D}")">@SupportText["QualityOpenCase"]</a></td></tr>
                         }
                     </tbody></table></div>
                 }
             </section>
-            <aside class="vc-panel"><h2>Ben · Support</h2><p>@report.ClockRules</p><p>@report.MissingTargets cases have incomplete recorded targets. Missing targets cannot prove SLA compliance.</p>
-                <h3 class="h6">Age coverage</h3>@foreach(var bucket in report.AgeBuckets) { <p>@bucket.Label: <strong>@bucket.Count</strong></p> }
-                <p class="small">Working time @report.Calendar.WorkdayStart–@report.Calendar.WorkdayEnd · @string.Join(", ", report.Calendar.WorkingDays) · @report.Calendar.Holidays.Count holidays.</p>
-                <a href="@RecordPath("/support/knowledge")">Review knowledge gaps</a>
+            <aside class="vc-panel"><h2>@SupportText["CommitmentsLead"]</h2><p>@report.ClockRules</p><p>@SupportText["CommitmentsIncompleteTargets", report.MissingTargets]</p>
+                <h3 class="h6">@SupportText["CommitmentsAgeCoverage"]</h3>@foreach(var bucket in report.AgeBuckets) { <p>@bucket.Label: <strong>@bucket.Count</strong></p> }
+                <p class="small">@SupportText["CommitmentsWorkingTime", report.Calendar.WorkdayStart, report.Calendar.WorkdayEnd, string.Join(", ", report.Calendar.WorkingDays.Select(WorkingDay)), report.Calendar.Holidays.Count]</p>
+                <a href="@RecordPath("/support/knowledge")">@SupportText["CommitmentsKnowledge"]</a>
             </aside>
         </div>
     }
@@ -110,9 +111,22 @@
             await module.InvokeVoidAsync("downloadReport", $"support-{View}-{current.AsOfUtc:yyyyMMdd}.csv", SupportReportCsv.Build(current));
         }
         catch (SupportApiException ex) { report = null; error = ex.Message; }
-        catch (Microsoft.JSInterop.JSException) { error = "The download could not start. Retry export."; }
+        catch (Microsoft.JSInterop.JSException) { error = SupportText["CommitmentsDownloadFailed"].Value; }
         finally { exporting = false; }
     }
-    private static string Label(string view) => view switch { "sla" => "SLA risk", "backlog" => "Backlog", "unresolved" => "Unresolved cases", "aging" => "Case aging", _ => "Support cases" };
+    private string Label(string view) => SupportText[view switch
+    {
+        "sla" => "CommitmentsSla",
+        "backlog" => "CommitmentsBacklog",
+        "unresolved" => "CommitmentsUnresolved",
+        "aging" => "CommitmentsAging",
+        _ => "CommitmentsCases"
+    }];
+
+    private string FilterLabel(string? code) => string.IsNullOrWhiteSpace(code)
+        ? SupportText["All"]
+        : SupportStatusPresenter.Present(code, SupportText);
+
+    private static string WorkingDay(DayOfWeek day) => CultureInfo.CurrentUICulture.DateTimeFormat.GetDayName(day);
     private RenderFragment Metric(string label, int value) => @<div class="vc-panel"><small>@label</small><strong class="d-block fs-3">@value</strong></div>;
 }

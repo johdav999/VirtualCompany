@@ -13,14 +13,14 @@ before it can enter Laura's effective projection.
 
 ## Generated baseline
 
-Generated from code metadata on 2026-09-01.
+Updated from code metadata and coverage tests on 2026-11-12.
 
 | Measure | Count |
 | --- | ---: |
 | Domain workflow capabilities | 18 |
-| Classified operations | 107 |
-| Registered and singly owned Finance tools | 97 |
-| Implemented read operations | 45 |
+| Classified operations | 110 |
+| Registered and singly owned Finance tools | 100 |
+| Implemented read operations | 48 |
 | Implemented recommend/draft operations | 34 |
 | Implemented execute operations | 18 |
 | Configuration-dependent operations | 2 |
@@ -39,7 +39,7 @@ Generated from code metadata on 2026-09-01.
 | `finance.accounting_provider_migration` | Accounting-provider migration | Implemented read, recommend, and governed execute |
 | `finance.payables_operations` | Payables, bills, and subscriptions | Unsupported broad coverage |
 | `finance.customer_billing_receivables` | Customer billing and receivables | Unsupported broad coverage |
-| `finance.ledger_financial_reporting` | Ledger, periods, and financial reporting | Implemented bounded authoritative reads |
+| `finance.ledger_financial_reporting` | Ledger, periods, and financial reporting | Implemented bounded authoritative ledger reads plus shared report catalog, preview and retained-run reads |
 | `finance.bank_reconciliation` | Banking, imports, reconciliation, and payments | Implemented bounded import, reconciliation, settlement, proposal, batch, and execution reads/recommendations; bank connection configuration-dependent; payment initiation human-only |
 | `finance.advanced_accounting` | Advanced accounting and drafts | Implemented bounded FX, dimension, schedule, and fixed-asset reads/recommendations; deterministic schedule, revaluation, asset addition/disposal/depreciation proposals; reviewable journal, correction, and accounting-treatment drafts; guarded approval submission; inventory accounting remains explicitly unsupported |
 | `finance.close_year_end` | Close and year-end | Implemented reads, assignment/evidence proposals, guarded eligible assignment, and typed evidence tasks; final authority human-only |
@@ -47,6 +47,11 @@ Generated from code metadata on 2026-09-01.
 | `finance.administration` | Finance integrations and administration | Configuration-dependent; credential changes human-only |
 | `finance.approval_governance` | Approval governance | Self-approval permanently human-only |
 | `finance.provider_reconciliation` | Ambiguous provider outcomes | Final ambiguity resolution human-only |
+
+The shared reporting tools are `finance.reports.catalog`, `finance.reports.preview`, and
+`finance.reports.read_run`. They use the same provider calculations and retained results as the Finance Reports
+workspace. See [Reporting Engine implementation](report-engine-implementation.md) for the report inventory,
+bounded response behavior and reviewed liquidity monitoring.
 
 The six permanent human-only operations are payment initiation/release, credential and consent changes, final
 statutory filing or sign-off, final close/lock/reopen/year-end authority, self-approval, and resolution of ambiguous

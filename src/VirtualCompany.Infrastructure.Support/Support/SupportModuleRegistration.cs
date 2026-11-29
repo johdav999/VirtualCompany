@@ -22,9 +22,14 @@ public static class SupportModuleRegistration
         services.AddScoped<ISupportDiscordConnectionService, SupportDiscordConnectionService>();
         services.AddScoped<SupportDiscordInteractions>();
         services.AddScoped<ISupportDiscordInteractions>(sp => sp.GetRequiredService<SupportDiscordInteractions>());
+        services.AddScoped<SupportDiscordTicketIntake>();
+        services.AddScoped<SupportDiscordTicketHandoff>();
+        services.AddScoped<SupportDiscordQuestionClassifier>();
+        services.AddScoped<SupportDiscordChannelIntake>();
         services.AddScoped<ISupportDiscordProcessor, SupportDiscordProcessor>();
         services.AddScoped<ISupportDiscordReplySender, SupportDiscordReplySender>();
         services.AddHostedService<SupportDiscordBackgroundService>();
+        services.AddHostedService<SupportDiscordIntakeBackgroundService>();
         services.AddHostedService<SupportDiscordGatewayService>();
         services.AddScoped<ISupportCaseService, SupportCaseService>();
         services.AddScoped<ISupportOperationalReportService, SupportOperationalReportService>();

@@ -1,8 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:loc="clr-namespace:VirtualCompany.Mobile.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="VirtualCompany.Mobile.MainPage"
-             Title="Companion">
+             Title="{loc:MobileText Companion}">
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="18">
             <VerticalStackLayout Spacing="6">
@@ -11,7 +12,7 @@
                     Style="{StaticResource Headline}"
                     SemanticProperties.HeadingLevel="Level1" />
                 <Label
-                    Text="Approvals, alerts, briefing, and quick chat"
+                    Text="{loc:MobileText Subtitle}"
                     Style="{StaticResource SubHeadline}"
                     SemanticProperties.HeadingLevel="Level2" />
                 <Label
@@ -39,11 +40,11 @@
             <Border Stroke="{AppThemeBinding Light=#D0D7DE, Dark=#30363D}" Padding="16">
                 <VerticalStackLayout Spacing="12">
                     <Label
-                        Text="Sign in"
+                        Text="{loc:MobileText SignIn}"
                         FontAttributes="Bold"
                         FontSize="18" />
                     <Label
-                        Text="API base URL"
+                        Text="{loc:MobileText ApiBaseUrl}"
                         FontAttributes="Bold" />
                     <Entry
                         x:Name="ApiBaseUrlEntry"
@@ -52,7 +53,7 @@
                         Placeholder="http://localhost:5301/" />
 
                     <Label
-                        Text="Development subject"
+                        Text="{loc:MobileText DevelopmentSubject}"
                         FontAttributes="Bold" />
                     <Entry
                         x:Name="DevelopmentSubjectEntry"
@@ -60,7 +61,7 @@
                         Placeholder="alice" />
 
                     <Label
-                        Text="Email"
+                        Text="{loc:MobileText Email}"
                         FontAttributes="Bold" />
                     <Entry
                         x:Name="DevelopmentEmailEntry"
@@ -69,7 +70,7 @@
                         Placeholder="alice@example.com" />
 
                     <Label
-                        Text="Display name"
+                        Text="{loc:MobileText DisplayName}"
                         FontAttributes="Bold" />
                     <Entry
                         x:Name="DevelopmentDisplayNameEntry"
@@ -77,11 +78,11 @@
                         Placeholder="Alice Admin" />
 
                     <Button
-                        Text="Sign in / refresh session"
+                        Text="{loc:MobileText RefreshSession}"
                         Clicked="OnSignInClicked" />
                     <Label
                         x:Name="StatusLabel"
-                        Text="Sign in to load your company memberships."
+                        Text="{loc:MobileText SignInInstructions}"
                         TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                 </VerticalStackLayout>
             </Border>
@@ -89,16 +90,16 @@
             <Border Stroke="{AppThemeBinding Light=#D0D7DE, Dark=#30363D}" Padding="16">
                 <VerticalStackLayout Spacing="12">
                     <Label
-                        Text="Company"
+                        Text="{loc:MobileText Company}"
                         FontAttributes="Bold"
                         FontSize="18" />
                     <Picker
                         x:Name="CompanyPicker"
-                        Title="Select company"
+                        Title="{loc:MobileText SelectCompany}"
                         ItemDisplayBinding="{Binding CompanyName}"
                         SelectedIndexChanged="OnCompanySelectionChanged" />
                     <Button
-                        Text="Refresh companion"
+                        Text="{loc:MobileText RefreshCompanion}"
                         Clicked="OnRefreshClicked" />
                 </VerticalStackLayout>
             </Border>
@@ -106,12 +107,12 @@
             <Border Stroke="{AppThemeBinding Light=#D0D7DE, Dark=#30363D}" Padding="16">
                 <VerticalStackLayout Spacing="12">
                     <Label
-                        Text="Company status"
+                        Text="{loc:MobileText CompanyStatus}"
                         FontAttributes="Bold"
                         FontSize="18" />
                     <Label
                         x:Name="CompanyStatusHeadlineLabel"
-                        Text="Select a company to load status."
+                        Text="{loc:MobileText SelectCompanyStatus}"
                         FontAttributes="Bold" />
                     <Label
                         x:Name="CompanyStatusLabel"
@@ -135,7 +136,7 @@
                     <CollectionView ItemsSource="{Binding TaskFollowUps}" SelectionMode="None" HeightRequest="180">
                         <CollectionView.EmptyView>
                             <Label
-                                Text="No recent task follow-ups."
+                                Text="{loc:MobileText NoFollowUps}"
                                 TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                         </CollectionView.EmptyView>
                         <CollectionView.ItemTemplate>
@@ -159,7 +160,7 @@
                 <VerticalStackLayout Spacing="12">
                     <HorizontalStackLayout Spacing="10">
                         <Label
-                            Text="Alerts"
+                            Text="{loc:MobileText Alerts}"
                             FontAttributes="Bold"
                             FontSize="18" />
                         <Label
@@ -172,7 +173,7 @@
                     <CollectionView ItemsSource="{Binding Notifications}" SelectionMode="None" HeightRequest="320">
                         <CollectionView.EmptyView>
                             <Label
-                                Text="No alerts for this company."
+                                Text="{loc:MobileText NoAlerts}"
                                 TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                         </CollectionView.EmptyView>
                         <CollectionView.ItemTemplate>
@@ -195,11 +196,11 @@
                                             LineBreakMode="WordWrap" />
                                         <HorizontalStackLayout Spacing="8">
                                             <Button
-                                                Text="Mark read"
+                                                Text="{loc:MobileText MarkRead}"
                                                 Clicked="OnMarkReadClicked"
                                                 CommandParameter="{Binding .}" />
                                             <Button
-                                                Text="Actioned"
+                                                Text="{loc:MobileText MarkActioned}"
                                                 Clicked="OnMarkActionedClicked"
                                                 CommandParameter="{Binding .}" />
                                         </HorizontalStackLayout>
@@ -214,12 +215,12 @@
             <Border Stroke="{AppThemeBinding Light=#D0D7DE, Dark=#30363D}" Padding="16">
                 <VerticalStackLayout Spacing="12">
                     <Label
-                        Text="Approvals"
+                        Text="{loc:MobileText Approvals}"
                         FontAttributes="Bold"
                         FontSize="18" />
                     <Label
                         x:Name="ApprovalSummaryLabel"
-                        Text="No approvals loaded."
+                        Text="{loc:MobileText NoApprovalsLoaded}"
                         TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
 
                     <CollectionView
@@ -228,7 +229,7 @@
                         HeightRequest="360">
                         <CollectionView.EmptyView>
                             <Label
-                                Text="No pending approvals."
+                                Text="{loc:MobileText NoPendingApprovals}"
                                 TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                         </CollectionView.EmptyView>
                         <CollectionView.ItemTemplate>
@@ -239,7 +240,7 @@
                                             <Label
                                                 Text="{Binding ApprovalType}"
                                                 FontAttributes="Bold" />
-                                            <Label Text="approval" />
+                                            <Label Text="{loc:MobileText Approval}" />
                                             <Label
                                                 Text="{Binding Status}"
                                                 TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
@@ -253,11 +254,11 @@
                                             LineBreakMode="WordWrap" />
                                         <HorizontalStackLayout Spacing="8">
                                             <Button
-                                                Text="Approve"
+                                                Text="{loc:MobileText Approve}"
                                                 Clicked="OnApproveClicked"
                                                 CommandParameter="{Binding .}" />
                                             <Button
-                                                Text="Reject"
+                                                Text="{loc:MobileText Reject}"
                                                 Clicked="OnRejectClicked"
                                                 CommandParameter="{Binding .}" />
                                         </HorizontalStackLayout>
@@ -272,12 +273,12 @@
             <Border Stroke="{AppThemeBinding Light=#D0D7DE, Dark=#30363D}" Padding="16">
                 <VerticalStackLayout Spacing="12">
                     <Label
-                        Text="Daily briefing"
+                        Text="{loc:MobileText DailyBriefing}"
                         FontAttributes="Bold"
                         FontSize="18" />
                     <Label
                         x:Name="BriefingTitleLabel"
-                        Text="No briefing loaded."
+                        Text="{loc:MobileText NoBriefingLoaded}"
                         FontAttributes="Bold" />
                     <Label
                         x:Name="BriefingSummaryLabel"
@@ -287,7 +288,7 @@
                     <CollectionView ItemsSource="{Binding BriefingHighlights}" SelectionMode="None" HeightRequest="160">
                         <CollectionView.EmptyView>
                             <Label
-                                Text="No briefing highlights."
+                                Text="{loc:MobileText NoBriefingHighlights}"
                                 TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                         </CollectionView.EmptyView>
                         <CollectionView.ItemTemplate>
@@ -305,32 +306,32 @@
             <Border Stroke="{AppThemeBinding Light=#D0D7DE, Dark=#30363D}" Padding="16">
                 <VerticalStackLayout Spacing="12">
                     <Label
-                        Text="Quick agent chat"
+                        Text="{loc:MobileText QuickChat}"
                         FontAttributes="Bold"
                         FontSize="18" />
                     <Label
-                        Text="Chat is for quick questions and follow-up, not agent hiring or configuration."
+                        Text="{loc:MobileText ChatInstructions}"
                         FontSize="14"
                         TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                     <Picker
                         x:Name="AgentPicker"
-                        Title="Select agent"
+                        Title="{loc:MobileText SelectAgent}"
                         ItemDisplayBinding="{Binding DisplayName}"
                         SelectedIndexChanged="OnAgentSelectionChanged" />
                     <Label
-                        Text="Agent ID"
+                        Text="{loc:MobileText AgentId}"
                         FontAttributes="Bold" />
                     <Entry
                         x:Name="AgentIdEntry"
                         Keyboard="Default"
-                        Placeholder="Open or select an agent conversation" />
+                        Placeholder="{loc:MobileText OpenOrSelectChat}" />
 
                     <HorizontalStackLayout Spacing="8">
                         <Button
-                            Text="Open chat"
+                            Text="{loc:MobileText OpenChat}"
                             Clicked="OnOpenChatClicked" />
                         <Button
-                            Text="Load recent"
+                            Text="{loc:MobileText LoadRecent}"
                             Clicked="OnLoadConversationsClicked" />
                     </HorizontalStackLayout>
 
@@ -340,7 +341,7 @@
                         HeightRequest="180">
                         <CollectionView.EmptyView>
                             <Label
-                                Text="No recent conversations loaded."
+                                Text="{loc:MobileText NoRecentConversations}"
                                 TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                         </CollectionView.EmptyView>
                         <CollectionView.ItemTemplate>
@@ -359,7 +360,7 @@
                         HeightRequest="240">
                         <CollectionView.EmptyView>
                             <Label
-                                Text="No messages loaded."
+                                Text="{loc:MobileText NoMessages}"
                                 TextColor="{AppThemeBinding Light=#57606A, Dark=#8B949E}" />
                         </CollectionView.EmptyView>
                         <CollectionView.ItemTemplate>
@@ -379,10 +380,10 @@
                     <Editor
                         x:Name="MessageEditor"
                         AutoSize="TextChanges"
-                        Placeholder="Message the selected agent"
+                        Placeholder="{loc:MobileText MessageAgent}"
                         HeightRequest="96" />
                     <Button
-                        Text="Send"
+                        Text="{loc:MobileText Send}"
                         Clicked="OnSendMessageClicked" />
                 </VerticalStackLayout>
             </Border>

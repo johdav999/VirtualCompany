@@ -12,7 +12,7 @@ using VirtualCompany.Infrastructure.Tenancy;
 
 namespace VirtualCompany.Finance.Tests;
 
-public sealed class StatutoryDocumentTests
+public sealed partial class StatutoryDocumentTests
 {
     private static readonly DateTime NowUtc = new(2026, 8, 24, 12, 0, 0, DateTimeKind.Utc);
 
@@ -182,7 +182,7 @@ public sealed class StatutoryDocumentTests
         public Guid CounterpartyId { get; }
         public StatutoryDocumentService Service { get; }
 
-        public static async Task<Fixture> CreateAsync()
+        public static async Task<Fixture> CreateAsync(bool british = false)
         {
             var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True"); await connection.OpenAsync();
             var companyId = Guid.NewGuid(); var actorId = Guid.NewGuid(); var counterpartyId = Guid.NewGuid();
@@ -191,13 +191,14 @@ public sealed class StatutoryDocumentTests
             await db.Database.EnsureCreatedAsync();
             db.Companies.Add(new Company(companyId, "Swedish Documents AB"));
             db.FinanceCounterparties.Add(new FinanceCounterparty(counterpartyId, companyId, "Buyer AB", "customer"));
-            db.CompanyStatutoryProfiles.Add(new CompanyStatutoryProfile(Guid.NewGuid(), companyId, Profile(), actorId, NowUtc));
-            var config = new AccountingConfiguration(Guid.NewGuid(), companyId, "SEK", 1, 1,
-                AccountingPolicyPackDefaults.SwedishCandidatePackKey, SwedishStatutoryDocumentCandidatePack.Version,
+            db.CompanyStatutoryProfiles.Add(new CompanyStatutoryProfile(Guid.NewGuid(), companyId, british ? Profile() with { LegalName = "Documents Ltd", SwedishOrganisationNumber = null, CompanyRegistrationNumber = "12345678", VatRegistrationNumber = "GB123456789", RegisteredCountryCode = "GB", RegisteredPostalCode = "SW1A1AA", CountryCode = "GB", AccountingCurrency = "GBP" } : Profile(), actorId, NowUtc));
+            IAccountingPolicyPack pack = british ? new UnitedKingdomDomesticVatPolicyPack() : new SwedishStatutoryDocumentCandidatePack();
+            var config = new AccountingConfiguration(Guid.NewGuid(), companyId, british ? "GBP" : "SEK", 1, 1,
+                pack.Definition.PackKey, pack.Definition.Version,
                 new(2026, 1, 1), 2, AccountingRoundingModeValues.MidpointToEven, actorId, NowUtc);
             config.SetSetupState(AccountingSetupStateValues.Ready, actorId, NowUtc);
             db.AccountingConfigurations.Add(config); await db.SaveChangesAsync();
-            var resolver = new AccountingPolicyPackResolver([new SwedishStatutoryDocumentCandidatePack()]);
+            var resolver = new AccountingPolicyPackResolver([pack]);
             var telemetry = new AccountingOperationsTelemetry(NullLogger<AccountingOperationsTelemetry>.Instance);
             var policy = new StatutoryDocumentPolicy(db, resolver);
             var service = new StatutoryDocumentService(db, policy, resolver, new AuditEventWriter(db), telemetry, new FixedTimeProvider(NowUtc));

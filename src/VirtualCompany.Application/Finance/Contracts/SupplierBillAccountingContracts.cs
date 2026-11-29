@@ -61,7 +61,11 @@ public sealed record GetSupplierBillAccountingQuery(Guid CompanyId, Guid BillId)
 public sealed record CreateNativeSupplierCreditNoteCommand(
     Guid CompanyId, Guid OriginalBillId, string CreditNoteNumber, DateOnly BillDate,
     DateOnly DueDate, string Reason, SupplierBillAccountingInput Accounting,
-    Guid ActorUserId, string IdempotencyKey, string? CorrelationId = null);
+    Guid ActorUserId, string IdempotencyKey, string? CorrelationId = null)
+{
+    public StatutoryDocumentInput? CreditDocument { get; init; }
+    public Guid? SourceDocumentId { get; init; }
+}
 public sealed record GetSupplierBillPayablesReconciliationQuery(Guid CompanyId, DateOnly? ThroughDate = null);
 
 public interface ISupplierBillAccountingPolicy

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using VirtualCompany.Web.Localization.Sales;
 using VirtualCompany.Web.Services;
 
 namespace VirtualCompany.Web.Pages.Sales;
@@ -113,7 +114,7 @@ public partial class SalesPresentationPresets : IAsyncDisposable
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
         {
             if (PreviewVersion?.Id == narrationVersion)
-                SlideNarrationError = "Spoken dialogue could not load. Open Script & audio to check access and refresh.";
+                SlideNarrationError = SalesText["PresetDialogueFailed"].Value;
         }
     }
 
@@ -150,7 +151,7 @@ public partial class SalesPresentationPresets : IAsyncDisposable
         await MutateAsync(async () =>
         {
             var created = await PresetApi.CreateAsync(companyId, Form.ToCreateRequest(), lifetime.Token);
-            ShowCreate = false; StatusMessage = "Presentation preset created.";
+            ShowCreate = false; StatusMessage = SalesText["PresetCreated"].Value;
             await LoadAsync(); await SelectAsync(created.Id);
         });
     }
@@ -168,26 +169,26 @@ public partial class SalesPresentationPresets : IAsyncDisposable
         await MutateAsync(async () =>
         {
             Selected = await PresetApi.UpdateDraftAsync(companyId, Selected.Id, Form.ToUpdateRequest(Selected.ConcurrencyVersion, draft.ConcurrencyVersion), lifetime.Token);
-            PreviewVersion = Selected.CurrentDraft; StatusMessage = "Draft saved."; await LoadVersionAsync(); await RefreshListAsync();
+            PreviewVersion = Selected.CurrentDraft; StatusMessage = SalesText["PresetDraftSaved"].Value; await LoadVersionAsync(); await RefreshListAsync();
         });
     }
 
     private async Task UploadAsync(IBrowserFile file)
     {
         if (ResolvedCompanyId is not Guid companyId || Selected?.CurrentDraft is not { } draft) return;
-        if (!file.Name.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)) { AssetStatusMessage = "Choose a PowerPoint .pptx file."; return; }
-        if (file.Size is 0 or > 28_311_552) { AssetStatusMessage = file.Size == 0 ? "The selected file is empty." : "The selected file exceeds the 27 MB limit."; return; }
+        if (!file.Name.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)) { AssetStatusMessage = SalesText["PresetChoosePptx"].Value; return; }
+        if (file.Size is 0 or > 28_311_552) { AssetStatusMessage = file.Size == 0 ? SalesText["PresetFileEmpty"].Value : SalesText["PresetFileTooLarge"].Value; return; }
         upload?.Cancel(); upload?.Dispose(); upload = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        IsBusy = true; AssetStatusMessage = "Uploading PowerPoint…";
+        IsBusy = true; AssetStatusMessage = SalesText["PresetUploading"].Value;
         try
         {
             await using var stream = file.OpenReadStream(28_311_552, upload.Token);
             await PresetApi.ImportAssetAsync(companyId, Selected.Id, draft.Id, file.Name,
                 string.IsNullOrWhiteSpace(file.ContentType) ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : file.ContentType, stream, upload.Token);
-            AssetStatusMessage = "Upload accepted. Processing has started.";
+            AssetStatusMessage = SalesText["PresetUploadAccepted"].Value;
             await PollProcessingAsync(companyId, Selected.Id, draft.Id, upload.Token);
         }
-        catch (OperationCanceledException) when (upload.IsCancellationRequested) { AssetStatusMessage = "Upload monitoring cancelled. Reload to check whether the server accepted the file."; }
+        catch (OperationCanceledException) when (upload.IsCancellationRequested) { AssetStatusMessage = SalesText["PresetUploadCancelled"].Value; }
         catch (SalesPresentationPresetApiException ex) { ApplyApiError(ex); AssetStatusMessage = ex.Message; }
         finally { IsBusy = false; }
     }
@@ -203,52 +204,52 @@ public partial class SalesPresentationPresets : IAsyncDisposable
             await LoadVersionAsync();
             if (status is "processed" or "failed" or "blocked")
             {
-                AssetStatusMessage = status == "processed" ? $"Processing completed with {PreviewVersion?.Asset?.SlideCount ?? 0} slides." : PreviewVersion?.Asset?.FailureSummary ?? "Processing could not finish.";
+                AssetStatusMessage = status == "processed" ? SalesText["PresetProcessingCompleted", PreviewVersion?.Asset?.SlideCount ?? 0].Value : PreviewVersion?.Asset?.FailureSummary ?? SalesText["PresetProcessingFailed"].Value;
                 await RefreshListAsync(); return;
             }
             await InvokeAsync(StateHasChanged);
         }
-        AssetStatusMessage = "Processing is still running. Reload later for the latest status.";
+        AssetStatusMessage = SalesText["PresetStillProcessing"].Value;
     }
 
     private void CancelUpload() => upload?.Cancel();
     private async Task RetryAsync()
     {
         if (ResolvedCompanyId is not Guid companyId || Selected is null || PreviewVersion is null) return;
-        await MutateAsync(async () => { await PresetApi.RetryAssetAsync(companyId, Selected.Id, PreviewVersion.Id, lifetime.Token); AssetStatusMessage = "A new processing attempt was queued."; await PollProcessingAsync(companyId, Selected.Id, PreviewVersion.Id, lifetime.Token); });
+        await MutateAsync(async () => { await PresetApi.RetryAssetAsync(companyId, Selected.Id, PreviewVersion.Id, lifetime.Token); AssetStatusMessage = SalesText["PresetRetryQueued"].Value; await PollProcessingAsync(companyId, Selected.Id, PreviewVersion.Id, lifetime.Token); });
     }
 
     private void ConfirmPublish()
     {
         if (Selected?.CurrentDraft is not { } draft) return;
-        PendingConfirmation = new("Publish version", $"Publish v{draft.VersionNumber}? Published versions cannot be edited.", "Publish", PublishAsync);
+        PendingConfirmation = new(SalesText["PresetPublishTitle"], SalesText["PresetConfirmPublish", draft.VersionNumber], SalesText["PresetPublish"], PublishAsync);
     }
     private async Task PublishAsync()
     {
         if (ResolvedCompanyId is not Guid companyId || Selected?.CurrentDraft is not { } draft) return;
-        await MutateAsync(async () => { Selected = await PresetApi.PublishAsync(companyId, Selected.Id, draft.Id, Selected.ConcurrencyVersion, draft.ConcurrencyVersion, lifetime.Token); PreviewVersion = Selected.CurrentPublished; StatusMessage = "Preset published as an immutable version."; await LoadVersionAsync(); await RefreshListAsync(); });
+        await MutateAsync(async () => { Selected = await PresetApi.PublishAsync(companyId, Selected.Id, draft.Id, Selected.ConcurrencyVersion, draft.ConcurrencyVersion, lifetime.Token); PreviewVersion = Selected.CurrentPublished; StatusMessage = SalesText["PresetPublishedMessage"].Value; await LoadVersionAsync(); await RefreshListAsync(); });
     }
     private async Task CreateNextDraftAsync()
     {
         if (ResolvedCompanyId is not Guid companyId || Selected is null) return;
-        await MutateAsync(async () => { Selected = await PresetApi.CreateNextDraftAsync(companyId, Selected.Id, Selected.ConcurrencyVersion, lifetime.Token); PreviewVersion = Selected.CurrentDraft; PopulateForm(); StatusMessage = "A new editable draft was created."; await LoadVersionAsync(); await RefreshListAsync(); });
+        await MutateAsync(async () => { Selected = await PresetApi.CreateNextDraftAsync(companyId, Selected.Id, Selected.ConcurrencyVersion, lifetime.Token); PreviewVersion = Selected.CurrentDraft; PopulateForm(); StatusMessage = SalesText["PresetDraftCreated"].Value; await LoadVersionAsync(); await RefreshListAsync(); });
     }
     private async Task DuplicateAsync()
     {
         if (ResolvedCompanyId is not Guid companyId || Selected is null || PreviewVersion is null) return;
         var source = PreviewVersion;
         var request = new SalesPresentationPresetCreateRequest($"{Selected.Name} copy", Selected.Description, actorUserId, source.DefaultPresenterAgentId, source.Goal, source.Audience, source.DurationMinutes, source.DemoScenario, source.ControlMode, source.Language, source.AllowedContextTypes, source.RequiredKnowledgeScope, source.BehaviorSettingsJson);
-        await MutateAsync(async () => { var duplicate = await PresetApi.CreateAsync(companyId, request, lifetime.Token); StatusMessage = "Preset defaults duplicated into a new draft. Add its PowerPoint source before publishing."; await LoadAsync(); await SelectAsync(duplicate.Id); });
+        await MutateAsync(async () => { var duplicate = await PresetApi.CreateAsync(companyId, request, lifetime.Token); StatusMessage = SalesText["PresetDuplicated"].Value; await LoadAsync(); await SelectAsync(duplicate.Id); });
     }
     private void ConfirmArchive()
     {
         if (Selected is null) return;
-        PendingConfirmation = new("Archive preset", $"This preset is used {Selected.WhereUsedCount} time(s). Historical references remain available, but it cannot be used for new presentations.", "Archive preset", ArchiveAsync);
+        PendingConfirmation = new(SalesText["PresetArchive"], SalesText[Selected.WhereUsedCount == 1 ? "PresetConfirmArchiveOne" : "PresetConfirmArchiveMany", Selected.WhereUsedCount], SalesText["PresetArchive"], ArchiveAsync);
     }
     private async Task ArchiveAsync()
     {
         if (ResolvedCompanyId is not Guid companyId || Selected is null) return;
-        await MutateAsync(async () => { Selected = await PresetApi.ArchiveAsync(companyId, Selected.Id, Selected.ConcurrencyVersion, "Archived from the presentation preset library.", lifetime.Token); PreviewVersion = Selected.CurrentPublished ?? Selected.Versions.FirstOrDefault(); StatusMessage = "Preset archived. Historical versions remain available."; await LoadVersionAsync(); await RefreshListAsync(); });
+        await MutateAsync(async () => { Selected = await PresetApi.ArchiveAsync(companyId, Selected.Id, Selected.ConcurrencyVersion, "Archived from the presentation preset library.", lifetime.Token); PreviewVersion = Selected.CurrentPublished ?? Selected.Versions.FirstOrDefault(); StatusMessage = SalesText["PresetArchiveComplete"].Value; await LoadVersionAsync(); await RefreshListAsync(); });
     }
 
     private async Task MutateAsync(Func<Task> action)
@@ -282,11 +283,11 @@ public partial class SalesPresentationPresets : IAsyncDisposable
     private bool ValidateForm()
     {
         var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(Form.Name)) errors["name"] = ["Enter a preset name."];
-        if (string.IsNullOrWhiteSpace(Form.Goal)) errors["goal"] = ["Describe the presentation goal."];
-        if (string.IsNullOrWhiteSpace(Form.Audience)) errors["audience"] = ["Describe the intended audience."];
-        if (Form.DurationMinutes is < 1 or > 480) errors["durationMinutes"] = ["Choose a duration between 1 and 480 minutes."];
-        if (!Form.AllowSalesMeeting && !Form.AllowCampaign && !Form.AllowAdHoc) errors["allowedContextTypes"] = ["Choose at least one supported situation."];
+        if (string.IsNullOrWhiteSpace(Form.Name)) errors["name"] = [SalesText["PresetNameRequired"].Value];
+        if (string.IsNullOrWhiteSpace(Form.Goal)) errors["goal"] = [SalesText["PresetGoalRequired"].Value];
+        if (string.IsNullOrWhiteSpace(Form.Audience)) errors["audience"] = [SalesText["PresetAudienceRequired"].Value];
+        if (Form.DurationMinutes is < 1 or > 480) errors["durationMinutes"] = [SalesText["PresetDurationRequired"].Value];
+        if (!Form.AllowSalesMeeting && !Form.AllowCampaign && !Form.AllowAdHoc) errors["allowedContextTypes"] = [SalesText["PresetContextRequired"].Value];
         FieldErrors = errors; return errors.Count == 0;
     }
     private void PopulateForm()
@@ -298,13 +299,13 @@ public partial class SalesPresentationPresets : IAsyncDisposable
     {
         EditorTab=action is "upload_asset" or "retry_processing" ? "powerpoint" : "settings";
         if (action == "retry_processing") _ = RetryAsync();
-        else StatusMessage = action == "upload_asset" ? "Choose a PowerPoint file in the source section." : "Update the highlighted reusable defaults, then save the draft.";
+        else StatusMessage = action == "upload_asset" ? SalesText["PresetChoosePowerPoint"].Value : SalesText["PresetHighlightDefaults"].Value;
     }
     private Task SearchChanged(ChangeEventArgs e) { Search = e.Value?.ToString() ?? string.Empty; return Task.CompletedTask; }
     private void SetFilter(string filter) => Filter = filter;
     private string FilterClass(string filter) => $"preset-filter{(Filter == filter ? " active" : string.Empty)}";
     private int FilterCount(string filter) => filter == "all" ? Items.Count : Items.Count(x => ItemState(x) == filter);
-    private static string FilterLabel(string value) => value switch { "all" => "All", "needs_review" => "Needs review", _ => StateLabel(value) };
+    private string FilterLabel(string value) => value == "all" ? SalesText["PresetAll"] : StateLabel(value);
     private string RowClass(SalesPresentationPresetListItemViewModel item) => $"preset-row{(Selected?.Id == item.Id ? " selected" : string.Empty)}";
     private string ItemState(SalesPresentationPresetListItemViewModel item)
     {
@@ -314,11 +315,22 @@ public partial class SalesPresentationPresets : IAsyncDisposable
         if (authoritativeStates.TryGetValue(item.Id, out var state)) return state;
         return item.CurrentPublishedVersion.HasValue ? "published" : "draft";
     }
-    private static string StateLabel(string value) => value switch { "needs_review" => "Needs review", "pending_scan" => "Queued", "processed" => "Processed", _ => char.ToUpperInvariant(value[0]) + value[1..].Replace('_', ' ') };
+    private string StateLabel(string value) => value switch
+    {
+        "needs_review" => SalesText["PresetReview"],
+        "pending_scan" => SalesText["PresetQueued"],
+        "processed" => SalesText["PresetProcessed"],
+        "published" => SalesText["PresetPublished"],
+        "archived" => SalesText["PresetArchived"],
+        "processing" => SalesText["PresetProcessing"],
+        "draft" => SalesText["PresetDraft"],
+        "failed" => SalesText["PresetFailed"],
+        _ => SalesStatusPresenter.Present(value, SalesText)
+    };
     private static string BadgeClass(string state) => $"sales-badge sales-badge--{state.Replace('_','-')}";
-    private string OwnerName(Guid id) => id == actorUserId ? CurrentUserName() : "Company member";
-    private string CurrentUserName() => "You";
-    private string? PresenterName(Guid? id) => id is null ? null : SalesAgents.FirstOrDefault(x => x.Id == id)?.DisplayName ?? "Unavailable presenter";
+    private string OwnerName(Guid id) => id == actorUserId ? CurrentUserName() : SalesText["PresetCompanyMember"].Value;
+    private string CurrentUserName() => SalesText["PresetYou"];
+    private string? PresenterName(Guid? id) => id is null ? null : SalesAgents.FirstOrDefault(x => x.Id == id)?.DisplayName ?? SalesText["PresetMissingPresenter"].Value;
     private string BuildPath(string path) => BuildSalesPath(path);
     private void CancelConfirmation() => PendingConfirmation = null;
     private async Task RunConfirmationAsync() { if (PendingConfirmation is { } confirmation) await confirmation.Action(); }

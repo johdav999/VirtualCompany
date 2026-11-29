@@ -520,6 +520,9 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
         private int _scanCount;
 
         public int ScanCount => Volatile.Read(ref _scanCount);
+        public bool Available { get; set; } = true;
+
+        public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(Available);
 
         public void Reset()
         {
@@ -528,6 +531,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
             }
 
             _nextException = null;
+            Available = true;
             Interlocked.Exchange(ref _scanCount, 0);
         }
 

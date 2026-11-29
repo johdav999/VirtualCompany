@@ -1,8 +1,10 @@
 @page "/settings/agents/authority"
 @rendermode InteractiveServer
-<PageTitle>Agent authority</PageTitle>
-<section class="vc-page"><header class="vc-page-header"><div><span class="vc-kicker">SETTINGS</span><h1>Understand agent authority</h1><p>Read current restrictions, limits and required review.</p></div><nav aria-label="Authority returns">@if(WorkBack is { } back) { <p><a href="@back">Back to work</a></p> }<a href="@($"/settings/agents?companyId={CompanyId:D}")">Back to agent settings</a></nav></header>
-@if(CompanyId == Guid.Empty) { <p role="alert">Choose a company in agent settings before checking authority.</p> }
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["AgentAuthoritySettingsTitle"]</PageTitle>
+<section class="vc-page"><header class="vc-page-header"><div><span class="vc-kicker">@OpsText["AgentAuthoritySettingsKicker"]</span><h1>@OpsText["AgentAuthoritySettingsHeading"]</h1><p>@OpsText["AgentAuthoritySettingsIntro"]</p></div><nav aria-label="@OpsText["AgentAuthoritySettingsNavigation"]">@if(WorkBack is { } back) { <p><a href="@back">@OpsText["AgentAuthoritySettingsBackToWork"]</a></p> }<a href="@($"/settings/agents?companyId={CompanyId:D}")">@OpsText["AgentAuthoritySettingsBackToSettings"]</a></nav></header>
+@if(CompanyId == Guid.Empty) { <p role="alert">@OpsText["AgentAuthoritySettingsChooseCompany"]</p> }
 else { <AuthorityExplanationPanel CompanyId="CompanyId" AgentId="AgentId" WorkKind="@WorkKind" WorkId="WorkId" ShowSettingsLink="false" /> }
 </section>
 @code {

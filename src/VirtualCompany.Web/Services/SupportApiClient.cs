@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ApproveAndSendSupportReplyDraftRequest = VirtualCompany.Application.Support.ApproveAndSendSupportReplyDraftRequest;
 
 namespace VirtualCompany.Web.Services;
 
@@ -114,13 +115,18 @@ public sealed partial class SupportApiClient
         string? originalMessageId = null,
         string? providerThreadId = null,
         string? internetMessageId = null,
-        CancellationToken cancellationToken = default) =>
-        SendAsync<SendSupportReplyDraftRequest, SupportCaseDetailResponse>(
-            companyId,
-            HttpMethod.Post,
-            $"api/support/reply-drafts/{draftId:D}/send",
-            new(resolveAfterSend, false, mailboxConnectionId, toEmail, toDisplayName, subject, originalMessageId, providerThreadId, internetMessageId),
-            cancellationToken);
+        CancellationToken cancellationToken = default,
+        DateTime? reviewedDraftUpdatedUtc = null)
+    {
+        var delivery = new SendSupportReplyDraftRequest(resolveAfterSend, false, mailboxConnectionId, toEmail,
+            toDisplayName, subject, originalMessageId, providerThreadId, internetMessageId);
+        var draftPath = $"api/support/reply-drafts/{draftId:D}";
+        return reviewedDraftUpdatedUtc is DateTime reviewed
+            ? SendAsync<ApproveAndSendSupportReplyDraftRequest, SupportCaseDetailResponse>(companyId, HttpMethod.Post,
+                $"{draftPath}/approve-and-send", new(reviewed, delivery), cancellationToken)
+            : SendAsync<SendSupportReplyDraftRequest, SupportCaseDetailResponse>(companyId, HttpMethod.Post,
+                $"{draftPath}/send", delivery, cancellationToken);
+    }
 
     public Task<SupportRefundRequestDto> RequestRefundAsync(Guid companyId, Guid supportCaseId, CreateSupportRefundRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<CreateSupportRefundRequest, SupportRefundRequestDto>(companyId, HttpMethod.Post, $"api/support/cases/{supportCaseId:D}/refund-requests", request, cancellationToken);
@@ -258,8 +264,8 @@ public sealed partial class SupportApiClient
 
         var problem = await response.Content.ReadFromJsonAsync<ApiProblemResponse>(SerializerOptions, cancellationToken);
         return problem?.Errors is { Count: > 0 }
-            ? new SupportApiException(_problemResolver?.Resolve(problem, FormatProblem(problem)) ?? FormatProblem(problem), problem.Errors)
-            : new SupportApiException(_problemResolver?.Resolve(problem, "The support request failed.") ?? problem?.Detail ?? problem?.Title ?? "The support request failed.");
+            ? new SupportApiException(_problemResolver?.Resolve(problem, FormatProblem(problem)) ?? FormatProblem(problem), problem.Errors, problem.Code)
+            : new SupportApiException(_problemResolver?.Resolve(problem, "The support request failed.") ?? problem?.Detail ?? problem?.Title ?? "The support request failed.", code: problem?.Code);
     }
 
     private static string FormatProblem(ApiProblemResponse problem)
@@ -272,12 +278,14 @@ public sealed partial class SupportApiClient
 
 public sealed class SupportApiException : Exception
 {
-    public SupportApiException(string message, IReadOnlyDictionary<string, string[]>? errors = null) : base(message)
+    public SupportApiException(string message, IReadOnlyDictionary<string, string[]>? errors = null, string? code = null) : base(message)
     {
         Errors = errors;
+        Code = code;
     }
 
     public IReadOnlyDictionary<string, string[]>? Errors { get; }
+    public string? Code { get; }
 }
 public sealed record SupportKnowledgeDocumentDto(
     Guid Id,

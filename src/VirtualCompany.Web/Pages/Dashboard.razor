@@ -13,7 +13,9 @@
 @using Microsoft.JSInterop
 @using VirtualCompany.Web.Services
 
-<PageTitle>@(IsStrategic ? "Strategic scenarios" : IsAnnual ? "Annual operating plan" : IsQuarterly ? "Quarterly objectives and resources" : IsWeekly ? "Weekly review" : IsMonthly ? CommonText["MonthlyPageTitle"] : CommonText["TodayPageTitle"])</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@(IsStrategic ? OpsText["DashboardStrategicTitle"].Value : IsAnnual ? OpsText["DashboardAnnualTitle"].Value : IsQuarterly ? OpsText["DashboardQuarterTitle"].Value : IsWeekly ? OpsText["DashboardWeeklyTitle"].Value : IsMonthly ? CommonText["MonthlyPageTitle"] : CommonText["TodayPageTitle"])</PageTitle>
 
 @if (!isLoading && CompanyId is null)
 {
@@ -66,20 +68,20 @@ else
     <section class="dashboard-hero today-dashboard-page @(IsMonthly ? "today-dashboard-page--monthly" : "today-dashboard-page--today")">
         @if (IsStrategic)
         {
-            if (isLoading) { <p role="status">Loading company planning…</p> }
-            else if (isUnauthorized || errorMessage is not null) { <p role="alert">Strategic planning is unavailable for this company.</p> }
+            if (isLoading) { <p role="status">@OpsText["DashboardPlanningLoading"]</p> }
+            else if (isUnauthorized || errorMessage is not null) { <p role="alert">@OpsText["DashboardStrategicUnavailable"]</p> }
             else { <StrategicScenarioWorkspace @key="@($"{CompanyId}:{Year}:{Scenario}:{Compare}")" CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" ScenarioId="Scenario" CompareId="Compare" /> }
         }
         else if (IsAnnual)
         {
-            if (isLoading) { <p role="status">Loading company planning…</p> }
-            else if (isUnauthorized || errorMessage is not null) { <p role="alert">Annual planning is unavailable for this company.</p> }
+            if (isLoading) { <p role="status">@OpsText["DashboardPlanningLoading"]</p> }
+            else if (isUnauthorized || errorMessage is not null) { <p role="alert">@OpsText["DashboardAnnualUnavailable"]</p> }
             else { <AnnualPlanningWorkspace CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" PlanId="Plan" /> }
         }
         else if (IsQuarterly)
         {
-            @if (isLoading) { <p role="status">Loading company…</p> }
-            else if (isUnauthorized || errorMessage is not null) { <div role="alert" class="alert alert-danger">@(errorMessage ?? "Company planning is unavailable.")</div> }
+            @if (isLoading) { <p role="status">@OpsText["DashboardCompanyLoading"]</p> }
+            else if (isUnauthorized || errorMessage is not null) { <div role="alert" class="alert alert-danger">@(errorMessage ?? OpsText["DashboardQuarterUnavailable"].Value)</div> }
             else { <QuarterlyPlanningWorkspace @key="@($"{CompanyId}:{Year}:{Quarter}:{Review}")" CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" Quarter="Quarter" ReviewId="Review" /> }
         }
         else if (IsWeekly)

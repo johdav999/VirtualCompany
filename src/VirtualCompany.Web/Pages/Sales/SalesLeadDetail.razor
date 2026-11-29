@@ -5,85 +5,85 @@
 @inject SalesBrowserMeetingApiClient BrowserMeetings
 
 <SalesJourneyNavigation CompanyId="ResolvedCompanyId" />
-<PageTitle>@(lead?.Title ?? "Sales lead")</PageTitle>
+<PageTitle>@(lead?.Title ?? SalesText["LeadTitle"].Value)</PageTitle>
 
 <div class="sales-workspace sales-lead-workspace">
     <main class="sales-main">
         <header class="sales-page-header sales-lead-detail-header">
-            <a class="sales-lead-back-link" href="@LeadsPath"><span class="bi bi-arrow-left" aria-hidden="true"></span>Back to prospects</a>
+            <a class="sales-lead-back-link" href="@LeadsPath"><span class="bi bi-arrow-left" aria-hidden="true"></span>@SalesText["LeadBack"]</a>
             <div class="sales-lead-title-row">
                 <div>
-                    <span>SALES LEAD</span>
-                    <h1>@(lead?.Title ?? "Lead details")</h1>
-                    <p>Review the buying intent, contact details, and original conversation.</p>
+                    <span>@SalesText["LeadKicker"]</span>
+                    <h1>@(lead?.Title ?? SalesText["LeadDetailTitle"].Value)</h1>
+                    <p>@SalesText["LeadDescription"]</p>
                 </div>
                 @if (lead is not null)
                 {
                     <span class="sales-badge @BadgeClass(lead.QualificationStatus)">@FriendlyStatus(lead.QualificationStatus)</span>
                 }
             </div>
-            <nav class="sales-tabs" aria-label="Sales sections">
-                <a href="@BuildPath("/app/sales")">Overview</a>
-                <a class="active" href="@LeadsPath">Prospects</a>
-                <a href="@BuildPath("/app/sales/pipeline")">Pipeline</a>
-                <a href="@BuildPath("/app/sales/campaigns")">Campaigns</a>
+            <nav class="sales-tabs" aria-label="@SalesText["LeadSalesSections"]">
+                <a href="@BuildPath("/app/sales")">@SalesText["LeadOverviewTab"]</a>
+                <a class="active" href="@LeadsPath">@SalesText["LeadProspectsTab"]</a>
+                <a href="@BuildPath("/app/sales/pipeline")">@SalesText["Pipeline"]</a>
+                <a href="@BuildPath("/app/sales/campaigns")">@SalesText["LeadCampaignsTab"]</a>
             </nav>
         </header>
 
         @if (isLoading)
         {
-            <section class="sales-card sales-empty">Loading lead details...</section>
+            <section class="sales-card sales-empty">@SalesText["LeadLoading"]</section>
         }
         else if (!string.IsNullOrWhiteSpace(errorMessage))
         {
             <section class="sales-card sales-error">
-                <h2>Lead details unavailable</h2>
+                <h2>@SalesText["LeadUnavailable"]</h2>
                 <p>@errorMessage</p>
-                <button class="sales-button sales-button--primary" @onclick="LoadAsync">Reload</button>
+                <button class="sales-button sales-button--primary" @onclick="LoadAsync">@SalesText["LaunchReload"]</button>
             </section>
         }
         else if (lead is null)
         {
             <section class="sales-card sales-empty">
-                <h2>Lead not found</h2>
-                <p>This lead may have been removed or belongs to another company.</p>
+                <h2>@SalesText["LeadNotFound"]</h2>
+                <p>@SalesText["LeadNotFoundHelp"]</p>
             </section>
         }
         else
         {
-            <section class="sales-card sales-lead-summary" aria-label="Lead summary">
+            <section class="sales-card sales-lead-summary" aria-label="@SalesText["LeadSummary"]">
                 <div class="sales-lead-summary__item">
                     <span class="sales-lead-avatar" aria-hidden="true">@Initials(lead.ContactName)</span>
-                    <div><small>Contact</small><strong>@(lead.ContactName ?? "Not available")</strong><span>@(lead.SourceEmail ?? "No email linked")</span></div>
+                    <div><small>@SalesText["LeadContact"]</small><strong>@(lead.ContactName ?? SalesText["LeadMissing"].Value)</strong><span>@(lead.SourceEmail ?? SalesText["LeadNoEmailLinked"].Value)</span></div>
                 </div>
                 <div class="sales-lead-summary__item">
                     <span class="sales-lead-summary__icon bi bi-building" aria-hidden="true"></span>
-                    <div><small>Company</small><strong>@(lead.CustomerCompanyName ?? "Not identified")</strong><span>@(lead.Fit ?? "Fit not assessed")</span></div>
+                    <div><small>@SalesText["LeadCompany"]</small><strong>@(lead.CustomerCompanyName ?? SalesText["LeadNotIdentified"].Value)</strong><span>@(lead.Fit ?? SalesText["LeadFitNotAssessed"].Value)</span></div>
                 </div>
                 <div class="sales-lead-summary__item">
                     <span class="sales-lead-summary__icon bi bi-envelope" aria-hidden="true"></span>
-                    <div><small>Source</small><strong>Sales inbox</strong><span>@ReceivedLabel(PrimaryEmail)</span></div>
+                    <div><small>@SalesText["LeadSource"]</small><strong>@SalesText["LeadSalesInbox"]</strong><span>@ReceivedLabel(PrimaryEmail)</span></div>
                 </div>
                 <div class="sales-actions sales-actions--stacked sales-lead-summary__actions">
                     @if (IsQualified)
                     {
-                        <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="ShowCreateDealForm"><span class="bi bi-briefcase" aria-hidden="true"></span>Create deal</button>
-                        <button type="button" class="sales-button" disabled="@isBusy" @onclick="ShowMeetingForm"><span class="bi bi-calendar-event" aria-hidden="true"></span>Schedule demo</button>
+                        <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="ShowCreateDealForm"><span class="bi bi-briefcase" aria-hidden="true"></span>@SalesText["LeadCreateDeal"]</button>
+                        <button type="button" class="sales-button" disabled="@isBusy" @onclick="ShowMeetingForm"><span class="bi bi-calendar-event" aria-hidden="true"></span>@SalesText["LeadScheduleDemo"]</button>
                     }
                     else if (IsOpen)
                     {
-                        <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="QualifyAsync">Qualify lead</button>
-                        <button type="button" class="sales-button sales-button--danger-outline" disabled="@isBusy" @onclick="RejectAsync">Not qualified</button>
+                        <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="QualifyAsync">@SalesText["LeadQualify"]</button>
+                        <button type="button" class="sales-button sales-button--danger-outline" disabled="@isBusy" @onclick="RejectAsync">@SalesText["LeadNotQualified"]</button>
                     }
                     else
                     {
                         @if (IsConverted)
                         {
-                            <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="ShowMeetingForm"><span class="bi bi-calendar-event" aria-hidden="true"></span>Schedule demo</button>
+                            <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="ShowMeetingForm"><span class="bi bi-calendar-event" aria-hidden="true"></span>@SalesText["LeadScheduleDemo"]</button>
                         }
                         else
                         {
-                            <span class="sales-lead-summary__complete">No further lead action is required.</span>
+                            <span class="sales-lead-summary__complete">@SalesText["LeadNoAction"]</span>
                         }
                     }
                 </div>
@@ -94,31 +94,31 @@
                 <section class="sales-card sales-create-deal-panel" aria-labelledby="create-deal-title">
                     <div class="sales-create-deal-panel__heading">
                         <div>
-                            <span>NEXT STEP</span>
-                            <h2 id="create-deal-title">Create pipeline deal</h2>
-                            <p>Set the commercial value and expected close date. The deal will start in the Qualified stage.</p>
+                            <span>@SalesText["LeadNextStep"]</span>
+                            <h2 id="create-deal-title">@SalesText["LeadCreatePipelineDeal"]</h2>
+                            <p>@SalesText["LeadCommercialValueHelp"]</p>
                         </div>
-                        <button type="button" class="sales-create-deal-panel__close bi bi-x-lg" title="Close" aria-label="Close create deal form" @onclick="CancelCreateDeal"></button>
+                        <button type="button" class="sales-create-deal-panel__close bi bi-x-lg" title="@SalesText["Close"]" aria-label="@SalesText["LeadCloseDealForm"]" @onclick="CancelCreateDeal"></button>
                     </div>
                     <div class="sales-create-deal-panel__fields">
                         <label>
-                            <span>Deal value</span>
+                            <span>@SalesText["LeadDealValue"]</span>
                             <input class="sales-input" type="number" min="0.01" step="0.01" @bind="dealAmount" />
                         </label>
                         <label>
-                            <span>Currency</span>
+                            <span>@SalesText["LeadCurrency"]</span>
                             <input class="sales-input sales-create-deal-panel__currency" maxlength="3" autocomplete="off" @bind="dealCurrency" />
                         </label>
                         <label>
-                            <span>Expected close date</span>
+                            <span>@SalesText["LeadExpectedClose"]</span>
                             <input class="sales-input" type="date" @bind="dealExpectedCloseDate" @bind:format="yyyy-MM-dd" />
                         </label>
                     </div>
                     <div class="sales-create-deal-panel__footer">
-                        <p><span class="bi bi-info-circle" aria-hidden="true"></span>This creates an auditable deal linked to the original lead and email evidence.</p>
+                        <p><span class="bi bi-info-circle" aria-hidden="true"></span>@SalesText["LeadDealAudit"]</p>
                         <div class="sales-actions">
-                            <button type="button" class="sales-button" disabled="@isBusy" @onclick="CancelCreateDeal">Cancel</button>
-                            <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="CreateDealAsync">@(isBusy ? "Creating deal..." : "Create deal")</button>
+                            <button type="button" class="sales-button" disabled="@isBusy" @onclick="CancelCreateDeal">@SalesText["LeadCancel"]</button>
+                            <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="CreateDealAsync">@SalesText[isBusy ? "LeadCreatingDeal" : "LeadCreateDeal"]</button>
                         </div>
                     </div>
                 </section>
@@ -129,18 +129,18 @@
                 <section class="sales-card sales-meeting-panel" aria-labelledby="schedule-demo-title">
                     <div class="sales-create-deal-panel__heading">
                         <div>
-                            <span>NEXT STEP</span>
-                            <h2 id="schedule-demo-title">Schedule demo</h2>
-                            <p>Prepare a calendar invitation for review. It will not be sent until a person approves it.</p>
+                            <span>@SalesText["LeadNextStep"]</span>
+                            <h2 id="schedule-demo-title">@SalesText["LeadScheduleDemo"]</h2>
+                            <p>@SalesText["LeadScheduleHelp"]</p>
                         </div>
-                        <button type="button" class="sales-create-deal-panel__close bi bi-x-lg" title="Close" aria-label="Close scheduling form" @onclick="CancelMeetingForm"></button>
+                        <button type="button" class="sales-create-deal-panel__close bi bi-x-lg" title="@SalesText["Close"]" aria-label="@SalesText["LeadCloseScheduleForm"]" @onclick="CancelMeetingForm"></button>
                     </div>
 
                     @if (calendarConnections.Count == 0)
                     {
                         <div class="sales-calendar-connection-state">
                             <span class="bi bi-calendar-x" aria-hidden="true"></span>
-                            <div><strong>No calendar connected</strong><p>Connect Google Workspace or Microsoft 365 before scheduling a demo.</p></div>
+                            <div><strong>@SalesText["LeadNoCalendar"]</strong><p>@SalesText["LeadConnectCalendar"]</p></div>
                             <div class="sales-actions">
                                 <a class="sales-button sales-button--primary" href="@ConnectGoogleCalendarPath"><span class="bi bi-google" aria-hidden="true"></span>Google Workspace</a>
                                 <a class="sales-button" href="@ConnectMicrosoftCalendarPath"><span class="bi bi-microsoft" aria-hidden="true"></span>Microsoft 365</a>
@@ -151,28 +151,28 @@
                     {
                         <div class="sales-meeting-grid">
                             <label class="sales-meeting-grid__wide">
-                                <span>Meeting host</span>
+                                <span>@SalesText["LeadMeetingHost"]</span>
                                 <select class="sales-input" @bind="selectedCalendarId">
                                     @foreach (var connection in calendarConnections)
                                     {
-                                        <option value="@connection.Id">@ProviderName(connection.Provider) · @connection.EmailAddress@(connection.RequiresReconnect ? " · Reconnect required" : "")</option>
+                                        <option value="@connection.Id">@ProviderName(connection.Provider) · @connection.EmailAddress@(connection.RequiresReconnect ? SalesText["LeadReconnect"].Value : "")</option>
                                     }
                                 </select>
                             </label>
                             <label class="sales-meeting-grid__wide">
-                                <span>Attendee</span>
+                                <span>@SalesText["LeadAttendee"]</span>
                                 <input class="sales-input" value="@lead.SourceEmail" readonly />
                             </label>
-                            <label><span>Search from</span><input class="sales-input" type="date" @bind="meetingDate" @bind:format="yyyy-MM-dd" /></label>
-                            <label><span>Start time</span><input class="sales-input" type="time" @bind="meetingTime" /></label>
+                            <label><span>@SalesText["LeadSearchFrom"]</span><input class="sales-input" type="date" @bind="meetingDate" @bind:format="yyyy-MM-dd" /></label>
+                            <label><span>@SalesText["LeadStartTime"]</span><input class="sales-input" type="time" @bind="meetingTime" /></label>
                             <label>
-                                <span>Duration</span>
+                                <span>@SalesText["LeadDuration"]</span>
                                 <select class="sales-input" @bind="meetingDurationMinutes">
-                                    <option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option>
+                                    <option value="30">@SalesText["LeadMinutes", 30]</option><option value="45">@SalesText["LeadMinutes", 45]</option><option value="60">@SalesText["LeadMinutes", 60]</option>
                                 </select>
                             </label>
                             <label>
-                                <span>Time zone</span>
+                                <span>@SalesText["LeadTimeZone"]</span>
                                 <select class="sales-input" @bind="meetingTimeZoneId">
                                     <option value="Europe/Stockholm">Europe/Stockholm</option><option value="Europe/London">Europe/London</option>
                                     <option value="America/New_York">America/New York</option><option value="America/Chicago">America/Chicago</option>
@@ -180,25 +180,25 @@
                                 </select>
                             </label>
                             <label>
-                                <span>Search window</span>
+                                <span>@SalesText["LeadSearchWindow"]</span>
                                 <select class="sales-input" @bind="availabilityDays">
-                                    <option value="3">3 days</option><option value="5">5 days</option><option value="10">10 days</option>
+                                    <option value="3">@SalesText["LeadDays", 3]</option><option value="5">@SalesText["LeadDays", 5]</option><option value="10">@SalesText["LeadDays", 10]</option>
                                 </select>
                             </label>
-                            <label class="sales-meeting-grid__title"><span>Title</span><input class="sales-input" maxlength="200" @bind="meetingTitle" /></label>
-                            <label class="sales-meeting-grid__location"><span>Location</span><input class="sales-input" maxlength="500" placeholder="Online meeting" @bind="meetingLocation" /></label>
-                            <label class="sales-meeting-grid__agenda"><span>Agenda</span><textarea class="sales-input" rows="3" maxlength="4000" @bind="meetingDescription"></textarea></label>
+                            <label class="sales-meeting-grid__title"><span>@SalesText["LeadMeetingTitle"]</span><input class="sales-input" maxlength="200" @bind="meetingTitle" /></label>
+                            <label class="sales-meeting-grid__location"><span>@SalesText["LeadLocation"]</span><input class="sales-input" maxlength="500" placeholder="@SalesText["LeadOnlineMeeting"]" @bind="meetingLocation" /></label>
+                            <label class="sales-meeting-grid__agenda"><span>@SalesText["LeadAgenda"]</span><textarea class="sales-input" rows="3" maxlength="4000" @bind="meetingDescription"></textarea></label>
                             <SalesMeetingTypePicker @bind-Value="meetingType" BrowserReady="browserReadiness.Ready" UnavailableReason="browserReadiness.Reason" CalendarMeetingLabel="@OnlineMeetingLabel" />
                         </div>
 
                         <div class="sales-availability">
-                            <div><strong>Calendar availability</strong><span>@AvailabilitySummary</span></div>
+                            <div><strong>@SalesText["LeadAvailability"]</strong><span>@AvailabilitySummary</span></div>
                             <button type="button" class="sales-button" disabled="@isCheckingAvailability" @onclick="CheckAvailabilityAsync">
-                                <span class="bi bi-calendar-check" aria-hidden="true"></span>@(isCheckingAvailability ? "Finding times..." : "Find available times")
+                                <span class="bi bi-calendar-check" aria-hidden="true"></span>@SalesText[isCheckingAvailability ? "LeadFindingTimes" : "LeadFindTimes"]
                             </button>
                             @if (suggestedSlots.Count > 0)
                             {
-                                <div class="sales-availability__slots" role="list" aria-label="Suggested meeting times">
+                                <div class="sales-availability__slots" role="list" aria-label="@SalesText["LeadSuggestedTimes"]">
                                     @foreach (var slot in suggestedSlots)
                                     {
                                         <button type="button" role="listitem" class="sales-availability__slot" @onclick="() => SelectSuggestedSlot(slot)">
@@ -220,10 +220,10 @@
                             {
                                 <div class="alert alert-danger" role="alert">@meetingErrorMessage</div>
                             }
-                            <p><span class="bi bi-shield-check" aria-hidden="true"></span>Submitting creates a review item. The invitation is sent only after approval.</p>
+                            <p><span class="bi bi-shield-check" aria-hidden="true"></span>@SalesText["LeadApprovalHelp"]</p>
                             <div class="sales-actions">
-                                <button type="button" class="sales-button" disabled="@isBusy" @onclick="CancelMeetingForm">Cancel</button>
-                                <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="SubmitMeetingForApprovalAsync">@(isBusy ? "Submitting..." : "Submit for approval")</button>
+                                <button type="button" class="sales-button" disabled="@isBusy" @onclick="CancelMeetingForm">@SalesText["LeadCancel"]</button>
+                                <button type="button" class="sales-button sales-button--primary" disabled="@isBusy" @onclick="SubmitMeetingForApprovalAsync">@SalesText[isBusy ? "LeadSubmitting" : "LeadSubmitApproval"]</button>
                             </div>
                         </div>
                     }
@@ -233,23 +233,23 @@
             @if (meetingInvitations.Count > 0)
             {
                 <section class="sales-card sales-meeting-status" aria-labelledby="invitation-status-title">
-                    <div class="sales-section-heading"><div><span>CALENDAR</span><h2 id="invitation-status-title">Meeting invitations</h2></div></div>
+                    <div class="sales-section-heading"><div><span>@SalesText["LeadCalendarKicker"]</span><h2 id="invitation-status-title">@SalesText["LeadInvitations"]</h2></div></div>
                     @foreach (var invitation in meetingInvitations)
                     {
                         <article class="sales-meeting-status__row" @key="invitation.Id">
                             <span class="sales-meeting-status__icon bi @MeetingStatusIcon(invitation.Status)" aria-hidden="true"></span>
                             <div class="sales-meeting-status__primary"><strong>@FriendlyMeetingStatus(invitation.Status)</strong><span>@invitation.Title</span></div>
                             <dl>
-                                <div><dt>Organizer</dt><dd>@invitation.OrganizerEmail</dd></div>
-                                <div><dt>Attendee</dt><dd>@invitation.AttendeeEmail</dd></div>
-                                <div><dt>Date and time</dt><dd>@MeetingDateLabel(invitation)</dd></div>
-                                <div><dt>Calendar</dt><dd>@ProviderName(invitation.Provider)</dd></div>
-                                <div><dt>Meeting type</dt><dd>@MeetingTypeName(invitation.Conferencing)</dd></div>
+                                <div><dt>@SalesText["LeadOrganizer"]</dt><dd>@invitation.OrganizerEmail</dd></div>
+                                <div><dt>@SalesText["LeadAttendee"]</dt><dd>@invitation.AttendeeEmail</dd></div>
+                                <div><dt>@SalesText["LeadDateTime"]</dt><dd>@MeetingDateLabel(invitation)</dd></div>
+                                <div><dt>@SalesText["LeadCalendar"]</dt><dd>@ProviderName(invitation.Provider)</dd></div>
+                                <div><dt>@SalesText["LeadMeetingType"]</dt><dd>@MeetingTypeName(invitation.Conferencing)</dd></div>
                             </dl>
                             <div class="sales-meeting-status__actions">
                                 @if (string.Equals(invitation.Status, "waiting_for_approval", StringComparison.OrdinalIgnoreCase) && invitation.ApprovalRequestId is Guid approvalId)
                                 {
-                                    <a class="sales-meeting-status__link" href="@ApprovalPath(approvalId)">Review approval</a>
+                                    <a class="sales-meeting-status__link" href="@ApprovalPath(approvalId)">@SalesText["LeadReviewApproval"]</a>
                                 }
                                 else if (string.Equals(invitation.Status, "scheduled", StringComparison.OrdinalIgnoreCase))
                                 {
@@ -257,22 +257,22 @@
                                     {<SalesBrowserInvitationLink CompanyId="roomCompany" InvitationId="invitation.Id" RoomId="invitation.BrowserRoomId" />}
                                     else if (!string.IsNullOrWhiteSpace(invitation.OnlineMeetingUrl))
                                     {
-                                        <a class="sales-meeting-status__link" href="@invitation.OnlineMeetingUrl" target="_blank" rel="noopener">Join meeting</a>
+                                        <a class="sales-meeting-status__link" href="@invitation.OnlineMeetingUrl" target="_blank" rel="noopener">@SalesText["LeadJoinMeeting"]</a>
                                     }
-                                    <button type="button" class="sales-icon-button bi bi-calendar2-week" title="Reschedule" aria-label="Reschedule meeting" disabled="@isBusy" @onclick="() => ShowRescheduleForm(invitation)"></button>
-                                    <button type="button" class="sales-icon-button sales-icon-button--danger bi bi-calendar-x" title="Cancel meeting" aria-label="Cancel meeting" disabled="@isBusy" @onclick="() => ShowCancellationConfirmation(invitation)"></button>
+                                    <button type="button" class="sales-icon-button bi bi-calendar2-week" title="@SalesText["LeadReschedule"]" aria-label="@SalesText["LeadRescheduleMeeting"]" disabled="@isBusy" @onclick="() => ShowRescheduleForm(invitation)"></button>
+                                    <button type="button" class="sales-icon-button sales-icon-button--danger bi bi-calendar-x" title="@SalesText["LeadCancelMeeting"]" aria-label="@SalesText["LeadCancelMeeting"]" disabled="@isBusy" @onclick="() => ShowCancellationConfirmation(invitation)"></button>
                                 }
                                 else if (string.Equals(invitation.Status, "failed", StringComparison.OrdinalIgnoreCase))
                                 {
                                     @if (IsCalendarConnected(invitation.CalendarConnectionId))
                                     {
-                                        <span class="sales-meeting-status__recovered">Calendar is connected now. Retry this failed delivery.</span>
+                                        <span class="sales-meeting-status__recovered">@SalesText["LeadCalendarRecovered"]</span>
                                     }
                                     else if (!string.IsNullOrWhiteSpace(invitation.LastErrorSummary))
                                     {
                                         <span class="sales-meeting-status__error">@invitation.LastErrorSummary</span>
                                     }
-                                    <button type="button" class="sales-meeting-status__retry" disabled="@isBusy" @onclick="() => RetryMeetingInvitationAsync(invitation.Id)">Retry delivery</button>
+                                    <button type="button" class="sales-meeting-status__retry" disabled="@isBusy" @onclick="() => RetryMeetingInvitationAsync(invitation.Id)">@SalesText["LeadRetryDelivery"]</button>
                                 }
                             </div>
                             @if(invitation.Conferencing=="browser" && invitation.Status is "reconciliation_required" or "scheduling" && ResolvedCompanyId is Guid inspectCompany)
@@ -294,7 +294,7 @@
                                     {<SalesBrowserMeetingReconcile CompanyId="inspectChangeCompany" InvitationId="invitation.Id" ChangeId="change.Id" />}
                                     @if (change.ApprovalRequestId is Guid changeApprovalId && string.Equals(change.Status, "waiting_for_approval", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        <a href="@ApprovalPath(changeApprovalId)">Review approval</a>
+                                        <a href="@ApprovalPath(changeApprovalId)">@SalesText["LeadReviewApproval"]</a>
                                     }
                                     else if (!string.IsNullOrWhiteSpace(change.LastErrorSummary))
                                     {
@@ -321,31 +321,31 @@
                                 {
                                     <div class="sales-meeting-change-panel__confirmation">
                                         <span class="bi bi-calendar-x" aria-hidden="true"></span>
-                                        <div><strong>Cancel this meeting?</strong><p>A cancellation request will be sent for approval. The attendee's calendar is unchanged until it is approved.</p></div>
+                                        <div><strong>@SalesText["LeadCancelQuestion"]</strong><p>@SalesText["LeadCancellationHelp"]</p></div>
                                     </div>
                                 }
                                 else
                                 {
                                     <div class="sales-meeting-change-panel__heading">
-                                        <div><span>PROPOSED CHANGE</span><h3>Reschedule meeting</h3><p>The existing calendar event will be updated after approval.</p></div>
-                                        <button type="button" class="sales-icon-button bi bi-x-lg" title="Close" aria-label="Close reschedule form" @onclick="CloseMeetingChangeForm"></button>
+                                        <div><span>@SalesText["LeadProposedChange"]</span><h3>@SalesText["LeadRescheduleMeeting"]</h3><p>@SalesText["LeadCalendarUpdate"]</p></div>
+                                        <button type="button" class="sales-icon-button bi bi-x-lg" title="@SalesText["Close"]" aria-label="@SalesText["LeadCloseReschedule"]" @onclick="CloseMeetingChangeForm"></button>
                                     </div>
                                     <div class="sales-meeting-grid">
-                                        <label><span>Date</span><input class="sales-input" type="date" @bind="changeDate" @bind:format="yyyy-MM-dd" /></label>
-                                        <label><span>Start time</span><input class="sales-input" type="time" @bind="changeTime" /></label>
-                                        <label><span>Duration</span><select class="sales-input" @bind="changeDurationMinutes"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option></select></label>
-                                        <label><span>Time zone</span><select class="sales-input" @bind="changeTimeZoneId"><option value="Europe/Stockholm">Europe/Stockholm</option><option value="Europe/London">Europe/London</option><option value="America/New_York">America/New York</option><option value="America/Chicago">America/Chicago</option><option value="America/Los_Angeles">America/Los Angeles</option><option value="UTC">UTC</option></select></label>
-                                        <label class="sales-meeting-grid__title"><span>Title</span><input class="sales-input" maxlength="200" @bind="changeTitle" /></label>
-                                        <label class="sales-meeting-grid__location"><span>Location</span><input class="sales-input" maxlength="500" placeholder="Online meeting" @bind="changeLocation" /></label>
-                                        <label class="sales-meeting-grid__agenda"><span>Agenda</span><textarea class="sales-input" rows="3" maxlength="4000" @bind="changeDescription"></textarea></label>
-                                        <p class="sales-meeting-grid__wide">@MeetingTypeName(invitation.Conferencing). The invitation link is preserved when rescheduling. To change meeting type, cancel this invitation and submit a new one for approval.</p>
+                                        <label><span>@SalesText["LeadDate"]</span><input class="sales-input" type="date" @bind="changeDate" @bind:format="yyyy-MM-dd" /></label>
+                                        <label><span>@SalesText["LeadStartTime"]</span><input class="sales-input" type="time" @bind="changeTime" /></label>
+                                        <label><span>@SalesText["LeadDuration"]</span><select class="sales-input" @bind="changeDurationMinutes"><option value="30">@SalesText["LeadMinutes", 30]</option><option value="45">@SalesText["LeadMinutes", 45]</option><option value="60">@SalesText["LeadMinutes", 60]</option><option value="90">@SalesText["LeadMinutes", 90]</option></select></label>
+                                        <label><span>@SalesText["LeadTimeZone"]</span><select class="sales-input" @bind="changeTimeZoneId"><option value="Europe/Stockholm">Europe/Stockholm</option><option value="Europe/London">Europe/London</option><option value="America/New_York">America/New York</option><option value="America/Chicago">America/Chicago</option><option value="America/Los_Angeles">America/Los Angeles</option><option value="UTC">UTC</option></select></label>
+                                        <label class="sales-meeting-grid__title"><span>@SalesText["LeadMeetingTitle"]</span><input class="sales-input" maxlength="200" @bind="changeTitle" /></label>
+                                        <label class="sales-meeting-grid__location"><span>@SalesText["LeadLocation"]</span><input class="sales-input" maxlength="500" placeholder="@SalesText["LeadOnlineMeeting"]" @bind="changeLocation" /></label>
+                                        <label class="sales-meeting-grid__agenda"><span>@SalesText["LeadAgenda"]</span><textarea class="sales-input" rows="3" maxlength="4000" @bind="changeDescription"></textarea></label>
+                                        <p class="sales-meeting-grid__wide">@SalesText["LeadRescheduleLinkHelp", MeetingTypeName(invitation.Conferencing)]</p>
                                     </div>
                                 }
                                 <div class="sales-meeting-change-panel__footer">
-                                    <p><span class="bi bi-shield-check" aria-hidden="true"></span>This change requires human approval before the calendar provider is contacted.</p>
+                                    <p><span class="bi bi-shield-check" aria-hidden="true"></span>@SalesText["LeadChangeApprovalHelp"]</p>
                                     <div class="sales-actions">
-                                        <button type="button" class="sales-button" disabled="@isBusy" @onclick="CloseMeetingChangeForm">Keep meeting</button>
-                                        <button type="button" class="sales-button @(changeOperation == "cancel" ? "sales-button--danger" : "sales-button--primary")" disabled="@isBusy" @onclick="SubmitMeetingChangeAsync">@(isBusy ? "Submitting..." : changeOperation == "cancel" ? "Submit cancellation" : "Submit reschedule")</button>
+                                        <button type="button" class="sales-button" disabled="@isBusy" @onclick="CloseMeetingChangeForm">@SalesText["LeadKeepMeeting"]</button>
+                                        <button type="button" class="sales-button @(changeOperation == "cancel" ? "sales-button--danger" : "sales-button--primary")" disabled="@isBusy" @onclick="SubmitMeetingChangeAsync">@SalesText[isBusy ? "LeadSubmitting" : changeOperation == "cancel" ? "LeadSubmitCancellation" : "LeadSubmitReschedule"]</button>
                                     </div>
                                 </div>
                             </div>
@@ -356,14 +356,14 @@
             <section class="sales-card sales-email-conversation">
                 <div class="sales-section-heading sales-email-conversation__heading">
                     <div>
-                        <span>SOURCE EVIDENCE</span>
-                        <h2>Email conversation</h2>
-                        <p>@sourceEmails.Count message@(sourceEmails.Count == 1 ? "" : "s") linked to this lead</p>
+                        <span>@SalesText["LeadEvidenceKicker"]</span>
+                        <h2>@SalesText["LeadEmailConversation"]</h2>
+                        <p>@SalesText[sourceEmails.Count == 1 ? "LeadLinkedMessage" : "LeadLinkedMessages", sourceEmails.Count]</p>
                     </div>
                     @if (PrimaryEmail is not null)
                     {
                         <details class="sales-message-details sales-message-details--top">
-                            <summary>View message details</summary>
+                            <summary>@SalesText["LeadViewMessage"]</summary>
                             @MessageMetadata(PrimaryEmail)
                         </details>
                     }
@@ -371,7 +371,7 @@
 
                 @if (sourceEmails.Count == 0)
                 {
-                    <div class="sales-empty">No source email is linked to this lead.</div>
+                    <div class="sales-empty">@SalesText["LeadNoSourceEmail"]</div>
                 }
                 else
                 {
@@ -380,12 +380,12 @@
                         <header class="sales-email-message__header">
                             <span class="sales-lead-avatar sales-lead-avatar--email" aria-hidden="true">@Initials(email.SenderName)</span>
                             <div>
-                                <strong>@(email.SenderName ?? email.SenderEmail ?? "Sender unavailable")</strong>
-                                <span>@(email.SenderEmail ?? "Email unavailable")</span>
+                                <strong>@(email.SenderName ?? email.SenderEmail ?? SalesText["LeadMissingSender"].Value)</strong>
+                                <span>@(email.SenderEmail ?? SalesText["LeadMissingEmail"].Value)</span>
                             </div>
                             <time>@ReceivedLabel(email)</time>
                         </header>
-                        <div class="sales-email-message__subject"><span>Subject</span><strong>@(email.Subject ?? "Subject unavailable")</strong></div>
+                        <div class="sales-email-message__subject"><span>@SalesText["LeadSubject"]</span><strong>@(email.Subject ?? SalesText["LeadMissingSubject"].Value)</strong></div>
 
                         @if (!string.IsNullOrWhiteSpace(email.SafeFailureMessage))
                         {
@@ -397,7 +397,7 @@
                             @if (HasQuotedHistory(email))
                             {
                                 <details class="sales-quoted-history">
-                                    <summary><span class="bi bi-chevron-right" aria-hidden="true"></span>Show quoted message</summary>
+                                    <summary><span class="bi bi-chevron-right" aria-hidden="true"></span>@SalesText["LeadQuotedMessage"]</summary>
                                     <div>@QuotedHistory(email)</div>
                                 </details>
                             }
@@ -407,18 +407,18 @@
                     @if (sourceEmails.Count > 1)
                     {
                         <details class="sales-previous-messages">
-                            <summary><span class="bi bi-chevron-right" aria-hidden="true"></span>Previous messages (@(sourceEmails.Count - 1))</summary>
+                            <summary><span class="bi bi-chevron-right" aria-hidden="true"></span>@SalesText["LeadPreviousMessages", sourceEmails.Count - 1]</summary>
                             <div class="sales-previous-messages__list">
                                 @foreach (var previous in sourceEmails.Skip(1))
                                 {
                                     <article class="sales-email-message sales-email-message--previous" @key="previous.LinkId">
                                         <header class="sales-email-message__header">
                                             <span class="sales-lead-avatar sales-lead-avatar--email" aria-hidden="true">@Initials(previous.SenderName)</span>
-                                            <div><strong>@(previous.SenderName ?? previous.SenderEmail ?? "Sender unavailable")</strong><span>@(previous.Subject ?? "Subject unavailable")</span></div>
+                                            <div><strong>@(previous.SenderName ?? previous.SenderEmail ?? SalesText["LeadMissingSender"].Value)</strong><span>@(previous.Subject ?? SalesText["LeadMissingSubject"].Value)</span></div>
                                             <time>@ReceivedLabel(previous)</time>
                                         </header>
                                         <div class="sales-email-message__body">@DisplayBody(previous)</div>
-                                        <details class="sales-message-details"><summary>Message details</summary>@MessageMetadata(previous)</details>
+                                        <details class="sales-message-details"><summary>@SalesText["LeadMessageDetails"]</summary>@MessageMetadata(previous)</details>
                                     </article>
                                 }
                             </div>
@@ -430,7 +430,7 @@
             @if (lead.Activities.Count > 0)
             {
                 <details class="sales-card sales-lead-activity">
-                    <summary>Lead activity <span>@lead.Activities.Count event@(lead.Activities.Count == 1 ? "" : "s")</span></summary>
+                    <summary>@SalesText["LeadActivity"] <span>@SalesText[lead.Activities.Count == 1 ? "LeadEvent" : "LeadEvents", lead.Activities.Count]</span></summary>
                     <div class="sales-timeline">
                         @foreach (var activity in lead.Activities)
                         {
@@ -449,7 +449,7 @@
 
     @if (lead is not null)
     {
-        <aside class="sales-lead-assessment" aria-label="Alex's lead assessment">
+        <aside class="sales-lead-assessment" aria-label="@SalesText["LeadAssessmentLabel"]">
             @if (ResolvedCompanyId is Guid demoCompanyId && (MeetingSessionId.HasValue || meetingInvitations.Count > 0))
             {
                 <SalesMeetingDemoControlPanel CompanyId="@demoCompanyId"
@@ -459,60 +459,60 @@
                 {
                     <a class="btn btn-outline-primary w-100 mt-2"
                        href="@($"/teams/meetings/{presenterSessionId:D}/side-panel?companyId={demoCompanyId:D}")">
-                        Open private Teams presenter controls
+                        @SalesText["LeadTeamsControls"]
                     </a>
                 }
             }
             <div class="sales-lead-assessment__identity">
                 <div class="sales-agent-panel__avatar">A</div>
-                <div><strong>Alex's assessment</strong><span>Sales Manager</span></div>
+                <div><strong>@SalesText["LeadAlexAssessment"]</strong><span>@SalesText["LeadSalesManager"]</span></div>
             </div>
 
             <section class="sales-lead-assessment__confidence">
                 <strong>@Confidence(PrimaryEmail?.Confidence)</strong>
-                <div><span>Classification confidence</span><p>@AssessmentSummary</p></div>
+                <div><span>@SalesText["LeadConfidence"]</span><p>@AssessmentSummary</p></div>
             </section>
 
             <section class="sales-lead-assessment__section">
-                <h2>Buying signals</h2>
+                <h2>@SalesText["LeadBuyingSignals"]</h2>
                 <ul class="sales-buying-signals">
-                    <li><span class="bi bi-check-lg" aria-hidden="true"></span><div><strong>@Plain(PrimaryEmail?.DetectedIntent, "Buying interest")</strong><small>Detected intent</small></div></li>
-                    <li><span class="bi bi-check-lg" aria-hidden="true"></span><div><strong>@Plain(PrimaryEmail?.ProductOrServiceInterest, "Interest not specified")</strong><small>Product or service</small></div></li>
-                    <li><span class="bi bi-check-lg" aria-hidden="true"></span><div><strong>@lead.Temperature lead</strong><small>@(lead.Priority ?? "Priority not set") priority</small></div></li>
+                    <li><span class="bi bi-check-lg" aria-hidden="true"></span><div><strong>@Plain(PrimaryEmail?.DetectedIntent, SalesText["LeadBuyingInterest"].Value)</strong><small>@SalesText["LeadDetectedIntent"]</small></div></li>
+                    <li><span class="bi bi-check-lg" aria-hidden="true"></span><div><strong>@Plain(PrimaryEmail?.ProductOrServiceInterest, SalesText["LeadInterestNotSpecified"].Value)</strong><small>@SalesText["LeadProductService"]</small></div></li>
+                    <li><span class="bi bi-check-lg" aria-hidden="true"></span><div><strong>@SalesText["LeadTemperature", SalesStatusPresenter.Present(lead.Temperature, SalesText)]</strong><small>@(lead.Priority is null ? SalesText["LeadPriorityNotSet"] : SalesText["LeadPriority", SalesStatusPresenter.Present(lead.Priority, SalesText)])</small></div></li>
                 </ul>
             </section>
 
             <section class="sales-lead-assessment__section">
-                <h2>Why Alex flagged this</h2>
-                <p>@Plain(PrimaryEmail?.ClassificationEvidence, "No classification explanation was recorded.")</p>
+                <h2>@SalesText["LeadAlexFlag"]</h2>
+                <p>@Plain(PrimaryEmail?.ClassificationEvidence, SalesText["LeadNoExplanation"].Value)</p>
             </section>
 
             <section class="sales-lead-assessment__section">
-                <h2>Contact and company</h2>
+                <h2>@SalesText["LeadContactCompany"]</h2>
                 <dl class="sales-contact-facts">
-                    <div><dt>Contact</dt><dd>@(lead.ContactName ?? "Not available")</dd></div>
-                    <div><dt>Email</dt><dd>@(lead.SourceEmail ?? "Not available")</dd></div>
-                    <div><dt>Company</dt><dd>@(lead.CustomerCompanyName ?? "Not identified")</dd></div>
-                    <div><dt>Potential value</dt><dd>@MoneyOrDash(lead.EstimatedValue, lead.Currency)</dd></div>
+                    <div><dt>@SalesText["LeadContact"]</dt><dd>@(lead.ContactName ?? SalesText["LeadMissing"].Value)</dd></div>
+                    <div><dt>@SalesText["LeadEmail"]</dt><dd>@(lead.SourceEmail ?? SalesText["LeadMissing"].Value)</dd></div>
+                    <div><dt>@SalesText["LeadCompany"]</dt><dd>@(lead.CustomerCompanyName ?? SalesText["LeadNotIdentified"].Value)</dd></div>
+                    <div><dt>@SalesText["LeadPotentialValue"]</dt><dd>@MoneyOrDash(lead.EstimatedValue, lead.Currency)</dd></div>
                 </dl>
             </section>
 
             <section class="sales-lead-assessment__section sales-lead-assessment__next-step">
-                <span>RECOMMENDED NEXT STEP</span>
+                <span>@SalesText["LeadRecommendedStep"]</span>
                 @if (IsQualified)
                 {
-                    <h2>Create a pipeline deal</h2>
-                    <p>Add the expected value and close date, then move this qualified opportunity into the pipeline.</p>
+                    <h2>@SalesText["LeadCreateAPipelineDeal"]</h2>
+                    <p>@SalesText["LeadMoveToPipeline"]</p>
                 }
                 else if (IsOpen)
                 {
                     <h2>@lead.SuggestedNextAction</h2>
-                    <p>Review the evidence, then qualify the lead or close it as not qualified.</p>
+                    <p>@SalesText["LeadReviewEvidence"]</p>
                 }
                 else
                 {
                     <h2>@lead.SuggestedNextAction</h2>
-                    <p>This lead has completed its review workflow.</p>
+                    <p>@SalesText["LeadReviewComplete"]</p>
                 }
             </section>
         </aside>
@@ -577,18 +577,18 @@
     {
         "gmail" => "Google Meet",
         "microsoft365" => "Microsoft Teams",
-        _ => "Provider meeting link"
+        _ => SalesText["LeadProviderLink"].Value
     };
     private string AvailabilitySummary => suggestedSlots.Count > 0
-        ? $"{suggestedSlots.Count} suitable time{(suggestedSlots.Count == 1 ? "" : "s")} found over the next {availabilityDays} days."
+        ? SalesText[suggestedSlots.Count == 1 ? "LeadAvailabilityOne" : "LeadAvailabilityMany", suggestedSlots.Count, availabilityDays].Value
         : busyWindows.Count == 0
-            ? $"Find suitable times from the host's calendar over the next {availabilityDays} days."
-            : "No suitable business-hour slot was found in the selected range.";
+            ? SalesText["LeadAvailabilitySearch", availabilityDays].Value
+            : SalesText["LeadAvailabilityNone"].Value;
     private string AssessmentSummary => PrimaryEmail?.Confidence switch
     {
-        >= 0.8m => "Strong buying intent with clear interest and a concrete next step.",
-        >= 0.6m => "Positive buying signals are present, but the lead still needs review.",
-        _ => "Alex found sales intent that should be reviewed by a person."
+        >= 0.8m => SalesText["LeadHighConfidence"].Value,
+        >= 0.6m => SalesText["LeadMediumConfidence"].Value,
+        _ => SalesText["LeadLowConfidence"].Value
     };
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
@@ -647,20 +647,20 @@
         if (ResolvedCompanyId is not Guid companyId || !IsQualified) return;
         if (dealAmount <= 0)
         {
-            actionMessage = "Enter a deal value greater than zero.";
+            actionMessage = SalesText["LeadDealValueValidation"].Value;
             return;
         }
 
         var currency = dealCurrency.Trim().ToUpperInvariant();
         if (currency.Length != 3)
         {
-            actionMessage = "Enter a three-letter currency code, such as USD or EUR.";
+            actionMessage = SalesText["LeadCurrencyValidation"].Value;
             return;
         }
 
         if (dealExpectedCloseDate is null)
         {
-            actionMessage = "Choose an expected close date.";
+            actionMessage = SalesText["LeadCloseDateValidation"].Value;
             return;
         }
 
@@ -777,7 +777,7 @@
             meetingInvitations = [invitation, .. meetingInvitations.Where(x => x.Id != invitation.Id)];
             showMeetingForm = false;
             busyWindows = [];
-            actionMessage = "Meeting invitation submitted for approval.";
+            actionMessage = SalesText["LeadInvitationSubmitted"].Value;
         }
         catch (SalesApiException ex) when (ex.RequiresCalendarReconnect)
         {
@@ -801,7 +801,7 @@
     {
         if (HasOpenMeetingChange(invitation.Id))
         {
-            actionMessage = "This meeting already has a change awaiting completion.";
+            actionMessage = SalesText["LeadChangePending"].Value;
             return;
         }
 
@@ -838,7 +838,7 @@
         {
             var invitation = await SalesApiClient.RetryMeetingInvitationDeliveryAsync(companyId, invitationId);
             meetingInvitations = [invitation, .. meetingInvitations.Where(x => x.Id != invitation.Id)];
-            actionMessage = "Meeting invitation delivery queued. The current calendar connection will be used.";
+            actionMessage = SalesText["LeadDeliveryQueued"].Value;
         }
         catch (SalesApiException ex)
         {
@@ -854,7 +854,7 @@
     {
         if (HasOpenMeetingChange(invitation.Id))
         {
-            actionMessage = "This meeting already has a change awaiting completion.";
+            actionMessage = SalesText["LeadChangePending"].Value;
             return;
         }
         changingInvitationId = invitation.Id;
@@ -890,7 +890,7 @@
             meetingChanges = [change, .. meetingChanges.Where(x => x.Id != change.Id)];
             CloseMeetingChangeForm();
             actionMessage = change.Operation.Equals("cancel", StringComparison.OrdinalIgnoreCase)
-                ? "Meeting cancellation submitted for approval."
+                ? SalesText["LeadCancellationSubmitted"].Value
                 : "Meeting reschedule submitted for approval.";
         }
         catch (Exception ex) when (ex is SalesApiException or FormatException or TimeZoneNotFoundException or InvalidTimeZoneException)
@@ -902,10 +902,10 @@
 
     private (DateTime StartsUtc, DateTime EndsUtc) BuildChangeMeetingTime()
     {
-        if (changeDate is null || changeTime is null) throw new FormatException("Choose a valid meeting date and start time.");
+        if (changeDate is null || changeTime is null) throw new FormatException(SalesText["LeadMeetingDateValidation"].Value);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(changeTimeZoneId);
         var local = DateTime.SpecifyKind(changeDate.Value.Date.Add(changeTime.Value.ToTimeSpan()), DateTimeKind.Unspecified);
-        if (zone.IsInvalidTime(local)) throw new FormatException("This time does not exist because of a daylight-saving change.");
+        if (zone.IsInvalidTime(local)) throw new FormatException(SalesText["LeadDaylightValidation"].Value);
         var startsUtc = TimeZoneInfo.ConvertTimeToUtc(local, zone);
         return (startsUtc, startsUtc.AddMinutes(changeDurationMinutes));
     }
@@ -961,11 +961,11 @@
     private (DateTime StartsUtc, DateTime EndsUtc) BuildMeetingTime()
     {
         if (meetingDate is null || meetingTime is null)
-            throw new FormatException("Choose a valid meeting date and start time.");
+            throw new FormatException(SalesText["LeadMeetingDateValidation"].Value);
         var time = meetingTime.Value.ToTimeSpan();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(meetingTimeZoneId);
         var local = DateTime.SpecifyKind(meetingDate.Value.Date.Add(time), DateTimeKind.Unspecified);
-        if (zone.IsInvalidTime(local)) throw new FormatException("This time does not exist because of a daylight-saving change.");
+        if (zone.IsInvalidTime(local)) throw new FormatException(SalesText["LeadDaylightValidation"].Value);
         var startsUtc = TimeZoneInfo.ConvertTimeToUtc(local, zone);
         return (startsUtc, startsUtc.AddMinutes(meetingDurationMinutes));
     }
@@ -977,7 +977,7 @@
         meetingDate = localStart.Date;
         meetingTime = TimeOnly.FromDateTime(localStart);
         meetingDurationMinutes = Math.Max(15, (int)(slot.EndsUtc - slot.StartsUtc).TotalMinutes);
-        actionMessage = $"Selected {localStart:dddd, MMMM d} at {localStart:HH:mm}.";
+        actionMessage = SalesText["LeadSelectedTime", localStart].Value;
     }
 
     private string SuggestedSlotDay(CalendarAvailableSlot slot)
@@ -1016,7 +1016,7 @@
         }
     }
 
-    private static string MeetingTypeName(string value)=>value switch {"browser"=>"Browser meeting","teams"=>"Microsoft Teams","google_meet"=>"Google Meet",_=>"No online meeting"};
+    private string MeetingTypeName(string value)=>value switch {"browser"=>SalesText["LaunchBrowserGuest"].Value,"teams"=>"Microsoft Teams","google_meet"=>"Google Meet",_=>SalesText["LeadMeetingTypeNone"].Value};
     private static string ProviderName(string provider) => provider.ToLowerInvariant() switch
     {
         "gmail" => "Google Calendar",
@@ -1063,27 +1063,27 @@
         if (ResolvedCompanyId is not Guid companyId) return;
         isBusy = true;
         actionMessage = null;
-        try { lead = await action(companyId, LeadId); actionMessage = "Lead updated."; await RefreshAgentPanelAsync(); }
+        try { lead = await action(companyId, LeadId); actionMessage = SalesText["LeadUpdated"].Value; await RefreshAgentPanelAsync(); }
         catch (SalesApiException ex) { actionMessage = ex.Message; }
         finally { isBusy = false; }
     }
 
     private RenderFragment MessageMetadata(SalesLeadSourceEmailResponse email) => @<dl class="sales-message-metadata">
-        <div><dt>From</dt><dd>@Sender(email)</dd></div>
-        <div><dt>To</dt><dd>@(email.Recipients.Count == 0 ? "Not available" : string.Join(", ", email.Recipients))</dd></div>
-        <div><dt>Received</dt><dd>@ReceivedLabel(email)</dd></div>
+        <div><dt>@SalesText["LeadFrom"]</dt><dd>@Sender(email)</dd></div>
+        <div><dt>@SalesText["LeadTo"]</dt><dd>@(email.Recipients.Count == 0 ? SalesText["LeadMissing"].Value : string.Join(", ", email.Recipients))</dd></div>
+        <div><dt>@SalesText["LeadReceived"]</dt><dd>@ReceivedLabel(email)</dd></div>
         <div><dt>Message ID</dt><dd>@(email.InternetMessageId ?? email.ProviderMessageId)</dd></div>
     </dl>;
 
     private string LeadsPath => BuildPath("/app/sales/prospects");
     private string BuildPath(string path) => BuildSalesPath(path);
-    private string Confidence(decimal? confidence) => confidence.HasValue ? LocalNumber.Percentage(confidence.Value) : "Not scored";
-    private string MoneyOrDash(decimal? value, string? currency) => value.HasValue ? LocalMoney.Format(value.Value, currency ?? "USD") : "Not estimated";
-    private string ReceivedLabel(SalesLeadSourceEmailResponse? email) => email?.ReceivedUtc is DateTime received ? LocalDateTime.DateTime(received) : "Time unavailable";
+    private string Confidence(decimal? confidence) => confidence.HasValue ? LocalNumber.Percentage(confidence.Value) : SalesText["LeadNotScored"].Value;
+    private string MoneyOrDash(decimal? value, string? currency) => value.HasValue ? LocalMoney.Format(value.Value, currency ?? "USD") : SalesText["LeadNotEstimated"].Value;
+    private string ReceivedLabel(SalesLeadSourceEmailResponse? email) => email?.ReceivedUtc is DateTime received ? LocalDateTime.DateTime(received) : SalesText["LeadTimeUnavailable"].Value;
     private static string Plain(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Replace('_', ' ');
-    private static string Sender(SalesLeadSourceEmailResponse email) => string.IsNullOrWhiteSpace(email.SenderName) ? email.SenderEmail ?? "Sender unavailable" : $"{email.SenderName} <{email.SenderEmail}>";
+    private string Sender(SalesLeadSourceEmailResponse email) => string.IsNullOrWhiteSpace(email.SenderName) ? email.SenderEmail ?? SalesText["LeadMissingSender"].Value : $"{email.SenderName} <{email.SenderEmail}>";
     private static string BadgeClass(string status) => $"sales-badge--{status.Replace(" ", "-", StringComparison.Ordinal).ToLowerInvariant()}";
-    private static string FriendlyStatus(string status) => string.Equals(status, "NotQualified", StringComparison.OrdinalIgnoreCase) ? "Not qualified" : Plain(status, "Open");
+    private string FriendlyStatus(string status) => string.Equals(status, "NotQualified", StringComparison.OrdinalIgnoreCase) ? SalesText["LeadNotQualified"] : SalesStatusPresenter.Present(status, SalesText);
     private static string Initials(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return "?";
@@ -1091,10 +1091,10 @@
         return string.Concat(parts.Take(2).Select(x => char.ToUpperInvariant(x[0])));
     }
 
-    private static string DisplayBody(SalesLeadSourceEmailResponse email)
+    private string DisplayBody(SalesLeadSourceEmailResponse email)
     {
         var body = email.PlainTextBody?.Trim();
-        if (string.IsNullOrWhiteSpace(body)) return "This email has no readable plain-text content.";
+        if (string.IsNullOrWhiteSpace(body)) return SalesText["LeadNoReadableEmail"].Value;
         var match = QuotedReplyPattern().Match(body);
         return (match.Success ? body[..match.Index] : body).Trim();
     }

@@ -79,7 +79,7 @@ public sealed class InternalFinanceSupplierBillAccountingController : InternalFi
         await ExecuteWriteAsync(() => _supplierBillAccountingService.CreateCreditNoteAsync(
             new(companyId, billId, request.CreditNoteNumber, request.BillDate, request.DueDate,
                 request.Reason, request.Accounting.ToInput(), ResolveRequiredAccountingActorId(),
-                request.IdempotencyKey, ResolveCorrelationId()), cancellationToken));
+                request.IdempotencyKey, ResolveCorrelationId()) { CreditDocument = request.CreditDocument?.ToInput(), SourceDocumentId = request.SourceDocumentId }, cancellationToken));
 
     [HttpGet("accounting/reconciliation/payables")]
     public async Task<ActionResult<SupplierBillPayablesReconciliationDto>> GetSupplierPayablesReconciliationAsync(

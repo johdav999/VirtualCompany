@@ -19,6 +19,7 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
     private readonly TimeProvider _timeProvider;
     private readonly IAccountingPolicyPackResolver _packResolver;
     private readonly IExchangeRateService? _exchangeRates;
+    private readonly IStatutoryDocumentService? _statutoryDocuments;
 
     public SupplierBillAccountingService(
         VirtualCompanyDbContext dbContext,
@@ -27,7 +28,7 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
         IAuditEventWriter audit,
         TimeProvider timeProvider,
         IAccountingPolicyPackResolver packResolver,
-        IExchangeRateService? exchangeRates = null)
+        IExchangeRateService? exchangeRates = null, IStatutoryDocumentService? statutoryDocuments = null)
     {
         _dbContext = dbContext;
         _policy = policy;
@@ -36,6 +37,7 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
         _timeProvider = timeProvider;
         _packResolver = packResolver;
         _exchangeRates = exchangeRates;
+        _statutoryDocuments = statutoryDocuments;
     }
 
     public Task<SupplierBillAccountingPreviewDto> PreviewAsync(
@@ -265,15 +267,28 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
         try
         {
             var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var british = originalProfile.PolicyPackKey == UnitedKingdomDomesticVatPolicyPack.PackKey;
+            if (british && (command.CreditDocument is null || command.SourceDocumentId is null || _statutoryDocuments is null))
+                throw Error("uk_supplier_credit_evidence_required", "Supply the actual supplier credit note details and its source document before creating the reversal.");
             var credit = new FinanceBill(Guid.NewGuid(), command.CompanyId, original.CounterpartyId,
                 command.CreditNoteNumber.Trim(), command.BillDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
                 command.DueDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), -originalProfile.GrossAmount,
-                original.Currency, "approved", original.DocumentId, now, now,
+                original.Currency, "approved", british ? command.SourceDocumentId : original.DocumentId, now, now,
                 documentKind: FinanceDocumentKinds.SupplierCreditNote);
             _dbContext.FinanceBills.Add(credit);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            var originalInput = ToInput(originalProfile);
+            if (british)
+            {
+                var originalIssued = await _dbContext.IssuedStatutoryDocuments.IgnoreQueryFilters().AsNoTracking()
+                    .SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.SourceRecordId == original.Id, cancellationToken);
+                if (originalIssued is null || command.CreditDocument!.OriginalIssuedDocumentId != originalIssued.Id ||
+                    command.CreditDocument.DocumentType != StatutoryDocumentTypes.SupplierCredit)
+                    throw Error("uk_supplier_credit_reference_required", "The supplier credit note must reference the immutable original invoice.");
+                await _statutoryDocuments!.RegisterImportedAsync(new(command.CompanyId, credit.Id,
+                    $"uk-supplier-credit:{credit.Id:N}", command.CreditDocument, command.ActorUserId, command.CorrelationId), cancellationToken);
+            }
+            var originalInput = british ? command.Accounting : ToInput(originalProfile);
             var creditInput = new SupplierBillAccountingInput(command.Accounting.FiscalPeriodId,
                 command.Accounting.VoucherSeriesCode, command.Accounting.ExchangeRate,
                 originalInput.Lines);

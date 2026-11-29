@@ -325,6 +325,10 @@ public sealed record SendSupportReplyDraftRequest(
     string? ProviderThreadId = null,
     string? InternetMessageId = null);
 
+public sealed record ApproveAndSendSupportReplyDraftRequest(
+    DateTime ReviewedDraftUpdatedUtc,
+    SendSupportReplyDraftRequest Delivery);
+
 
 public sealed record SupportKnowledgeSourceReference(
     string Type,

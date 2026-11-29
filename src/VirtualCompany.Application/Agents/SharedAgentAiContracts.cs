@@ -37,6 +37,7 @@ public sealed record AgentReasoningResult(
 
 public interface IAgentReasoningGateway
 {
+    bool IsConfigured => false;
     Task<AgentReasoningResult> ReasonAsync(AgentReasoningRequest request, CancellationToken cancellationToken);
     Task<AgentReasoningResult?> GetRunAsync(Guid companyId, Guid agentId, Guid runId, CancellationToken cancellationToken);
 }

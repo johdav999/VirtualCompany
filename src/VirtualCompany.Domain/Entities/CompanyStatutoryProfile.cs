@@ -126,7 +126,10 @@ public sealed record CompanyStatutoryProfileValues(
     string? SourceReference,
     DateTime SourceCapturedUtc,
     string? ExternalVerifier,
-    DateTime? ExternallyVerifiedUtc);
+    DateTime? ExternallyVerifiedUtc)
+{
+    public string? CompanyRegistrationNumber { get; init; }
+}
 
 public sealed class CompanyStatutoryProfile : ICompanyOwnedEntity
 {
@@ -156,6 +159,7 @@ public sealed class CompanyStatutoryProfile : ICompanyOwnedEntity
     public Guid CompanyId { get; private set; }
     public string? LegalName { get; private set; }
     public string? SwedishOrganisationNumber { get; private set; }
+    public string? CompanyRegistrationNumber { get; private set; }
     public string? VatRegistrationNumber { get; private set; }
     public string VatRegistrationStatus { get; private set; } = null!;
     public string? RegisteredAddressLine1 { get; private set; }
@@ -193,10 +197,12 @@ public sealed class CompanyStatutoryProfile : ICompanyOwnedEntity
 
     public bool IsFormatComplete =>
         !string.IsNullOrWhiteSpace(LegalName) &&
-        !string.IsNullOrWhiteSpace(SwedishOrganisationNumber) &&
+        !string.IsNullOrWhiteSpace(CountryCode == "GB" ? CompanyRegistrationNumber : SwedishOrganisationNumber) &&
         HasCompleteRegisteredAddress &&
-        CountryCode == "SE" &&
-        AccountingCurrency == "SEK" &&
+        ((CountryCode == "SE" && AccountingCurrency == "SEK") ||
+         (CountryCode == "GB" && AccountingCurrency == "GBP" && RegisteredCountryCode == "GB" &&
+          RegisteredPostalCode?.StartsWith("BT", StringComparison.OrdinalIgnoreCase) != true &&
+          BookkeepingMethod == StatutoryBookkeepingMethodValues.Accrual)) &&
         BookkeepingMethod != StatutoryBookkeepingMethodValues.NotSpecified &&
         OrganisationRegistrationEffectiveFrom is not null &&
         (VatRegistrationStatus != StatutoryVatRegistrationStatusValues.Registered ||
@@ -211,6 +217,25 @@ public sealed class CompanyStatutoryProfile : ICompanyOwnedEntity
     public void Update(CompanyStatutoryProfileValues values, Guid actorUserId, DateTime updatedUtc) =>
         Apply(values, actorUserId, EntityTimestampNormalizer.NormalizeUtc(updatedUtc, nameof(updatedUtc)), incrementVersion: true);
 
+    private static string? NormalizeBritishCompanyNumber(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var number = value.Trim().ToUpperInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(number, @"^(?:[0-9]{8}|SC[0-9]{6})$"))
+            throw new ArgumentException("Enter an eight-digit company number or SC followed by six digits. This scope covers Great Britain private limited companies only.");
+        return number;
+    }
+
+    private static string? NormalizeBritishVatNumber(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var number = value.Replace(" ", "").Trim().ToUpperInvariant();
+        if (!number.StartsWith("GB", StringComparison.Ordinal)) number = "GB" + number;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(number, @"^GB[0-9]{9}$"))
+            throw new ArgumentException("Enter GB followed by the nine-digit VAT registration number. Branch registrations are outside this scope.");
+        return number;
+    }
+
     private void Apply(CompanyStatutoryProfileValues values, Guid actorUserId, DateTime updatedUtc, bool incrementVersion)
     {
         ArgumentNullException.ThrowIfNull(values);
@@ -220,8 +245,10 @@ public sealed class CompanyStatutoryProfile : ICompanyOwnedEntity
         var verificationStatus = StatutoryVerificationStatusValues.Normalize(values.VerificationStatus);
         var sourceKind = StatutoryProfileSourceKindValues.Normalize(values.SourceKind);
         var organisationNumber = NormalizeOrganisationNumber(values.SwedishOrganisationNumber);
-        var vatNumber = NormalizeVatNumber(values.VatRegistrationNumber);
-        if (vatNumber is not null && organisationNumber is not null &&
+        var isBritish = string.Equals(values.CountryCode.Trim(), "GB", StringComparison.OrdinalIgnoreCase);
+        var vatNumber = isBritish ? NormalizeBritishVatNumber(values.VatRegistrationNumber) : NormalizeVatNumber(values.VatRegistrationNumber);
+        var companyNumber = isBritish ? NormalizeBritishCompanyNumber(values.CompanyRegistrationNumber) : null;
+        if (!isBritish && vatNumber is not null && organisationNumber is not null &&
             !string.Equals(vatNumber[2..12], organisationNumber, StringComparison.Ordinal))
         {
             throw new ArgumentException("The VAT registration number must contain the supplied organisation number.", nameof(values));
@@ -241,6 +268,7 @@ public sealed class CompanyStatutoryProfile : ICompanyOwnedEntity
 
         LegalName = NormalizeOptional(values.LegalName, 200);
         SwedishOrganisationNumber = organisationNumber;
+        CompanyRegistrationNumber = companyNumber;
         VatRegistrationNumber = vatNumber;
         VatRegistrationStatus = vatStatus;
         RegisteredAddressLine1 = NormalizeOptional(values.RegisteredAddressLine1, 200);

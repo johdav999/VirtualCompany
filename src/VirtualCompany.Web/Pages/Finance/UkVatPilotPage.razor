@@ -1,0 +1,100 @@
+@page "/finance/accounting/uk-vat-pilot"
+@inherits FinancePageBase
+@rendermode InteractiveServer
+@using VirtualCompany.Shared.Contracts.Finance
+@inject FinanceApiClient FinanceApi
+@inject IJSRuntime JS
+
+<PageTitle>@FinanceText["UkVatPilotTitle"]</PageTitle>
+<FinancePageLayout IsLoading="@IsLoading" AccessState="@AccessState" ErrorMessage="@ErrorMessage" Title="@FinanceText["UkVatPilotTitle"]" Description="@FinanceText["UkVatPilotDescription"]">
+    <AccountingNavigation CompanyId="@AccessState.CompanyId" />
+    <div class="pilot-notice"><strong>@FinanceText["UkVatPilotSandboxOnly"]</strong><p>@FinanceText["UkVatPilotSafety"]</p></div>
+    @if (!CanManage) { <p role="alert">@FinanceText["UkVatPilotAccountingRequired"]</p> }
+    else if (AccessState.CompanyId is Guid companyId)
+    {
+        <div class="pilot-grid"><main>
+            <UkVatUpgradePanel CompanyId="companyId" OnApplied="ReloadAsync" />
+            <UkSupplierEvidencePanel CompanyId="companyId" />
+            <section class="pilot-card" aria-labelledby="hmrc-title">
+                <h2 id="hmrc-title">@FinanceText["UkVatPilotHmrcHeading"]</h2>
+                <p>@StatusExplanation</p>
+                @if (Error is not null) { <p role="alert" class="pilot-error">@Error</p> }
+                @if (Notice is not null) { <p role="status">@Notice</p> }
+                <fieldset disabled="@Busy">
+                    <label>@FinanceText["UkVatPilotTestVatNumber"]<input maxlength="9" @bind="TestVrn" /></label>
+                    <div class="pilot-actions"><button disabled="@(Status?.IsConfigured != true)" @onclick="ConnectAsync">@FinanceText["UkVatPilotConnect"]</button>
+                    @if (Status?.IsConnected == true) { <button @onclick="DisconnectAsync">@FinanceText["UkVatPilotDisconnect"]</button> }</div>
+                    @if (Status?.IsConnected == true)
+                    {
+                        <div class="pilot-fields"><label>@FinanceText["UkVatPilotObligationsFrom"]<input type="date" @bind="From" /></label><label>@FinanceText["UkVatPilotObligationsTo"]<input type="date" @bind="To" /></label></div>
+                        <button @onclick="LoadObligationsAsync">@FinanceText["UkVatPilotLoadObligations"]</button>
+                        @if (Obligations.Count > 0)
+                        {
+                            <div class="pilot-table"><table><thead><tr><th>@FinanceText["Period"]</th><th>@FinanceText["UkVatPilotDue"]</th><th>@CommonText["Status"]</th><th>@FinanceText["OperationalAction"]</th></tr></thead><tbody>
+                            @foreach (var o in Obligations) { <tr><td>@o.Start – @o.End</td><td>@o.Due</td><td>@FinanceText[o.Status == "O" ? "UkVatPilotObligationOpen" : "UkVatPilotObligationFulfilled"]</td><td><button disabled="@(o.Status != "O")" @onclick="() => SelectObligationAsync(o)">@FinanceText["UkVatPilotPrepareDraft"]</button></td></tr> }
+                            </tbody></table></div>
+                        }
+                        else { <p>@FinanceText["UkVatPilotNoObligations"]</p> }
+                        <label>@FinanceText["UkVatPilotDraftVatReturn"]<select @bind="ReturnId" @bind:after="InvalidateReview"><option value="@Guid.Empty">@FinanceText["UkVatPilotSelectDraft"]</option>@foreach (var v in Returns) { <option value="@v.Id">@FinanceText["UkVatPilotDraftVersion", v.StartDate, v.EndDate, v.Version]</option> }</select></label>
+                        <label>@FinanceText["UkVatPilotOpenObligation"]<select @bind="PeriodKey" @bind:after="InvalidateReview"><option value="">@FinanceText["UkVatPilotSelectPeriod"]</option>@foreach (var o in Obligations.Where(x => x.Status == "O")) { <option value="@o.PeriodKey">@o.Start – @o.End</option> }</select></label>
+                        <button disabled="@(ReturnId == Guid.Empty || string.IsNullOrEmpty(PeriodKey))" @onclick="ReviewAsync">@FinanceText["UkVatPilotReviewBoxes"]</button>
+                        @if (Review is not null)
+                        {
+                            <h3>@FinanceText["UkVatPilotReviewDates", Review.Start, Review.End]</h3><div class="pilot-boxes">@foreach (var box in Review.Boxes) { <div><span>@FinanceText["UkVatPilotBox", box.Key]</span><strong>@box.Value.ToString(int.Parse(box.Key) <= 5 ? "N2" : "N0") GBP</strong></div> }</div>
+                            <label class="pilot-check"><input type="checkbox" @bind="Declaration" />@ReviewDeclaration(Review)</label>
+                            <button disabled="@(!Declaration)" @onclick="QueueAsync">@FinanceText["UkVatPilotQueue"]</button>
+                        }
+                    }
+                    <button @onclick="ReloadAsync">@FinanceText["UkVatPilotRefresh"]</button>
+                </fieldset>
+                <h3>@FinanceText["UkVatPilotHistory"]</h3>
+                @if (Submissions.Count == 0) { <p>@FinanceText["UkVatPilotNoHistory"]</p> }
+                @foreach (var item in Submissions)
+                {
+                    <article class="pilot-receipt"><strong>@SubmissionStatus(item.Status)</strong><p>@FinanceText["UkVatPilotReceipt", LocalDateTime.DateTime(item.CreatedUtc), item.ReceiptId ?? item.FormBundleNumber ?? FinanceText["UkVatPilotReceiptMissing"].Value]</p>
+                    @if (item.FailureCode is not null) { <p>@item.FailureCode.Replace('_', ' ')</p> }
+                    @if (item.Status is "reconciliation_required" or "sending" or "blocked") { <button disabled="@Busy" @onclick="() => ReconcileAsync(item.Id)">@FinanceText["UkVatPilotCheckHmrc"]</button> }</article>
+                }
+            </section>
+        </main><aside class="pilot-card"><h2>@FinanceText["UkVatPilotAdvisor"]</h2><p>@FinanceText["UkVatPilotAdvisorIntro"]</p><ol><li>@FinanceText["UkVatPilotAdvisorUpgrade"]</li><li>@FinanceText["UkVatPilotAdvisorRegister"]</li><li>@FinanceText["UkVatPilotAdvisorPrepare"]</li><li>@FinanceText["UkVatPilotAdvisorReview"]</li></ol><p>@FinanceText["UkVatPilotAdvisorReceipts"]</p><a href="@BuildAccountingPath("/finance/accounting/reports?view=vat")">@FinanceText["UkVatPilotOpenReports"]</a></aside></div>
+    }
+</FinancePageLayout>
+
+@code {
+    private bool Swedish => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+    private string? StatusExplanation => Status is null || !Swedish ? Status?.Explanation : FinanceText[!Status.IsConfigured
+        ? "UkVatPilotNotConfigured" : Status.IsConnected ? "UkVatPilotConnected" : "UkVatPilotReconnect"].Value;
+    private string ReviewDeclaration(HmrcSandboxReview review) => Swedish ? FinanceText["UkVatPilotDeclaration"].Value : review.Declaration;
+    private string SubmissionStatus(string status)
+    {
+        var localized = FinanceText[$"UkVatPilotStatus_{status}"];
+        return localized.ResourceNotFound ? status.Replace('_', ' ') : localized.Value;
+    }
+    private bool CanManage => VirtualCompany.Shared.FinanceAccess.CanManageAccounting(AccessState.MembershipRole);
+    private bool Busy; private string? Error; private string? Notice; private string TestVrn = "";
+    private HmrcSandboxStatus? Status; private IReadOnlyList<HmrcSandboxObligation> Obligations = [];
+    private IReadOnlyList<HmrcSandboxSubmissionDto> Submissions = []; private IReadOnlyList<VatReturnResponse> Returns = [];
+    private HmrcSandboxReview? Review; private bool Declaration; private Guid ReturnId; private string PeriodKey = "";
+    private DateOnly From = new(DateTime.Today.Year, 1, 1); private DateOnly To = new(DateTime.Today.Year, 12, 31);
+    private Guid Company => AccessState.CompanyId!.Value;
+    protected override async Task OnParametersSetAsync() { await base.OnParametersSetAsync(); if (AccessState.IsAllowed && CanManage) await ReloadAsync(); }
+    private async Task Run(Func<Task> action) { Busy = true; Error = null; Notice = null; try { await action(); } catch (Exception ex) when (ex is FinanceApiException or HttpRequestException or JSException) { Error = ex is JSException ? FinanceText["UkVatPilotBrowserEvidence"].Value : ex.Message; } finally { Busy = false; } }
+    private Task ReloadAsync() => Run(async () => { var status = FinanceApi.GetHmrcSandboxStatusAsync(Company); var submissions = FinanceApi.GetHmrcSandboxSubmissionsAsync(Company); var returns = FinanceApi.GetVatReturnsAsync(Company); await Task.WhenAll(status, submissions, returns); Status = await status; Submissions = await submissions; Returns = (await returns).Where(x => x.Currency == "GBP" && !x.IsSuperseded).ToArray(); });
+    private async Task<HmrcBrowserEvidence> BrowserAsync() { await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/hmrc-sandbox.js"); return await module.InvokeAsync<HmrcBrowserEvidence>("collect"); }
+    private Task ConnectAsync() => Run(async () => { var auth = await FinanceApi.ConnectHmrcSandboxAsync(Company, new(TestVrn)); await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/hmrc-sandbox.js"); await module.InvokeVoidAsync("rememberCompany", Company.ToString("D")); Navigation.NavigateTo(auth.AuthorizationUrl, forceLoad: true); });
+    private Task DisconnectAsync() => Run(async () => { Status = await FinanceApi.DisconnectHmrcSandboxAsync(Company); InvalidateReview(); });
+    private Task LoadObligationsAsync() => Run(async () => { Obligations = await FinanceApi.GetHmrcSandboxObligationsAsync(Company, new(From, To, await BrowserAsync())); InvalidateReview(); });
+    private void InvalidateReview() { Review = null; Declaration = false; }
+    private Task ReviewAsync() => Run(async () => { InvalidateReview(); Review = await FinanceApi.ReviewHmrcSandboxAsync(Company, new(ReturnId, PeriodKey, await BrowserAsync())); });
+    private Task QueueAsync() => Run(async () => { if (Review is null) return; var result = await FinanceApi.QueueHmrcSandboxAsync(Company, new(Review.VatReturnId, Review.PeriodKey, Review.ReviewHash, Declaration, await BrowserAsync())); Submissions = await FinanceApi.GetHmrcSandboxSubmissionsAsync(Company); InvalidateReview(); Notice = FinanceText["UkVatPilotQueueNotice", SubmissionStatus(result.Status)]; });
+    private Task ReconcileAsync(Guid id) => Run(async () => { await FinanceApi.ReconcileHmrcSandboxAsync(Company, id, await BrowserAsync()); Submissions = await FinanceApi.GetHmrcSandboxSubmissionsAsync(Company); });
+    private Task SelectObligationAsync(HmrcSandboxObligation obligation) => Run(async () =>
+    {
+        InvalidateReview(); PeriodKey = obligation.PeriodKey;
+        var periods = await FinanceApi.GetVatFilingPeriodsAsync(Company);
+        var period = periods.SingleOrDefault(x => x.StartDate == obligation.Start && x.EndDate == obligation.End && x.Currency == "GBP");
+        period ??= await FinanceApi.CreateVatFilingPeriodAsync(Company, $"UK-{obligation.Start:yyyyMMdd}-{obligation.End:yyyyMMdd}", obligation.Start, obligation.End, null, dueDate: obligation.Due, currency: "GBP");
+        var draft = await FinanceApi.CalculateVatReturnAsync(Company, period.Id, null, $"uk-pilot:{period.Id:N}:{Guid.NewGuid():N}");
+        ReturnId = draft.Id; Returns = await FinanceApi.GetVatReturnsAsync(Company); Notice = FinanceText["UkVatPilotDraftReady"];
+    });
+}

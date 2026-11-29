@@ -1,1 +1,196 @@
-.discord-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:24px}.discord-main,.discord-guide{display:flex;flex-direction:column;gap:24px;min-width:0}.discord-card-header,.discord-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.discord-actions{justify-content:flex-start}.discord-settings h2{font-size:1.2rem;font-weight:600}.discord-settings .vc-panel{padding:20px;border-radius:12px}.discord-settings label{display:block;font-weight:600;margin-top:16px;margin-bottom:8px}.discord-settings fieldset{min-width:0}.discord-settings .form-text{margin-bottom:20px}.discord-guide ol{padding-left:24px;margin:16px 0 0}.discord-guide li{padding-left:4px;margin-bottom:20px}.discord-status{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,1fr);gap:12px;margin:20px 0 0}.discord-status dd{margin:0;overflow-wrap:anywhere}.discord-settings p{overflow-wrap:anywhere}@media(max-width:900px){.discord-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.discord-settings .vc-panel{padding:16px}.discord-actions{align-items:stretch;flex-direction:column}.discord-status{grid-template-columns:minmax(0,1fr);gap:4px}.discord-status dd{margin-bottom:12px}}
+.discord-settings {
+    max-width: 62rem;
+}
+
+.discord-back {
+    display: inline-block;
+    margin-bottom: .75rem;
+}
+
+.discord-card {
+    padding: clamp(1rem, 3vw, 1.75rem);
+    border-radius: 12px;
+}
+
+.discord-card h2 {
+    margin: 0 0 1rem;
+    font-size: 1.375rem;
+    font-weight: 650;
+}
+
+.discord-card > p {
+    margin-bottom: 1.25rem;
+}
+
+.discord-server,
+.discord-server-name,
+.discord-actions {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.discord-server,
+.discord-actions {
+    flex-wrap: wrap;
+}
+
+.discord-server {
+    justify-content: space-between;
+    padding-bottom: 1rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--bs-border-color, #dbe3ee);
+}
+
+.discord-server-name {
+    min-width: 0;
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+}
+
+.discord-server-icon {
+    display: grid;
+    flex: 0 0 2.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border-radius: .65rem;
+    background: #5865f2;
+    color: #fff;
+    font-weight: 700;
+}
+
+.discord-connection {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--bs-secondary-color, #475569);
+    font-size: .9rem;
+}
+
+.discord-indicator {
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: #15803d;
+}
+
+.discord-card fieldset {
+    min-width: 0;
+}
+
+.discord-field,
+.discord-staff > div {
+    max-width: 40rem;
+}
+
+.discord-card label {
+    display: block;
+    margin-bottom: .4rem;
+    font-weight: 600;
+}
+
+.discord-field input,
+.discord-field select {
+    min-height: 2.75rem;
+}
+
+.discord-card .form-text {
+    margin: .55rem 0 0;
+    color: var(--bs-secondary-color, #475569);
+}
+
+.discord-card input[type="url"]::placeholder {
+    color: var(--bs-secondary-color, #586477);
+}
+
+.discord-card form .discord-actions,
+.discord-primary {
+    margin-top: 1.25rem;
+}
+
+.discord-staff {
+    padding: .8rem 1rem;
+    margin-top: 1.25rem;
+    border: 1px solid var(--bs-border-color, #dbe3ee);
+    border-radius: .55rem;
+}
+
+.discord-staff > div,
+.discord-secondary-content {
+    margin-top: 1rem;
+}
+
+.discord-staff summary,
+.discord-secondary summary {
+    cursor: pointer;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.discord-secondary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: 1rem;
+}
+
+.discord-secondary details[open] {
+    width: 100%;
+}
+
+.discord-secondary-content .discord-actions {
+    margin-top: .75rem;
+}
+
+.discord-status {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: .4rem 1rem;
+    margin: .75rem 0 0;
+}
+
+.discord-status dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.discord-feedback p,
+.discord-live-status p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.discord-feedback .btn,
+.discord-live-status .btn {
+    margin-top: .25rem;
+}
+
+.discord-live-status {
+    margin-bottom: 1.25rem;
+}
+
+@media (max-width: 540px) {
+    .discord-settings {
+        padding: 1rem;
+    }
+
+    .discord-card form .discord-actions,
+    .discord-primary {
+        width: 100%;
+    }
+
+    .discord-card form .discord-actions .btn {
+        flex: 1 1 100%;
+    }
+
+    .discord-status {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .discord-status dd {
+        margin-bottom: .45rem;
+    }
+}

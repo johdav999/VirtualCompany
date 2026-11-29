@@ -1,24 +1,28 @@
 using System.Globalization;
+using System.Resources;
+using VirtualCompany.Web.Localization.Operations;
 using System.Text.Json.Nodes;
 
 namespace VirtualCompany.Web.Services;
 
 public static class AgentAuthorityTransparencyPresenter
 {
-    public static IReadOnlyList<AuthorityPosition> CompanyPositions { get; } = [
-        new("recommend", "Advise", "Review information and recommend. A human decides what happens next."),
-        new("organize", "Organize", "Arrange permitted internal tasks and plans. Execution still needs its own checks."),
-        new("operate_internally", "Do internal work", "Perform permitted internal work within company limits. External actions need human review."),
-        new("controlled_execution", "Act within limits", "Use bounded authority where supported. Company operating external actions still need human review.") ];
+    private static readonly ResourceManager AuthorityText = new(typeof(OperationsResources));
+
+    public static IReadOnlyList<AuthorityPosition> CompanyPositions => [
+        new("recommend", AuthorityText.GetString("AuthorityPositionRecommend")!, AuthorityText.GetString("AuthorityPositionRecommendHelp")!),
+        new("organize", AuthorityText.GetString("AuthorityPositionOrganize")!, AuthorityText.GetString("AuthorityPositionOrganizeHelp")!),
+        new("operate_internally", AuthorityText.GetString("AuthorityPositionInternal")!, AuthorityText.GetString("AuthorityPositionInternalHelp")!),
+        new("controlled_execution", AuthorityText.GetString("AuthorityPositionControlled")!, AuthorityText.GetString("AuthorityPositionControlledHelp")!) ];
     public static string CheckLabel(string state) => state switch {
-        "available" => "Passed this check", "approval_required" => "Human review required", "permission_denied" => "Permission denied",
-        "scope_denied" => "Outside scope", "configuration_required" => "Configuration required", "integration_unavailable" => "Integration unavailable",
-        "not_implemented" => "Unsupported", "evaluation_failed" => "Evaluation unavailable", _ => "Action not evaluated" };
+        "available" => AuthorityText.GetString("AuthorityCheckPassed")!, "approval_required" => AuthorityText.GetString("AuthorityCheckApproval")!, "permission_denied" => AuthorityText.GetString("AuthorityCheckPermission")!,
+        "scope_denied" => AuthorityText.GetString("AuthorityCheckScope")!, "configuration_required" => AuthorityText.GetString("AuthorityCheckConfig")!, "integration_unavailable" => AuthorityText.GetString("AuthorityCheckIntegration")!,
+        "not_implemented" => AuthorityText.GetString("AuthorityCheckUnsupported")!, "evaluation_failed" => AuthorityText.GetString("AuthorityCheckEvaluation")!, _ => AuthorityText.GetString("AuthorityCheckNotEvaluated")! };
     public static string ProfileLabel(string level) => level switch {
-        "level_0" => "Human-led", "level_1" => "Assisted", "level_2" => "Guided", "level_3" => "Extended with guardrails", _ => "Profile unavailable" };
+        "level_0" => AuthorityText.GetString("AuthorityProfileHuman")!, "level_1" => AuthorityText.GetString("AuthorityProfileAssisted")!, "level_2" => AuthorityText.GetString("AuthorityProfileGuided")!, "level_3" => AuthorityText.GetString("AuthorityProfileExtended")!, _ => AuthorityText.GetString("AuthorityProfileUnavailable")! };
     public static string GrantLabel(string level) => level switch {
-        "read_monitor" => "Read and monitor", "recommend_draft" => "Recommend and draft", "supervised_internal_execute" => "Supervised internal execution",
-        "scheduled_bounded_execute" => "Scheduled bounded execution", _ => "Grant level unavailable" };
+        "read_monitor" => AuthorityText.GetString("AuthorityGrantRead")!, "recommend_draft" => AuthorityText.GetString("AuthorityGrantRecommend")!, "supervised_internal_execute" => AuthorityText.GetString("AuthorityGrantSupervised")!,
+        "scheduled_bounded_execute" => AuthorityText.GetString("AuthorityGrantScheduled")!, _ => AuthorityText.GetString("AuthorityGrantUnavailable")! };
     public static string HumanLabel(string value) => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(value.Replace('_', ' ').Replace('.', ' '));
     private static readonly string[] ActionOrder = ["read", "recommend", "execute"];
 

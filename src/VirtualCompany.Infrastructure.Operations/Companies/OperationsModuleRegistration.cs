@@ -66,6 +66,19 @@ public static class OperationsModuleRegistration
         IConfiguration configuration)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<VirtualCompany.Infrastructure.Operations.Reporting.ReportingService>();
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportingService>(provider =>
+            provider.GetRequiredService<VirtualCompany.Infrastructure.Operations.Reporting.ReportingService>());
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportRenderer, VirtualCompany.Infrastructure.Operations.Reporting.ReportCsvRenderer>();
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportRenderer, VirtualCompany.Infrastructure.Operations.Reporting.ReportJsonRenderer>();
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportRenderer, VirtualCompany.Infrastructure.Operations.Reporting.ReportXlsxRenderer>();
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportRenderer, VirtualCompany.Infrastructure.Operations.Reporting.ReportPdfRenderer>();
+        services.AddSingleton<VirtualCompany.Application.Reporting.IChartImageRenderer, VirtualCompany.Infrastructure.Operations.Reporting.EChartsImageRenderer>();
+        services.AddScoped<VirtualCompany.Infrastructure.Operations.Reporting.FinanceReportingAgentReadService>();
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportCompletionHandler, VirtualCompany.Infrastructure.Operations.Reporting.FinanceLiquidityReportMonitor>();
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportMonitorGrantReader, VirtualCompany.Infrastructure.Operations.Reporting.FinanceLiquidityReportMonitor>();
+        services.AddOptions<VirtualCompany.Infrastructure.Operations.Reporting.ReportingWorkerOptions>().Bind(configuration.GetSection("Reporting:Worker"));
+        services.AddHostedService<VirtualCompany.Infrastructure.Operations.Reporting.ReportingBackgroundService>();
         services.AddScoped<ICommunicationLanguageService, CommunicationLanguageService>();
 
         services.AddOptions<CompanyDocumentOptions>()

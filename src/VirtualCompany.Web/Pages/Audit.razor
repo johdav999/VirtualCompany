@@ -3,13 +3,15 @@
 @inject OnboardingApiClient OnboardingApiClient
 @inject NavigationManager Navigation
 
-<PageTitle>Audit History</PageTitle>
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
+
+<PageTitle>@OpsText["AuditTitle"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Audit history</h1>
-        <p class="text-body-secondary mb-0">Loading audit events...</p>
+        <h1>@OpsText["AuditHeading"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["AuditLoading"]</p>
     </section>
 }
 else if (CompanyId is null)
@@ -17,8 +19,8 @@ else if (CompanyId is null)
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <h1>Choose a company audit trail</h1>
-                <p class="lead mb-3">Audit events are scoped to a company workspace.</p>
+                <h1>@OpsText["AuditChoose"]</h1>
+                <p class="lead mb-3">@OpsText["AuditScope"]</p>
 
                 @if (ActiveMemberships.Count > 0)
                 {
@@ -35,7 +37,7 @@ else if (CompanyId is null)
                 }
                 else
                 {
-                    <p class="text-body-secondary mb-0">No active company membership is available.</p>
+                    <p class="text-body-secondary mb-0">@OpsText["AuditNoMembership"]</p>
                 }
 
                 @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -51,35 +53,35 @@ else
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <span class="dashboard-kicker">Audit trail</span>
+                <span class="dashboard-kicker">@OpsText["AuditTrail"]</span>
                 <h1>@(companyAccess?.CompanyName ?? "Audit history")</h1>
-                <p class="text-body-secondary mb-0">Review tenant-scoped agent actions, approvals, tool execution links, and concise rationale summaries.</p>
+                <p class="text-body-secondary mb-0">@OpsText["AuditIntro"]</p>
 
                 <form class="agent-filter-bar mt-4" method="get">
                     <input type="hidden" name="companyId" value="@CompanyId" />
                     <div>
-                        <label class="form-label" for="audit-agent-filter">Agent id</label>
-                        <input id="audit-agent-filter" class="form-control" name="agentId" value="@AgentId" placeholder="Agent GUID" />
+                        <label class="form-label" for="audit-agent-filter">@OpsText["AuditAgentId"]</label>
+                        <input id="audit-agent-filter" class="form-control" name="agentId" value="@AgentId" placeholder="@OpsText["AuditAgentGuid"]" />
                     </div>
                     <div>
-                        <label class="form-label" for="audit-task-filter">Task id</label>
-                        <input id="audit-task-filter" class="form-control" name="taskId" value="@TaskId" placeholder="Task GUID" />
+                        <label class="form-label" for="audit-task-filter">@OpsText["AuditTaskId"]</label>
+                        <input id="audit-task-filter" class="form-control" name="taskId" value="@TaskId" placeholder="@OpsText["AuditTaskGuid"]" />
                     </div>
                     <div>
-                        <label class="form-label" for="audit-workflow-filter">Workflow id</label>
-                        <input id="audit-workflow-filter" class="form-control" name="workflowInstanceId" value="@WorkflowInstanceId" placeholder="Workflow GUID" />
+                        <label class="form-label" for="audit-workflow-filter">@OpsText["AuditWorkflowId"]</label>
+                        <input id="audit-workflow-filter" class="form-control" name="workflowInstanceId" value="@WorkflowInstanceId" placeholder="@OpsText["AuditWorkflowGuid"]" />
                     </div>
                     <div>
-                        <label class="form-label" for="audit-from-filter">From</label>
+                        <label class="form-label" for="audit-from-filter">@OpsText["AuditFrom"]</label>
                         <input id="audit-from-filter" class="form-control" type="date" name="from" value="@From" />
                     </div>
                     <div>
-                        <label class="form-label" for="audit-to-filter">To</label>
+                        <label class="form-label" for="audit-to-filter">@OpsText["AuditTo"]</label>
                         <input id="audit-to-filter" class="form-control" type="date" name="to" value="@To" />
                     </div>
                     <div class="dashboard-actions">
-                        <button class="btn btn-primary" type="submit">Apply filters</button>
-                        <a class="btn btn-outline-secondary" href="@($"/audit?companyId={CompanyId}")">Clear</a>
+                        <button class="btn btn-primary" type="submit">@OpsText["AuditApply"]</button>
+                        <a class="btn btn-outline-secondary" href="@($"/audit?companyId={CompanyId}")">@OpsText["AuditClear"]</a>
                     </div>
                 </form>
 
@@ -100,7 +102,7 @@ else
 
                 @if (history?.Items.Count is null or 0)
                 {
-                    <p class="text-body-secondary mt-4 mb-0">No audit events match the current filters.</p>
+                    <p class="text-body-secondary mt-4 mb-0">@OpsText["AuditEmpty"]</p>
                 }
                 else
                 {
@@ -108,12 +110,12 @@ else
                         <table class="table align-middle">
                             <thead>
                                 <tr>
-                                    <th>When</th>
-                                    <th>Actor</th>
-                                    <th>Action</th>
-                                    <th>Target</th>
-                                    <th>Outcome</th>
-                                    <th>Summary</th>
+                                    <th>@OpsText["AuditWhen"]</th>
+                                    <th>@OpsText["AuditActor"]</th>
+                                    <th>@OpsText["AuditAction"]</th>
+                                    <th>@OpsText["AuditTarget"]</th>
+                                    <th>@OpsText["AuditOutcome"]</th>
+                                    <th>@OpsText["AuditSummary"]</th>
                                     <th></th>
                                 </tr>
                             </thead>
@@ -127,7 +129,7 @@ else
                                         <td>@DisplayTarget(item)</td>
                                         <td><span class="badge text-bg-light">@item.Outcome</span></td>
                                         <td>@DisplaySummary(item)</td>
-                                        <td><a class="btn btn-sm btn-outline-primary" href="@DetailUrl(item.Id)">Open</a></td>
+                                        <td><a class="btn btn-sm btn-outline-primary" href="@DetailUrl(item.Id)">@OpsText["AuditOpen"]</a></td>
                                     </tr>
                                 }
                             </tbody>
@@ -219,7 +221,7 @@ else
         var toUtc = ParseDate(To, "To")?.Date.AddDays(1).AddTicks(-1);
         if (fromUtc is DateTime from && toUtc is DateTime to && from > to)
         {
-            validationMessages.Add("From must be on or before To.");
+            validationMessages.Add(OpsText["AuditDateOrder"].Value);
         }
 
         return new()
@@ -245,7 +247,7 @@ else
             return parsed;
         }
 
-        validationMessages.Add($"{label} must be a valid GUID.");
+        validationMessages.Add(OpsText["AuditInvalidId", label].Value);
         return null;
     }
 
@@ -261,7 +263,7 @@ else
             return DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc);
         }
 
-        validationMessages.Add($"{label} must be a valid date.");
+        validationMessages.Add(OpsText["AuditInvalidDate", label].Value);
         return null;
     }
 

@@ -11,7 +11,7 @@
     </header>
 
     @if (!string.IsNullOrWhiteSpace(Message)) { <div class="alert alert-success" role="status">@Message</div> }
-    @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert alert-danger" role="alert"><strong>@FinanceText["CurrencyRevaluationUnavailable"]</strong><div>@Error</div><button class="btn btn-sm btn-outline-danger" type="button" @onclick="RetryAsync">@CommonText["TryAgain"]</button></div> }
+    @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert alert-danger" role="alert"><strong>@FinanceText["CurrencyRevaluationUnavailable"]</strong><div>@Error</div><button class="btn btn-sm btn-outline-danger" type="button" @onclick="RetryAsync">@CommonText["Retry"]</button></div> }
 
     <nav class="fx-revaluation__tabs" aria-label="@FinanceText["CurrencyRevaluationViews"]">
         <button type="button" class="@(Tab == "run" ? "active" : null)" @onclick='() => Tab = "run"'>@FinanceText["CurrentRun"]</button>

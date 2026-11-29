@@ -62,6 +62,7 @@ public sealed class FinanceRouteRegistrationTests
             {
                 FinanceRoutes.Home,
                 FinanceRoutes.AgentWorkbench,
+                FinanceRoutes.Reports,
                 FinanceRoutes.CashPosition,
                 FinanceRoutes.Invoices,
                 FinanceRoutes.SupplierBills,

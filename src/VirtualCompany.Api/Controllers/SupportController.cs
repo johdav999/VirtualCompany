@@ -219,6 +219,10 @@ public sealed class SupportController : ControllerBase
     public Task<ActionResult<SupportCaseDetailResponse>> SendDraftAsync(Guid draftId, [FromBody] SendSupportReplyDraftRequest request, CancellationToken cancellationToken) =>
         ExecuteCaseActionAsync(() => _drafts.SendDraftAsync(CompanyId(), UserId(), draftId, request, cancellationToken));
 
+    [HttpPost("reply-drafts/{draftId:guid}/approve-and-send")]
+    public Task<ActionResult<SupportCaseDetailResponse>> ApproveAndSendDraftAsync(Guid draftId, [FromBody] ApproveAndSendSupportReplyDraftRequest request, CancellationToken cancellationToken) =>
+        ExecuteCaseActionAsync(() => _drafts.ApproveAndSendDraftAsync(CompanyId(), UserId(), draftId, request, cancellationToken));
+
     [HttpPost("tools/execute")]
     public Task<SupportToolActionResult> ExecuteToolAsync([FromBody] SupportToolActionRequest request, CancellationToken cancellationToken) =>
         _tools.ExecuteAsync(CompanyId(), request.Payload.TryGetValue("agentId", out var agentId) && Guid.TryParse(agentId, out var parsedAgentId) ? parsedAgentId : Guid.Empty, request, cancellationToken);
@@ -390,6 +394,11 @@ public sealed class SupportController : ControllerBase
         {
             var result = await action();
             return result is null ? NotFound() : Ok(result);
+        }
+        catch (SupportReplyDraftSubmissionException ex)
+        {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict,
+                extensions: new Dictionary<string, object?> { ["code"] = ex.Code });
         }
         catch (SupportValidationException ex)
         {

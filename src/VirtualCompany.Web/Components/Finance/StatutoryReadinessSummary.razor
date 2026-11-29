@@ -1,7 +1,7 @@
 <section class="statutory-readiness" aria-labelledby="statutory-readiness-title">
     <header>
         <div>
-            <span class="dashboard-kicker">@FinanceText["SwedishReadinessKicker"]</span>
+            <span class="dashboard-kicker">@FinanceText[IsUnitedKingdom ? "UkVatKicker" : "SwedishReadinessKicker"]</span>
             <h2 id="statutory-readiness-title">@FinanceText["SwedishReadinessTitle"]</h2>
             <p>@FinanceText["SwedishReadinessDescription"]</p>
         </div>
@@ -52,6 +52,7 @@
 @code {
     [Parameter] public CompanyStatutoryProfileStatusResponse? Status { get; set; }
     [Parameter] public string PolicyPackValidationState { get; set; } = string.Empty;
+    [Parameter] public bool IsUnitedKingdom { get; set; }
     [Parameter] public bool CanEdit { get; set; }
     [Parameter] public EventCallback OnEdit { get; set; }
 
@@ -71,6 +72,7 @@
     private string FactLabel(string fact) => fact switch
     {
         "legal_name" => FinanceText["LegalName"],
+        "company_registration_number" => FinanceText["UkCompanyNumber"],
         "swedish_organisation_number" => FinanceText["OrganisationNumber"],
         "registered_address" => FinanceText["RegisteredAddress"],
         "country_code" => FinanceText["Country"],

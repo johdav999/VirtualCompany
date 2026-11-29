@@ -3,9 +3,11 @@ using System.Net.Http.Json;
 using System.Web;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Api.Tests;
 using VirtualCompany.Web.Services;
+using ApproveAndSendSupportReplyDraftRequest = VirtualCompany.Application.Support.ApproveAndSendSupportReplyDraftRequest;
 using ReportPage = VirtualCompany.Web.Pages.Support.SupportOperationalReport;
 
 namespace VirtualCompany.Web.Tests;
@@ -91,6 +93,273 @@ public sealed class SupportOperationalJourneyTests
         return context;
     }
     [Fact]
+    public void Open_queue_refreshes_new_tickets_and_deliveries_without_resetting_the_view()
+    {
+        using var context = Context();
+        var existing = Report().Cases.Single();
+        existing = existing with { Case = existing.Case with { Source = "Discord" } };
+        var email = existing with { Case = existing.Case with
+        {
+            Id = Guid.NewGuid(), CaseNumber = "SUP-EMAIL", Subject = "Magni email", Source = "Email"
+        } };
+        var delivery = existing with { Case = existing.Case with
+        {
+            Id = Guid.NewGuid(), CaseNumber = "SUP-DELIVERY", Subject = "Magni delivery", Status = "triaged"
+        } };
+        var newTicket = existing with { Case = existing.Case with
+        {
+            Id = Guid.NewGuid(), CaseNumber = "SUP-NEW", Subject = "New Magni ticket",
+            UpdatedUtc = existing.Case.UpdatedUtc.AddMinutes(2)
+        } };
+        var delivered = delivery with { Case = delivery.Case with
+        {
+            Status = "waiting_for_customer", UpdatedUtc = existing.Case.UpdatedUtc.AddMinutes(1)
+        } };
+        var initial = Report() with { Cases = [existing, delivery, email] };
+        var updated = initial with { Cases = [existing, delivered, newTicket, email] };
+        var probeCount = 0;
+        var draftReads = 0;
+        context.Services.AddSingleton(Client(request =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal(Company.ToString(), request.Headers.GetValues("X-Company-Id").Single());
+            var path = request.RequestUri!.AbsolutePath;
+            var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            if (path == "/api/support/reports")
+            {
+                Assert.Equal("Magni", query["search"]);
+                return Json(probeCount == 0 ? initial : updated);
+            }
+            if (path == "/api/support/cases")
+            {
+                Assert.Equal("updated", query["sortBy"]);
+                Assert.Equal("1", query["take"]);
+                probeCount++;
+                return Json(new SupportCaseListResponse([newTicket.Case], updated.Cases.Count, new(3, 0, 0, 0, 0, 0)));
+            }
+
+            Assert.Equal($"/api/support/cases/{Case:D}", path);
+            draftReads++;
+            return Json(new
+            {
+                id = Case, existing.Case.Status, existing.Case.StatusLabel, existing.Case.UpdatedUtc,
+                source = "Discord", messages = Array.Empty<object>(), replyDrafts = new[]
+                {
+                    new SupportReplyDraftDto(Guid.NewGuid(), Case, "Draft already under review.", "Helpful",
+                        "needs_review", "Needs review", .6m, .7m, null, null, null, null, null, null, null, null,
+                        existing.Case.UpdatedUtc, existing.Case.UpdatedUtc)
+                }
+            });
+        }));
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/support?companyId={Company}&q=Magni&sort=updated&source=discord");
+        var url = navigation.Uri;
+        var cut = context.RenderComponent<VirtualCompany.Web.Pages.Support.SupportInbox>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".queue-case-row").Count));
+        cut.Find("button[aria-label='Review reply for SUP-1']").Click();
+        cut.WaitForElement(".queue-reply-body");
+        cut.Find("#support-search").Input("Unapplied search");
+
+        cut.WaitForAssertion(() =>
+        {
+            var rows = cut.FindAll(".queue-case-row");
+            Assert.Equal(3, rows.Count);
+            Assert.Contains("SUP-NEW", rows[0].TextContent);
+            Assert.Contains("Waiting for customer", rows[1].TextContent);
+            Assert.DoesNotContain("SUP-EMAIL", cut.Find(".queue-table").TextContent);
+            Assert.Contains("SUP-1", cut.Find(".queue-case-row--expanded").TextContent);
+            Assert.Equal("Draft already under review.", cut.Find(".queue-reply-body").TextContent);
+            Assert.Equal("Unapplied search", cut.Find("#support-search").GetAttribute("value"));
+            Assert.Equal(1, draftReads);
+            Assert.Equal(url, navigation.Uri);
+        }, TimeSpan.FromSeconds(22));
+    }
+
+    [Theory]
+    [InlineData("", "Discord,Email,Manual,Web form")]
+    [InlineData("DISCORD", "Discord")]
+    [InlineData("email", "Email")]
+    [InlineData("manual", "Manual")]
+    [InlineData("other", "Web form")]
+    public void Queue_labels_and_filters_cases_by_applied_source(string source, string labels)
+    {
+        using var context = Context();
+        var item = Report().Cases.Single();
+        var report = Report() with
+        {
+            Cases = new[] { "Discord", " Email ", "Manual", "Web form" }.Select((channel, index) =>
+                item with { Case = item.Case with { Id = Guid.NewGuid(), CaseNumber = $"SUP-{index + 1}", Source = channel } }).ToList()
+        };
+        context.Services.AddSingleton(Client(_ => Json(report)));
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/support?companyId={Company}&source={source}");
+        var cut = context.RenderComponent<VirtualCompany.Web.Pages.Support.SupportInbox>();
+        var expected = labels.Split(',');
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(expected, cut.FindAll(".queue-source-badge").Select(badge => badge.TextContent.Trim()));
+            Assert.Equal(expected.Length.ToString(), cut.Find(".queue-metric[data-view='open'] strong").TextContent.Trim());
+            Assert.Equal(source.ToLowerInvariant(), cut.Find("#support-source").GetAttribute("value") ?? "");
+        });
+
+        cut.Find("#support-source").Change("email");
+        cut.Find(".queue-tools form").Submit();
+        Assert.Equal("email", HttpUtility.ParseQueryString(new Uri(navigation.Uri).Query)["source"]);
+    }
+
+    [Fact]
+    public async Task Queue_reviews_a_single_row_and_approves_the_displayed_revision_without_opening_the_case()
+    {
+        using var context = Context();
+        var emptyCase = Guid.NewGuid();
+        var timestamp = new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
+        var draft = new SupportReplyDraftDto(Guid.NewGuid(), Case, "Use your original browser profile.", "Helpful",
+            "needs_review", "Needs review", .6m, .7m, null, null, null, null, null, null, null, null, timestamp, timestamp);
+        var source = Report().Cases.Single();
+        var report = Report() with
+        {
+            Cases = [source with { Case = source.Case with { Source = "Discord" } },
+                source with { Case = source.Case with { Id = emptyCase, CaseNumber = "SUP-EMPTY", Subject = "No draft case" } }]
+        };
+        var detailsRead = 0;
+        var submissions = 0;
+        var customerResponded = false;
+        context.Services.AddSingleton(Client(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/api/support/reports") return Json(report);
+            if (path == $"/api/support/cases/{emptyCase:D}") return Detail(emptyCase, []);
+            if (path == $"/api/support/cases/{Case:D}")
+            {
+                detailsRead++;
+                return submissions == 0 ? Detail(Case, [draft]) : Detail(Case,
+                    [draft with { Status = "approved", DeliveryStatus = "sent", SentUtc = timestamp.AddMinutes(1) }],
+                    customerResponded ? "new" : "waiting_for_customer");
+            }
+
+            Assert.True(request.Method == HttpMethod.Post, $"Unexpected request {request.Method} {request.RequestUri}.");
+            Assert.Equal($"/api/support/reply-drafts/{draft.Id:D}/approve-and-send", path);
+            Assert.Equal(Company.ToString(), request.Headers.GetValues("X-Company-Id").Single());
+            var command = request.Content!.ReadFromJsonAsync<ApproveAndSendSupportReplyDraftRequest>().GetAwaiter().GetResult()!;
+            Assert.Equal(draft.UpdatedUtc, command.ReviewedDraftUpdatedUtc);
+            Assert.Null(command.Delivery.ToEmail);
+            submissions++;
+            return Detail(Case, [draft with { Status = "approved", DeliveryRequested = true }]);
+        }));
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/support?companyId={Company}");
+        var cut = context.RenderComponent<VirtualCompany.Web.Pages.Support.SupportInbox>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".queue-case-row").Count));
+        Assert.Equal(0, detailsRead);
+        Assert.Empty(cut.FindAll(".queue-reply-panel"));
+
+        cut.FindAll(".queue-subject-button").Last().Click();
+        cut.WaitForAssertion(() => Assert.Contains("No reply draft", cut.Find(".queue-reply-panel").TextContent, StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(cut.FindAll(".queue-send"));
+        cut.Find("button[aria-label='Review reply for SUP-1']").Click();
+        cut.WaitForAssertion(() => Assert.Contains(draft.DraftBody, cut.Find(".queue-reply-body").TextContent));
+        Assert.Single(cut.FindAll(".queue-reply-row"));
+        Assert.Contains("SUP-1", cut.Find(".queue-case-row--expanded").TextContent);
+        Assert.Contains("Private Discord ticket", cut.Find(".queue-reply-panel").TextContent);
+
+        var approve = cut.Find(".queue-case-row--expanded .queue-send");
+        Assert.Equal("Approve and send", approve.TextContent.Trim());
+        var delivery = approve.TriggerEventAsync("onclick", new MouseEventArgs());
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(1, submissions);
+            Assert.Contains("Delivery requested", cut.Find(".queue-reply-panel").TextContent);
+            Assert.Empty(cut.FindAll(".queue-send"));
+        });
+        cut.WaitForAssertion(() => Assert.Contains("Delivery confirmed.", cut.Find(".queue-reply-panel").TextContent),
+            TimeSpan.FromSeconds(8));
+        await delivery;
+        Assert.Contains("Waiting for customer", cut.Find(".queue-case-row--expanded").TextContent);
+        Assert.Empty(cut.FindAll(".queue-customer-reply"));
+        customerResponded = true;
+        cut.Find(".queue-reply-refresh").Click();
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Latest customer reply", cut.Find(".queue-customer-reply").TextContent);
+            Assert.Contains("That fixed it for me.", cut.Find(".queue-customer-reply").TextContent);
+        });
+        Assert.Equal(1, submissions);
+        Assert.Equal("/support", new Uri(navigation.Uri).AbsolutePath);
+
+        HttpResponseMessage Detail(Guid id, SupportReplyDraftDto[] drafts, string status = "new") =>
+            Json(new SupportCaseDetailResponse(
+                id, id == Case ? "SUP-1" : "SUP-EMPTY", "Customer question", "Summary", null, status, status,
+                "normal", "Normal", "general_question", "General question", "Discord", null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
+                false, false, false, false, [], timestamp, timestamp, customerResponded ?
+                [new SupportMessageDto(Guid.NewGuid(), "outbound", "discord", "support", null, draft.DraftBody,
+                    timestamp.AddMinutes(1), null, null, null),
+                 new SupportMessageDto(Guid.NewGuid(), "inbound", "discord", "customer", null, "That fixed it for me.",
+                    timestamp.AddMinutes(2), null, null, null)] : [], [], drafts, [], [],
+                new SupportCaseContextSummary(id, null, null, null, [], 0, "Unmatched")));
+    }
+
+    [Fact]
+    public void Case_opens_on_the_latest_reply_and_keeps_edits_when_switching_sections()
+    {
+        using var context = Context();
+        var updated = new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
+        var current = new SupportReplyDraftDto(Guid.NewGuid(), Case, "Latest reply", "Helpful", "needs_review", "Needs review",
+            .6m, .7m, "Confirm the browser version with the customer.", """[{"trusted":true,"label":"Product support guide"}]""",
+            null, null, null, null, null, null, updated, updated);
+        var earlier = current with { Id = Guid.NewGuid(), DraftBody = "Previous reply", UpdatedUtc = updated.AddMinutes(-15) };
+        var submissions = 0;
+        var inbound = new SupportMessageDto(Guid.NewGuid(), "inbound", "email", "customer@example.com", null,
+            "The application exits on launch.", updated.AddMinutes(-30), null, null, null);
+        context.Services.AddSingleton(Client(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/knowledge")) return Json(new SupportKnowledgeContext(Case, [], [], [], 0, "Review sources."));
+            if (path.EndsWith("/assignees")) return Json(Array.Empty<SupportAssigneeOptionDto>());
+            if (request.Method == HttpMethod.Post)
+            {
+                Assert.Equal($"/api/support/reply-drafts/{current.Id:D}/approve-and-send", path);
+                var submission = request.Content!.ReadFromJsonAsync<ApproveAndSendSupportReplyDraftRequest>().GetAwaiter().GetResult()!;
+                Assert.Equal(updated, submission.ReviewedDraftUpdatedUtc);
+                Assert.Equal("customer@example.com", submission.Delivery.ToEmail);
+                Assert.False(submission.Delivery.ResolveAfterSend);
+                submissions++;
+                current = current with { Status = "approved", StatusLabel = "Approved", DeliveryRequested = true };
+            }
+            return Json(new SupportCaseDetailResponse(
+                Case, "SUP-LAYOUT", "Application exits", inbound.Body, null, "new", "New", "normal", "Normal",
+                "technical_issue", "Technical issue", "email", null, null, null, null, null, null, null, null,
+                "Example customer", null, "customer@example.com", Guid.NewGuid(), null, updated.AddHours(1), updated.AddDays(1),
+                false, false, false, false, ["resolve"], updated, updated, [inbound], [], [earlier, current], [], [],
+                new SupportCaseContextSummary(Case, null, null, null, [], 0, "Unmatched")));
+        }));
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo($"/support/cases/{Case}?companyId={Company}");
+        var cut = context.RenderComponent<VirtualCompany.Web.Pages.Support.SupportCaseDetail>(parameters => parameters.Add(page => page.CaseId, Case));
+        cut.WaitForElement(".case-reply");
+
+        var editor = cut.Find(".case-reply textarea");
+        Assert.Equal("Latest reply", editor.GetAttribute("value") ?? editor.TextContent.Trim());
+        Assert.Contains("Product support guide", cut.Find(".case-reply .case-draft-sources").TextContent);
+        Assert.False(cut.Find(".case-main > details").HasAttribute("open"));
+        Assert.Empty(cut.FindAll(".case-main .case-timeline"));
+        cut.Find($"#support-draft-{current.Id:D}").Input("Edited reply");
+        cut.Find("[data-testid='case-section-Conversation']").Click();
+        Assert.Contains(inbound.Body, cut.Find(".case-timeline").TextContent);
+        cut.Find("[data-testid='case-section-Reply']").Click();
+        editor = cut.Find(".case-reply textarea");
+        Assert.Equal("Edited reply", editor.GetAttribute("value") ?? editor.TextContent.Trim());
+        Assert.True(cut.FindAll(".case-reply button").Single(button => button.TextContent.Trim() == "Approve and send").HasAttribute("disabled"));
+        cut.Find($"#support-draft-{current.Id:D}").Input("Latest reply");
+        cut.FindAll(".case-reply button").Single(button => button.TextContent.Trim() == "Approve and send").Click();
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(1, submissions);
+            Assert.Contains("Delivery requested", cut.Find(".case-reply").TextContent);
+            Assert.DoesNotContain("Request delivery", cut.Find(".case-reply").TextContent);
+        });
+    }
+
+    [Fact]
     public void Unsaved_reply_cannot_be_approved_and_rejection_remains_in_durable_history()
     {
         using var context=Context();
@@ -108,7 +377,7 @@ public sealed class SupportOperationalJourneyTests
         var cut=context.RenderComponent<VirtualCompany.Web.Pages.Support.SupportCaseDetail>(p=>p.Add(x=>x.CaseId,Case));
         cut.WaitForAssertion(()=>Assert.Contains("Recorded reply",cut.Markup));
         cut.Find($"#support-draft-{draft.Id:D}").Input("Reviewed reply");
-        Assert.True(cut.FindAll("button").Single(x=>x.TextContent=="Approve").HasAttribute("disabled"));
+        Assert.True(cut.FindAll("button").Single(x=>x.TextContent.Trim()=="Approve and send").HasAttribute("disabled"));
         cut.FindAll("button").Single(x=>x.TextContent=="Save draft").Click();
         cut.WaitForAssertion(()=>Assert.True(saved));
         cut.FindAll("button").Single(x=>x.TextContent=="Reject").Click();

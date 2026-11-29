@@ -203,6 +203,7 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
     private readonly ISupportReplyDeliveryDispatcher? _supportReplyDelivery;
     private readonly ICustomerInvoiceDeliveryDispatcher? _customerInvoiceDelivery;
     private readonly ICustomerReminderDeliveryDispatcher? _customerReminderDelivery;
+    private readonly IHmrcSandboxDispatcher? _hmrcSandbox;
     private readonly ISalesMeetingInvitationDeliveryDispatcher? _salesMeetingInvitationDelivery;
     private readonly ISalesMeetingChangeDeliveryDispatcher? _salesMeetingChangeDelivery;
     private readonly ISalesMeetingConfirmationDeliveryDispatcher? _salesMeetingConfirmationDelivery;
@@ -266,9 +267,10 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
         ICompanyDocumentPublicationService? documentPublication = null,
         ISalesRoomWorkDispatcher? salesRoomWork = null, IAgentExecutionControlGate? executionControls = null,CompanyApprovalRequestService? reviewedTaskPolicies=null, IBriefingCadenceService? briefingCadence = null,
         ITestCompanyExternalActionGuard? testCompanyPolicy = null, ITestCompanyPopulationDispatcher? testPopulation = null,
-        ITestCompanySupplierBillDispatcher? testSupplier = null, ITestCompanyCustomerInvoiceDispatcher? testInvoices = null, ITestCompanyExecutionBoundary? testExecution = null, ITestCompanyAccountingDispatcher? testAccounting = null, ITestCompanyCustomerScenarioDispatcher? testCustomerScenarios = null)
+        ITestCompanySupplierBillDispatcher? testSupplier = null, ITestCompanyCustomerInvoiceDispatcher? testInvoices = null, ITestCompanyExecutionBoundary? testExecution = null, ITestCompanyAccountingDispatcher? testAccounting = null, ITestCompanyCustomerScenarioDispatcher? testCustomerScenarios = null, IHmrcSandboxDispatcher? hmrcSandbox = null)
     {
         _briefingCadence = briefingCadence;
+        _hmrcSandbox = hmrcSandbox;
         _testCompanyPolicy = testCompanyPolicy;
         _testExecution = testExecution;
         _testAccounting = testAccounting;
@@ -924,6 +926,14 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
                 if (payload.CompanyId != message.CompanyId) throw new CompanyOutboxPermanentException("Invoice rendering payload tenant does not match the outbox message tenant.");
                 if (_customerInvoiceDelivery is null) throw new InvalidOperationException("Customer invoice rendering is not configured.");
                 await _customerInvoiceDelivery.RenderAsync(payload.CompanyId, payload.ArtifactId, cancellationToken);
+                break;
+            }
+            case HmrcSandboxSubmissionMessage.Topic:
+            {
+                var payload = Deserialize<HmrcSandboxSubmissionMessage>(message);
+                if (payload.CompanyId != message.CompanyId) throw new CompanyOutboxPermanentException("HMRC sandbox company mismatch.");
+                if (_hmrcSandbox is null) throw new InvalidOperationException("HMRC sandbox dispatcher is unavailable.");
+                await _hmrcSandbox.DispatchAsync(payload.CompanyId, payload.SubmissionId, cancellationToken);
                 break;
             }
             case CompanyOutboxTopics.CustomerInvoiceEmailDeliveryRequested:

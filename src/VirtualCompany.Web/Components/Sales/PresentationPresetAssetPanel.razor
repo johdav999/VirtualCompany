@@ -1,20 +1,20 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using VirtualCompany.Web.Services
 <section class="preset-asset" aria-labelledby="asset-title">
- <div class="preset-section-title"><div><span>POWERPOINT SOURCE</span><h3 id="asset-title">PowerPoint source</h3><p>Reusable slides are extracted and rendered safely in the background.</p></div></div>
+ <div class="preset-section-title"><div><span>@SalesText["EditorAssetKicker"]</span><h3 id="asset-title">@SalesText["EditorAssetTitle"]</h3><p>@SalesText["EditorAssetHelp"]</p></div></div>
  @if (Version?.Lifecycle == "draft")
- { <div class="preset-upload"><label for="preset-file">Choose PowerPoint</label><InputFile id="preset-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled="@IsBusy" OnChange="Selected" /><small>PowerPoint .pptx · maximum 27 MB</small></div> }
+ { <div class="preset-upload"><label for="preset-file">@SalesText["EditorChooseAsset"]</label><InputFile id="preset-file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled="@IsBusy" OnChange="Selected" /><small>@SalesText["EditorAssetLimit"]</small></div> }
  @if (Version?.Asset is { } asset)
  {
-  <div class="preset-asset-status"><div class="preset-file-icon" aria-hidden="true">P</div><div><strong>@asset.OriginalFileName</strong><span>@FormatBytes(asset.FileSizeBytes) · @asset.SlideCount slides</span></div><span class="@Badge(asset.Status)">@Label(asset.Status)</span><div class="sales-actions">@if(IsBusy){<button class="sales-button sales-button--small" @onclick="OnCancel">Cancel</button>}@if(asset.CanRetry && !IsBusy){<button class="sales-button sales-button--small" @onclick="OnRetry">Retry processing</button>}</div></div>
-  @if(asset.Status is "pending_scan" or "processing"){<div class="preset-progress"><span></span></div><p class="preset-processing">Processing is running. This page will refresh automatically.</p>}
-  @if(!string.IsNullOrWhiteSpace(asset.FailureSummary)){<div class="preset-asset-error" role="alert"><strong>Processing could not finish</strong><p>@asset.FailureSummary</p></div>}
+  <div class="preset-asset-status"><div class="preset-file-icon" aria-hidden="true">P</div><div><strong>@asset.OriginalFileName</strong><span>@SalesText["EditorAssetStatus", FormatBytes(asset.FileSizeBytes), asset.SlideCount]</span></div><span class="@Badge(asset.Status)">@Label(asset.Status)</span><div class="sales-actions">@if(IsBusy){<button class="sales-button sales-button--small" @onclick="OnCancel">@SalesText["LeadCancel"]</button>}@if(asset.CanRetry && !IsBusy){<button class="sales-button sales-button--small" @onclick="OnRetry">@SalesText["EditorRetryProcessing"]</button>}</div></div>
+  @if(asset.Status is "pending_scan" or "processing"){<div class="preset-progress"><span></span></div><p class="preset-processing">@SalesText["EditorAutoRefresh"]</p>}
+  @if(!string.IsNullOrWhiteSpace(asset.FailureSummary)){<div class="preset-asset-error" role="alert"><strong>@SalesText["EditorProcessingFailed"]</strong><p>@asset.FailureSummary</p></div>}
  }
- else { <div class="preset-inline-empty"><h4>No PowerPoint source</h4><p>Add a .pptx file to begin reusable slide processing.</p></div> }
+ else { <div class="preset-inline-empty"><h4>@SalesText["EditorAssetEmpty"]</h4><p>@SalesText["EditorAssetStart"]</p></div> }
  @if(!string.IsNullOrWhiteSpace(StatusMessage)){<p class="preset-operation-message" role="status">@StatusMessage</p>}
- <div class="preset-preview-heading"><div><span>SLIDE PREVIEW</span><h3>Processed slides</h3></div><span>@Slides.Count slide@(Slides.Count == 1 ? "" : "s")</span></div>
- @if(Slides.Count == 0){<div class="preset-slide-empty">Slides appear here after processing succeeds.</div>}
- else {<div class="preset-slides" aria-label="Processed slide preview">@foreach(var slide in Slides){
+ <div class="preset-preview-heading"><div><span>@SalesText["EditorSlideKicker"]</span><h3>@SalesText["EditorSlides"]</h3></div><span>@SalesText[Slides.Count == 1 ? "EditorSlideCountOne" : "EditorSlideCountMany", Slides.Count]</span></div>
+ @if(Slides.Count == 0){<div class="preset-slide-empty">@SalesText["EditorSlidesLoading"]</div>}
+ else {<div class="preset-slides" aria-label="@SalesText["EditorPreviewLabel"]">@foreach(var slide in Slides){
   <PresentationPresetSlideCard @key="slide.Id" CompanyId="CompanyId" PresetId="PresetId" VersionId="@(Version?.Id ?? Guid.Empty)"
       ExpectedVersion="@(Version?.ConcurrencyVersion ?? 0)" Slide="slide" Editable="@(Version?.Lifecycle == "draft" && !IsBusy)"
       Narration="Narration" NarrationError="@NarrationError" OnOpenNarration="OnOpenNarration" OnNotesSaved="OnNotesSaved" />
@@ -36,6 +36,14 @@
  [Parameter] public EventCallback OnRetry { get; set; }
  private Task Selected(InputFileChangeEventArgs e) => OnFileSelected.InvokeAsync(e.File);
  private static string FormatBytes(long bytes) => bytes >= 1_048_576 ? $"{bytes / 1_048_576d:N1} MB" : $"{Math.Max(1, bytes / 1024d):N0} KB";
- private static string Label(string s) => s switch { "pending_scan" => "Queued", "processing" => "Processing", "processed" => "Processed", "failed" => "Failed", "blocked" => "Blocked", _ => s.Replace('_',' ') };
+ private string Label(string status) => status switch
+ {
+     "pending_scan" => SalesText["PresetQueued"],
+     "processing" => SalesText["PresetProcessing"],
+     "processed" => SalesText["PresetProcessed"],
+     "failed" => SalesText["PresetFailed"],
+     "blocked" => SalesText["EditorAssetBlocked"],
+     _ => SalesStatusPresenter.Present(status, SalesText)
+ };
  private static string Badge(string s) => $"sales-badge sales-badge--{s.Replace('_','-')}";
 }

@@ -425,6 +425,8 @@ public sealed partial class VirtualCompanyDbContext : DbContext
     public DbSet<AccountingTaxReview> AccountingTaxReviews => Set<AccountingTaxReview>();
     public DbSet<VatFilingPeriod> VatFilingPeriods => Set<VatFilingPeriod>();
     public DbSet<VatReturn> VatReturns => Set<VatReturn>();
+    public DbSet<HmrcSandboxConnection> HmrcSandboxConnections => Set<HmrcSandboxConnection>();
+    public DbSet<HmrcSandboxSubmission> HmrcSandboxSubmissions => Set<HmrcSandboxSubmission>();
     public DbSet<VatReturnBoxResult> VatReturnBoxResults => Set<VatReturnBoxResult>();
     public DbSet<VatReturnSourceContribution> VatReturnSourceContributions => Set<VatReturnSourceContribution>();
     public DbSet<VatReturnValidationIssue> VatReturnValidationIssues => Set<VatReturnValidationIssue>();
@@ -1233,6 +1235,9 @@ public sealed partial class VirtualCompanyDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(VirtualCompanyDbContext).Assembly);
+        modelBuilder.Entity<ReportRun>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<ReportArtifact>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<ReportSchedule>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<TestCompanySchedule>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<TestCompanyScheduleOccurrence>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<SimulatedBankBinding>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
@@ -2004,6 +2009,8 @@ public sealed partial class VirtualCompanyDbContext : DbContext
             .HasQueryFilter(review => CurrentCompanyId != null && review.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<VatFilingPeriod>()
             .HasQueryFilter(period => CurrentCompanyId != null && period.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<HmrcSandboxConnection>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
+        modelBuilder.Entity<HmrcSandboxSubmission>().HasQueryFilter(x => CurrentCompanyId != null && x.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<VatReturn>()
             .HasQueryFilter(vatReturn => CurrentCompanyId != null && vatReturn.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<VatReturnBoxResult>()

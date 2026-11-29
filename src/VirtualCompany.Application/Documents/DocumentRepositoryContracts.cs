@@ -213,18 +213,6 @@ public sealed record DocumentRepositoryValidationResult(
     string RootName,
     string? SafeSummary);
 
-public sealed record DocumentRepositoryBrowseItem(
-    string ItemId,
-    string Name,
-    bool IsFolder,
-    long? SizeBytes,
-    DateTime? LastModifiedUtc);
-
-public sealed record DocumentRepositoryBrowseResult(
-    string ParentItemId,
-    IReadOnlyList<DocumentRepositoryBrowseItem> Items,
-    bool IsTruncated);
-
 public sealed record StartDocumentRepositoryImportCommand(string IdempotencyKey);
 public sealed record DocumentRepositoryImportItemDto(Guid Id, Guid? DocumentId, string Name, string Status, string? FailureCode, string? FailureMessage, bool CanRetry);
 public sealed record DocumentRepositoryImportJobDto(Guid Id, Guid ConnectionId, string Status, int DiscoveredCount, int ProcessedCount, int FailedCount, string? FailureCode, string? FailureMessage, DateTime CreatedUtc, DateTime UpdatedUtc, DateTime? CompletedUtc, IReadOnlyList<DocumentRepositoryImportItemDto> Items);
@@ -260,7 +248,7 @@ public interface ICompanyDocumentRepositorySynchronizationService
     Task<DocumentRepositorySynchronizationJobDto> StartAsync(Guid companyId, Guid connectionId, StartDocumentRepositorySynchronizationCommand command, CancellationToken cancellationToken);
     Task<DocumentRepositorySynchronizationJobDto?> GetAsync(Guid companyId, Guid connectionId, Guid jobId, CancellationToken cancellationToken);
     Task CancelAsync(Guid companyId, Guid connectionId, Guid jobId, CancellationToken cancellationToken);
-    Task ProcessPendingAsync(CancellationToken cancellationToken);
+    Task ProcessPendingAsync(CancellationToken cancellationToken, bool recoveryOnly = false);
     Task<DocumentRepositorySynchronizationJobDto> RetryFailedItemsAsync(Guid companyId, Guid connectionId, RetryDocumentRepositoryFailuresCommand command, CancellationToken cancellationToken);
 }
 

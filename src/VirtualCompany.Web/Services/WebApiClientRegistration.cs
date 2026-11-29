@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Localization;
 using VirtualCompany.Web.Localization.Formatting;
+using VirtualCompany.Web.Localization.Marketing;
 
 namespace VirtualCompany.Web.Services;
 
@@ -9,6 +11,7 @@ public static class WebApiClientRegistration
         IConfiguration configuration)
     {
         services.AddScoped<ICompanyApiTransport, CompanyApiTransport>();
+        services.AddScoped(sp => new ReportingApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new CompanyDocumentApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new DecisionWorkApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new BriefingCadenceApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
@@ -137,7 +140,8 @@ public static class WebApiClientRegistration
         services.AddScoped<CompanyLogoApiClient>();
         services.AddScoped(sp => new MarketingApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp),
             configuration["Marketing:ChannelOAuth:CallbackUri"]));
-        services.AddScoped(sp => new MarketingOperationalApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
+        services.AddScoped(sp => new MarketingOperationalApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp),
+            sp.GetRequiredService<IStringLocalizer<MarketingResources>>()));
         services.AddScoped(sp => new GuidedWorkApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new SalesAutomationApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
         services.AddScoped(sp => new SupportApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp), sp.GetRequiredService<IApiProblemMessageResolver>(), sp.GetRequiredService<ICompanyApiTransport>()));

@@ -11,6 +11,7 @@ using System.Text.Json;
 namespace VirtualCompany.Api.Controllers;
 public sealed class StatutoryDocumentRequest
 {
+    public bool UkDomesticVatAttested { get; set; }
     public string DocumentType { get; set; } = string.Empty;
     public string Authority { get; set; } = string.Empty;
     public Guid CounterpartyId { get; set; }

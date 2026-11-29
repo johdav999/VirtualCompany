@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using VirtualCompany.Application.Documents;
 
 namespace VirtualCompany.Web.Services;
 
@@ -24,7 +25,7 @@ public interface IDocumentRepositoryApiClient
     Task<Microsoft365RepositoryProvisioningViewModel> CleanupMicrosoftProvisioningAsync(Guid companyId, string sessionHandle, CancellationToken cancellationToken = default);
     Task<DocumentRepositoryConnectionViewModel> SaveAsync(Guid companyId, Guid? connectionId, ConfigureDocumentRepositoryRequest request, CancellationToken cancellationToken = default);
     Task<DocumentRepositoryValidationViewModel> ValidateAsync(Guid companyId, Guid connectionId, CancellationToken cancellationToken = default);
-    Task<DocumentRepositoryBrowseViewModel> BrowseAsync(Guid companyId, Guid connectionId, string? parentItemId, CancellationToken cancellationToken = default);
+    Task<DocumentRepositoryBrowseResult> BrowseAsync(Guid companyId, Guid connectionId, string? parentItemId, CancellationToken cancellationToken = default);
     Task<DocumentRepositoryImportJobViewModel> StartImportAsync(Guid companyId, Guid connectionId, CancellationToken cancellationToken = default);
     Task<DocumentRepositorySynchronizationJobViewModel> StartSynchronizationAsync(Guid companyId, Guid connectionId, bool forceFullReconciliation, CancellationToken cancellationToken = default);
     Task<DocumentRepositoryConnectionViewModel> SetPauseAsync(Guid companyId, Guid connectionId, string scope, bool paused, long expectedConcurrencyVersion, CancellationToken cancellationToken = default);
@@ -108,10 +109,10 @@ public sealed class DocumentRepositoryApiClient(
         SendRequiredAsync<DocumentRepositoryValidationViewModel>(companyId, HttpMethod.Post,
             $"api/companies/{companyId:D}/document-repositories/{connectionId:D}/validate", new { }, cancellationToken);
 
-    public Task<DocumentRepositoryBrowseViewModel> BrowseAsync(Guid companyId, Guid connectionId, string? parentItemId, CancellationToken cancellationToken = default)
+    public Task<DocumentRepositoryBrowseResult> BrowseAsync(Guid companyId, Guid connectionId, string? parentItemId, CancellationToken cancellationToken = default)
     {
         var query = string.IsNullOrWhiteSpace(parentItemId) ? string.Empty : $"?parentItemId={Uri.EscapeDataString(parentItemId)}";
-        return SendRequiredAsync<DocumentRepositoryBrowseViewModel>(companyId, HttpMethod.Get,
+        return SendRequiredAsync<DocumentRepositoryBrowseResult>(companyId, HttpMethod.Get,
             $"api/companies/{companyId:D}/document-repositories/{connectionId:D}/browse{query}", null, cancellationToken);
     }
 
@@ -291,8 +292,6 @@ public sealed record Microsoft365RepositoryProvisioningViewModel(Guid Id, string
 public sealed record DocumentPublicationRecoveryViewModel(Guid Id, string Status);
 
 public sealed record DocumentRepositoryValidationViewModel(bool IsAccessible, string Code, string RepositoryName, string RootName, string? SafeSummary);
-public sealed record DocumentRepositoryBrowseItemViewModel(string ItemId, string Name, bool IsFolder, long? SizeBytes, DateTime? LastModifiedUtc);
-public sealed record DocumentRepositoryBrowseViewModel(string ParentItemId, IReadOnlyList<DocumentRepositoryBrowseItemViewModel> Items, bool IsTruncated);
 public sealed record DocumentRepositoryImportItemViewModel(Guid Id, Guid? DocumentId, string Name, string Status, string? FailureCode, string? FailureMessage, bool CanRetry);
 public sealed record DocumentRepositoryImportJobViewModel(Guid Id, Guid ConnectionId, string Status, int DiscoveredCount, int ProcessedCount, int FailedCount, string? FailureCode, string? FailureMessage, DateTime CreatedUtc, DateTime UpdatedUtc, DateTime? CompletedUtc, IReadOnlyList<DocumentRepositoryImportItemViewModel> Items);
 public sealed record DocumentRepositorySynchronizationJobViewModel(Guid Id, Guid ConnectionId, string Status, string Mode, int AttemptCount, int ObservedCount, int ChangedCount, int RemovedCount, int FailedCount, DateTime? NextRetryUtc, string? FailureCode, string? FailureMessage, DateTime CreatedUtc, DateTime UpdatedUtc, DateTime? CompletedUtc);

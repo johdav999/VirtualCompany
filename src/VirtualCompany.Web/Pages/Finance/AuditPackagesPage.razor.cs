@@ -26,17 +26,17 @@ public partial class AuditPackagesPage : FinancePageBase
     private int CorruptCount => Selected?.Artifacts.Count(x => x.Status == "corrupt") ?? 0;
     private int EvidencePercentage => ArtifactCount == 0 ? 0 : (int)Math.Round(100m * IncludedCount / ArtifactCount);
     private bool HasBlockingEvidence => Selected?.Artifacts.Any(x => x.IsRequired && x.Status != "included") == true;
-    private string ReadinessLabel => Selected is null ? "Not requested" : Selected.IsFinal ? "Final" : Label(Selected.Status);
+    private string ReadinessLabel => Selected is null ? FinanceText["AuditPackagesUiNotRequested"].Value : Selected.IsFinal ? FinanceText["AuditPackagesUiFinal"].Value : Label(Selected.Status);
     private string ReadinessClass => Selected?.IsFinal == true ? "success" : Selected?.Status == "incomplete" ? "danger" : "warning";
-    private string RequiredEvidenceSummary => Selected is null ? "Choose a closed period" : $"{Selected.Artifacts.Count(x => x.IsRequired && x.Status == "included")} of {Selected.Artifacts.Count(x => x.IsRequired)} required";
+    private string RequiredEvidenceSummary => Selected is null ? FinanceText["AuditPackagesUiChoosePeriod"].Value : FinanceText["AuditPackagesUiRequiredCount", Selected.Artifacts.Count(x => x.IsRequired && x.Status == "included"), Selected.Artifacts.Count(x => x.IsRequired)].Value;
     private string RetentionLabel => Selected is null ? "—" : Selected.RetainUntilUtc > DateTime.UtcNow ? "Active" : "Expired";
     private string RetentionDetail => Selected is null ? "Seven-year default" : $"Until {Selected.RetainUntilUtc.ToLocalTime():d}";
-    private string LastVerificationLabel => Selected?.Verifications.FirstOrDefault()?.IsValid == true ? "Verified" : Selected?.Verifications.Count > 0 ? "Failed" : "Not run";
-    private string LastVerificationDetail => Selected?.Verifications.FirstOrDefault() is { } result ? result.VerifiedUtc.ToLocalTime().ToString("g") : "Independent hash check pending";
-    private string ActionHeading => HasBlockingEvidence ? "This package is incomplete and cannot be labeled final." : CurrentPackage is null ? "Request a frozen evidence snapshot." : Selected?.Status == "pending_approval" ? "Independent approval is required before assembly." : "Background assembly is bounded and retry-safe.";
-    private string ActionExplanation => HasBlockingEvidence ? "Resolve missing, inaccessible, or corrupt required evidence, then request a new scope version." : "Repeated requests for the same scope and snapshot return one logical package with the same manifest checksum.";
-    private string InsightHeading => Selected?.IsFinal == true ? "Package is ready for external review" : Selected?.Status == "incomplete" ? "Evidence action is required" : "Generation state is controlled";
-    private string InsightText => Selected?.IsFinal == true ? "The manifest and every included item have SHA-256 evidence. Run verification again after restore." : Selected?.Status == "incomplete" ? $"{MissingCount + InaccessibleCount + CorruptCount} evidence item(s) block a final label." : "The package remains non-final until approval, assembly, and evidence checks complete.";
+    private string LastVerificationLabel => Selected?.Verifications.FirstOrDefault()?.IsValid == true ? FinanceText["AuditPackagesUiVerified"].Value : Selected?.Verifications.Count > 0 ? FinanceText["AuditPackagesUiFailed"].Value : FinanceText["AuditPackagesUiNotRun"].Value;
+    private string LastVerificationDetail => Selected?.Verifications.FirstOrDefault() is { } result ? result.VerifiedUtc.ToLocalTime().ToString("g") : FinanceText["AuditPackagesUiHashPending"].Value;
+    private string ActionHeading => HasBlockingEvidence ? FinanceText["AuditPackagesUiIncomplete"].Value : CurrentPackage is null ? FinanceText["AuditPackagesUiRequest"].Value : Selected?.Status == "pending_approval" ? FinanceText["AuditPackagesUiApprovalRequired"].Value : FinanceText["AuditPackagesUiBackground"].Value;
+    private string ActionExplanation => HasBlockingEvidence ? FinanceText["AuditPackagesUiResolveEvidence"].Value : FinanceText["AuditPackagesUiRepeatRequests"].Value;
+    private string InsightHeading => Selected?.IsFinal == true ? FinanceText["AuditPackagesUiReady"].Value : Selected?.Status == "incomplete" ? FinanceText["AuditPackagesUiEvidenceAction"].Value : FinanceText["AuditPackagesUiControlled"].Value;
+    private string InsightText => Selected?.IsFinal == true ? FinanceText["AuditPackagesUiRestoreVerification"].Value : Selected?.Status == "incomplete" ? FinanceText["AuditPackagesUiBlockedCount", MissingCount + InaccessibleCount + CorruptCount].Value : FinanceText["AuditPackagesUiPendingCompletion"].Value;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -71,17 +71,17 @@ public partial class AuditPackagesPage : FinancePageBase
     private Task RequestAsync() => Work(async company =>
     {
         Selected = await FinanceApi.RequestAuditPackageAsync(company, SelectedPeriodId, $"audit-package-ui-{SelectedPeriodId:N}-{Guid.NewGuid():N}");
-        WorkspaceMessage = "Package request created. A separate authorized reviewer must approve the frozen scope before assembly.";
+        WorkspaceMessage = FinanceText["AuditPackagesUiRequestCreated"].Value;
     });
     private Task ApproveAsync(AuditPackageResponse package) => Work(async company =>
     {
         Selected = await FinanceApi.ApproveAuditPackageAsync(company, package.Id, package.Version, "Approved for bounded evidence assembly.");
-        WorkspaceMessage = "Package approved and queued for bounded background assembly.";
+        WorkspaceMessage = FinanceText["AuditPackagesUiApproved"].Value;
     });
     private Task CancelAsync(AuditPackageResponse package) => Work(async company =>
     {
         Selected = await FinanceApi.CancelAuditPackageAsync(company, package.Id, package.Version);
-        WorkspaceMessage = "Cancellation was recorded before finalization.";
+        WorkspaceMessage = FinanceText["AuditPackagesUiCancelled"].Value;
     });
     private Task VerifyAsync(AuditPackageResponse package) => Work(async company =>
     {

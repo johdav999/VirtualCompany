@@ -6,7 +6,9 @@ public sealed partial class SupportApiClient
     public async Task<SupportDiscordSettings> GetDiscordSettingsAsync(Guid company, CancellationToken ct = default) =>
         (await GetAsync<SupportDiscordSettings>(company, "api/support/discord", false, ct))!;
     public Task<SupportDiscordInstallLink> StartDiscordInstallationAsync(Guid company, CancellationToken ct = default) =>
-        SendAsync<object, SupportDiscordInstallLink>(company, HttpMethod.Post, "api/support/discord/installation", new { }, ct);
+        StartDiscordInstallationAsync(company, new(), ct);
+    public Task<SupportDiscordInstallLink> StartDiscordInstallationAsync(Guid company, SupportDiscordInstallationRequest input, CancellationToken ct = default) =>
+        SendAsync<SupportDiscordInstallationRequest, SupportDiscordInstallLink>(company, HttpMethod.Post, "api/support/discord/installation", input, ct);
     public Task<SupportDiscordSettings> RefreshDiscordAsync(Guid company, CancellationToken ct = default) =>
         SendAsync<object, SupportDiscordSettings>(company, HttpMethod.Post, "api/support/discord/refresh", new { }, ct);
     public Task<SupportDiscordSettings> ConfigureDiscordAsync(Guid company, ConfigureSupportDiscordRequest input, CancellationToken ct = default) =>

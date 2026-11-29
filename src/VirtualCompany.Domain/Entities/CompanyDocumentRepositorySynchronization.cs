@@ -18,6 +18,13 @@ public sealed class CompanyDocumentRepositorySynchronizationJob : ICompanyOwnedE
         CreatedUtc = UpdatedUtc = Utc(now);
     }
 
+    public static CompanyDocumentRepositorySynchronizationJob RecoverScannerFailure(Guid companyId, Guid connectionId,
+        string idempotencyKey, string correlationId, DateTime now) =>
+        new(companyId, connectionId, idempotencyKey, true, correlationId, now)
+        {
+            Mode = DocumentRepositorySynchronizationModes.ScannerRecovery
+        };
+
     public Guid Id { get; private set; }
     public Guid CompanyId { get; private set; }
     public Guid ConnectionId { get; private set; }
@@ -180,4 +187,5 @@ public static class DocumentRepositorySynchronizationStates
 public static class DocumentRepositorySynchronizationModes
 {
     public const string Delta = "delta", FullReconciliation = "full_reconciliation";
+    public const string ScannerRecovery = "scanner_recovery";
 }

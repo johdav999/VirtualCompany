@@ -41,6 +41,8 @@ public sealed class SharedAgentReasoningGateway : IAgentReasoningGateway
         IExecutiveCockpitDashboardCacheInvalidator? dashboardCache = null)
     { _db = db; _clients = clients; _options = options.Value; _logger = logger; _audit = audit; _dashboardCache = dashboardCache; }
 
+    public bool IsConfigured => _options.Enabled && !string.IsNullOrWhiteSpace(_options.ApiKey);
+
     public async Task<AgentReasoningResult> ReasonAsync(AgentReasoningRequest request, CancellationToken cancellationToken)
     {
         ValidateRequest(request);
@@ -54,7 +56,7 @@ public sealed class SharedAgentReasoningGateway : IAgentReasoningGateway
         await InvalidateTodayAsync(run.CompanyId, cancellationToken);
         var timer = Stopwatch.StartNew();
 
-        if (!_options.Enabled || string.IsNullOrWhiteSpace(_options.ApiKey))
+        if (!IsConfigured)
             return await FailAsync(run, "failed", "provider_not_configured", "AI reasoning is not configured for this environment.", timer, cancellationToken);
 
         try

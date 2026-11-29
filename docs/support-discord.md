@@ -2,10 +2,10 @@
 
 Discord is a channel for the existing Support workflow. `/support` opens a form
 in the configured support lobby. A signed submission creates one native case and
-one private text channel under the lobby's category. The requester, selected
-support role and app have explicit access; Discord server administrators retain
-their normal server access. Direct messages and public-channel message scraping
-are not used.
+one private text channel under the lobby's category. The requester and app have
+explicit access. The company can optionally grant a Discord staff role access.
+Discord server administrators retain their normal server access. A company can
+opt in to automatic intake from new posts in that same support lobby.
 
 Customer messages, edits and deletions enter a durable inbox. Triage, knowledge
 retrieval, review, SLA monitoring, owner assignment and resolution use the native
@@ -14,17 +14,22 @@ administrator membership, which is revalidated. Every app-posted reply requires
 human approval, current membership and a fresh safety check. A later customer
 event blocks an earlier queued approval, including events awaiting processing.
 
-## Platform setup
+## Hosted app setup
 
-1. Create a Discord application and bot in the Developer Portal. Enable the
-   **Message Content** privileged intent and obtain approval from Discord when
-   required. Use a controlled server for the first live check.
+The Virtual Company operator sets up one Discord app for the deployment. All
+eligible workspaces install that app through **Connect Discord**. Customer admins
+authorize the app for their own servers and select the channels they want to monitor.
+
+1. Create the operator-owned Discord application and bot in the Developer Portal.
+   Enable Guild Install, public bot installation and **Requires OAuth2 Code Grant**
+   so Discord includes the authorized server in its token response. Enable the
+   **Message Content** privileged intent and obtain approval from
+   Discord when required. Use a controlled server for the first live check.
 2. Register the exact public HTTPS OAuth redirect
    `https://<api-host>/api/support/discord/oauth/callback` and the Interactions
    Endpoint URL `https://<api-host>/api/support/discord/interactions`.
-3. Apply migration `20261022085649_AddSupportDiscordChannel` through the normal
-   API/migration deployment. Allow outbound HTTPS to `discord.com` and secure
-   WebSockets to Discord's Gateway.
+3. Apply pending Discord Support migrations through the normal API deployment.
+   Allow outbound HTTPS to `discord.com` and secure WebSockets to Discord's Gateway.
 4. Configure the following API-host settings using deployment secret storage.
    Never commit real credentials, expose them to the Web app or put them in logs.
 
@@ -38,6 +43,10 @@ event blocks an earlier queued approval, including events awaiting processing.
 | `SupportDiscord__RedirectUri` | Exact registered API callback URL |
 | `SupportDiscord__WebBaseUrl` | Trusted public Web origin for the fixed Settings return |
 
+Automatic intake uses the deployment's shared OpenAI gateway. Configure the
+provider in the API's secret store and check readiness before offering the
+connection to customer workspaces. [Shared AI configuration](shared-agent-ai.md)
+
 Configuration is disabled and empty by default. HTTP loopback URLs are accepted
 for local development; public installations require HTTPS. Keep the API host
 running for the poller and Gateway listener. SQL Server provides a shared
@@ -47,22 +56,44 @@ separate capacity change before rollout.
 
 ## Company setup and daily use
 
-An owner or administrator opens **Settings → Connections → Discord support**,
-connects a server they own or can manage, then selects the support lobby and
-staff role. The install requests `bot applications.commands identify guilds`;
-the bot needs Manage Channels, View Channel, Send Messages, Embed Links and Read
-Message History in the support category. No Administrator permission is needed.
-Save the settings and check command registration and the last synchronization
-time. **Refresh server access** rechecks the current installation and choices.
-Demo and synthetic test companies cannot connect live servers.
+1. A company owner or administrator opens **Settings → Connections → Discord
+   support**. Paste a Discord text channel link to preselect its server and
+   channel, or connect and choose from the available channels.
+2. Click **Connect Discord** and authorize the app in Discord with a server
+   manager account. The install requests `bot applications.commands identify guilds`.
+3. Confirm the channel and choose **Start monitoring**. Staff use the Virtual
+   Company Support queue by default. Give staff access in Discord when they also
+   need the private channels there.
 
-Customers use `/support` in the selected lobby. Staff work in the native Support
-queue, review the evidence, edit and approve a draft, then request delivery.
+The bot needs Manage Channels, View Channel, Send Messages, Embed Links and Read
+Message History where tickets are created. To monitor the selected channel it
+needs View Channel and Read Message History there. If a check fails, restore
+the indicated access and use **Check again**. An active company Support agent
+and the deployment's OpenAI configuration must be available when starting
+automatic intake. Demo and synthetic test companies cannot connect live servers.
+
+Customers can use `/support` in the selected lobby. Automatic intake starts
+from the time monitoring is enabled or the channel changes. Previously enabled
+settings and existing ticket access are retained until an administrator changes
+them, and each ticket retains the staff access it received at creation.
+
+The worker checks eligible text posts from non-staff members. It sends the post
+text, company name and up to four accessible company knowledge excerpts to
+OpenAI. OpenAI judges whether the author is asking for help with the company's
+products or services. A clear support classification with reported confidence
+of at least 0.85 creates one native case and queues its private channel.
+Unclear and unrelated posts are skipped. The original post stays in the lobby,
+and replies from Virtual Company go to the private ticket. If classification is
+unavailable, the worker backs off and retries from the saved message position.
+
+Staff work in the native Support queue, review the evidence, edit and approve
+a draft, then request delivery.
 Replies are limited to 2,000 characters, cannot trigger mentions, and include a
 small support reply reference for recovery. The destination is always the
 case's pinned private conversation; supplied email or thread overrides cannot
-redirect the post. Staff may also reply directly in Discord; those messages are
-recorded as actual outgoing messages, without granting approval to other drafts.
+redirect the post. Staff with the ticket's Discord role can also reply directly
+in Discord. These messages are recorded as outgoing messages without granting
+approval to pending drafts.
 
 Resolving or reopening the native case changes its channel name. New customer
 activity reopens a resolved case and invalidates unsent drafts. Existing SLA
@@ -105,7 +136,8 @@ messages; retained uncertainty must be reviewed if the matching post is older.
 
 ## Validation
 
-See [the acceptance record](verification/support-discord/README.md). Tests use a
+See the [guided connection acceptance record](verification/support-discord/guided-connection.md)
+and the [original Discord acceptance record](verification/support-discord/README.md). Tests use a
 controlled provider at the external boundary; they do not claim a live Discord
 installation. Before enabling this in a real workspace, validate OAuth,
 permissions, `/support`, Message Content events and a reviewed reply in a real

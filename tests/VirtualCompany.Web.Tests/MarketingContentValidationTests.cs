@@ -1,4 +1,5 @@
 using Bunit;
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Web.Localization.Formatting;
 using VirtualCompany.Web.Components.Marketing;
@@ -52,8 +53,25 @@ public sealed class MarketingContentValidationTests
         Assert.Contains("Next launch", panel.Find(".brief-heading").TextContent);
     }
 
-    [Fact]
-    public void Long_purpose_keeps_form_and_text_and_can_be_corrected_without_reloading()
+    [Theory]
+    [InlineData("en-GB", "Purpose must be 2,000 characters or fewer", "Your briefs")]
+    [InlineData("sv-SE", "Syftet får innehålla högst 2 000 tecken", "Dina briefar")]
+    public void Long_purpose_keeps_form_and_text_and_can_be_corrected_without_reloading(
+        string culture, string validation, string libraryTitle)
+    {
+        var originalCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            VerifyPurposeValidation(validation, libraryTitle);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    private static void VerifyPurposeValidation(string validation, string libraryTitle)
     {
         using var context = new TestContext();
         context.Services.AddLocalization();
@@ -72,9 +90,9 @@ public sealed class MarketingContentValidationTests
             .Add(x => x.CreateContentAsync, () => submits++));
         panel.Find("form").Submit();
         Assert.Equal(0, submits);
-        Assert.Contains("Purpose must be 2,000 characters or fewer", panel.Markup);
+        Assert.Contains(validation, panel.Find(".validation-message").TextContent);
         Assert.Equal(2639, state.ContentForm.Purpose.Length);
-        Assert.Contains("Your briefs", panel.Markup);
+        Assert.Equal(libraryTitle, panel.Find(".content-library h3").TextContent);
         panel.Find("textarea").Change(new string('a', 2000));
         panel.Find("form").Submit();
         Assert.Equal(1, submits);

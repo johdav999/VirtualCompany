@@ -81,6 +81,8 @@ internal sealed class CompanyDocumentRepositoryImportService(
 
     private async Task ProcessItemAsync(CompanyDocumentRepositoryImportJob job, CompanyDocumentRepositoryImportItem item, GraphRepositoryContext context, CancellationToken ct)
     {
+        // A previous item may have cleared the context during indexing.
+        if (db.Entry(item).State == EntityState.Detached) db.Entry(item).State = EntityState.Unchanged;
         var now = timeProvider.GetUtcNow().UtcDateTime;
         string? uncommittedStorageKey = null;
         try
@@ -108,6 +110,12 @@ internal sealed class CompanyDocumentRepositoryImportService(
                     db.ChangeTracker.Clear();
                     var dependency = ex.Message.Contains("embedding", StringComparison.OrdinalIgnoreCase);
                     await ingestionStatus.MarkFailedAsync(job.CompanyId, documentId, new CompanyDocumentIngestionFailure(dependency ? "embedding_unavailable" : "parser_failed", dependency ? "Production semantic indexing is unavailable." : "The document could not be parsed.", dependency ? "Configure the production embedding provider and retry." : "Re-save the document in a supported format and retry.", CanRetry: dependency), ct);
+                }
+                finally
+                {
+                    // Indexing clears the shared context before committing its own transaction.
+                    if (db.Entry(job).State == EntityState.Detached) db.Entry(job).State = EntityState.Unchanged;
+                    if (db.Entry(item).State == EntityState.Detached) db.Entry(item).State = EntityState.Unchanged;
                 }
                 state = await db.CompanyKnowledgeDocuments.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.CompanyId == job.CompanyId && x.Id == documentId, ct);
             }

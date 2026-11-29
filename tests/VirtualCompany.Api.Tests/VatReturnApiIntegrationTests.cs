@@ -15,6 +15,27 @@ public sealed class VatReturnApiIntegrationTests : IDisposable
     public void Dispose() => _factory.Dispose();
 
     [Fact]
+    public async Task Hmrc_sandbox_status_and_commands_enforce_accounting_role_and_company_scope()
+    {
+        var seed = await SeedAsync();
+        using var owner = Client(seed.OwnerSubject, seed.OwnerEmail);
+        using var employee = Client(seed.EmployeeSubject, seed.EmployeeEmail);
+        string Sandbox(Guid id, string suffix) => $"/internal/companies/{id:D}/finance/accounting/hmrc-sandbox/{suffix}";
+        using var status = await owner.GetAsync(Sandbox(seed.CompanyId, "status"));
+        Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+        using var json = JsonDocument.Parse(await status.Content.ReadAsStringAsync());
+        Assert.Equal("sandbox", json.RootElement.GetProperty("environment").GetString());
+        Assert.False(json.RootElement.GetProperty("isConnected").GetBoolean());
+        using var other = await owner.GetAsync(Sandbox(seed.UnownedCompanyId, "submissions"));
+        using var restricted = await employee.PostAsJsonAsync(Sandbox(seed.CompanyId, "connect"), new { vatRegistrationNumber = "123456789" });
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, restricted.StatusCode);
+        using var unsupported = await owner.PostAsJsonAsync(Sandbox(seed.CompanyId, "connect"), new { vatRegistrationNumber = "123456789" });
+        Assert.Equal(HttpStatusCode.Conflict, unsupported.StatusCode);
+        Assert.Empty(await _factory.ExecuteDbContextAsync(db => db.HmrcSandboxConnections.IgnoreQueryFilters().Where(x => x.CompanyId == seed.CompanyId).ToListAsync()));
+    }
+
+    [Fact]
     public async Task Filing_period_admin_is_authorized_tenant_scoped_audited_and_rejects_overlap()
     {
         var seed = await SeedAsync();

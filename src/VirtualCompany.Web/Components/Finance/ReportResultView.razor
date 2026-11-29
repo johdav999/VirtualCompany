@@ -1,0 +1,92 @@
+@using VirtualCompany.Shared.Reporting
+@using VirtualCompany.Web.Localization.Finance
+@using System.Globalization
+@using System.Text.Json
+@using VirtualCompany.Web.Components.Charts
+
+<article class="report-result" data-testid="report-result">
+    <header><h2>@Presentation.Title(Result.ReportKey, Result.Title)</h2><p>@Presentation.Basis(Result.Basis)</p><small>@FinanceText["ReportingGeneratedUtc", Result.GeneratedUtc.ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture)]</small></header>
+    @if (PackChildren.Count > 0)
+    {
+        <details class="report-evidence"><summary>@FinanceText["ReportingIncludedFilters"]</summary>
+            @foreach (var child in PackChildren)
+            {
+                <h3>@Presentation.Title(child.ReportKey, child.Title)</h3><p>@FinanceText["ReportingCalculationVersionWithBasis", Presentation.Basis(child.Basis), child.CalculationVersion]</p>
+                <dl>@foreach (var filter in child.Parameters.Values) { <dt>@Presentation.Parameter(filter.Key, filter.Key)</dt><dd>@filter.Value</dd> }</dl>
+            }
+        </details>
+    }
+    @if (Result.Blockers.Count > 0)
+    {
+        <div class="report-issues report-issues--blocked" role="alert"><strong>@FinanceText["ReportingNeedsAttention"]</strong><ul>@foreach (var issue in Result.Blockers) { <li>@Presentation.Issue(issue)</li> }</ul></div>
+    }
+    @if (Result.Warnings.Count > 0)
+    {
+        <div class="report-issues" role="status"><strong>@FinanceText["ReportingSourceCoverage"]</strong><ul>@foreach (var issue in Result.Warnings) { <li>@Presentation.Issue(issue)</li> }</ul></div>
+    }
+    @if (Result.Blockers.Count == 0 && Result.Charts is { Count: > 0 })
+    {
+        <div class="report-charts" data-testid="report-charts">
+            @foreach (var chart in Result.Charts) { <ReportChart @key="chart" Chart="chart" /> }
+        </div>
+    }
+    @foreach (var resultSection in Result.Sections)
+    {
+        <section class="report-section">
+            <h3>@Presentation.Section(resultSection)</h3>
+            @if (resultSection.Rows.Count == 0) { <p>@FinanceText["ReportingNoRecords"]</p> }
+            else
+            {
+                <div class="report-scroll" tabindex="0" role="region" aria-label="@Presentation.Section(resultSection)">
+                    <table><thead><tr>@foreach (var column in resultSection.Columns) { <th scope="col">@Presentation.Column(resultSection, column)</th> }<th scope="col">@FinanceText["Evidence"]</th></tr></thead>
+                        <tbody>@foreach (var row in resultSection.Rows)
+                        {
+                            <tr>@foreach (var column in resultSection.Columns)
+                                {
+                                    var cell = row.Cells.GetValueOrDefault(column.Key);
+                                    <td class="@(cell?.Number is not null ? "report-number" : null)">@CellText(cell)</td>
+                                }
+                                <td>@if (row.Sources is { Count: > 0 })
+                                    {
+                                        <details><summary>@FinanceText["ReportingSourcesCount", row.Sources.Count]</summary><ul>@foreach (var source in row.Sources) { <li>@SourceLink(source)</li> }</ul></details>
+                                    }
+                                </td>
+                            </tr>
+                        }</tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+    <details class="report-evidence"><summary>@FinanceText["ReportingEvidenceCount", Result.Sources.Count]</summary>
+        <p>@FinanceText["ReportingCalculationVersion", Result.CalculationVersion]</p>
+        <ul>@foreach (var source in Result.Sources) { <li>@SourceLink(source)</li> }</ul>
+    </details>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ReportResult Result { get; set; } = default!;
+    private IReadOnlyList<ReportResult> PackChildren
+    {
+        get
+        {
+            if (Result.ReportKey != "reporting.pack" || Result.NativePayload is not { ValueKind: JsonValueKind.Array } payload) return [];
+            try { return payload.Deserialize<ReportResult[]>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? []; }
+            catch (JsonException) { return []; }
+        }
+    }
+    private FinanceReportPresentation Presentation => new(FinanceText);
+    private static string CellText(ReportCell? cell) => cell?.Number is decimal number
+        ? number.ToString("N2", CultureInfo.CurrentCulture) + (string.IsNullOrWhiteSpace(cell.Currency) ? "" : " " + cell.Currency)
+        : cell?.Text ?? "—";
+    private static bool SafeUrl(string? url) => url is not null && url.StartsWith('/') && !url.StartsWith("//") && !url.Contains('\\');
+    private RenderFragment SourceLink(ReportSource source) => builder =>
+    {
+        if (SafeUrl(source.Url))
+        {
+            builder.OpenElement(0, "a"); builder.AddAttribute(1, "href", source.Url); builder.AddContent(2, source.Label); builder.CloseElement();
+        }
+        else builder.AddContent(3, source.Label);
+    };
+}
+

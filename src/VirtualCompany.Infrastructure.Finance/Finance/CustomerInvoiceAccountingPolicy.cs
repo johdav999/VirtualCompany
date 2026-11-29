@@ -131,13 +131,13 @@ public sealed class CustomerInvoiceAccountingPolicy : ICustomerInvoiceAccounting
         var period = input.FiscalPeriodId == Guid.Empty ? null : await _dbContext.FiscalPeriods.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CompanyId == query.CompanyId && x.Id == input.FiscalPeriodId, cancellationToken);
         var issueDate = DateOnly.FromDateTime(invoice.IssuedUtc);
-        var statutoryProfile = pack?.Definition.CountryOrRegion == "SE"
+        var statutoryProfile = pack?.Definition.CountryOrRegion is "SE" or "GB"
             ? await _dbContext.CompanyStatutoryProfiles.IgnoreQueryFilters().AsNoTracking()
                 .SingleOrDefaultAsync(x => x.CompanyId == query.CompanyId, cancellationToken)
             : null;
         var vatRegistrationStatus = IsVatRegistered(statitoryProfile: statutoryProfile, issueDate)
             ? StatutoryVatRegistrationStatusValues.Registered
-            : statutoryProfile?.VatRegistrationStatus ?? "unknown";
+            : statutoryProfile?.VatRegistrationStatus == StatutoryVatRegistrationStatusValues.Registered ? "unknown" : statutoryProfile?.VatRegistrationStatus ?? "unknown";
         if (period is null || period.IsClosed || period.IsReportingLocked || issueDate < DateOnly.FromDateTime(period.StartUtc) || issueDate >= DateOnly.FromDateTime(period.EndUtc))
             Add(issues, CustomerInvoiceAccountingReasonCodes.PeriodUnavailable, "The invoice date must fall in an open accounting period.");
         var seriesCode = string.IsNullOrWhiteSpace(input.VoucherSeriesCode) ? "G" : input.VoucherSeriesCode.Trim().ToUpperInvariant();
@@ -243,6 +243,10 @@ public sealed class CustomerInvoiceAccountingPolicy : ICustomerInvoiceAccounting
         var netAmount = calculated.Sum(x => x.NetAmount);
         var taxAmount = calculated.Sum(x => x.TaxAmount);
         var grossAmount = calculated.Sum(x => x.GrossAmount);
+        if (pack?.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey &&
+            await UnitedKingdomVatDocumentGuard.ValidateAsync(_dbContext, query.CompanyId, invoice.Id,
+                issueDate, netAmount, taxAmount, grossAmount, cancellationToken) is { } documentIssue)
+            Add(issues, "uk_vat_document_mismatch", documentIssue);
         var expectedGross = Round(Math.Abs(invoice.Amount), configuration);
         if (grossAmount != expectedGross)
             Add(issues, CustomerInvoiceAccountingReasonCodes.AmountMismatch,
@@ -330,7 +334,7 @@ public sealed class CustomerInvoiceAccountingPolicy : ICustomerInvoiceAccounting
 
     private static bool IsApproved(string status) => status.Trim().ToLowerInvariant() is "approved" or "paid";
     private static bool IsVatRegistered(CompanyStatutoryProfile? statitoryProfile, DateOnly accountingDate) =>
-        statitoryProfile is { IsUserAttested: true, VatRegistrationStatus: StatutoryVatRegistrationStatusValues.Registered } &&
+        statitoryProfile is { IsFormatComplete: true, IsUserAttested: true, VatRegistrationStatus: StatutoryVatRegistrationStatusValues.Registered } &&
         statitoryProfile.VatRegistrationEffectiveFrom <= accountingDate &&
         (!statitoryProfile.VatRegistrationEffectiveTo.HasValue || accountingDate <= statitoryProfile.VatRegistrationEffectiveTo.Value);
     private static void Add(ICollection<CustomerInvoiceAccountingIssueDto> issues, string code, string message) => issues.Add(new(code, message));

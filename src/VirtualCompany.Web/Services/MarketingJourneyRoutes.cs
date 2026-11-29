@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Localization;
+using VirtualCompany.Web.Localization.Marketing;
+
 namespace VirtualCompany.Web.Services;
 
 public static class MarketingJourneyRoutes
@@ -46,10 +49,31 @@ public static class MarketingJourneyRoutes
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
         return Guid.TryParse(query["companyId"], out var id) && id == companyId ? local : null;
     }
-    public static string State(string value) => value switch
+    public static string State(string value, IStringLocalizer<MarketingResources> text)
     {
-        "awaiting_approval" => "Waiting for launch approval", "dispatched" => "Sent to provider — confirmation pending",
-        "delivered" => "Provider confirmed", "ambiguous" => "Delivery uncertain — reconcile first", "retry_scheduled" => "Retry scheduled",
-        "submitted" => "Content needs review", "rejected" => "Revision needed", "proposed" => "Prepared", _ => value.Replace('_', ' ')
-    };
+        var key = value switch
+        {
+            "awaiting_approval" => "StateAwaitingApproval",
+            "dispatched" => "StateDispatched",
+            "delivered" => "StateDelivered",
+            "ambiguous" => "StateAmbiguous",
+            "retry_scheduled" => "StateRetryScheduled",
+            "submitted" => "StateSubmitted",
+            "rejected" => "StateRejected",
+            "proposed" => "StateProposed",
+            "queued" => "StateQueued",
+            "dispatching" => "StateDispatching",
+            "failed" => "StateFailed",
+            "cancelled" => "StateCancelled",
+            "draft" => "StateDraft",
+            "approved" => "StateApproved",
+            "published" => "StatePublished",
+            "active" => "StateActive",
+            "archived" => "StateArchived",
+            "planned" => "StatePlanned",
+            "completed" => "StateCompleted",
+            _ => null
+        };
+        return key is not null ? text[key].Value : value.Replace('_', ' ');
+    }
 }

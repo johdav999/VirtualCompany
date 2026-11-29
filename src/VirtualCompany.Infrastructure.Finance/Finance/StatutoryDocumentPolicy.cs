@@ -26,12 +26,31 @@ public sealed class StatutoryDocumentPolicy : IStatutoryDocumentPolicy
         var profile = await _db.CompanyStatutoryProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == query.CompanyId, cancellationToken);
         IAccountingPolicyPack? pack = null;
         if (configuration is null || !_packs.TryResolve(configuration.PolicyPackKey, configuration.PolicyPackVersion, out pack) || pack is null)
-            Add(StatutoryDocumentReasonCodes.ConfigurationUnavailable, "Complete accounting setup with a compatible Swedish policy pack before validating statutory documents.");
+            Add(StatutoryDocumentReasonCodes.ConfigurationUnavailable, "Complete accounting setup with a compatible country policy pack before validating statutory documents.");
         else if (!pack.Definition.SupportedCapabilities.Contains("native_statutory_invoice_issuance", StringComparer.OrdinalIgnoreCase))
             Add(StatutoryDocumentReasonCodes.NativeIssuanceUnavailable, "The selected policy pack does not support the statutory document workflow.");
 
+        if (pack?.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey)
+        {
+            if (!input.UkDomesticVatAttested)
+                Add("uk_vat_attestation_required", "Attest that this is a GB domestic standard-rate transaction, standard accrual VAT for a private limited company, with no advance payment; the invoice date is the tax point.");
+            if (profile?.CountryCode != "GB" || profile.VatRegistrationStatus != "registered" || profile.AccountingCurrency != "GBP")
+                Add("uk_vat_profile_required", "UK VAT requires a VAT-registered GB legal profile in GBP.");
+            if (input.Currency != "GBP" || input.CounterpartyCountryCode != "GB" ||
+                input.CounterpartyPostalCode?.Trim().StartsWith("BT", StringComparison.OrdinalIgnoreCase) == true)
+                Add("uk_vat_scope_unsupported", "Only GBP domestic transactions within Great Britain are supported.");
+            if (input.AccountingDate != input.IssueDate || input.SupplyDate > input.IssueDate ||
+                input.IssueDate.DayNumber - input.SupplyDate.DayNumber > 14)
+                Add("uk_vat_tax_point_unsupported", "This scope requires the invoice date as tax point, no advance payment, and supply no more than 14 days before invoice issue.");
+            if (input.Lines?.Any(x => x.VatRate != .20m) == true)
+                Add("uk_vat_rate_unsupported", "Only domestic standard-rate 20% lines are supported.");
+            if (type is StatutoryDocumentTypes.SupplierInvoice or StatutoryDocumentTypes.SupplierCredit &&
+                !System.Text.RegularExpressions.Regex.IsMatch(input.CounterpartyVatIdentifier?.Replace(" ", "") ?? "", @"^GB[0-9]{9}$"))
+                Add("uk_supplier_vat_number_required", "Retain the supplier GB VAT registration number from the original invoice.");
+        }
+
         if (profile is null || !profile.IsFormatComplete || !profile.IsUserAttested)
-            Add(StatutoryDocumentReasonCodes.ConfigurationUnavailable, "Complete and attest the Swedish statutory identity before issuing or registering a statutory document.", "seller_identity");
+            Add(StatutoryDocumentReasonCodes.ConfigurationUnavailable, "Complete and attest the statutory identity before issuing or registering a statutory document.", "seller_identity");
         else if (profile.VatRegistrationStatus == StatutoryVatRegistrationStatusValues.Registered && string.IsNullOrWhiteSpace(profile.VatRegistrationNumber))
             Add(StatutoryDocumentReasonCodes.RequiredFieldMissing, "The seller VAT registration number is required for a VAT-registered seller.", "seller_vat_identifier");
         else

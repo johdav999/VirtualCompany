@@ -230,7 +230,7 @@
     private string settingsHref = "/settings";
     private ElementReference menuButton;
     private ElementReference menuPanel;
-    private SidebarAgentContext sidebarAgent = SidebarAgentContext.Default("/agents");
+    private SidebarAgentContext sidebarAgent = null!;
     private int sidebarAgentRefreshVersion;
     private int navigationRefreshVersion;
     private string? pendingCulture;
@@ -258,7 +258,7 @@
         currentCompanyId = companyId;
         financeHref = simulationLabHref = systemAdminHref = null;
         sidebarAgentRefreshVersion++;
-        sidebarAgent = SidebarAgentContext.Default(null);
+        sidebarAgent = BuildDefaultSidebarAgent(null);
         dashboardHref = OverviewContext.Resolve(Navigation.Uri, companyId);
         salesHref = marketingHref = supportHref = agentStaffHref = agentsHref = workHref = historyHref = settingsHref = dashboardHref;
         showAccountantPortfolio = false;
@@ -268,6 +268,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        sidebarAgent = BuildDefaultSidebarAgent("/agents");
         Navigation.LocationChanged += HandleLocationChanged;
         await RefreshNavigationContextAsync(reloadCurrentUser: true);
     }
@@ -317,7 +318,7 @@
                 financeHref = null;
                 simulationLabHref = null;
                 systemAdminHref = null;
-                sidebarAgent = SidebarAgentContext.Default("/agents");
+                sidebarAgent = BuildDefaultSidebarAgent("/agents");
                 await InvokeAsync(StateHasChanged);
                 return;
             }
@@ -444,7 +445,7 @@
                 sidebarAgent = sidebarAgent with
                 {
                     AgentName = agent.DisplayName,
-                    ButtonText = $"Message {agent.DisplayName}"
+                    ButtonText = NavigationText["MessageNamedAgent", agent.DisplayName].Value
                 };
             }
         }
@@ -464,39 +465,39 @@
             "finance" => new SidebarAgentContext(
                 "finance",
                 "Laura",
-                "Finance Manager",
+                NavigationText["FinanceAgentRole"].Value,
                 "/images/laura.png",
-                "I'm here to watch your finances and let you know what needs attention.",
-                "Message Laura",
+                NavigationText["FinanceAgentMessage"].Value,
+                NavigationText["MessageFinanceAgent"].Value,
                 route),
             "sales" => new SidebarAgentContext(
                 "sales",
                 "Alex",
-                "Sales Manager",
+                NavigationText["SalesAgentRole"].Value,
                 "/images/paul.png",
-                "I'm watching your pipeline and surfacing the follow-ups that need attention.",
-                "Message sales",
+                NavigationText["SalesAgentMessage"].Value,
+                NavigationText["MessageSalesAgent"].Value,
                 route),
             "marketing" => new SidebarAgentContext(
                 "marketing",
                 "Maya",
-                "Marketing Manager",
+                NavigationText["MarketingAgentRole"].Value,
                 null,
-                "I'm coordinating campaigns, content, audiences, and measurable marketing outcomes.",
-                "Message Maya",
+                NavigationText["MarketingAgentMessage"].Value,
+                NavigationText["MessageMarketingAgent"].Value,
                 route),
             "support" => new SidebarAgentContext(
                 "support",
-                "Support agent",
-                "Customer Support Manager",
+                NavigationText["SupportAgentName"].Value,
+                NavigationText["SupportAgentRole"].Value,
                 null,
-                "I'm tracking customer conversations and highlighting issues that need a response.",
-                "Message support",
+                NavigationText["SupportAgentMessage"].Value,
+                NavigationText["MessageSupportAgent"].Value,
                 route),
             _ => new SidebarAgentContext(
                 "dashboard",
-                ActiveMemberships.FirstOrDefault(x => x.CompanyId == currentCompanyId)?.CompanyName ?? "Company",
-                "Company",
+                ActiveMemberships.FirstOrDefault(x => x.CompanyId == currentCompanyId)?.CompanyName ?? NavigationText["Company"].Value,
+                NavigationText["Company"],
                 null,
                 string.Empty,
                 string.Empty,
@@ -611,6 +612,16 @@
         Navigation.LocationChanged -= HandleLocationChanged;
     }
 
+    private SidebarAgentContext BuildDefaultSidebarAgent(string? buttonRoute) =>
+        new(
+            "dashboard",
+            NavigationText["AssistantName"],
+            NavigationText["AssistantRole"],
+            null,
+            NavigationText["AssistantMessage"],
+            NavigationText["MessageAssistant"],
+            buttonRoute);
+
     private sealed record SidebarAgentContext(
         string ModuleKey,
         string AgentName,
@@ -618,16 +629,5 @@
         string? AvatarUrl,
         string Message,
         string ButtonText,
-        string? ButtonRoute)
-    {
-        public static SidebarAgentContext Default(string? buttonRoute) =>
-            new(
-                "dashboard",
-                "Company Assistant",
-                "Primary Agent",
-                null,
-                "I'm keeping an eye on company activity and surfacing what needs attention.",
-                "Message assistant",
-                buttonRoute);
-    }
+        string? ButtonRoute);
 }

@@ -10,7 +10,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Finance.Tests;
 
-public sealed class AccountingAdministrationServiceTests
+public sealed partial class AccountingAdministrationServiceTests
 {
     private static readonly DateTime NowUtc = new(2026, 8, 20, 8, 0, 0, DateTimeKind.Utc);
     private static readonly DateOnly InitialFiscalYearStart = new(2026, 1, 1);
@@ -422,7 +422,7 @@ public sealed class AccountingAdministrationServiceTests
             await context.SaveChangesAsync();
 
             var pack = new CountryNeutralAccountingPolicyPack();
-            var resolver = new AccountingPolicyPackResolver([pack]);
+            var resolver = new AccountingPolicyPackResolver([pack, new UnitedKingdomBookkeepingPolicyPack(), new UnitedKingdomDomesticVatPolicyPack()]);
             var chartCatalogResolver = new AccountingChartCatalogResolver([new Bas2026AccountingChartCatalog()]);
             var clock = new FixedTimeProvider(new DateTimeOffset(NowUtc));
             var auditWriter = new AuditEventWriter(context);

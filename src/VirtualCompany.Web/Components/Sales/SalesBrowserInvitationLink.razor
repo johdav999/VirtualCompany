@@ -1,8 +1,8 @@
 @inject SalesBrowserMeetingApiClient BrowserMeetings
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject NavigationManager Navigation
-<button type="button" class="sales-button" disabled="@busy" @onclick="Copy">@(busy?"Copying…":"Copy invitation link")</button>
-@if(RoomId is Guid room){<a class="sales-button" href="@SalesJourneyRoutes.Build($"/app/sales/rooms/{room:D}", CompanyId, Navigation.Uri)">Open host room</a>}
+<button type="button" class="sales-button" disabled="@busy" @onclick="Copy">@SalesText[busy ? "LaunchCopying" : "LaunchCopyInvitation"]</button>
+@if(RoomId is Guid room){<a class="sales-button" href="@SalesJourneyRoutes.Build($"/app/sales/rooms/{room:D}", CompanyId, Navigation.Uri)">@SalesText["LaunchOpenHostRoom"]</a>}
 @if(message!=null){<span role="status">@message</span>}
 @code {
     [Parameter] public Guid CompanyId {get;set;}
@@ -12,8 +12,8 @@
     private async Task Copy()
     {
         busy=true;message=null;
-        try {var link=await BrowserMeetings.LinkAsync(CompanyId,InvitationId);await JS.InvokeVoidAsync("navigator.clipboard.writeText",link.Url);message="Invitation link copied. The link admits one guest to the lobby.";}
-        catch(Exception ex) when(ex is InvalidOperationException or Microsoft.JSInterop.JSException){message="Could not copy the invitation link. The organizer can try again once delivery is confirmed and clipboard access is allowed.";}
+        try {var link=await BrowserMeetings.LinkAsync(CompanyId,InvitationId);await JS.InvokeVoidAsync("navigator.clipboard.writeText",link.Url);message=SalesText["LaunchInvitationCopied"].Value;}
+        catch(Exception ex) when(ex is InvalidOperationException or Microsoft.JSInterop.JSException){message=SalesText["LaunchCopyFailed"].Value;}
         finally{busy=false;}
     }
 }

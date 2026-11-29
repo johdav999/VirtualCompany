@@ -19,6 +19,8 @@ public class SupplierBillAccountingRequest
 
 public sealed class CreateNativeSupplierCreditNoteRequest
 {
+    public StatutoryDocumentRequest? CreditDocument { get; set; }
+    public Guid? SourceDocumentId { get; set; }
     public string CreditNoteNumber { get; set; } = string.Empty;
     public DateOnly BillDate { get; set; }
     public DateOnly DueDate { get; set; }

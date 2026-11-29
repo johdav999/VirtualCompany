@@ -1,15 +1,15 @@
 ﻿@page "/"
-@using VirtualCompany.Shared.Mobile
 @inject OnboardingApiClient ApiClient
 @inject NavigationManager Navigation
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 
-<PageTitle>Home</PageTitle>
+<PageTitle>@OpsText["HomeTitle"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
         <h1>Virtual Company</h1>
-        <p class="text-body-secondary mb-0">Loading the primary web onboarding surface...</p>
+        <p class="text-body-secondary mb-0">@OpsText["HomeLoading"]</p>
     </section>
 }
 else
@@ -17,27 +17,27 @@ else
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <span class="dashboard-kicker">Web-first onboarding</span>
-                <h1>Blazor web is the primary company setup surface</h1>
-                <p class="lead mb-3">Start or resume workspace creation in the web onboarding wizard, persist progress through backend services, and hand off into the dashboard when setup is complete.</p>
+                <span class="dashboard-kicker">@OpsText["HomeKicker"]</span>
+                <h1>@OpsText["HomeHeading"]</h1>
+                <p class="lead mb-3">@OpsText["HomeIntro"]</p>
                 <div class="dashboard-actions">
-                    <a class="btn btn-primary" href="onboarding">Start web onboarding</a>
+                    <a class="btn btn-primary" href="onboarding">@OpsText["HomeStart"]</a>
                     @if (!string.IsNullOrWhiteSpace(primaryDashboardPath))
                     {
-                        <a class="btn btn-outline-secondary" href="@primaryDashboardPath">Open active dashboard</a>
+                        <a class="btn btn-outline-secondary" href="@primaryDashboardPath">@OpsText["HomeOpenDashboard"]</a>
                     }
                 </div>
 
                 @if (progress?.CanResume == true)
                 {
                     <div class="alert alert-info mt-4 mb-0">
-                        Saved onboarding is ready to resume for <strong>@progress.Name</strong> at step @progress.CurrentStep.
+                        @OpsText["HomeSaved", progress.Name, progress.CurrentStep]
                     </div>
                 }
                 else if (currentUser?.CompanySelectionRequired == true && ActiveMemberships.Count > 0)
                 {
                     <div class="mt-4">
-                        <h2 class="h5">Choose an active company</h2>
+                        <h2 class="h5">@OpsText["HomeChooseCompany"]</h2>
                         <div class="template-grid">
                             @foreach (var membership in ActiveMemberships)
                             {
@@ -57,27 +57,27 @@ else
             </div>
 
             <div class="wizard-card wizard-card--compact">
-                <h2 class="h5">First-run checklist</h2>
+                <h2 class="h5">@OpsText["HomeChecklist"]</h2>
                 <ul class="mb-0 text-body-secondary">
-                    <li>Create a company workspace in the Blazor web wizard.</li>
-                    <li>Set industry, business type, timezone, currency, language, and compliance defaults.</li>
-                    <li>Save progress and resume the same setup session later.</li>
-                    <li>Complete onboarding and land in the dashboard with starter guidance.</li>
+                    <li>@OpsText["HomeChecklistCreate"]</li>
+                    <li>@OpsText["HomeChecklistSettings"]</li>
+                    <li>@OpsText["HomeChecklistResume"]</li>
+                    <li>@OpsText["HomeChecklistComplete"]</li>
                 </ul>
 
                 <div class="alert alert-secondary mt-4 mb-0">
-                    <strong>Mobile companion direction</strong>
-                    <div>@MobileCompanionScope.ProductDirectionDescription</div>
-                    <div>@MobileCompanionScope.ResponsiveWebBridgeMessage</div>
-                    <div>@MobileCompanionScope.SharedBackendApiReuseMessage</div>
+                    <strong>@OpsText["HomeMobileDirection"]</strong>
+                    <div>@OpsText["HomeMobilePurpose"]</div>
+                    <div>@OpsText["HomeMobileBridge"]</div>
+                    <div>@OpsText["HomeMobileBackend"]</div>
                 </div>
 
                 @if (progress?.IsCompleted == true && !string.IsNullOrWhiteSpace(progress.DashboardPath))
                 {
                     <div class="mt-4">
-                        <h2 class="h5">Last completed workspace</h2>
-                        <p class="text-body-secondary mb-2">@progress.Name is already set up and ready in the dashboard.</p>
-                        <a class="btn btn-outline-secondary" href="@progress.DashboardPath">Open completed dashboard</a>
+                        <h2 class="h5">@OpsText["HomeCompleted"]</h2>
+                        <p class="text-body-secondary mb-2">@OpsText["HomeCompletedDescription", progress.Name]</p>
+                        <a class="btn btn-outline-secondary" href="@progress.DashboardPath">@OpsText["HomeOpenCompleted"]</a>
                     </div>
                 }
             </div>
@@ -102,13 +102,13 @@ else
     {
         var created = membership.CompanyCreatedUtc is DateTime createdUtc
             ? LocalDateTime.DateTime(createdUtc)
-            : "date unavailable";
+            : OpsText["HomeDateUnavailable"].Value;
         var setup = string.Equals(membership.OnboardingStatus, "completed", StringComparison.OrdinalIgnoreCase)
-            ? "Setup complete"
+            ? OpsText["HomeSetupComplete"].Value
             : string.Equals(membership.OnboardingStatus, "in_progress", StringComparison.OrdinalIgnoreCase)
-                ? "Setup in progress"
-                : "Setup not started";
-        return $"{setup} · Created {created} · {membership.MembershipRole} access";
+                ? OpsText["HomeSetupInProgress"].Value
+                : OpsText["HomeSetupNotStarted"].Value;
+        return OpsText["HomeCompanyDescription", setup, created, membership.MembershipRole];
     }
 
     protected override async Task OnInitializedAsync()
@@ -138,9 +138,9 @@ else
                 return;
             }
         }
-        catch (OnboardingApiException ex)
+        catch (OnboardingApiException)
         {
-            errorMessage = ex.Message;
+            errorMessage = OpsText["HomeUnavailable"].Value;
         }
         finally
         {

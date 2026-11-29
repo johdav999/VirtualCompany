@@ -48,6 +48,8 @@ public sealed record VatReturnDto(Guid Id, Guid CompanyId, Guid FilingPeriodId, 
     public decimal InputVatExact { get; set; } = InputVatExact;
     public decimal SettlementExact { get; set; } = SettlementExact;
     public long SettlementFilingAmount { get; set; } = SettlementFilingAmount;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? SettlementAmountWithPence { get; set; }
     public Guid? ApprovalRequestId { get; set; } = ApprovalRequestId;
     public string? ApprovalStatus { get; set; } = ApprovalStatus;
     public Guid? FinalizedByUserId { get; set; } = FinalizedByUserId;
@@ -120,6 +122,8 @@ public sealed record VatReturnBoxResultDto(string BoxCode, string FactType, deci
     public string FactType { get; set; } = FactType;
     public decimal ExactAmount { get; set; } = ExactAmount;
     public long FilingAmount { get; set; } = FilingAmount;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? FilingAmountWithPence { get; set; }
     public string Currency { get; set; } = Currency;
     public int SourceCount { get; set; } = SourceCount;
 

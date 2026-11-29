@@ -10,6 +10,33 @@ namespace VirtualCompany.Api.Tests;
 
 public sealed class SupportDiscordHttpTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OAuth_exchange_requires_the_server_in_Discords_token_response(bool includesGuild)
+    {
+        using var http = new HttpClient(new Handler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/oauth2/token"))
+            {
+                var token = new JsonObject { ["access_token"] = "controlled", ["scope"] = "bot applications.commands identify guilds" };
+                if (includesGuild) token["guild"] = new JsonObject { ["id"] = Guild };
+                return Task.FromResult(Json(token));
+            }
+            Assert.True(includesGuild);
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            if (path.EndsWith("/users/@me")) return Task.FromResult(Json(new { id = Customer }));
+            return Task.FromResult(Json(new[] { new { id = Guild, owner = true } }));
+        }));
+        var api = new DiscordSupportApi(http, Options());
+        if (includesGuild)
+            Assert.Equal(new DiscordInstallationIdentity(Customer, Guild), await api.ExchangeAsync("controlled", Guild, default));
+        else
+            Assert.Equal("discord_oauth_guild", (await Assert.ThrowsAsync<SupportDiscordException>(
+                () => api.ExchangeAsync("controlled", Guild, default))).Code);
+    }
+
     [Fact]
     public async Task Actual_adapter_disables_mentions_and_reconciles_durable_reference_without_nonce()
     {
@@ -40,10 +67,15 @@ public sealed class SupportDiscordHttpTests
         var error = await Assert.ThrowsAsync<SupportDiscordException>(() => new DiscordSupportApi(http, Options()).SendReplyAsync(Lobby, "Reviewed reply", "nonce", default));
         Assert.Equal(retry, error.Retryable); Assert.Equal(ambiguous, error.Ambiguous); Assert.DoesNotContain("SECRET", error.Message);
     }
-    [Fact]
-    public async Task Private_ticket_uses_atomic_explicit_permissions_and_privacy_drift_blocks_delivery()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Private_ticket_uses_atomic_explicit_permissions_and_privacy_drift_blocks_delivery(bool discordStaff)
     {
-        JsonObject? created = null; var makePublic = false;
+        const string otherRole = "100000000000000011";
+        var staffRole = discordStaff ? Role : null;
+        JsonObject? created = null;
+        Action<JsonArray>? changePermissions = null;
         using var http = new HttpClient(new Handler(async r =>
         {
             if (r.Method == HttpMethod.Post) { created = await r.Content!.ReadFromJsonAsync<JsonObject>(); return Json(new { id = "300000000000000001" }); }
@@ -55,14 +87,114 @@ public sealed class SupportDiscordHttpTests
             if (path.EndsWith($"/guilds/{Guild}/channels")) return Json(new[] { new { id = Lobby, name = "support", type = 0 } });
             if (path.EndsWith($"/channels/{Lobby}")) return Json(new { id = Lobby, guild_id = Guild, type = 0 });
             var data = (JsonObject)created!.DeepClone(); data["guild_id"] = Guild;
-            if (makePublic) data["permission_overwrites"]![0]!["deny"] = "0";
+            changePermissions?.Invoke(data["permission_overwrites"]!.AsArray());
             return Json(data);
         }));
         var api = new DiscordSupportApi(http, Options());
-        var channel = await api.CreateTicketAsync(Guild, Lobby, Role, Customer, "ticket-123", "vc-support:marker", default);
-        Assert.Equal(4, ((JsonArray)created!["permission_overwrites"]!).Count); Assert.Equal("1024", created["permission_overwrites"]![0]!["deny"]!.GetValue<string>());
-        await api.ValidateTicketAsync(Guild, channel, Role, Customer, default); makePublic = true;
-        Assert.Equal("discord_ticket_privacy_changed", (await Assert.ThrowsAsync<SupportDiscordException>(() => api.ValidateTicketAsync(Guild, channel, Role, Customer, default))).Code);
+        var channel = await api.CreateTicketAsync(Guild, Lobby, staffRole, Customer, "ticket-123", "vc-support:marker", default);
+        var overwrites = created!["permission_overwrites"]!.AsArray();
+        string[] expected = discordStaff ? [Guild, Role, Customer, Bot] : [Guild, Customer, Bot];
+        Assert.Equal(expected, overwrites.Select(x => x!["id"]!.GetValue<string>()));
+        Assert.Equal("1024", overwrites[0]!["deny"]!.GetValue<string>());
+        await api.ValidateTicketAsync(Guild, channel, staffRole, Customer, default);
+
+        changePermissions = rows => rows[0]!["deny"] = "0";
+        await AssertPrivacyChangedAsync();
+        changePermissions = rows => rows[0]!["allow"] = "1024";
+        await AssertPrivacyChangedAsync();
+        changePermissions = rows => rows.Add(new JsonObject { ["id"] = otherRole, ["type"] = 0, ["allow"] = "1024", ["deny"] = "0" });
+        await AssertPrivacyChangedAsync();
+        changePermissions = rows => rows.Add(new JsonObject { ["id"] = Customer, ["type"] = 0, ["allow"] = "1024", ["deny"] = "0" });
+        await AssertPrivacyChangedAsync();
+
+        async Task AssertPrivacyChangedAsync() =>
+            Assert.Equal("discord_ticket_privacy_changed", (await Assert.ThrowsAsync<SupportDiscordException>(
+                () => api.ValidateTicketAsync(Guild, channel, staffRole, Customer, default))).Code);
+    }
+
+    [Fact]
+    public async Task Ticket_link_is_a_reply_to_the_source_message_and_never_falls_back_to_a_channel_post()
+    {
+        const string source = "200000000000000001";
+        const string posted = "200000000000000002";
+        const string nonce = "0188B8945D196C73513D718D";
+        const string body = "Continue in your private ticket <https://discord.com/channels/100000000000000001/300000000000000001>";
+        using var http = new HttpClient(new Handler(async request =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal($"/api/v10/channels/{Lobby}/messages", request.RequestUri!.AbsolutePath);
+            var payload = (await request.Content!.ReadFromJsonAsync<JsonObject>())!;
+            Assert.Equal(body, payload["content"]!.GetValue<string>());
+            Assert.Equal(source, payload["message_reference"]!["message_id"]!.GetValue<string>());
+            Assert.True(payload["message_reference"]!["fail_if_not_exists"]!.GetValue<bool>());
+            Assert.Empty(payload["allowed_mentions"]!["parse"]!.AsArray());
+            Assert.True(payload["allowed_mentions"]!["replied_user"]!.GetValue<bool>());
+            Assert.Equal(nonce, payload["nonce"]!.GetValue<string>());
+            Assert.True(payload["enforce_nonce"]!.GetValue<bool>());
+            return Json(new { id = posted });
+        }));
+        var api = new DiscordSupportApi(http, Options());
+        Assert.Equal(posted, await api.SendTicketLinkAsync(Lobby, source, body, nonce, default));
+    }
+
+    [Theory]
+    [InlineData("channel", "discord_intake_read_permissions", "read_message_history")]
+    [InlineData("channel", "discord_intake_send_permissions", "send_messages")]
+    [InlineData("category", "discord_bot_permissions", "send_messages")]
+    [InlineData("server", "discord_bot_permissions", "manage_channels")]
+    public async Task Setup_reports_the_permission_and_resource_that_need_attention(string scope, string code, string permission)
+    {
+        const string category = "100000000000000012";
+        using var http = new HttpClient(new Handler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith($"/channels/{Lobby}"))
+                return Task.FromResult(Json(new { id = Lobby, name = "magni-support", guild_id = Guild, type = 0,
+                    parent_id = category, permission_overwrites = scope == "channel"
+                        ? [Deny(permission == "send_messages" ? "2048" : "65536")] : Array.Empty<object>() }));
+            if (path.EndsWith($"/channels/{category}"))
+                return Task.FromResult(Json(new { id = category, name = "Support", guild_id = Guild, type = 4,
+                    permission_overwrites = scope == "category" ? [Deny("2048")] : Array.Empty<object>() }));
+            if (path.EndsWith("/users/@me"))
+                return Task.FromResult(Json(new { id = Bot }));
+            if (path.EndsWith("/roles"))
+                return Task.FromResult(Json(new[] { new { id = Guild, permissions = scope == "server" ? "84992" : "85008", managed = false } }));
+            if (path.Contains("/members/"))
+                return Task.FromResult(Json(new { roles = Array.Empty<string>() }));
+            throw new InvalidOperationException($"Unexpected Discord request {path}");
+        }));
+        var api = new DiscordSupportApi(http, Options());
+        var error = await Assert.ThrowsAsync<SupportDiscordException>(() => api.ValidateSettingsAsync(Guild, Lobby, null, default, monitorMessages: true));
+        Assert.Equal(code, error.Code);
+        var issue = Assert.IsType<DiscordPermissionIssue>(error.PermissionIssue);
+        Assert.Equal(scope, issue.Scope);
+        Assert.Equal(scope switch { "channel" => Lobby, "category" => category, _ => Guild }, issue.ChannelId);
+        Assert.Equal(scope switch { "channel" => "magni-support", "category" => "Support", _ => null }, issue.ChannelName);
+        Assert.Equal(permission, Assert.Single(issue.MissingPermissions));
+
+        object Deny(string permissions) => new { id = Guild, type = 0, allow = "0", deny = permissions };
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "discord_intake_channel_access")]
+    [InlineData(HttpStatusCode.NotFound, "discord_settings_scope")]
+    public async Task Setup_distinguishes_a_hidden_channel_from_one_Discord_cannot_find(HttpStatusCode status, string code)
+    {
+        using var http = new HttpClient(new Handler(request =>
+        {
+            Assert.Equal($"/api/v10/channels/{Lobby}", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(status));
+        }));
+        var api = new DiscordSupportApi(http, Options());
+        var error = await Assert.ThrowsAsync<SupportDiscordException>(() => api.ValidateSettingsAsync(Guild, Lobby, null, default, monitorMessages: true));
+        Assert.Equal(code, error.Code);
+        if (status == HttpStatusCode.Forbidden)
+        {
+            var issue = Assert.IsType<DiscordPermissionIssue>(error.PermissionIssue);
+            Assert.Equal(Lobby, issue.ChannelId);
+            Assert.Equal("view_channel", Assert.Single(issue.MissingPermissions));
+        }
+        else Assert.Null(error.PermissionIssue);
     }
     private static HttpResponseMessage Json(object value) => new(HttpStatusCode.OK) { Content = JsonContent.Create(value) };
     private static IOptionsMonitor<SupportDiscordOptions> Options() => new Monitor(new() { Enabled = true, ApplicationId = App, PublicKey = new string('a', 64), ClientSecret = "test-secret", BotToken = "test-bot", RedirectUri = "https://example.test/callback", WebBaseUrl = "https://example.test" });

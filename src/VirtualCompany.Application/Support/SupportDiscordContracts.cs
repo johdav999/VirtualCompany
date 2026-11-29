@@ -7,7 +7,7 @@ namespace VirtualCompany.Application.Support;
 public interface ISupportDiscordConnectionService
 {
     Task<SupportDiscordSettings> GetAsync(Guid company, Guid actor, CancellationToken ct);
-    Task<SupportDiscordInstallLink> StartInstallationAsync(Guid company, Guid actor, CancellationToken ct);
+    Task<SupportDiscordInstallLink> StartInstallationAsync(Guid company, Guid actor, SupportDiscordInstallationRequest? input, CancellationToken ct);
     Task<Guid> CompleteInstallationAsync(string state, string code, string? guild, CancellationToken ct);
     Task<SupportDiscordSettings> RefreshAsync(Guid company, Guid actor, CancellationToken ct);
     Task<SupportDiscordSettings> ConfigureAsync(Guid company, Guid actor, ConfigureSupportDiscordRequest input, CancellationToken ct);
@@ -32,9 +32,11 @@ public interface ISupportDiscordReplySender
     Task ReconcileAsync(Guid company, Guid supportCase, Guid actor, CancellationToken ct);
 }
 public sealed record SupportDiscordSendResult(string MessageId, string ChannelId, string Recipient);
-public sealed class SupportDiscordException(string code, string message, bool retryable = false, bool ambiguous = false) : Exception(message)
+public sealed class SupportDiscordException(string code, string message, bool retryable = false, bool ambiguous = false,
+    DiscordPermissionIssue? permissionIssue = null) : Exception(message)
 {
     public string Code { get; } = code;
     public bool Retryable { get; } = retryable;
     public bool Ambiguous { get; } = ambiguous;
+    public DiscordPermissionIssue? PermissionIssue { get; } = permissionIssue;
 }

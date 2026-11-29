@@ -9,6 +9,7 @@ using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Authorization;
 using VirtualCompany.Application.Finance;
+using VirtualCompany.Application.Reporting;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Companies;
@@ -19,6 +20,37 @@ namespace VirtualCompany.Api.Tests;
 
 public sealed class FinanceAutonomyTriggerTests
 {
+    [Fact]
+    public async Task Reporting_event_selects_retained_run_read_with_required_payload_and_exact_grant()
+    {
+        await using var fixture = await Fixture.CreateAsync(
+            eventTypes: [FinanceAutonomyEventTypes.BackgroundWorkCompleted],
+            capabilityId: FinanceAgentCoverageCapabilityIds.LedgerAndFinancialReporting,
+            allowedTools: [ReportAgentToolIds.Catalog, ReportAgentToolIds.ReadRun]);
+        var reportRunId = Guid.NewGuid();
+        var signal = fixture.Signal(FinanceAutonomyEventTypes.BackgroundWorkCompleted,
+            reportRunId.ToString("N"), reportRunId.ToString("N")) with
+        {
+            SourceEntityType = "report_run", CapabilityId = fixture.Grant.CapabilityId, GrantId = fixture.Grant.Id
+        };
+        var first = await fixture.Triggers.ProcessEventAsync(signal, "report-monitor", default);
+        var duplicate = await fixture.Triggers.ProcessEventAsync(signal, "report-monitor-retry", default);
+        Assert.True(first.Accepted);
+        Assert.Equal(FinanceAutonomyTriggerReasonCodes.Processed, first.ReasonCode);
+        Assert.True(duplicate.Duplicate);
+        var run = Assert.Single(fixture.Db.FinanceAutonomyRuns.IgnoreQueryFilters());
+        Assert.Equal(fixture.Grant.Id, run.GrantId);
+        var steps = JsonSerializer.Deserialize<List<FinanceAutonomyRunPlanStepDefinition>>(run.PlanJson,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var step = Assert.Single(steps);
+        Assert.Equal(ReportAgentToolIds.ReadRun, step.ToolName);
+        Assert.Equal("read", step.ActionClass);
+        Assert.Equal(reportRunId.ToString("D"), step.RequestPayload!["runId"]!.GetValue<string>());
+        using var evidence = JsonDocument.Parse(run.EvidenceSnapshotJson);
+        Assert.Equal(reportRunId.ToString("D"), evidence.RootElement.GetProperty("reportRunId").GetString());
+        Assert.Equal(signal.ContentHash, evidence.RootElement.GetProperty("reportChecksum").GetString());
+    }
+
     [Fact]
     public async Task Daily_schedule_across_fall_DST_creates_one_run_and_advances_cursor_once()
     {
@@ -290,7 +322,8 @@ public sealed class FinanceAutonomyTriggerTests
             IReadOnlyList<string>? eventTypes = null, string timezone = "UTC", string cron = "0 6 * * *",
             DateTime? utcNow = null, int maximumRunsPerWindow = 10, int minimumIntervalMinutes = 60,
             int lateEventToleranceMinutes = 1440, IFinanceAgentCoverageCatalogue? coverage = null,
-            DateTime? expiresUtc = null)
+            DateTime? expiresUtc = null, string capabilityId = FinanceAgentCoverageCapabilityIds.DailyCash,
+            IReadOnlyList<string>? allowedTools = null)
         {
             var now = utcNow ?? new DateTime(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc);
             var companyId = Guid.NewGuid(); var agentId = Guid.NewGuid(); var grantId = Guid.NewGuid();
@@ -300,13 +333,13 @@ public sealed class FinanceAutonomyTriggerTests
             var agent = new Agent(agentId, companyId, "finance-trigger-agent", "Laura", "Finance Manager",
                 "Finance", null, AgentSeniority.Senior, AgentStatus.Active, AgentAutonomyLevel.Guided);
             var grant = new FinanceAutonomyGrant(grantId, companyId, agentId,
-                FinanceAgentCoverageCapabilityIds.DailyCash, now.AddDays(-40));
+                capabilityId, now.AddDays(-40));
             var versionNumber = grant.ReserveNextVersion(now.AddDays(-40));
             var triggers = new List<string>();
             if (schedule) triggers.Add(FinanceAutonomyTriggers.Schedule);
             if (eventTypes is { Count: > 0 }) triggers.Add(FinanceAutonomyTriggers.BusinessEvent);
             var version = new FinanceAutonomyGrantVersion(Guid.NewGuid(), companyId, grantId, versionNumber,
-                FinanceAutonomyLevel.ReadMonitor, triggers, ["read"], ["get_cash_balance"],
+                FinanceAutonomyLevel.ReadMonitor, triggers, ["read"], allowedTools ?? ["get_cash_balance"],
                 100, null, 1, schedule ? cron : null, timezone, "00:00", "23:59", 10080,
                 FinanceAutonomyConfirmationBehaviors.NoConfirmation, "company_owner", now.AddDays(-40),
                 expiresUtc ?? now.AddDays(40), "catalogue-v1", Hash("capability-policy"), "authority-v1",

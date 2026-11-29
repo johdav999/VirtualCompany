@@ -2,69 +2,69 @@
 @using static VirtualCompany.Web.Features.Marketing.MarketingEvidencePresentation
 
 <section class="content-studio">
-    <header class="studio-heading"><div class="studio-title"><span class="studio-symbol"><MarketingStudioIcon /></span><div><h2>Content studio</h2><p>Create, produce, and review your marketing content.</p></div></div><button class="btn btn-primary" disabled="@(EditorVisible || IsSaving)" @onclick="NewBrief"><span aria-hidden="true">＋</span> New brief</button></header>
+    <header class="studio-heading"><div class="studio-title"><span class="studio-symbol"><MarketingStudioIcon /></span><div><h2>@MarketingText["ContentStudio"]</h2><p>@MarketingText["ContentStudioHelp"]</p></div></div><button class="btn btn-primary" disabled="@(EditorVisible || IsSaving)" @onclick="NewBrief"><span aria-hidden="true">＋</span> @MarketingText["NewBrief"]</button></header>
     @if (ContentState.SaveNotice is not null) { <p class="save-notice" role="status">@ContentState.SaveNotice</p> }
     @if (ContentState.ActionError is not null) { <p role="alert">@ContentState.ActionError</p> }
     <div class="studio-layout">
-        <aside class="content-library" aria-label="Content briefs">
-            <header><h3>Your briefs</h3><span class="brief-count">@Dashboard.Content.Count</span></header>
-            <input class="brief-search" aria-label="Search briefs" placeholder="Search briefs…" @bind="search" @bind:event="oninput" />
+        <aside class="content-library" aria-label="@MarketingText["ContentBriefs"]">
+            <header><h3>@MarketingText["YourBriefs"]</h3><span class="brief-count">@Dashboard.Content.Count</span></header>
+            <input class="brief-search" aria-label="@MarketingText["SearchBriefs"]" placeholder="@MarketingText["SearchBriefsPlaceholder"]" @bind="search" @bind:event="oninput" />
             <div class="brief-choices">
                 @foreach (var brief in Dashboard.Content.Where(x => x.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
                 {
                     <button type="button" class="brief-choice @(Selected?.Id == brief.Id && !EditorVisible ? "selected" : "")" aria-pressed="@(Selected?.Id == brief.Id && !EditorVisible)" disabled="@(EditorVisible || IsSaving)" @onclick="() => Select(brief.Id)">
-                        <MarketingStudioIcon /><span><strong>@brief.Title</strong><span>@ChannelLabel(brief.Channel) · @MarketingJourneyRoutes.State(brief.Status)</span><small>Brief v@(brief.Version)</small></span>
+                        <MarketingStudioIcon /><span><strong>@brief.Title</strong><span>@ChannelLabel(brief.Channel) · @MarketingJourneyRoutes.State(brief.Status, MarketingText)</span><small>@MarketingText["BriefShortVersion", brief.Version]</small></span>
                     </button>
                 }
             </div>
-            @if (Dashboard.Content.Count == 0) { <p class="library-hint">Your saved briefs will appear here.</p> }
-            else if (!Dashboard.Content.Any(x => x.Title.Contains(search, StringComparison.OrdinalIgnoreCase))) { <p class="library-hint">No matching briefs.</p> }
-            @if (EditorVisible) { <p class="library-hint">Save or cancel your edits before switching briefs.</p> }
+            @if (Dashboard.Content.Count == 0) { <p class="library-hint">@MarketingText["SavedBriefsHint"]</p> }
+            else if (!Dashboard.Content.Any(x => x.Title.Contains(search, StringComparison.OrdinalIgnoreCase))) { <p class="library-hint">@MarketingText["NoMatchingBriefs"]</p> }
+            @if (EditorVisible) { <p class="library-hint">@MarketingText["SaveOrCancelBrief"]</p> }
         </aside>
         <div class="studio-workspace">
             @if (EditorVisible)
             {
     <EditForm Model="ContentState.ContentForm" OnValidSubmit="() => CreateContentAsync.InvokeAsync()" class="vc-panel marketing-form studio-form">
-        <header><span class="vc-kicker">@(ContentState.EditingBriefId.HasValue ? "EDIT BRIEF" : "START SOMETHING NEW")</span><h2>@(ContentState.EditingBriefId.HasValue ? "Edit content brief" : "Create content brief")</h2><p>Describe the idea. Then choose how to produce it.</p></header>
-        @if (ContentState.EditingBriefId.HasValue) { <p class="edit-notice">Saving creates a new draft revision. Existing videos stay available with their original brief; review and regenerate to apply your changes to a video.</p> }
+        <header><span class="vc-kicker">@MarketingText[ContentState.EditingBriefId.HasValue ? "EditBriefKicker" : "NewBriefKicker"]</span><h2>@MarketingText[ContentState.EditingBriefId.HasValue ? "EditContentBrief" : "CreateContentBrief"]</h2><p>@MarketingText["DescribeContent"]</p></header>
+        @if (ContentState.EditingBriefId.HasValue) { <p class="edit-notice">@MarketingText["BriefRevisionHelp"]</p> }
         <fieldset disabled="@IsSaving" class="editor-fields">
         <DataAnnotationsValidator />
         <ValidationSummary />
         @if (ContentState.SaveError is not null) { <p role="alert">@ContentState.SaveError</p> }
-        <label>Title<InputText placeholder="Give your content a clear name" @bind-Value="ContentState.ContentForm.Title" /></label>
-        <label>Purpose<InputTextArea rows="4" placeholder="What should this content achieve? Include your creative direction and key details." @bind-Value="ContentState.ContentForm.Purpose" /></label>
-        <small class="form-hint">Maximum 2,000 characters. Your draft is kept if validation fails.</small>
+        <label>@MarketingText["Title"]<InputText placeholder="@MarketingText["NameContent"]" @bind-Value="ContentState.ContentForm.Title" /></label>
+        <label>@MarketingText["Purpose"]<InputTextArea rows="4" placeholder="@MarketingText["PurposePlaceholder"]" @bind-Value="ContentState.ContentForm.Purpose" /></label>
+        <small class="form-hint">@MarketingText["PurposeLimitHint"]</small>
         <ValidationMessage For="() => ContentState.ContentForm.Purpose" />
-        <label>Audience<InputText @bind-Value="ContentState.ContentForm.Audience" /></label>
-        <div class="marketing-form__row"><label>Channel<InputSelect @bind-Value="ContentState.ContentForm.Channel">@foreach (var option in Options(Channels, ContentState.ContentForm.Channel)) { <option value="@option">@ChannelLabel(option)</option> }</InputSelect></label><label>Language<InputSelect @bind-Value="ContentState.ContentForm.Language">@foreach (var option in Options(Languages, ContentState.ContentForm.Language)) { <option value="@option">@LanguageLabel(option)</option> }</InputSelect></label></div>
-        <label>Call to action<InputText placeholder="What should your audience do next?" @bind-Value="ContentState.ContentForm.CallToAction" /></label>
-        <details class="campaign-details"><summary>Campaign details</summary><p class="form-hint">Refine the objective, message, and offer.</p>
-        <div class="marketing-form__row"><label>Measurable objective<InputText @bind-Value="ContentState.ContentForm.MeasurableObjective" /></label><label>Funnel stage<InputSelect @bind-Value="ContentState.ContentForm.FunnelStage"><option value="awareness">Awareness</option><option value="consideration">Consideration</option><option value="conversion">Conversion</option><option value="retention">Retention</option></InputSelect></label></div>
-        <label>Key message<InputTextArea @bind-Value="ContentState.ContentForm.KeyMessage" /></label>
-        <label>Offer<InputText @bind-Value="ContentState.ContentForm.Offer" /></label>
+        <label>@MarketingText["Audience"]<InputText @bind-Value="ContentState.ContentForm.Audience" /></label>
+        <div class="marketing-form__row"><label>@MarketingText["Channel"]<InputSelect @bind-Value="ContentState.ContentForm.Channel">@foreach (var option in Options(Channels, ContentState.ContentForm.Channel)) { <option value="@option">@ChannelLabel(option)</option> }</InputSelect></label><label>@MarketingText["Language"]<InputSelect @bind-Value="ContentState.ContentForm.Language">@foreach (var option in Options(Languages, ContentState.ContentForm.Language)) { <option value="@option">@LanguageLabel(option)</option> }</InputSelect></label></div>
+        <label>@MarketingText["CallToAction"]<InputText placeholder="@MarketingText["CtaPlaceholder"]" @bind-Value="ContentState.ContentForm.CallToAction" /></label>
+        <details class="campaign-details"><summary>@MarketingText["CampaignDetails"]</summary><p class="form-hint">@MarketingText["RefineCampaign"]</p>
+        <div class="marketing-form__row"><label>@MarketingText["MeasurableObjective"]<InputText @bind-Value="ContentState.ContentForm.MeasurableObjective" /></label><label>@MarketingText["FunnelStage"]<InputSelect @bind-Value="ContentState.ContentForm.FunnelStage"><option value="awareness">@MarketingText["Awareness"]</option><option value="consideration">@MarketingText["Consideration"]</option><option value="conversion">@MarketingText["Conversion"]</option><option value="retention">@MarketingText["Retention"]</option></InputSelect></label></div>
+        <label>@MarketingText["KeyMessage"]<InputTextArea @bind-Value="ContentState.ContentForm.KeyMessage" /></label>
+        <label>@MarketingText["Offer"]<InputText @bind-Value="ContentState.ContentForm.Offer" /></label>
         </details>
-        </fieldset><footer class="editor-actions"><button type="button" class="btn btn-outline-secondary" disabled="@IsSaving" @onclick="CloseEditor">Cancel</button><button class="btn btn-primary" disabled="@IsSaving">@(IsSaving ? "Saving…" : ContentState.EditingBriefId.HasValue ? "Save changes" : "Create brief")</button></footer>
+        </fieldset><footer class="editor-actions"><button type="button" class="btn btn-outline-secondary" disabled="@IsSaving" @onclick="CloseEditor">@MarketingText["Cancel"]</button><button class="btn btn-primary" disabled="@IsSaving">@MarketingText[IsSaving ? "Saving" : ContentState.EditingBriefId.HasValue ? "SaveChanges" : "CreateBrief"]</button></footer>
     </EditForm>
             }
             else if (Selected is { } item)
             {
                 <div class="marketing-content-list"><article class="marketing-content-brief-with-video" id="marketing-record-@item.Id">
-                    <header class="brief-heading"><h3><a href="@MarketingJourneyRoutes.Review(CompanyId ?? Guid.Empty, item.CampaignId, item.Id, WorkspaceOrigin)">@item.Title</a></h3><button class="btn btn-outline-primary" @onclick="() => Edit(item)"><MarketingStudioIcon Name="edit" /> Edit brief</button></header>
-                    <div class="brief-meta"><span>@ChannelLabel(item.Channel)</span><span><MarketingStudioIcon Name="globe" /> @LanguageLabel(item.Language)</span><span class="brief-status">@MarketingJourneyRoutes.State(item.Status)</span><span>Brief v@(item.Version)</span></div>
-                    <ol class="workflow-strip" aria-label="Content workflow"><li><b>1</b> Brief</li><li><b>2</b> Produce</li><li><b>3</b> Review</li><li><b>4</b> Publish</li></ol>
-                    <nav class="studio-tabs" aria-label="Selected brief views">
+                    <header class="brief-heading"><h3><a href="@MarketingJourneyRoutes.Review(CompanyId ?? Guid.Empty, item.CampaignId, item.Id, WorkspaceOrigin)">@item.Title</a></h3><button class="btn btn-outline-primary" @onclick="() => Edit(item)"><MarketingStudioIcon Name="edit" /> @MarketingText["EditBrief"]</button></header>
+                    <div class="brief-meta"><span>@ChannelLabel(item.Channel)</span><span><MarketingStudioIcon Name="globe" /> @LanguageLabel(item.Language)</span><span class="brief-status">@MarketingJourneyRoutes.State(item.Status, MarketingText)</span><span>@MarketingText["BriefShortVersion", item.Version]</span></div>
+                    <ol class="workflow-strip" aria-label="@MarketingText["ContentWorkflow"]"><li><b>1</b> @MarketingText["BriefView"]</li><li><b>2</b> @MarketingText["Produce"]</li><li><b>3</b> @MarketingText["Review"]</li><li><b>4</b> @MarketingText["Publish"]</li></ol>
+                    <nav class="studio-tabs" aria-label="@MarketingText["SelectedBriefViews"]">
                         @foreach (var view in new[] { "Brief", "Video", "Package" })
-                        { <button type="button" class="@(activeView == view ? "active" : "")" aria-pressed="@(activeView == view)" @onclick="() => activeView = view"><MarketingStudioIcon Name="@view.ToLowerInvariant()" /> @view</button> }
+                        { <button type="button" class="@(activeView == view ? "active" : "")" aria-pressed="@(activeView == view)" @onclick="() => activeView = view"><MarketingStudioIcon Name="@view.ToLowerInvariant()" /> @MarketingText[view + "View"]</button> }
                     </nav>
                     @if (activeView == "Brief")
                     {
-                        <section class="brief-summary"><h4>Brief summary</h4><p class="brief-preview">@PlainText(item.Purpose)</p><details class="brief-details"><summary>Read full brief</summary><p class="brief-full-text">@PlainText(item.Purpose)</p></details></section>
-                        <dl class="brief-facts"><div><dt><MarketingStudioIcon Name="people" /> Audience</dt><dd>@item.Audience</dd></div><div><dt>Call to action</dt><dd>@item.CallToAction</dd></div><div><dt>Objective</dt><dd>@item.MeasurableObjective</dd></div><div><dt>Funnel stage</dt><dd>@Friendly(item.FunnelStage)</dd></div></dl>
+                        <section class="brief-summary"><h4>@MarketingText["BriefSummary"]</h4><p class="brief-preview">@PlainText(item.Purpose)</p><details class="brief-details"><summary>@MarketingText["ReadBrief"]</summary><p class="brief-full-text">@PlainText(item.Purpose)</p></details></section>
+                        <dl class="brief-facts"><div><dt><MarketingStudioIcon Name="people" /> @MarketingText["Audience"]</dt><dd>@item.Audience</dd></div><div><dt>@MarketingText["CallToAction"]</dt><dd>@item.CallToAction</dd></div><div><dt>@MarketingText["Objective"]</dt><dd>@item.MeasurableObjective</dd></div><div><dt>@MarketingText["FunnelStage"]</dt><dd>@FunnelStageLabel(item.FunnelStage)</dd></div></dl>
                         @if (item.Variants.Count > 0)
-                        { <details class="brief-details"><summary>Content variants (@item.Variants.Count)</summary>@foreach (var variant in item.Variants) { <div class="content-variant"><strong>@variant.Name</strong><p>@variant.Body</p><small>v@(variant.VersionNumber) · @Friendly(variant.Status)</small></div> }</details> }
+                        { <details class="brief-details"><summary>@MarketingText["ContentVariants", item.Variants.Count]</summary>@foreach (var variant in item.Variants) { <div class="content-variant"><strong>@variant.Name</strong><p>@variant.Body</p><small>v@(variant.VersionNumber) · @MarketingJourneyRoutes.State(variant.Status, MarketingText)</small></div> }</details> }
                         <div class="marketing-inline-actions">
-                        @if (item.Status.Equals("draft", StringComparison.OrdinalIgnoreCase)) { <button class="btn btn-outline-primary" @onclick="() => PreflightContentAsync.InvokeAsync(item.Id)">Check readiness</button><button class="btn btn-primary" @onclick="() => SubmitContentAsync.InvokeAsync(item.Id)">Submit for review</button> }
-                        else if (item.Status.Equals("submitted", StringComparison.OrdinalIgnoreCase)) { <button class="btn btn-primary" @onclick="() => ReviewContentAsync.InvokeAsync((item.Id, true))">Approve</button><button class="btn btn-outline-danger" @onclick="() => ReviewContentAsync.InvokeAsync((item.Id, false))">Reject</button> }
+                        @if (item.Status.Equals("draft", StringComparison.OrdinalIgnoreCase)) { <button class="btn btn-outline-primary" @onclick="() => PreflightContentAsync.InvokeAsync(item.Id)">@MarketingText["CheckReadiness"]</button><button class="btn btn-primary" @onclick="() => SubmitContentAsync.InvokeAsync(item.Id)">@MarketingText["SubmitForReview"]</button> }
+                        else if (item.Status.Equals("submitted", StringComparison.OrdinalIgnoreCase)) { <button class="btn btn-primary" @onclick="() => ReviewContentAsync.InvokeAsync((item.Id, true))">@MarketingText["Approve"]</button><button class="btn btn-outline-danger" @onclick="() => ReviewContentAsync.InvokeAsync((item.Id, false))">@MarketingText["Reject"]</button> }
                         </div>
                     }
                     @if (CompanyId is Guid company && company != Guid.Empty)
@@ -73,10 +73,10 @@
                         <div hidden="@(activeView != "Package")"><MarketingVideoPackagePanel @key="item.Id" CompanyId="company" BriefId="item.Id" BriefVersion="item.Version" /></div>
                     }
                     @if (ContentState.ContentPreflight is { } preflight && preflight.BriefId == item.Id && activeView == "Brief")
-                    { <section class="preflight" aria-live="polite"><h4>@(preflight.ReadyForReview ? "Ready for review" : "Resolve before submission")</h4>@foreach (var issue in preflight.Issues) { <p>@issue.Explanation</p> }</section> }
+                    { <section class="preflight" aria-live="polite"><h4>@MarketingText[preflight.ReadyForReview ? "ReadyForReview" : "ResolveBeforeSubmission"]</h4>@foreach (var issue in preflight.Issues) { <p>@issue.Explanation</p> }</section> }
                 </article></div>
             }
-            else { <MarketingEmpty Title="Select a brief" Message="Choose a brief to view its details and videos, or create a new one." /> }
+            else { <MarketingEmpty Title="@MarketingText["SelectBrief"]" Message="@MarketingText["SelectBriefHelp"]" /> }
         </div>
     </div>
 </section>
@@ -89,8 +89,22 @@
     private static readonly string[] Channels = ["facebook", "instagram", "linkedin", "email", "website", "youtube", "tiktok", "x", "social"];
     private static readonly string[] Languages = ["English", "Swedish", "Danish", "Norwegian", "Finnish", "German", "French", "Spanish", "Italian", "Dutch", "Portuguese", "Polish", "Japanese", "Chinese", "Arabic"];
     private static IEnumerable<string> Options(string[] options, string current) => options.Contains(current, StringComparer.Ordinal) ? options : options.Prepend(current);
-    private static string ChannelLabel(string value) => value.ToLowerInvariant() switch { "facebook" => "Facebook", "instagram" => "Instagram", "linkedin" => "LinkedIn", "email" => "Email", "youtube" => "YouTube", "tiktok" => "TikTok", "x" => "X", "website" => "Website", "social" => "Social", _ => value };
-    private static string LanguageLabel(string value) => value switch { "en" => "English (en)", "sv" => "Swedish (sv)", _ => value };
+    private string ChannelLabel(string value) => value.ToLowerInvariant() switch { "facebook" => "Facebook", "instagram" => "Instagram", "linkedin" => "LinkedIn", "email" => MarketingText["ChannelEmail"].Value, "youtube" => "YouTube", "tiktok" => "TikTok", "x" => "X", "website" => MarketingText["ChannelWebsite"].Value, "social" => MarketingText["ChannelSocial"].Value, _ => value };
+    private string LanguageLabel(string value) => value switch
+    {
+        "en" => MarketingText["LanguageEnCode"].Value,
+        "sv" => MarketingText["LanguageSvCode"].Value,
+        _ when Languages.Contains(value, StringComparer.Ordinal) => MarketingText["Language" + value].Value,
+        _ => value
+    };
+    private string FunnelStageLabel(string value) => value switch
+    {
+        "awareness" => MarketingText["Awareness"].Value,
+        "consideration" => MarketingText["Consideration"].Value,
+        "conversion" => MarketingText["Conversion"].Value,
+        "retention" => MarketingText["Retention"].Value,
+        _ => Friendly(value)
+    };
     protected override void OnParametersSet()
     {
         if (!initialized && BriefId.HasValue) ContentState.SelectedBriefId = BriefId;

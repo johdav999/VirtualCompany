@@ -44,6 +44,7 @@ public sealed class SaveCompanyStatutoryProfileRequest
     public long? ExpectedVersion { get; set; }
     public string? LegalName { get; set; }
     public string? SwedishOrganisationNumber { get; set; }
+    public string? CompanyRegistrationNumber { get; set; }
     public string? VatRegistrationNumber { get; set; }
     public string VatRegistrationStatus { get; set; } = "not_registered";
     public StatutoryAddressDto RegisteredAddress { get; set; } = new(null, null, null, null, null);

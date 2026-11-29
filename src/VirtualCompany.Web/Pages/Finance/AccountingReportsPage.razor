@@ -73,7 +73,7 @@
 
     @if (View == "vat")
     {
-        <VatReturnWorkspace CompanyId="@AccessState.CompanyId" IsLoading="@IsReportLoading" IsActing="@IsActing" CanManage="@CanManageAccounting" ErrorMessage="@VatError"
+        <VatReturnWorkspace IsUnitedKingdom="@IsUnitedKingdomVat" CompanyId="@AccessState.CompanyId" IsLoading="@IsReportLoading" IsActing="@IsActing" CanManage="@CanManageAccounting" ErrorMessage="@VatError"
                             FilingPeriods="@VatFilingPeriods" SelectedFilingPeriodId="@SelectedVatFilingPeriodId" CurrentReturn="@CurrentVatReturn"
                             RelatedReturns="@VatReturns.Where(x => x.CorrectionOfVatReturnId.HasValue).ToArray()" ControlAccounts="@ControlAccounts"
                             Exports="@Exports" PackageDownloadUrl="@VatPackageDownloadUrl" JournalHref="@JournalEntryUrl" ExportDownloadUrl="@ExportDownloadUrl"

@@ -14,4 +14,17 @@
     <ProjectReference Include="..\VirtualCompany.Shared\VirtualCompany.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Remove="wwwroot\js\charts\**" />
+    <Content Include="..\..\assets\charting\chart-options.mjs;..\..\assets\charting\chart-host.mjs" Link="wwwroot\js\charts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\charting\vendor\echarts.min.js;..\..\assets\charting\vendor\echarts-LICENSE.txt;..\..\assets\charting\vendor\echarts-NOTICE.txt" Link="wwwroot\js\charts\vendor\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Static web assets resolve their development manifest beneath wwwroot. Keep this
+       generated mirror reproducible from the same source used by server exports. -->
+  <Target Name="PrepareSharedChartAssets" BeforeTargets="PrepareForBuild">
+    <Copy SourceFiles="..\..\assets\charting\chart-options.mjs;..\..\assets\charting\chart-host.mjs" DestinationFolder="wwwroot\js\charts" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="..\..\assets\charting\vendor\echarts.min.js;..\..\assets\charting\vendor\echarts-LICENSE.txt;..\..\assets\charting\vendor\echarts-NOTICE.txt" DestinationFolder="wwwroot\js\charts\vendor" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

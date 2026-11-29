@@ -2,9 +2,9 @@
 @layout PublicLayout
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @inherits SalesPageBase
-<PageTitle>Host browser meeting</PageTitle>
+<PageTitle>@SalesText["LaunchBrowserHost"]</PageTitle>
 @if (ResolvedCompanyId is Guid company) { <SalesHumanRoom RoomId="RoomId" HostCompanyId="company" /> }
-else { <main class="container p-4"><h1>Host browser meeting</h1><p role="status">@(ShellErrorMessage ?? "Checking your account…")</p></main> }
+else { <main class="container p-4"><h1>@SalesText["LaunchBrowserHost"]</h1><p role="status">@(ShellErrorMessage ?? SalesText["LaunchCheckingAccount"].Value)</p></main> }
 @code {
     [Parameter] public Guid RoomId { get; set; }
     protected override async Task OnInitializedAsync() => await ResolveCompanyAsync();

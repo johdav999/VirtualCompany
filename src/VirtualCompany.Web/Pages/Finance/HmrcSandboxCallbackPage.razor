@@ -1,0 +1,30 @@
+@page "/finance/accounting/hmrc-sandbox/callback"
+@rendermode InteractiveServer
+@inject FinanceApiClient FinanceApi
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>@FinanceText["UkVatPilotCallbackTitle"]</PageTitle>
+<section class="card"><h1>@FinanceText["UkVatPilotCallbackTitle"]</h1><p role="status">@(Message ?? FinanceText["UkVatPilotCallbackLoading"].Value)</p><a href="/finance/accounting/uk-vat-pilot">@FinanceText["UkVatPilotCallbackReturn"]</a></section>
+@code {
+    private string? Message;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/hmrc-sandbox.js");
+            var result = await module.InvokeAsync<CallbackResult>("callback");
+            if (!Guid.TryParse(result.CompanyId, out var companyId) || string.IsNullOrWhiteSpace(result.Code) || string.IsNullOrWhiteSpace(result.State) || result.Error is not null)
+                Message = FinanceText["UkVatPilotCallbackCancelled"];
+            else
+            {
+                await FinanceApi.CompleteHmrcSandboxAsync(companyId, new(result.State, result.Code));
+                Navigation.NavigateTo($"/finance/accounting/uk-vat-pilot?companyId={companyId:D}", replace: true);
+            }
+        }
+        catch (Exception ex) when (ex is FinanceApiException or HttpRequestException or JSException) { Message = FinanceText["UkVatPilotCallbackFailed"]; }
+        StateHasChanged();
+    }
+    private sealed class CallbackResult { public string? CompanyId { get; set; } public string? Code { get; set; } public string? State { get; set; } public string? Error { get; set; } }
+}

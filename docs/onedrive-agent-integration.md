@@ -12,6 +12,10 @@ Virtual Company can register a company-owned Microsoft 365 document repository, 
 
 A dedicated SharePoint site and document library is the recommended company-owned source. OneDrive for Business folders are supported for organizations that deliberately assign an application to that folder.
 
+Guided setup queues the initial import after validating the approved folder. Select the Support agent during the access review to make successfully indexed files available for support replies. The agent can cite those files directly from the repository knowledge after indexing.
+
+The background worker checks scanner readiness when an approved file is waiting after a scanner outage. Once the scanner responds, the worker verifies that the file is still in the approved folder and retries scanning and indexing. Files with a malware verdict stay quarantined. Repository administrators can track recovery in **Document repositories**.
+
 ## Application identity and secrets
 
 Create a single-tenant Entra application for the intended Microsoft 365 tenant. Record its directory tenant ID and application (client) ID. Store its client secret in the configured `IPlatformSecretStore`; the API receives only that secret name as `credentialReference` and SQL stores only the reference.
@@ -113,7 +117,7 @@ The global Microsoft Graph cloud is the default:
   "DocumentRepositorySynchronization": {
     "Enabled": true,
     "PollIntervalSeconds": 30,
-    "SynchronizationIntervalMinutes": 15,
+    "SynchronizationIntervalMinutes": 2,
     "LeaseSeconds": 120,
     "MaxAttempts": 8,
     "InitialRetrySeconds": 30
@@ -129,6 +133,8 @@ The global Microsoft Graph cloud is the default:
   }
 }
 ```
+
+Virtual Company checks each active, unpaused repository for changes every two minutes by default. The background worker checks for due work every 30 seconds. New files are scanned and indexed automatically. A changed file replaces the active index for that file after scanning and indexing succeed. Unchanged versions are not downloaded again. The worker uses the existing grant on the connected folder and works with a localhost deployment. The same schedule applies to existing and newly connected folders.
 
 Run a maintained ClamAV daemon reachable from the API and configure signature updates and health monitoring. Repository imports fail closed when scanning is unavailable, times out, or detects malware; they never become searchable through the placeholder scanner. Configure `KnowledgeEmbeddings:Provider` to `openai`, supply its credential through deployment secrets, and leave `AllowDeterministic` false. Deterministic embeddings are test-only.
 

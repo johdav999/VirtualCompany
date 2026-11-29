@@ -43,6 +43,12 @@ public interface ISupportReplyDraftService
     Task<SupportReplyDraftDto?> ApproveDraftAsync(Guid companyId, Guid userId, Guid draftId, SupportActionRequest request, CancellationToken cancellationToken);
     Task<SupportReplyDraftDto?> RejectDraftAsync(Guid companyId, Guid userId, Guid draftId, SupportActionRequest request, CancellationToken cancellationToken);
     Task<SupportCaseDetailResponse?> SendDraftAsync(Guid companyId, Guid userId, Guid draftId, SendSupportReplyDraftRequest request, CancellationToken cancellationToken);
+    Task<SupportCaseDetailResponse?> ApproveAndSendDraftAsync(Guid companyId, Guid userId, Guid draftId, ApproveAndSendSupportReplyDraftRequest request, CancellationToken cancellationToken);
+}
+
+public sealed class SupportReplyDraftSubmissionException(string code, string message) : Exception(message)
+{
+    public string Code { get; } = code;
 }
 
 public interface ISupportReplySafetyPolicy
@@ -135,7 +141,7 @@ public interface ISupportMemoryReviewService
 
 public interface ISupportKnowledgeContextProvider
 {
-    Task<SupportKnowledgeContext> RetrieveAsync(Guid companyId, Guid supportCaseId, CancellationToken cancellationToken);
+    Task<SupportKnowledgeContext> RetrieveAsync(Guid companyId, Guid supportCaseId, CancellationToken cancellationToken, Guid? agentId = null);
 }
 
 public interface ISupportMailboxRoutingService

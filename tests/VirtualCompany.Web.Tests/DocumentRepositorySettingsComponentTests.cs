@@ -3,6 +3,7 @@ using System.Text;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Api.Tests;
+using VirtualCompany.Application.Documents;
 using VirtualCompany.Web.Pages;
 
 namespace VirtualCompany.Web.Tests;
@@ -55,6 +56,31 @@ public sealed class DocumentRepositorySettingsComponentTests
         Assert.Contains("Microsoft file changed", status.TextContent);
         Assert.Equal($"/approvals?companyId={CompanyId:D}", status.QuerySelector("a")!.GetAttribute("href"));
         Assert.Contains("A replacement was stopped safely", cut.Find(".repository-attention").TextContent);
+    }
+
+    [Fact]
+    public void Browse_files_shows_the_connected_folder_and_status_for_each_file()
+    {
+        var api = new FakeRepositoryClient([Connection()])
+        {
+            BrowseResult = new("root", [
+                new("checked", "policy.md", false, 128, null, "clean", "indexed", DateTime.UtcNow),
+                new("new", "support.docx", false, 256, null, "pending")
+            ], false, "Business documents", "https://tenant.sharepoint.com/Documents/Approved")
+        };
+        using var context = CreateContext(api);
+        var cut = Render(context);
+        cut.WaitForAssertion(() => cut.FindAll("button").Single(b => b.TextContent.Trim() == "Browse files").Click());
+        cut.WaitForAssertion(() =>
+        {
+            var browser = cut.Find(".repository-browser");
+            Assert.Contains("Business documents", browser.TextContent);
+            Assert.Equal("https://tenant.sharepoint.com/Documents/Approved", browser.QuerySelector("a")?.GetAttribute("href"));
+            var files = browser.QuerySelectorAll("[data-testid='repository-file']");
+            Assert.Equal(2, files.Length);
+            Assert.Contains("Scanned and indexed", files.Single(file => file.TextContent.Contains("policy.md")).TextContent);
+            Assert.Contains("Scan not recorded for this version", files.Single(file => file.TextContent.Contains("support.docx")).TextContent);
+        });
     }
 
     [Fact]
@@ -194,6 +220,7 @@ public sealed class DocumentRepositorySettingsComponentTests
         public string? LastRequestedSessionHandle { get; private set; }
         public string InitialStatus { get; init; } = "authorized";
         public bool SimulatePendingProvisioning { get; init; }
+        public DocumentRepositoryBrowseResult BrowseResult { get; init; } = new("root", [], false);
         private int provisioningReads;
         public IReadOnlyCollection<Guid> ReviewAgentIds { get; private set; } = [];
         public Task<IReadOnlyList<DocumentRepositoryConnectionViewModel>?> ListAsync(Guid companyId, CancellationToken cancellationToken = default) => Task.FromResult(current);
@@ -220,7 +247,7 @@ public sealed class DocumentRepositorySettingsComponentTests
         private static Microsoft365RepositoryProvisioningViewModel Provisioning(string status) => new(Guid.NewGuid(), status, status == "connected" ? Guid.NewGuid() : null, null, null, false, false, 1, DateTime.UtcNow, DateTime.UtcNow, status == "connected" ? DateTime.UtcNow : null);
         public Task<DocumentRepositoryConnectionViewModel> SaveAsync(Guid companyId, Guid? connectionId, ConfigureDocumentRepositoryRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task<DocumentRepositoryValidationViewModel> ValidateAsync(Guid companyId, Guid connectionId, CancellationToken cancellationToken = default) => Task.FromResult(new DocumentRepositoryValidationViewModel(true, "succeeded", "Knowledge", "Root", null));
-        public Task<DocumentRepositoryBrowseViewModel> BrowseAsync(Guid companyId, Guid connectionId, string? parentItemId, CancellationToken cancellationToken = default) => Task.FromResult(new DocumentRepositoryBrowseViewModel("root", [], false));
+        public Task<DocumentRepositoryBrowseResult> BrowseAsync(Guid companyId, Guid connectionId, string? parentItemId, CancellationToken cancellationToken = default) => Task.FromResult(BrowseResult);
         public Task<DocumentRepositoryImportJobViewModel> StartImportAsync(Guid companyId, Guid connectionId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task<DocumentRepositorySynchronizationJobViewModel> StartSynchronizationAsync(Guid companyId, Guid connectionId, bool forceFullReconciliation, CancellationToken cancellationToken = default)
         {

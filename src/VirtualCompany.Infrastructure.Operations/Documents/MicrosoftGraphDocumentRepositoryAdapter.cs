@@ -39,7 +39,8 @@ internal sealed record GraphRepositoryContext(
 }
 
 internal sealed record GraphRepositoryValidation(string RepositoryName, string RootName);
-internal sealed record GraphBrowsePage(IReadOnlyList<DocumentRepositoryBrowseItem> Items, bool IsTruncated);
+internal sealed record GraphBrowseItem(string ItemId, string Name, bool IsFolder, long? SizeBytes, DateTime? LastModifiedUtc, string? RemoteVersion);
+internal sealed record GraphBrowsePage(IReadOnlyList<GraphBrowseItem> Items, bool IsTruncated, string FolderName, string? FolderWebUrl);
 internal sealed record GraphRepositoryFile(string ItemId, string Name, long SizeBytes, string RemoteVersion, string? WebUrl, string? ContentType, DateTime? LastModifiedUtc);
 internal sealed record GraphRepositoryChange(string ItemId, string? ParentItemId, string Name, bool IsFolder, bool IsDeleted, long SizeBytes, string? RemoteVersion, string? WebUrl, string? ContentType, DateTime? LastModifiedUtc);
 internal sealed record GraphRepositoryDeltaPage(IReadOnlyList<GraphRepositoryChange> Changes, string? NextCursor, string? DeltaCursor);
@@ -401,7 +402,7 @@ internal sealed class MicrosoftGraphDocumentRepositoryAdapter(
         if (!parent.IsFolder) throw new DocumentRepositoryValidationException("The requested repository item is not a folder.");
         await EnsureWithinRootAsync(context, parent, cancellationToken);
 
-        var items = new List<DocumentRepositoryBrowseItem>(maxItems);
+        var items = new List<GraphBrowseItem>(maxItems);
         var next = BuildChildrenPath(context.DriveId, parentItemId, Math.Min(maxItems, 200));
         var pages = 0;
         var truncated = false;
@@ -422,7 +423,7 @@ internal sealed class MicrosoftGraphDocumentRepositoryAdapter(
                 EnsureLocalItem(context, item, allowMissingParent: false);
                 if (!string.Equals(item.ParentItemId, parentItemId, StringComparison.Ordinal))
                     throw BoundaryViolation();
-                items.Add(new DocumentRepositoryBrowseItem(item.Id, item.Name, item.IsFolder, item.SizeBytes, item.LastModifiedUtc));
+                items.Add(new GraphBrowseItem(item.Id, item.Name, item.IsFolder, item.SizeBytes, item.LastModifiedUtc, item.RemoteVersion));
                 if (items.Count == maxItems) break;
             }
 
@@ -430,7 +431,12 @@ internal sealed class MicrosoftGraphDocumentRepositoryAdapter(
             truncated |= next is not null && items.Count == maxItems;
         }
 
-        return new GraphBrowsePage(items, truncated);
+        var folderWebUrl = Uri.TryCreate(parent.WebUrl, UriKind.Absolute, out var url)
+            && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort && string.IsNullOrEmpty(url.UserInfo)
+            && _options.AllowedDownloadHostSuffixes.Any(suffix => url.IdnHost.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            ? url.AbsoluteUri
+            : null;
+        return new GraphBrowsePage(items, truncated, parent.Name, folderWebUrl);
     }
 
     private async Task EnsureWithinRootAsync(GraphRepositoryContext context, GraphItem item, CancellationToken cancellationToken)

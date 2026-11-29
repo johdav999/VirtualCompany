@@ -1,18 +1,30 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Api.Tests;
+using VirtualCompany.Application.Agents;
+using VirtualCompany.Application.Support;
 using VirtualCompany.Application.Companies;
 using VirtualCompany.Application.Auth;
+using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Companies;
 using VirtualCompany.Infrastructure.Persistence;
+using VirtualCompany.Infrastructure.Support;
 
 // Explicit disposable acceptance host. No real Discord calls or credentials.
 internal static class SupportDiscordUatHost
 {
     public static async Task RunAsync(string[] args)
     {
-        using var factory = new SupportDiscordFixture(); await factory.SeedCompanyAsync();
+        using var factory = new SupportDiscordFixture(reasoning: new ControlledIntakeReasoning());
+        await factory.SeedCompanyAsync();
+        await factory.ExecuteDbContextAsync(async db =>
+        {
+            db.Agents.Add(new(Guid.NewGuid(), SupportDiscordFixture.Company, "discord-uat", "Support agent",
+                "Support", "Support", null, AgentSeniority.Senior));
+            await db.SaveChangesAsync();
+        });
         using var api = factory.CreateClient(new() { AllowAutoRedirect = false });
         var builder = WebApplication.CreateBuilder(args); builder.Logging.ClearProviders(); var app = builder.Build();
         app.Run((RequestDelegate)(async context =>
@@ -28,6 +40,25 @@ internal static class SupportDiscordUatHost
                 if (context.Request.Method != "POST") { context.Response.StatusCode = 405; return; }
                 if (context.Request.Path == "/_uat/discord/connect") { await factory.ConnectAsync(); context.Response.StatusCode = 204; return; }
                 if (context.Request.Path == "/_uat/discord/intake") { var id = await factory.CreateTicketAsync(); await Results.Json(new { caseId = id }).ExecuteAsync(context); return; }
+                if (context.Request.Path == "/_uat/discord/restrict")
+                {
+                    factory.Discord.SettingsFailure = new("discord_intake_read_permissions", "Read Message History is missing.",
+                        permissionIssue: new(SupportDiscordFixture.Lobby, "customer-support", "channel", ["read_message_history"]));
+                    context.Response.StatusCode = 204; return;
+                }
+                if (context.Request.Path == "/_uat/discord/restore") { factory.Discord.SettingsFailure = null; context.Response.StatusCode = 204; return; }
+                if (context.Request.Path == "/_uat/discord/automatic-intake")
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    var id = DiscordSupportIds.EndOfMillisecond(now);
+                    const string post = "Account access stopped working after the update.";
+                    factory.Discord.Messages[SupportDiscordFixture.Lobby] =
+                        [new(id, SupportDiscordFixture.Customer, post, null, false, [], now.UtcDateTime, IntakeText: post)];
+                    await factory.ExecuteScopeAsync(scope => scope.ServiceProvider.GetRequiredService<SupportDiscordChannelIntake>().ProcessAsync(default));
+                    await factory.TickAsync();
+                    var caseId = await factory.ExecuteDbContextAsync(db => db.SupportDiscordTickets.IgnoreQueryFilters().Select(x => x.SupportCaseId).SingleAsync());
+                    await Results.Json(new { caseId }).ExecuteAsync(context); return;
+                }
                 if (context.Request.Path == "/_uat/discord/tick") { await factory.TickAsync(); context.Response.StatusCode = 204; return; }
                 if (context.Request.Path == "/_uat/discord/lost-ack") { factory.Discord.LosePostAcknowledgement = true; context.Response.StatusCode = 204; return; }
                 if (context.Request.Path == "/_uat/discord/dispatch")
@@ -50,5 +81,22 @@ internal static class SupportDiscordUatHost
             context.Response.Headers.Remove("transfer-encoding"); await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
         }));
         await app.RunAsync();
+    }
+
+    private sealed class ControlledIntakeReasoning : IAgentReasoningGateway
+    {
+        public bool IsConfigured => true;
+        public Task<AgentReasoningResult> ReasonAsync(AgentReasoningRequest request, CancellationToken cancellationToken)
+        {
+            var result = request.CapabilityId == "support.discord_intake"
+                ? new JsonObject { ["state"] = "ready", ["decision"] = "support", ["confidence"] = 0.96m }
+                : null;
+            return Task.FromResult(new AgentReasoningResult(Guid.NewGuid(),
+                result is null ? AgentAiRunStatuses.Failed : AgentAiRunStatuses.Completed, "1.0", "Controlled provider response.",
+                [], 0.96m, [], [], [], [], StructuredResult: result));
+        }
+
+        public Task<AgentReasoningResult?> GetRunAsync(Guid companyId, Guid agentId, Guid runId, CancellationToken cancellationToken) =>
+            Task.FromResult<AgentReasoningResult?>(null);
     }
 }

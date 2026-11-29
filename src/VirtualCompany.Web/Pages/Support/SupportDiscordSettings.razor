@@ -1,5 +1,6 @@
 @page "/settings/support-discord"
 @rendermode InteractiveServer
+@using System.Globalization
 @using VirtualCompany.Shared.Contracts.Support
 @using VirtualCompany.Web.Localization.Shared
 @inject SupportApiClient Api
@@ -10,115 +11,353 @@
 
 <PageTitle>@Text["Title"]</PageTitle>
 <section class="vc-page discord-settings" data-testid="discord-settings">
-    <a href="@SettingsPath">← @Text["Back"]</a>
-    <header class="vc-page-header"><div><span class="vc-kicker">@Text["Settings"]</span><h1>@Text["Title"]</h1><p>@Text["Subtitle"]</p></div></header>
-    @if (loading) { <p role="status">@Text["Loading"]</p> }
-    @if (error is not null) { <div class="alert alert-danger" role="alert">@error <button class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@busy">@Text["Reload"]</button></div> }
-    @if (notice is not null) { <p class="alert alert-info" role="status">@notice</p> }
-    @if (settings is not null)
-    {
-        <div class="discord-grid">
-            <div class="discord-main">
-                <section class="vc-panel">
-                    <header class="discord-card-header"><h2>@Text["ConnectTitle"]</h2><span class="badge text-bg-light">@ConnectionLabel</span></header>
-                    <p>@Text["ConnectIntro"]</p>
-                    @if (!settings.Available) { <p class="alert alert-warning" role="status">@settings.UnavailableReason</p> }
-                    @if (settings.Connection is { } connection) { <p><strong>@connection.GuildName</strong></p> }
-                    <div class="discord-actions">
-                        <button class="btn btn-primary" disabled="@(busy || !settings.Available || !settings.CanManage)" @onclick="ConnectAsync">@Text["Connect"]</button>
-                        <button class="btn btn-outline-primary" disabled="@(busy || !settings.Available || settings.Connection is null)" @onclick="RefreshAsync">@Text["Refresh"]</button>
-                        @if (settings.Connection?.Enabled == true) { <button class="btn btn-outline-danger" disabled="@busy" @onclick="DisconnectAsync">@Text["Disconnect"]</button> }
-                    </div>
-                    @if (settings.Connection is not null) { <p class="text-body-secondary mt-3 mb-0">@Text["DisconnectIntro"]</p> }
-                </section>
-                <section class="vc-panel">
-                    <h2>@Text["TicketSettings"]</h2><p>@Text["TicketIntro"]</p>
-                    <form @onsubmit="SaveAsync" @onsubmit:preventDefault><fieldset disabled="@(busy || !settings.Available || settings.Connection is null || !settings.CanManage)">
-                        <label for="discord-support-channel">@Text["Channel"]</label>
-                        <select id="discord-support-channel" class="form-select" required @bind="channel"><option value="">@Text["ChooseChannel"]</option>@foreach (var option in settings.Channels) { <option value="@option.Id"># @option.Name</option> }</select>
-                        <p class="form-text">@Text["ChannelHelp"]</p>
-                        <label for="discord-staff-role">@Text["StaffRole"]</label>
-                        <select id="discord-staff-role" class="form-select" required @bind="role"><option value="">@Text["ChooseRole"]</option>@foreach (var option in settings.StaffRoles) { <option value="@option.Id">@option.Name</option> }</select>
-                        <p class="form-text">@Text["RoleHelp"]</p>
-                        <button class="btn btn-primary" type="submit">@Text["Save"]</button>
-                    </fieldset></form>
-                </section>
-                <section class="vc-panel" aria-live="polite">
-                    <h2>@Text["StatusTitle"]</h2>
-                    <dl class="discord-status"><dt>@Text["Connection"]</dt><dd>@ConnectionLabel</dd><dt>@Text["TicketCommand"]</dt><dd>@(settings.Connection?.CommandRegistered == true ? Text["CommandReady"] : Text["WaitingSetup"])</dd>
-                        <dt>@Text["MessageSync"]</dt><dd>@(settings.Connection?.LastSyncUtc is DateTime checkedAt ? LocalDateTime.DateTime(checkedAt) : Text["NotSynced"].Value)</dd><dt>@Text["ReplyDelivery"]</dt><dd>@Text["ReviewRequired"]</dd></dl>
-                    @if (settings.Connection?.FailureSummary is { } failure) { <p role="alert" class="alert alert-warning">@failure</p> }
-                </section>
-            </div>
-            <aside class="discord-guide">
-                <section class="vc-panel"><h2>@Text["HowTitle"]</h2><ol><li>@Text["Step1"]</li><li>@Text["Step2"]</li><li>@Text["Step3"]</li><li>@Text["Step4"]</li></ol></section>
-                <section class="vc-panel"><h2>@Text["PrivacyTitle"]</h2><p>@Text["Privacy"]</p><p class="mb-0">@Text["AdministratorVisibility"]</p></section>
-                <a href="@SupportPath">@Text["OpenQueue"]</a>
-            </aside>
+    <a class="discord-back" href="@SettingsPath">← @Text["Settings"]</a>
+    <header class="vc-page-header">
+        <div>
+            <h1>@Text["Title"]</h1>
+            <p>@Text["Subtitle"]</p>
         </div>
+    </header>
+
+    @if (loading)
+    {
+        <p role="status">@Text["Loading"]</p>
+    }
+    @if (error is not null)
+    {
+        <div class="discord-feedback alert alert-danger" role="alert">
+            <p>@error</p>
+            @if (refreshFailed && !retrySave)
+            {
+                <button class="btn btn-link p-0" type="button" @onclick="RefreshAsync" disabled="@(!CanChange)">@Text["CheckAgain"]</button>
+            }
+            else if (settings is null || retrySave && !permissionFailure)
+            {
+                <button class="btn btn-link p-0" type="button" @onclick="LoadAsync" disabled="@busy">@Text["Reload"]</button>
+            }
+        </div>
+    }
+    @if (notice is not null)
+    {
+        <p class="alert alert-info" role="status">@notice</p>
+    }
+    @if (settings is { } current)
+    {
+        @if (!current.Available)
+        {
+            <p class="alert alert-warning" role="status">@Text[current.UnavailableCode == "discord_company_ineligible" ? "UnavailableTestCompany" : "Unavailable"]</p>
+        }
+
+        <section class="vc-panel discord-card" aria-busy="@busy">
+            @if (current.Connection is not { } connection || reconnecting)
+            {
+                <h2>@Text["ConnectTitle"]</h2>
+                <p>@Text["ConnectIntro"]</p>
+                <form @onsubmit="ConnectAsync" @onsubmit:preventDefault>
+                    <fieldset disabled="@(!CanChange)">
+                        <div class="discord-field">
+                            <label for="discord-channel-link">@Text["ChannelLink"]</label>
+                            <input id="discord-channel-link" class="form-control" type="url" maxlength="256" placeholder="https://discord.com/channels/…"
+                                   aria-describedby="discord-channel-link-help" autocomplete="off" spellcheck="false" @bind="channelLink" />
+                            <p id="discord-channel-link-help" class="form-text">@Text["ChannelLinkHelp"]</p>
+                        </div>
+                        <div class="discord-actions">
+                            <button class="btn btn-primary" type="submit" disabled="@(!CanChange)">@Text["Connect"]</button>
+                            @if (reconnecting)
+                            {
+                                <button class="btn btn-link" type="button" @onclick="CancelReconnect">@Text["CancelReconnect"]</button>
+                            }
+                        </div>
+                    </fieldset>
+                </form>
+            }
+            else
+            {
+                <div class="discord-server">
+                    <div class="discord-server-name">
+                        <span class="discord-server-icon" aria-hidden="true">@ServerInitial(connection.GuildName)</span>
+                        <strong>@connection.GuildName</strong>
+                    </div>
+                    <div class="discord-actions">
+                        <span class="discord-connection">
+                            @if (connection.Enabled || connection.SupportChannelId is null)
+                            {
+                                <span class="discord-indicator" aria-hidden="true"></span>
+                                @Text["Connected"]
+                            }
+                            else
+                            {
+                                @Text["SetupPaused"]
+                            }
+                        </span>
+                        @if (connection.Enabled && current.CanManage)
+                        {
+                            <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@busy" @onclick="DisconnectAsync">@Text["Disconnect"]</button>
+                        }
+                    </div>
+                </div>
+
+                @if (connection.Enabled)
+                {
+                    <div class="discord-live-status" role="status" data-testid="discord-monitoring-status">
+                        @if (refreshFailed)
+                        {
+                            <strong>@Text["MonitoringNeedsAttention"]</strong>
+                        }
+                        else if (connection.FailureSummary is { } failure)
+                        {
+                            <strong>@Text["MonitoringNeedsAttention"]</strong>
+                            <p>@failure</p>
+                        }
+                        else if (connection.AutomaticIntakeRetrying)
+                        {
+                            <strong>@Text["MonitoringNeedsAttention"]</strong>
+                            <p>@Text["AutomaticIntakeRetrying"]</p>
+                        }
+                        else if (connection.AutomaticIntakeEnabled)
+                        {
+                            var savedName = current.Channels.FirstOrDefault(x => x.Id == connection.SupportChannelId)?.Name;
+                            <strong>@(savedName is null ? Text["MonitoringActive"] : Text["MonitoringChannel", savedName])</strong>
+                        }
+                        else if (connection.CommandRegistered)
+                        {
+                            <strong>@Text["CommandReady"]</strong>
+                        }
+                        else
+                        {
+                            <strong>@Text["WaitingSetup"]</strong>
+                        }
+                        @if (current.CanManage && !refreshFailed && (connection.FailureSummary is not null || connection.AutomaticIntakeRetrying))
+                        {
+                            <button type="button" class="btn btn-link p-0" disabled="@(!CanChange)" @onclick="RefreshAsync">@Text["CheckAgain"]</button>
+                        }
+                    </div>
+                }
+
+                <h2>@Text[connection.Enabled ? "TicketSettings" : "ChooseSupportChannel"]</h2>
+                <form id="discord-ticket-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                    <fieldset disabled="@(!CanChange)">
+                        @if (current.RequestedChannelId is { } requested && !current.Channels.Any(x => x.Id == requested))
+                        {
+                            <div class="discord-feedback alert alert-warning" role="status" data-testid="discord-requested-channel-unavailable">
+                                <p>@Text["RequestedChannelUnavailable", requested]</p>
+                                <button class="btn btn-link p-0" type="button" @onclick="RefreshAsync">@Text["CheckAgain"]</button>
+                            </div>
+                        }
+                        <div class="discord-field">
+                            <label for="discord-support-channel">@Text["Channel"]</label>
+                            <select id="discord-support-channel" class="form-select" required aria-describedby="discord-automatic-intake-help"
+                                    @bind="channel" @bind:after="MarkChannelEdited">
+                                <option value="">@Text["ChooseChannel"]</option>
+                                @foreach (var option in current.Channels)
+                                {
+                                    <option value="@option.Id"># @option.Name</option>
+                                }
+                            </select>
+                            <p id="discord-automatic-intake-help" class="form-text">@Text[automaticIntake ? "AutomaticIntakeHelp" : "ChannelHelp"]</p>
+                        </div>
+                        <details class="discord-staff">
+                            <summary>@Text["StaffDiscordAccess"]</summary>
+                            <div>
+                                <label for="discord-staff-role">@Text["StaffRole"]</label>
+                                <select id="discord-staff-role" class="form-select" aria-describedby="discord-staff-role-help"
+                                        @bind="role" @bind:after="MarkRoleEdited">
+                                    <option value="">@Text["SupportQueueOnly"]</option>
+                                    @foreach (var option in current.StaffRoles)
+                                    {
+                                        <option value="@option.Id">@option.Name</option>
+                                    }
+                                </select>
+                                <p id="discord-staff-role-help" class="form-text">@Text["RoleHelp"]</p>
+                                <p class="form-text">@Text["AdministratorVisibility"]</p>
+                            </div>
+                        </details>
+                        <button class="btn btn-primary discord-primary" type="submit" disabled="@(!CanChange || string.IsNullOrEmpty(channel))">@Text[SaveLabel]</button>
+                    </fieldset>
+                </form>
+            }
+        </section>
+
+        @if (current.Connection is { } linked && !reconnecting)
+        {
+            <div class="discord-secondary">
+                <details>
+                    <summary>@Text["ConnectionOptions"]</summary>
+                    <div class="discord-secondary-content">
+                        <div class="form-check">
+                            <input id="discord-automatic-intake" class="form-check-input" type="checkbox" form="discord-ticket-form"
+                                   disabled="@(!CanChange)" @bind="automaticIntake" @bind:after="MarkIntakeEdited" />
+                            <label for="discord-automatic-intake" class="form-check-label">@Text["AutomaticIntake"]</label>
+                        </div>
+                        <dl class="discord-status">
+                            <dt>@Text["MessageSync"]</dt>
+                            <dd>@(linked.LastSyncUtc is DateTime checkedAt ? LocalDateTime.DateTime(checkedAt) : Text["NotSynced"].Value)</dd>
+                            <dt>@Text["ReplyDelivery"]</dt>
+                            <dd>@Text["ReviewRequired"]</dd>
+                        </dl>
+                        @if (current.CanManage)
+                        {
+                            <div class="discord-actions">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(!CanChange)" @onclick="RefreshAsync">@Text["CheckAgain"]</button>
+                                <button type="button" class="btn btn-link" disabled="@(!CanChange)" @onclick="BeginReconnect">@Text["Reconnect"]</button>
+                            </div>
+                        }
+                    </div>
+                </details>
+                <a href="@SupportPath">@Text["OpenQueue"]</a>
+            </div>
+        }
     }
 </section>
 
 @code {
     [SupplyParameterFromQuery(Name = "companyId")] public Guid? CompanyId { get; set; }
     [SupplyParameterFromQuery(Name = "discord")] public string? CallbackResult { get; set; }
+
     private VirtualCompany.Shared.Contracts.Support.SupportDiscordSettings? settings;
-    private string channel = "", role = "";
+    private string channel = "", role = "", channelLink = "";
     private string? error, notice;
-    private bool loading, busy;
+    private bool loading, busy, automaticIntake, reconnecting, retrySave, refreshFailed, permissionFailure;
+    private bool channelEdited, roleEdited, intakeEdited;
     private long version;
     private CancellationTokenSource lifetime = new();
+
     private string SettingsPath => CompanyId is Guid id ? $"/settings?companyId={id:D}" : "/settings";
     private string SupportPath => CompanyId is Guid id ? $"/support?companyId={id:D}" : "/support";
-    private string ConnectionLabel => settings?.Connection is not { } connection ? Text["NotConnected"].Value : connection.Enabled ? Text["Connected"].Value : Text["SetupPaused"].Value;
+    private bool CanChange => !busy && settings is { Available: true, CanManage: true };
+    private bool StartingMonitoring => automaticIntake &&
+        (settings?.Connection is not { AutomaticIntakeEnabled: true } connection || channel != connection.SupportChannelId);
+    private string SaveLabel => retrySave ? "CheckAgain" : StartingMonitoring ? "StartMonitoring" : "Save";
+
     protected override Task OnParametersSetAsync() => LoadAsync();
+
     private async Task LoadAsync()
     {
-        lifetime.Cancel(); lifetime.Dispose(); lifetime = new(); var ct = lifetime.Token; var read = ++version;
-        loading = true; busy = false; settings = null; error = notice = null; channel = role = "";
+        lifetime.Cancel();
+        lifetime.Dispose();
+        lifetime = new();
+        var ct = lifetime.Token;
+        var read = ++version;
+        loading = true;
+        busy = reconnecting = retrySave = refreshFailed = permissionFailure = false;
+        channelEdited = roleEdited = intakeEdited = false;
+        settings = null;
+        error = notice = null;
+        channel = role = channelLink = "";
+        automaticIntake = false;
         try
         {
             if (CompanyId is not Guid company || company == Guid.Empty)
             {
-                var current = await Onboarding.GetCurrentUserContextAsync();
+                var current = await Onboarding.GetCurrentUserContextAsync(ct);
                 if (read != version) return;
-                if (current?.ActiveCompany is { } active) Navigation.NavigateTo($"/settings/support-discord?companyId={active.CompanyId:D}", replace: true);
+                if (current?.ActiveCompany is { } active)
+                {
+                    var failedCallback = CallbackResult == "failed" ? "&discord=failed" : "";
+                    Navigation.NavigateTo($"/settings/support-discord?companyId={active.CompanyId:D}{failedCallback}", replace: true);
+                }
                 else error = Text["ChooseCompany"];
                 return;
             }
+
             var result = await Api.GetDiscordSettingsAsync(company, ct);
             if (read != version || company != CompanyId) return;
-            Apply(result);
-            if (CallbackResult == "connected" && result.Connection is not null) notice = Text["ConnectedNotice"];
-            else if (CallbackResult == "failed") error = Text["InstallationFailed"];
+            Apply(result, preferRequested: CallbackResult == "connected");
+            if (CallbackResult == "failed") error = Text["InstallationFailed"];
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (SupportApiException ex) { if (read == version) error = ex.Message; }
         finally { if (read == version) loading = false; }
     }
+
     private async Task ConnectAsync()
     {
-        if (CompanyId is not Guid company || busy || settings?.Available != true) return;
-        var read = version; var ct = lifetime.Token; busy = true; error = null;
-        try { var link = await Api.StartDiscordInstallationAsync(company, ct); if (read == version && company == CompanyId) Navigation.NavigateTo(link.Url, forceLoad: true); }
+        if (CompanyId is not Guid company || !CanChange) return;
+        var read = version;
+        var ct = lifetime.Token;
+        busy = true;
+        error = notice = null;
+        try
+        {
+            var link = await Api.StartDiscordInstallationAsync(company, new(NullIfBlank(channelLink)), ct);
+            if (read == version && company == CompanyId) Navigation.NavigateTo(link.Url, forceLoad: true);
+        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (SupportApiException ex) { if (read == version) error = ex.Message; }
         finally { if (read == version) busy = false; }
     }
-    private Task RefreshAsync() => MutateAsync((company, ct) => Api.RefreshDiscordAsync(company, ct), "Refreshed");
-    private Task SaveAsync() => settings?.Connection is { } connection
-        ? MutateAsync((company, ct) => Api.ConfigureDiscordAsync(company, new(channel, role, connection.Version), ct), "Saved") : Task.CompletedTask;
+
+    private Task RefreshAsync() => MutateAsync((company, ct) => Api.RefreshDiscordAsync(company, ct), "Refreshed", refresh: true);
+
+    private Task SaveAsync() => settings?.Connection is { } connection && !string.IsNullOrEmpty(channel)
+        ? MutateAsync((company, ct) => Api.ConfigureDiscordAsync(company, new(channel, NullIfBlank(role), connection.Version, automaticIntake), ct), "Saved", save: true)
+        : Task.CompletedTask;
+
     private Task DisconnectAsync() => settings?.Connection is { } connection
-        ? MutateAsync((company, ct) => Api.DisconnectDiscordAsync(company, connection.Version, ct), "DisconnectedNotice") : Task.CompletedTask;
-    private async Task MutateAsync(Func<Guid, CancellationToken, Task<VirtualCompany.Shared.Contracts.Support.SupportDiscordSettings>> action, string message)
+        ? MutateAsync((company, ct) => Api.DisconnectDiscordAsync(company, connection.Version, ct), "DisconnectedNotice", allowUnavailable: true)
+        : Task.CompletedTask;
+
+    private async Task MutateAsync(Func<Guid, CancellationToken, Task<VirtualCompany.Shared.Contracts.Support.SupportDiscordSettings>> action,
+        string message, bool save = false, bool refresh = false, bool allowUnavailable = false)
     {
-        if (CompanyId is not Guid company || busy) return;
-        var read = version; var ct = lifetime.Token; busy = true; error = notice = null;
-        try { var result = await action(company, ct); if (read == version && company == CompanyId) { Apply(result); notice = Text[message]; } }
+        if (CompanyId is not Guid company || busy || settings?.CanManage != true || !allowUnavailable && !settings.Available) return;
+        var read = version;
+        var ct = lifetime.Token;
+        busy = true;
+        error = notice = null;
+        retrySave = false;
+        try
+        {
+            var result = await action(company, ct);
+            if (read != version || company != CompanyId) return;
+            Apply(result, preferRequested: refresh, preserveDraft: refresh);
+            refreshFailed = false;
+            notice = Text[message];
+        }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (SupportApiException ex) { if (read == version) error = ex.Message; }
+        catch (SupportApiException ex)
+        {
+            if (read != version) return;
+            error = ex.Message;
+            retrySave = save;
+            permissionFailure = LocalizedProblemPresenter.IsDiscordPermissionProblem(ex.Code);
+            if (refresh) refreshFailed = true;
+        }
         finally { if (read == version) busy = false; }
     }
-    private void Apply(VirtualCompany.Shared.Contracts.Support.SupportDiscordSettings value) { settings = value; channel = value.Connection?.SupportChannelId ?? ""; role = value.Connection?.StaffRoleId ?? ""; }
-    public void Dispose() { ++version; lifetime.Cancel(); lifetime.Dispose(); }
+
+    private void Apply(VirtualCompany.Shared.Contracts.Support.SupportDiscordSettings result, bool preferRequested = false, bool preserveDraft = false)
+    {
+        var previousChannel = channel;
+        var previousRole = role;
+        settings = result;
+        var connection = result.Connection;
+        var requested = preferRequested ? result.RequestedChannelId : null;
+        var savedChannel = requested is null ? connection?.SupportChannelId : null;
+        var previousChoice = preserveDraft && channelEdited ? previousChannel : null;
+        channel = new[] { previousChoice, requested, savedChannel, requested is null ? result.SuggestedChannelId : null }
+            .FirstOrDefault(candidate => result.Channels.Any(option => option.Id == candidate)) ?? "";
+        role = preserveDraft && roleEdited && (string.IsNullOrEmpty(previousRole) || result.StaffRoles.Any(option => option.Id == previousRole))
+            ? previousRole : connection?.StaffRoleId ?? "";
+        if (!preserveDraft || !intakeEdited)
+            automaticIntake = connection is not null &&
+                (connection.SupportChannelId is null || connection.AutomaticIntakeEnabled || requested is not null);
+        if (!preserveDraft) channelEdited = roleEdited = intakeEdited = false;
+    }
+
+    private void MarkChannelEdited() => channelEdited = true;
+    private void MarkRoleEdited() => roleEdited = true;
+    private void MarkIntakeEdited() => intakeEdited = true;
+    private void BeginReconnect() { reconnecting = true; retrySave = refreshFailed = false; error = notice = null; }
+    private void CancelReconnect() { reconnecting = false; channelLink = ""; error = null; }
+    private static string? NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string ServerInitial(string name) => string.IsNullOrWhiteSpace(name)
+        ? "?" : StringInfo.GetNextTextElement(name.Trim()).ToUpperInvariant();
+
+    public void Dispose()
+    {
+        ++version;
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
 }

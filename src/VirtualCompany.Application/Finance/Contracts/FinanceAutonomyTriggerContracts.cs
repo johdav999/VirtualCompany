@@ -54,7 +54,8 @@ public sealed record FinanceAutonomyEventSignal(
     string ContentHash,
     string? SafeLabel,
     string CorrelationId,
-    string? CapabilityId = null);
+    string? CapabilityId = null,
+    Guid? GrantId = null);
 
 public sealed record FinanceAutonomyTriggerProcessResult(
     bool Accepted, bool Duplicate, bool Coalesced, Guid? RunId, string ReasonCode, string SafeSummary);

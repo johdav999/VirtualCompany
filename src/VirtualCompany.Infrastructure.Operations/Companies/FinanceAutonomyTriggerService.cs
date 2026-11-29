@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
+using VirtualCompany.Application.Reporting;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Persistence;
@@ -82,6 +83,7 @@ public sealed class FinanceAutonomyTriggerService : IFinanceAutonomyTriggerServi
         var grants = (await _db.FinanceAutonomyGrantVersions.IgnoreQueryFilters().AsNoTracking()
                 .Include(x => x.Grant)
                 .Where(x => x.CompanyId == signal.CompanyId &&
+                            (!signal.GrantId.HasValue || x.GrantId == signal.GrantId.Value) &&
                             x.Status == FinanceAutonomyGrantVersionStatus.Active &&
                             x.Grant.ActiveVersionId == x.Id && x.EffectiveFromUtc <= now &&
                             (!x.ExpiresUtc.HasValue || x.ExpiresUtc > now))
@@ -307,7 +309,7 @@ public sealed class FinanceAutonomyTriggerService : IFinanceAutonomyTriggerServi
 
         try
         {
-            var pair = ResolvePlanPair(grant, FinanceAutonomyTriggers.BusinessEvent, signal.EventType);
+            var pair = ResolvePlanPair(grant, FinanceAutonomyTriggers.BusinessEvent, signal.EventType, signal.SourceEntityType);
             var aggregateId = Hash($"{grant.Id:N}|{signal.EventType}|{Normalize(signal.CoalescingKey)}|{runWindow.Item1:O}|{runWindow.Item2:O}");
             var run = await _runs.CreateOrCoalesceAsync(signal.CompanyId,
                 BuildRunCommand(grant, FinanceAutonomyTriggers.BusinessEvent,
@@ -377,6 +379,18 @@ public sealed class FinanceAutonomyTriggerService : IFinanceAutonomyTriggerServi
             x => x.Key, x => x.Value?.DeepClone(), StringComparer.OrdinalIgnoreCase);
         if (pair.Template is not null && payload is not null)
             AddCurrentTemplateSelectors(pair.Template, payload, evidenceObservedUtc, windowStartUtc, windowEndUtc);
+        if (pair.ToolName == ReportAgentToolIds.ReadRun)
+        {
+            var reportSource = sources.SingleOrDefault(source => source.EntityType == "report_run");
+            if (!Guid.TryParse(reportSource?.EntityId, out var reportRunId) || reportRunId == Guid.Empty)
+                throw new InvalidOperationException("A retained report identity is required for this reporting event.");
+            payload = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["runId"] = System.Text.Json.Nodes.JsonValue.Create(reportRunId.ToString("D"))
+            };
+            evidenceSnapshot["reportRunId"] = reportRunId.ToString("D");
+            evidenceSnapshot["reportChecksum"] = reportSource!.ContentHash;
+        }
         return new(grant.Grant.AgentId, grant.Grant.CapabilityId, trigger, triggerKey,
             Utc(windowStartUtc), Utc(windowEndUtc), authoritativeEventId, authoritativeEventVersion,
             $"finance-trigger:{grant.CompanyId:N}:{grant.Id:N}:{Hash(triggerKey)[..24]}", correlationId,
@@ -394,11 +408,20 @@ public sealed class FinanceAutonomyTriggerService : IFinanceAutonomyTriggerServi
             }, sources, 1);
     }
 
-    private PlanPair ResolvePlanPair(FinanceAutonomyGrantVersion grant, string trigger, string? eventType)
+    private PlanPair ResolvePlanPair(FinanceAutonomyGrantVersion grant, string trigger, string? eventType, string? sourceEntityType = null)
     {
         var capability = _coverage.ListManifests().SingleOrDefault(x =>
             string.Equals(x.Id, grant.Grant.CapabilityId, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("The reviewed Finance capability is no longer available.");
+        if (trigger == FinanceAutonomyTriggers.BusinessEvent && eventType == FinanceAutonomyEventTypes.BackgroundWorkCompleted &&
+            sourceEntityType == "report_run" && grant.Grant.CapabilityId == FinanceAgentCoverageCapabilityIds.LedgerAndFinancialReporting)
+        {
+            if (!grant.AllowedTools.Contains(ReportAgentToolIds.ReadRun, StringComparer.OrdinalIgnoreCase) ||
+                !grant.AllowedActionClasses.Contains("read", StringComparer.Ordinal) ||
+                !capability.Operations.Any(operation => operation.ToolName == ReportAgentToolIds.ReadRun && operation.ActionClass == "read"))
+                throw new InvalidOperationException("The reviewed grant no longer permits retained report reads.");
+            return new("read", ReportAgentToolIds.ReadRun, null);
+        }
         var template = FinanceAutonomyWorkflowTemplateCatalogue.Resolve(grant.Grant.CapabilityId, trigger, eventType);
         if (template is not null && grant.AllowedTools.Contains(template.ToolName, StringComparer.OrdinalIgnoreCase) &&
             grant.AllowedActionClasses.Contains(template.ActionClass, StringComparer.Ordinal))

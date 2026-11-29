@@ -34,13 +34,16 @@ public sealed class SupportDiscordIngressController(ISupportDiscordInteractions 
     public async Task<IActionResult> Callback([FromQuery] string? state, [FromQuery] string? code, [FromQuery(Name = "guild_id")] string? guild, CancellationToken ct)
     {
         Guid? company = null; var success = false;
-        try
+        if (!string.IsNullOrWhiteSpace(state) && !string.IsNullOrWhiteSpace(code))
         {
-            if (string.IsNullOrWhiteSpace(state) || string.IsNullOrWhiteSpace(code)) return BadRequest("Discord installation was not authorised. Return to company Settings to connect again.");
-            using var isolated = scopes.CreateScope();
-            company = await isolated.ServiceProvider.GetRequiredService<ISupportDiscordConnectionService>().CompleteInstallationAsync(state, code, guild, ct); success = true;
+            try
+            {
+                using var isolated = scopes.CreateScope();
+                company = await isolated.ServiceProvider.GetRequiredService<ISupportDiscordConnectionService>().CompleteInstallationAsync(state, code, guild, ct);
+                success = true;
+            }
+            catch (Exception ex) when (ex is SupportDiscordException or InvalidOperationException or UnauthorizedAccessException) { }
         }
-        catch (Exception ex) when (ex is SupportDiscordException or InvalidOperationException or UnauthorizedAccessException) { }
         var destination = connections.CallbackDestination(company, success);
         if (!Uri.TryCreate(destination, UriKind.Absolute, out var url) || url.Scheme != "https" && !(url.Scheme == "http" && url.IsLoopback))
             return Problem(statusCode: 409, title: "Discord installation needs attention", detail: "Return to company Settings and reconnect the Discord server.");

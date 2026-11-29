@@ -9,9 +9,14 @@
                    LoadingMessage="@FinanceText["AccountingSetupLoading"]">
     <AccountingNavigation CompanyId="@AccessState.CompanyId" />
 
-    @if (IsSwedishExperience)
+    @if (IsUnitedKingdomExperience)
     {
-        <StatutoryReadinessSummary Status="@SetupStatus?.StatutoryProfile"
+        <div class="accounting-notice accounting-notice--info" role="note"><span aria-hidden="true">i</span><div><strong>@FinanceText["UkBookkeepingScopeTitle"]</strong><p>@SelectedPack?.ComplianceNotice</p></div></div>
+    }
+
+    @if (RequiresLegalProfile)
+    {
+        <StatutoryReadinessSummary IsUnitedKingdom="@IsUnitedKingdomExperience" Status="@SetupStatus?.StatutoryProfile"
                                    PolicyPackValidationState="@(SetupStatus?.PolicyPackValidationState ?? string.Empty)"
                                    CanEdit="@CanManageAccounting" OnEdit="BeginSwedishEdit" />
     }
@@ -36,7 +41,7 @@
                 <div class="d-flex flex-wrap gap-2 mt-3">
                     <a class="btn btn-primary" href="@FinanceRoutes.WithCompanyContext(FinanceRoutes.AccountingAccounts, AccessState.CompanyId)">@FinanceText["ReviewAccounts"]</a>
                     <a class="btn btn-outline-primary" href="@FinanceRoutes.WithCompanyContext(FinanceRoutes.AccountingPeriods, AccessState.CompanyId)">@FinanceText["ReviewPeriods"]</a>
-                    @if (IsSwedishExperience && CanManageAccounting) { <button class="btn btn-outline-primary" type="button" @onclick="BeginSwedishEdit">@FinanceText["ReviewSwedishSetup"]</button> }
+                    @if (RequiresLegalProfile && CanManageAccounting) { <button class="btn btn-outline-primary" type="button" @onclick="BeginSwedishEdit">@FinanceText["ReviewLegalSetup"]</button> }
                     <button class="btn btn-outline-secondary" type="button" @onclick="ReloadAsync">@CommonText["Refresh"]</button>
                 </div>
             </div>
@@ -57,19 +62,19 @@
             <main class="accounting-setup-main">
                 @if (!string.IsNullOrWhiteSpace(ActionError))
                 {
-                    <div class="alert alert-danger" role="alert"><strong>@FinanceText["AccountingActionFailed"]</strong><div>@ActionError</div><button class="btn btn-sm btn-outline-danger mt-2" type="button" @onclick="ReloadAsync">@CommonText["TryAgain"]</button></div>
+                    <div class="alert alert-danger" role="alert"><strong>@FinanceText["AccountingActionFailed"]</strong><div>@ActionError</div><button class="btn btn-sm btn-outline-danger mt-2" type="button" @onclick="ReloadAsync">@CommonText["Retry"]</button></div>
                 }
                 @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert alert-success" role="status">@SuccessMessage</div> }
 
-                @if (IsSwedishExperience && CurrentStep == 1)
+                @if (RequiresLegalProfile && CurrentStep == 1)
                 {
                     <section class="accounting-panel" aria-labelledby="legal-identity-title">
                         <div class="accounting-panel__header"><div><span class="dashboard-kicker">@FinanceText["AccountingStep", CurrentStep, Steps.Count]</span><h2 id="legal-identity-title">@FinanceText["LegalIdentityTitle"]</h2><p>@FinanceText["LegalIdentityDescription"]</p></div></div>
                         <div class="accounting-form-grid">
                             <div class="accounting-field-card"><label for="legal-name">@FinanceText["LegalName"]</label><InputText id="legal-name" class="form-control" @bind-Value="ProfileDraft.LegalName" /><small>@FinanceText["LegalNameHelp"]</small></div>
-                            <div class="accounting-field-card"><label for="organisation-number">@FinanceText["OrganisationNumber"]</label><InputText id="organisation-number" class="form-control" @bind-Value="ProfileDraft.OrganisationNumber" /><small>@FinanceText["OrganisationNumberHelp"]</small></div>
+                            <div class="accounting-field-card"><label for="organisation-number">@FinanceText[IsUnitedKingdomExperience ? "UkCompanyNumber" : "OrganisationNumber"]</label><InputText id="organisation-number" class="form-control" @bind-Value="ProfileDraft.OrganisationNumber" /><small>@FinanceText[IsUnitedKingdomExperience ? "UkCompanyNumberHelp" : "OrganisationNumberHelp"]</small></div>
                             <div class="accounting-field-card"><label for="registration-effective">@FinanceText["RegistrationEffectiveDate"]</label><InputDate id="registration-effective" class="form-control" @bind-Value="ProfileDraft.OrganisationRegistrationEffectiveFrom" /><small>@FinanceText["RegistrationEffectiveDateHelp"]</small></div>
-                            <div class="accounting-field-card"><label for="accounting-currency">@FinanceText["AccountingCurrency"]</label><InputText id="accounting-currency" class="form-control" maxlength="3" @bind-Value="ProfileDraft.AccountingCurrency" /><small>@FinanceText["SwedishCurrencyHelp"]</small></div>
+                            <div class="accounting-field-card"><label for="accounting-currency">@FinanceText["AccountingCurrency"]</label><InputText id="accounting-currency" class="form-control" maxlength="3" @bind-Value="ProfileDraft.AccountingCurrency" /><small>@FinanceText[IsUnitedKingdomExperience ? "UkCurrencyHelp" : "SwedishCurrencyHelp"]</small></div>
                             <div class="accounting-field-card accounting-field-card--wide"><h3>@FinanceText["RegisteredAddress"]</h3><div class="accounting-address-grid"><div><label for="registered-address-1">@FinanceText["Address"]</label><InputText id="registered-address-1" class="form-control" @bind-Value="ProfileDraft.RegisteredAddress.AddressLine1" /></div><div><label for="registered-address-2">@FinanceText["AddressLine2"]</label><InputText id="registered-address-2" class="form-control" @bind-Value="ProfileDraft.RegisteredAddress.AddressLine2" /></div><div><label for="registered-postal">@FinanceText["PostalCode"]</label><InputText id="registered-postal" class="form-control" @bind-Value="ProfileDraft.RegisteredAddress.PostalCode" /></div><div><label for="registered-city">@FinanceText["City"]</label><InputText id="registered-city" class="form-control" @bind-Value="ProfileDraft.RegisteredAddress.City" /></div></div></div>
                         </div>
                         <div class="accounting-notice accounting-notice--info" role="note"><span aria-hidden="true">i</span><div><strong>@FinanceText["FormatCheckOnly"]</strong><p>@FinanceText["FormatCheckOnlyHelp"]</p></div></div>
@@ -84,15 +89,15 @@
                             <div class="accounting-field-card"><label for="base-currency">@FinanceText["BaseCurrency"]</label><InputText id="base-currency" class="form-control text-uppercase" maxlength="3" @bind-Value="Draft.BaseCurrency" /><small>@FinanceText["BaseCurrencyHelp"]</small></div>
                             <div class="accounting-field-card"><label for="fiscal-year-start">@FinanceText["FiscalYearStarts"]</label><InputDate id="fiscal-year-start" class="form-control" @bind-Value="Draft.FiscalYearStart" /><small>@FinanceText["FiscalYearStartHelp"]</small></div>
                             <div class="accounting-field-card"><label for="policy-pack">@FinanceText["AccountingPolicy"]</label><InputSelect id="policy-pack" class="form-select" @bind-Value="Draft.PolicyPackIdentity" @bind-Value:after="PolicyPackChangedAsync">@foreach (var pack in PolicyPacks) { <option value="@PackIdentity(pack)">@pack.DisplayName</option> }</InputSelect><small>@FinanceText["AccountingPolicyHelp"]</small></div>
-                            @if (IsSwedishExperience)
+                            @if (RequiresLegalProfile)
                             {
                                 <div class="accounting-field-card"><label for="fiscal-year-basis">@FinanceText["FiscalYearBasis"]</label><InputSelect id="fiscal-year-basis" class="form-select" @bind-Value="ProfileDraft.FiscalYearBasis"><option value="calendar_year">@FinanceText["CalendarYear"]</option><option value="non_calendar_year">@FinanceText["NonCalendarYear"]</option></InputSelect><small>@FinanceText["FiscalYearBasisHelp"]</small></div>
                                 <div class="accounting-field-card"><label for="bookkeeping-method">@FinanceText["BookkeepingMethod"]</label><InputSelect id="bookkeeping-method" class="form-select" @bind-Value="ProfileDraft.BookkeepingMethod"><option value="accrual">@FinanceText["AccrualBookkeeping"]</option><option value="cash">@FinanceText["CashBookkeeping"]</option></InputSelect><small>@FinanceText["BookkeepingMethodHelp"]</small></div>
                             }
                             <div class="accounting-field-card accounting-field-card--wide"><label for="chart-template">@FinanceText["ChartTemplate"]</label><InputSelect id="chart-template" class="form-select" @bind-Value="Draft.ChartTemplateKey">@foreach (var template in SelectedPackTemplates) { <option value="@template.TemplateKey">@template.DisplayName (@FinanceText["AccountCount", template.AccountCount])</option> }</InputSelect><small>@FinanceText["ChartTemplateHelp"]</small></div>
                         </div>
-                        @if (IsSwedishExperience) { <div class="accounting-notice accounting-notice--warning" role="note"><span aria-hidden="true">!</span><div><strong>@FinanceText["IndependentReviewPending"]</strong><p>@FinanceText["NoIndependentValidationClaim"]</p></div></div> }
-                        else { <div class="accounting-notice accounting-notice--warning" role="note"><span aria-hidden="true">!</span><div><strong>@FinanceText["CountryNeutralNoticeTitle"]</strong><p>@FinanceText["CountryNeutralNotice"]</p></div></div> }
+                        @if (RequiresLegalProfile) { <div class="accounting-notice accounting-notice--warning" role="note"><span aria-hidden="true">!</span><div><strong>@FinanceText["IndependentReviewPending"]</strong><p>@FinanceText["NoIndependentValidationClaim"]</p></div></div> }
+                        else if (!IsUnitedKingdomExperience) { <div class="accounting-notice accounting-notice--warning" role="note"><span aria-hidden="true">!</span><div><strong>@FinanceText["CountryNeutralNoticeTitle"]</strong><p>@FinanceText["CountryNeutralNotice"]</p></div></div> }
                     </section>
                 }
                 else if (CurrentStep == ChartStep)
@@ -105,13 +110,13 @@
                         </FinanceDataState>
                     </section>
                 }
-                else if (IsSwedishExperience && CurrentStep == 4)
+                else if (RequiresLegalProfile && CurrentStep == 4)
                 {
                     <section class="accounting-panel" aria-labelledby="vat-registration-title">
                         <div class="accounting-panel__header"><div><span class="dashboard-kicker">@FinanceText["AccountingStep", CurrentStep, Steps.Count]</span><h2 id="vat-registration-title">@FinanceText["VatRegistrationTitle"]</h2><p>@FinanceText["VatRegistrationDescription"]</p></div></div>
                         <div class="accounting-form-grid">
                             <div class="accounting-field-card"><label for="vat-registration-status">@FinanceText["VatRegistrationStatus"]</label><InputSelect id="vat-registration-status" class="form-select" @bind-Value="ProfileDraft.VatRegistrationStatus"><option value="not_registered">@FinanceText["NotRegisteredForVat"]</option><option value="pending">@FinanceText["VatRegistrationPending"]</option><option value="registered">@FinanceText["RegisteredForVat"]</option></InputSelect></div>
-                            <div class="accounting-field-card"><label for="vat-registration-number">@FinanceText["VatRegistrationNumber"]</label><InputText id="vat-registration-number" class="form-control" @bind-Value="ProfileDraft.VatRegistrationNumber" /><small>@FinanceText["VatRegistrationNumberHelp"]</small></div>
+                            <div class="accounting-field-card"><label for="vat-registration-number">@FinanceText["VatRegistrationNumber"]</label><InputText id="vat-registration-number" class="form-control" @bind-Value="ProfileDraft.VatRegistrationNumber" /><small>@FinanceText[IsUnitedKingdomExperience ? "UkVatNumberHelp" : "VatRegistrationNumberHelp"]</small></div>
                             <div class="accounting-field-card"><label for="vat-effective-from">@FinanceText["VatRegistrationEffectiveDate"]</label><InputDate id="vat-effective-from" class="form-control" @bind-Value="ProfileDraft.VatRegistrationEffectiveFrom" /></div>
                             <div class="accounting-field-card"><label for="vat-effective-to">@FinanceText["VatRegistrationEndDate"]</label><InputDate id="vat-effective-to" class="form-control" @bind-Value="ProfileDraft.VatRegistrationEffectiveTo" /></div>
                             <div class="accounting-field-card accounting-field-card--wide"><div class="form-check"><InputCheckbox id="business-facts-attested" class="form-check-input" @bind-Value="ProfileDraft.IsUserAttested" /><label class="form-check-label" for="business-facts-attested">@FinanceText["TeamConfirmationStatement"]</label></div><small>@FinanceText["TeamConfirmationHelp"]</small></div>
@@ -122,8 +127,8 @@
                 else if (CurrentStep == PeriodsOrSeriesStep)
                 {
                     <section class="accounting-panel" aria-labelledby="setup-periods-title">
-                        <div class="accounting-panel__header"><div><span class="dashboard-kicker">@FinanceText["AccountingStep", CurrentStep, Steps.Count]</span><h2 id="setup-periods-title">@(IsSwedishExperience ? FinanceText["DocumentSeriesTitle"] : FinanceText["ReviewPeriodsAndSeriesTitle"])</h2><p>@(IsSwedishExperience ? FinanceText["DocumentSeriesDescription"] : FinanceText["ReviewPeriodsAndSeriesDescription"])</p></div></div>
-                        @if (IsSwedishExperience)
+                        <div class="accounting-panel__header"><div><span class="dashboard-kicker">@FinanceText["AccountingStep", CurrentStep, Steps.Count]</span><h2 id="setup-periods-title">@(RequiresLegalProfile ? FinanceText["DocumentSeriesTitle"] : FinanceText["ReviewPeriodsAndSeriesTitle"])</h2><p>@(RequiresLegalProfile ? FinanceText["DocumentSeriesDescription"] : FinanceText["ReviewPeriodsAndSeriesDescription"])</p></div></div>
+                        @if (RequiresLegalProfile)
                         {
                             <div class="accounting-series-existing">@if (DocumentSeries.Count == 0) { <div class="accounting-empty-inline"><strong>@FinanceText["NoDocumentSeries"]</strong><p>@FinanceText["NoDocumentSeriesHelp"]</p></div> } else { @foreach (var series in DocumentSeries) { <article><span class="accounting-code">@series.Prefix</span><div><strong>@series.Code · @(series.DocumentType == "customer_invoice" ? FinanceText["CustomerInvoices"] : FinanceText["CustomerCredits"])</strong><small>@FinanceText["NextDocumentNumber", series.NextNumber] · @series.FiscalYearStart.ToString("d")–@series.FiscalYearEnd.ToString("d")</small></div><span class="status-badge @(series.IsActive ? "status-badge-success" : null)">@(series.IsActive ? FinanceText["Active"] : FinanceText["Inactive"])</span></article> } }</div>
                             @if (CanManageAccounting)
@@ -143,8 +148,8 @@
                         <div class="accounting-panel__header"><div><span class="dashboard-kicker">@FinanceText["AccountingStep", CurrentStep, Steps.Count]</span><h2 id="setup-review-title">@FinanceText["ConfirmAccountingSetupTitle"]</h2><p>@FinanceText["ConfirmAccountingSetupDescription"]</p></div></div>
                         @foreach (var warning in Preview?.Warnings ?? []) { <div class="accounting-notice accounting-notice--warning" role="note"><span aria-hidden="true">!</span><div><strong>@FinanceText["ImportantDecision"]</strong><p>@warning.Explanation</p></div></div> }
                         @if (Preview?.Issues.Count > 0) { <div class="accounting-notice accounting-notice--danger" role="alert"><span aria-hidden="true">×</span><div><strong>@FinanceText["SetupNeedsChanges"]</strong>@foreach (var issue in Preview.Issues) { <p>@issue.Explanation</p> }</div></div> }
-                        <dl class="accounting-summary-list accounting-summary-list--review"><div><dt>@FinanceText["AccountingLedger"]</dt><dd>@FinanceText["InternalLedger"]</dd></div><div><dt>@FinanceText["BaseCurrency"]</dt><dd>@(Preview?.BaseCurrency ?? Draft.BaseCurrency)</dd></div><div><dt>@FinanceText["FiscalYear"]</dt><dd>@Draft.FiscalYearStart.ToString("d") – @Draft.FiscalYearStart.AddYears(1).AddDays(-1).ToString("d")</dd></div><div><dt>@FinanceText["AccountingPolicy"]</dt><dd>@(Preview?.PolicyPackName ?? DisplayPolicyName)</dd></div><div><dt>@FinanceText["Accounts"]</dt><dd>@FinanceText["AccountCount", Preview?.Accounts.Count ?? 0]</dd></div><div><dt>@FinanceText["DocumentSeries"]</dt><dd>@FinanceText["SeriesCount", IsSwedishExperience ? DocumentSeries.Count : Preview?.VoucherSeries.Count ?? 0]</dd></div></dl>
-                        @if (IsSwedishExperience) { <div class="accounting-notice accounting-notice--info" role="note"><span aria-hidden="true">i</span><div><strong>@FinanceText["IndependentReviewPending"]</strong><p>@FinanceText["NoIndependentValidationClaim"]</p></div></div> }
+                        <dl class="accounting-summary-list accounting-summary-list--review"><div><dt>@FinanceText["AccountingLedger"]</dt><dd>@FinanceText["InternalLedger"]</dd></div><div><dt>@FinanceText["BaseCurrency"]</dt><dd>@(Preview?.BaseCurrency ?? Draft.BaseCurrency)</dd></div><div><dt>@FinanceText["FiscalYear"]</dt><dd>@Draft.FiscalYearStart.ToString("d") – @Draft.FiscalYearStart.AddYears(1).AddDays(-1).ToString("d")</dd></div><div><dt>@FinanceText["AccountingPolicy"]</dt><dd>@(Preview?.PolicyPackName ?? DisplayPolicyName)</dd></div><div><dt>@FinanceText["Accounts"]</dt><dd>@FinanceText["AccountCount", Preview?.Accounts.Count ?? 0]</dd></div><div><dt>@FinanceText["DocumentSeries"]</dt><dd>@FinanceText["SeriesCount", RequiresLegalProfile ? DocumentSeries.Count : Preview?.VoucherSeries.Count ?? 0]</dd></div></dl>
+                        @if (RequiresLegalProfile) { <div class="accounting-notice accounting-notice--info" role="note"><span aria-hidden="true">i</span><div><strong>@FinanceText["IndependentReviewPending"]</strong><p>@FinanceText["NoIndependentValidationClaim"]</p></div></div> }
                     </section>
                 }
 
@@ -163,7 +168,7 @@
 
             <aside class="accounting-laura-card">
                 <div class="accounting-laura-card__identity"><span aria-hidden="true">L</span><div><strong>@FinanceText["Laura"]</strong><small>@FinanceText["FinanceManager"]</small></div></div>
-                <p>@FinanceText[IsSwedishExperience ? "LauraSwedishSetupAdvice" : "LauraAccountingSetupAdvice"]</p>
+                <p>@FinanceText[RequiresLegalProfile ? "LauraSwedishSetupAdvice" : "LauraAccountingSetupAdvice"]</p>
                 <ul><li>@FinanceText["SetupBenefitBooks"]</li><li>@FinanceText["SetupBenefitReports"]</li><li>@FinanceText["SetupBenefitReview"]</li></ul>
                 <a class="btn btn-outline-primary w-100" href="@FinanceRoutes.WithCompanyContext(FinanceRoutes.AccountingReports, AccessState.CompanyId)">@FinanceText["ViewAccountingSources"]</a>
                 @if (!CanManageAccounting) { <div class="accounting-notice accounting-notice--info"><span aria-hidden="true">i</span><p>@FinanceText["AccountingAdminRequired"]</p></div> }

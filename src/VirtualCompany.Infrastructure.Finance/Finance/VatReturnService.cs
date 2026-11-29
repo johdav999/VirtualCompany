@@ -54,8 +54,22 @@ public sealed class VatReturnService : IVatReturnService
         await RequireManageAsync(command.CompanyId, command.ActorUserId, cancellationToken);
         if (command.EndDate < command.StartDate)
             throw Error(VatReturnIssueCodes.FilingPeriodAmbiguous, "The VAT filing period end date must not precede its start date.");
-        if (!string.Equals(command.Currency?.Trim(), "SEK", StringComparison.OrdinalIgnoreCase))
-            throw Error(VatReturnIssueCodes.CurrencyMismatch, "The Swedish launch VAT return supports SEK filing periods only.");
+        var currency = command.Currency?.Trim().ToUpperInvariant();
+        var configuration = await _db.AccountingConfigurations.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId, cancellationToken);
+        if (configuration?.PolicyPackKey == UnitedKingdomBookkeepingPolicyPack.PackKey)
+            throw Error("uk_vat_configuration_required", "Select the UK domestic VAT pack before creating VAT periods.");
+        if (configuration?.PolicyPackKey == UnitedKingdomDomesticVatPolicyPack.PackKey && currency != "GBP")
+            throw Error(VatReturnIssueCodes.CurrencyMismatch, "UK domestic VAT filing periods require GBP.");
+        if (currency == "GBP")
+        {
+            if (configuration?.PolicyPackKey != UnitedKingdomDomesticVatPolicyPack.PackKey || configuration.BaseCurrency != "GBP")
+                throw Error("uk_vat_configuration_required", "Select the UK domestic VAT pack before creating GBP VAT periods.");
+            if (command.StartDate < configuration.PolicyPackEffectiveFrom)
+                throw Error("uk_vat_period_before_activation", "The GBP filing period must start on or after UK VAT policy activation. Earlier bookkeeping needs a separately reviewed migration.");
+        }
+        else if (currency != "SEK")
+            throw Error(VatReturnIssueCodes.CurrencyMismatch, "Supported VAT filing currencies are SEK and GBP.");
 
         var overlap = await _db.VatFilingPeriods.IgnoreQueryFilters().AsNoTracking().AnyAsync(x =>
             x.CompanyId == command.CompanyId && x.StartDate <= command.EndDate && command.StartDate <= x.EndDate,
@@ -78,11 +92,11 @@ public sealed class VatReturnService : IVatReturnService
 
         var now = Now();
         var period = new VatFilingPeriod(Guid.NewGuid(), command.CompanyId, command.PeriodCode,
-            command.StartDate, command.EndDate, "SEK", command.FiscalPeriodId, now, command.DueDate);
+            command.StartDate, command.EndDate, currency!, command.FiscalPeriodId, now, command.DueDate);
         _db.VatFilingPeriods.Add(period);
         await WriteAuditAsync(command.CompanyId, command.ActorUserId, AuditEventActions.VatFilingPeriodCreated,
             AuditTargetTypes.VatFilingPeriod, period.Id, AuditEventOutcomes.Succeeded,
-            "Created a bounded Swedish VAT filing period with non-overlapping dates.",
+            "Created a bounded VAT filing period with non-overlapping dates.",
             new() { ["periodCode"] = period.PeriodCode, ["startDate"] = period.StartDate.ToString("yyyy-MM-dd"),
                 ["endDate"] = period.EndDate.ToString("yyyy-MM-dd") }, cancellationToken);
         await SaveAsync(cancellationToken);
@@ -181,6 +195,10 @@ public sealed class VatReturnService : IVatReturnService
         return await MapAsync(await LoadReadAsync(query.CompanyId, query.VatReturnId, cancellationToken), cancellationToken);
     }
 
+    // The sandbox dispatcher checks the retained reviewer's membership before reading this evidence.
+    internal async Task<VatReturnDto> GetSandboxDispatchEvidenceAsync(Guid companyId, Guid returnId, CancellationToken ct) =>
+        await MapAsync(await LoadReadAsync(companyId, returnId, ct), ct);
+
     public async Task<IReadOnlyList<VatReturnDto>> ListAsync(ListVatReturnsQuery query,
         CancellationToken cancellationToken)
     {
@@ -201,6 +219,8 @@ public sealed class VatReturnService : IVatReturnService
     {
         await RequireManageAsync(command.CompanyId, command.ActorUserId, cancellationToken);
         var vatReturn = await LoadTrackedAsync(command.CompanyId, command.VatReturnId, cancellationToken);
+        if (vatReturn.FilingPeriod.Currency == "GBP")
+            throw Error("uk_vat_draft_only", "UK VAT returns are drafts for review. Approval, finalization and HMRC submission are unavailable.");
         await EnsureCurrentAndCleanAsync(vatReturn, command.ExpectedInputHash, cancellationToken);
         if (vatReturn.ApprovalRequestId.HasValue)
             return await MapAsync(vatReturn, cancellationToken);
@@ -231,6 +251,8 @@ public sealed class VatReturnService : IVatReturnService
     {
         await RequireManageAsync(command.CompanyId, command.ActorUserId, cancellationToken);
         var vatReturn = await LoadTrackedAsync(command.CompanyId, command.VatReturnId, cancellationToken);
+        if (vatReturn.FilingPeriod.Currency == "GBP")
+            throw Error("uk_vat_draft_only", "UK VAT returns are drafts for review. Approval, finalization and HMRC submission are unavailable.");
         if (vatReturn.Status == VatReturnStatuses.Locked) return await MapAsync(vatReturn, cancellationToken);
         await EnsureCurrentAndCleanAsync(vatReturn, command.ExpectedInputHash, cancellationToken);
         if (!vatReturn.ApprovalRequestId.HasValue)
@@ -316,6 +338,8 @@ public sealed class VatReturnService : IVatReturnService
 
     private async Task<Calculation> BuildCalculationAsync(VatFilingPeriod period, CancellationToken cancellationToken)
     {
+        var isBritish = period.Currency == "GBP";
+        var outputRole = isBritish ? UnitedKingdomDomesticVatPolicyPack.OutputRole : AccountingAccountRoleKeys.TaxOutput25;
         var cutoff = Now();
         var rows = await LoadSourceRowsAsync(period, cancellationToken);
         var inputHash = ComputeInputHash(rows);
@@ -345,7 +369,7 @@ public sealed class VatReturnService : IVatReturnService
                 !string.Equals(facts.DocumentCurrency, period.Currency, StringComparison.OrdinalIgnoreCase))
             {
                 issues.Add(new(VatReturnIssueCodes.CurrencyMismatch,
-                    "The retained tax fact currency does not match the SEK filing period.", first.LedgerEntryId,
+                    "The retained tax fact currency does not match the filing period.", first.LedgerEntryId,
                     $"voucher:{first.VoucherNumber}"));
                 continue;
             }
@@ -359,7 +383,7 @@ public sealed class VatReturnService : IVatReturnService
             var rule = pack!.Definition.TaxRules.SingleOrDefault(x =>
                 string.Equals(x.Key, facts.TaxRuleKey, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(x.RuleVersion, facts.TaxRuleVersion, StringComparison.OrdinalIgnoreCase));
-            if (!string.Equals(pack.Definition.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) ||
+            if (!string.Equals(pack.Definition.CountryOrRegion, isBritish ? "GB" : "SE", StringComparison.OrdinalIgnoreCase) ||
                 rule is null || !string.Equals(rule.Direction, facts.Direction, StringComparison.OrdinalIgnoreCase) ||
                 rule.DocumentTypes is not { Count: > 0 } documentTypes ||
                 !documentTypes.Contains(facts.DocumentType, StringComparer.OrdinalIgnoreCase) ||
@@ -368,11 +392,11 @@ public sealed class VatReturnService : IVatReturnService
                 !SetEquals(rule.VatBoxMappings, facts.Boxes))
             {
                 issues.Add(new(VatReturnIssueCodes.PackVersionIncompatible,
-                    "The retained policy rule is not compatible with the selected Swedish VAT return mapping.",
+                    "The retained policy rule is not compatible with the selected VAT return mapping.",
                     first.LedgerEntryId, $"voucher:{first.VoucherNumber}"));
                 continue;
             }
-            var sourceMultiplicity = group.Count(x => x.ControlAccountRole is not AccountingAccountRoleKeys.TaxOutput25 and not AccountingAccountRoleKeys.TaxInput);
+            var sourceMultiplicity = group.Count(x => x.ControlAccountRole != outputRole && x.ControlAccountRole != AccountingAccountRoleKeys.TaxInput);
             if (sourceMultiplicity <= 0)
             {
                 issues.Add(new(VatReturnIssueCodes.DuplicateSource,
@@ -392,6 +416,10 @@ public sealed class VatReturnService : IVatReturnService
                 {
                     var value = box switch
                     {
+                        "6" when isBritish && facts.Direction == AccountingTaxDirectionValues.Sales => facts.TaxableBasis,
+                        "1" when isBritish && facts.Direction == AccountingTaxDirectionValues.Sales => facts.TaxAmount,
+                        "7" when isBritish && facts.Direction == AccountingTaxDirectionValues.Purchase => facts.TaxableBasis,
+                        "4" when isBritish && facts.Direction == AccountingTaxDirectionValues.Purchase => facts.RecoverableTaxAmount ?? facts.TaxAmount,
                         "05" when facts.Direction == AccountingTaxDirectionValues.Sales => facts.TaxableBasis,
                         "10" when facts.Direction == AccountingTaxDirectionValues.Sales => facts.TaxAmount,
                         "48" when facts.Direction == AccountingTaxDirectionValues.Purchase => facts.RecoverableTaxAmount ?? facts.TaxAmount,
@@ -414,7 +442,7 @@ public sealed class VatReturnService : IVatReturnService
         }
 
         foreach (var missing in rows.Where(x =>
-                     (x.ControlAccountRole is AccountingAccountRoleKeys.TaxOutput25 or AccountingAccountRoleKeys.TaxInput) &&
+                     (x.ControlAccountRole == outputRole || x.ControlAccountRole == AccountingAccountRoleKeys.TaxInput) &&
                      string.IsNullOrWhiteSpace(x.TaxFactsJson)))
             issues.Add(new(VatReturnIssueCodes.MissingTaxFacts,
                 "A VAT control-account posting has no immutable tax classification.", missing.LedgerEntryId,
@@ -426,25 +454,32 @@ public sealed class VatReturnService : IVatReturnService
                 "A source contribution would be included more than once in the same VAT box.", null, null));
         contributions = distinctContributions.ToList();
         var boxes = contributions.GroupBy(x => x.BoxCode).Select(x => new BoxSeed(x.Key, FactType(x.Key),
-            x.Sum(y => y.ExactAmount), RoundFiling(x.Sum(y => y.ExactAmount)),
+            x.Sum(y => y.ExactAmount), isBritish ? UkFilingAmount(x.Key, x.Sum(y => y.ExactAmount)) : RoundFiling(x.Sum(y => y.ExactAmount)),
             x.Select(y => new { y.LedgerEntryId, y.SourceChecksum }).Distinct().Count())).OrderBy(x => x.BoxCode).ToList();
-        EnsureBox(boxes, "05"); EnsureBox(boxes, "10"); EnsureBox(boxes, "48");
-        var output = boxes.Single(x => x.BoxCode == "10").ExactAmount;
-        var input = boxes.Single(x => x.BoxCode == "48").ExactAmount;
+        if (isBritish) { foreach (var code in new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9" }) EnsureBox(boxes, code); }
+        else { EnsureBox(boxes, "05"); EnsureBox(boxes, "10"); EnsureBox(boxes, "48"); }
+        var output = boxes.Single(x => x.BoxCode == (isBritish ? "1" : "10")).ExactAmount;
+        var input = boxes.Single(x => x.BoxCode == (isBritish ? "4" : "48")).ExactAmount;
         var settlement = output - input;
-        boxes.Add(new BoxSeed("49", FactType("49"), settlement, RoundFiling(settlement),
-            contributions.Select(x => new { x.LedgerEntryId, x.SourceChecksum }).Distinct().Count()));
+        var count = contributions.Select(x => new { x.LedgerEntryId, x.SourceChecksum }).Distinct().Count();
+        if (isBritish)
+        {
+            boxes.RemoveAll(x => x.BoxCode is "3" or "5");
+            boxes.Add(new("3", FactType("3"), output, UkFilingAmount("3", output), count));
+            boxes.Add(new("5", FactType("5"), Math.Abs(settlement), UkFilingAmount("5", Math.Abs(settlement)), count));
+        }
+        else boxes.Add(new BoxSeed("49", FactType("49"), settlement, RoundFiling(settlement), count));
 
-        var ledgerOutput = rows.Where(x => x.ControlAccountRole == AccountingAccountRoleKeys.TaxOutput25).Sum(x => x.Credit - x.Debit);
+        var ledgerOutput = rows.Where(x => x.ControlAccountRole == outputRole).Sum(x => x.Credit - x.Debit);
         var ledgerInput = rows.Where(x => x.ControlAccountRole == AccountingAccountRoleKeys.TaxInput).Sum(x => x.Debit - x.Credit);
-        AddDifference(issues, output, ledgerOutput, AccountingAccountRoleKeys.TaxOutput25);
+        AddDifference(issues, output, ledgerOutput, outputRole);
         AddDifference(issues, input, ledgerInput, AccountingAccountRoleKeys.TaxInput);
         var excluded = issues.Where(x => x.LedgerEntryId.HasValue).Select(x => x.LedgerEntryId).Distinct().Count();
         var checksum = ComputeCalculationChecksum(inputHash, boxes, contributions, issues);
         return new(cutoff, inputHash, checksum, boxes.OrderBy(x => x.BoxCode).ToArray(), contributions,
             issues.DistinctBy(x => new { x.Code, x.LedgerEntryId, x.SourceReference, x.Difference }).ToArray(),
             contributions.Select(x => new { x.LedgerEntryId, x.SourceChecksum }).Distinct().Count(), excluded,
-            output, input, settlement, RoundFiling(settlement));
+            output, input, settlement, isBritish ? UkFilingAmount("5", Math.Abs(settlement)) : RoundFiling(settlement));
     }
 
     private async Task EnsureCurrentAndCleanAsync(VatReturn vatReturn, string expectedInputHash,
@@ -467,6 +502,7 @@ public sealed class VatReturnService : IVatReturnService
                 (x.LedgerEntry.PostingDate ?? DateOnly.FromDateTime(x.LedgerEntry.EntryUtc)) >= period.StartDate &&
                 (x.LedgerEntry.PostingDate ?? DateOnly.FromDateTime(x.LedgerEntry.EntryUtc)) <= period.EndDate &&
                 (x.TaxFactsJson != null || x.FinanceAccount.ControlAccountRole == AccountingAccountRoleKeys.TaxOutput25 ||
+                 x.FinanceAccount.ControlAccountRole == UnitedKingdomDomesticVatPolicyPack.OutputRole ||
                  x.FinanceAccount.ControlAccountRole == AccountingAccountRoleKeys.TaxInput))
             .OrderBy(x => x.LedgerEntry.PostingDate ?? DateOnly.FromDateTime(x.LedgerEntry.EntryUtc))
             .ThenBy(x => x.LedgerEntryId).ThenBy(x => x.Id)
@@ -533,19 +569,20 @@ public sealed class VatReturnService : IVatReturnService
         var actions = new List<string>();
         if (x.Status == VatReturnStatuses.Draft) actions.Add(VatReturnAllowedActions.Calculate);
         if (x.Status != VatReturnStatuses.Locked) actions.Add(VatReturnAllowedActions.Recalculate);
-        if (!stale && x.Status == VatReturnStatuses.Calculated && x.Issues.All(i => !i.IsBlocking)) actions.Add(VatReturnAllowedActions.RequestApproval);
-        if (!stale && approvalStatus == ApprovalRequestStatus.Approved.ToStorageValue() && x.Issues.All(i => !i.IsBlocking)) actions.Add(VatReturnAllowedActions.Finalize);
+        if (x.FilingPeriod.Currency != "GBP" && !stale && x.Status == VatReturnStatuses.Calculated && x.Issues.All(i => !i.IsBlocking)) actions.Add(VatReturnAllowedActions.RequestApproval);
+        if (x.FilingPeriod.Currency != "GBP" && !stale && approvalStatus == ApprovalRequestStatus.Approved.ToStorageValue() && x.Issues.All(i => !i.IsBlocking)) actions.Add(VatReturnAllowedActions.Finalize);
         if (x.Status == VatReturnStatuses.Locked) { actions.Add(VatReturnAllowedActions.DownloadPackage); actions.Add(VatReturnAllowedActions.CreateCorrection); }
         return new(x.Id, x.CompanyId, x.FilingPeriodId, x.FilingPeriod.PeriodCode, x.FilingPeriod.StartDate,
             x.FilingPeriod.EndDate, x.FilingPeriod.Currency, x.Version, displayStatus, stale, superseded,
             x.CorrectionOfVatReturnId, x.CorrectionReason, x.CorrectionEvidenceReference, x.CutoffUtc,
             x.InputHash, x.CalculationChecksum, x.IncludedSourceCount, x.ExcludedSourceCount,
-            x.OutputVatExact, x.InputVatExact, x.SettlementExact, x.SettlementFilingAmount,
+            x.OutputVatExact, x.InputVatExact, x.SettlementExact, decimal.ToInt64(decimal.Truncate(x.SettlementFilingAmount)),
             x.ApprovalRequestId, approvalStatus, x.FinalizedByUserId, x.FinalizedUtc,
             x.PackageChecksum, x.PackageFileName, x.PackageMediaType, x.PackageContentLength,
             x.Status == VatReturnStatuses.Locked && x.PackageStorageKey is not null,
             x.Boxes.OrderBy(b => b.BoxCode).Select(b => new VatReturnBoxResultDto(b.BoxCode, b.FactType,
-                b.ExactAmount, b.FilingAmount, b.Currency, b.SourceCount)).ToArray(),
+                b.ExactAmount, decimal.ToInt64(decimal.Truncate(b.FilingAmount)), b.Currency, b.SourceCount)
+                { FilingAmountWithPence = b.Currency == "GBP" ? b.FilingAmount : null }).ToArray(),
             x.Contributions.OrderBy(c => c.BoxCode).ThenBy(c => c.PostingDate).ThenBy(c => c.VoucherNumber)
                 .Select(c => new VatReturnSourceContributionDto(c.Id, c.LedgerEntryId, c.VoucherNumber,
                     c.PostingDate, c.SourceType, c.SourceId, c.SourceVersion, c.PolicyPackKey,
@@ -554,7 +591,8 @@ public sealed class VatReturnService : IVatReturnService
             x.Issues.OrderBy(i => i.Code).Select(i => new VatReturnValidationIssueDto(i.Id, i.Code,
                 i.Explanation, i.IsBlocking, i.LedgerEntryId, i.SourceReference, i.Difference)).ToArray(),
             x.Reviews.OrderBy(r => r.OccurredUtc).Select(r => new VatReturnReviewDto(r.Id, r.Action,
-                r.ActorUserId, r.ApprovalRequestId, r.EvidenceHash, r.OccurredUtc)).ToArray(), actions);
+                r.ActorUserId, r.ApprovalRequestId, r.EvidenceHash, r.OccurredUtc)).ToArray(), actions)
+            { SettlementAmountWithPence = x.FilingPeriod.Currency == "GBP" ? x.SettlementFilingAmount : null };
     }
 
     private object BuildPackage(VatReturn x, DateTime finalizedUtc, Guid actorUserId, Guid approvalRequestId) => new
@@ -565,8 +603,8 @@ public sealed class VatReturnService : IVatReturnService
         periodStart = x.FilingPeriod.StartDate, periodEnd = x.FilingPeriod.EndDate, x.FilingPeriod.Currency,
         x.Version, x.CorrectionOfVatReturnId, x.CorrectionReason, x.CorrectionEvidenceReference,
         x.CutoffUtc, x.InputHash, x.CalculationChecksum, finalizedUtc, actorUserId, approvalRequestId,
-        boxes = x.Boxes.OrderBy(b => b.BoxCode).Select(b => new { b.BoxCode, b.FactType, b.ExactAmount, b.FilingAmount, b.Currency, b.SourceCount }),
-        reconciliation = new { x.OutputVatExact, x.InputVatExact, x.SettlementExact, x.SettlementFilingAmount, blockingIssueCount = x.Issues.Count(i => i.IsBlocking) },
+        boxes = x.Boxes.OrderBy(b => b.BoxCode).Select(b => new { b.BoxCode, b.FactType, b.ExactAmount, FilingAmount = decimal.ToInt64(b.FilingAmount), b.Currency, b.SourceCount }),
+        reconciliation = new { x.OutputVatExact, x.InputVatExact, x.SettlementExact, SettlementFilingAmount = decimal.ToInt64(x.SettlementFilingAmount), blockingIssueCount = x.Issues.Count(i => i.IsBlocking) },
         policyPacks = x.Contributions.Select(c => new { c.PolicyPackKey, c.PolicyPackVersion }).Distinct().OrderBy(p => p.PolicyPackKey).ThenBy(p => p.PolicyPackVersion),
         sourceManifest = x.Contributions.OrderBy(c => c.PostingDate).ThenBy(c => c.VoucherNumber).ThenBy(c => c.BoxCode)
             .Select(c => new { c.LedgerEntryId, c.VoucherNumber, c.PostingDate, c.SourceType, c.SourceId,
@@ -643,11 +681,12 @@ public sealed class VatReturnService : IVatReturnService
 
     private static string ComputeCalculationChecksum(string inputHash, IEnumerable<BoxSeed> boxes,
         IEnumerable<ContributionSeed> contributions, IEnumerable<IssueSeed> issues) => Hash(Encoding.UTF8.GetBytes(string.Join('\n',
-        new[] { inputHash }.Concat(boxes.OrderBy(x => x.BoxCode).Select(x => $"box|{x.BoxCode}|{Amount(x.ExactAmount)}|{x.FilingAmount}"))
+        new[] { inputHash }.Concat(boxes.OrderBy(x => x.BoxCode).Select(x => $"box|{x.BoxCode}|{Amount(x.ExactAmount)}|{x.FilingAmount.ToString(CultureInfo.InvariantCulture)}"))
             .Concat(contributions.OrderBy(x => x.BoxCode).ThenBy(x => x.SourceChecksum).Select(x => $"source|{x.LedgerEntryId:N}|{x.SourceChecksum}|{x.BoxCode}|{Amount(x.ExactAmount)}"))
             .Concat(issues.OrderBy(x => x.Code).ThenBy(x => x.LedgerEntryId).Select(x => $"issue|{x.Code}|{x.LedgerEntryId}|{x.SourceReference}|{Amount(x.Difference ?? 0m)}")))));
 
-    private static string FactType(string box) => box switch { "05" => "taxable_basis", "10" => "output_vat", "48" => "deductible_input_vat", "49" => "vat_payable_or_refundable", _ => "unsupported" };
+    private static string FactType(string box) => box switch { "1" => "output_vat", "2" => "eu_acquisition_vat", "3" => "total_vat_due", "4" => "deductible_input_vat", "5" => "vat_payable_or_refundable", "6" => "sales_excluding_vat", "7" => "purchases_excluding_vat", "8" => "eu_dispatches", "9" => "eu_acquisitions", "05" => "taxable_basis", "10" => "output_vat", "48" => "deductible_input_vat", "49" => "vat_payable_or_refundable", _ => "unsupported" };
+    private static decimal UkFilingAmount(string box, decimal value) => int.Parse(box, CultureInfo.InvariantCulture) >= 6 ? decimal.Truncate(value) : decimal.Round(value, 2, MidpointRounding.AwayFromZero);
     private static long RoundFiling(decimal value) => decimal.ToInt64(decimal.Round(value, 0, MidpointRounding.AwayFromZero));
     private static bool SetEquals(IReadOnlyList<string>? expected, IReadOnlyList<string> actual) =>
         (expected ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(actual);
@@ -680,10 +719,10 @@ public sealed class VatReturnService : IVatReturnService
         string SourceType, string SourceId, string SourceVersion, string PolicyPackKey,
         string PolicyPackVersion, string TaxRuleKey, string TaxRuleVersion, string BoxCode,
         string FactType, decimal ExactAmount, string Currency, string SourceChecksum);
-    private sealed record BoxSeed(string BoxCode, string FactType, decimal ExactAmount, long FilingAmount, int SourceCount);
+    private sealed record BoxSeed(string BoxCode, string FactType, decimal ExactAmount, decimal FilingAmount, int SourceCount);
     private sealed record IssueSeed(string Code, string Explanation, Guid? LedgerEntryId, string? SourceReference, decimal? Difference = null);
     private sealed record Calculation(DateTime CutoffUtc, string InputHash, string Checksum,
         IReadOnlyList<BoxSeed> Boxes, IReadOnlyList<ContributionSeed> Contributions,
         IReadOnlyList<IssueSeed> Issues, int IncludedSourceCount, int ExcludedSourceCount,
-        decimal OutputVat, decimal InputVat, decimal Settlement, long SettlementFilingAmount);
+        decimal OutputVat, decimal InputVat, decimal Settlement, decimal SettlementFilingAmount);
 }

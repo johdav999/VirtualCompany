@@ -80,7 +80,12 @@ public sealed record AccountingChartAccountTemplate(
     string Label,
     string AccountClass,
     string NormalBalance,
-    string? DefaultRoleKey = null);
+    string? DefaultRoleKey = null)
+{
+    // Omit absent additions so previously released immutable pack hashes remain unchanged.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReportingClassification { get; init; }
+}
 
 public sealed record AccountingChartTemplateDefinition(
     string Key,

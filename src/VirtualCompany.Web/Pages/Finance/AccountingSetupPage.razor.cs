@@ -17,7 +17,7 @@ public partial class AccountingSetupPage : FinancePageBase
     private static readonly IReadOnlyList<SetupStep> SwedishSteps =
     [
         new(1, "LegalIdentityStep"), new(2, "AccountingSettingsStep"),
-        new(3, "SwedishChartStep"), new(4, "VatRegistrationStep"),
+        new(3, "AccountingAccountsStep"), new(4, "VatRegistrationStep"),
         new(5, "DocumentSeriesStep"), new(6, "AccountingReviewStep")
     ];
 
@@ -38,18 +38,16 @@ public partial class AccountingSetupPage : FinancePageBase
     private string? SuccessMessage { get; set; }
 
     private bool CanManageAccounting => FinanceAccess.CanManageAccounting(AccessState.MembershipRole);
-    private IReadOnlyList<SetupStep> Steps => IsSwedishExperience ? SwedishSteps : StandardSteps;
-    private bool IsSwedishExperience =>
-        string.Equals(SelectedPack?.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) ||
-        SetupStatus?.MissingLegalFacts.Count > 0 ||
-        SetupStatus?.StatutoryProfile?.Exists == true ||
-        PolicyPacks.Any(pack => string.Equals(pack.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(pack.PackKey, SetupStatus?.Configuration?.PolicyPackKey, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(pack.PackVersion, SetupStatus?.Configuration?.PolicyPackVersion, StringComparison.OrdinalIgnoreCase));
+    private IReadOnlyList<SetupStep> Steps => RequiresLegalProfile ? SwedishSteps : StandardSteps;
+    [SupplyParameterFromQuery(Name = "ukVatUpgrade")] public bool UkVatUpgrade { get; set; }
+    private bool RequiresLegalProfile => UkVatUpgrade && IsUnitedKingdomExperience || (SelectedPack is { } pack
+        ? (string.Equals(pack.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase) || pack.PackKey == "uk-domestic-vat-candidate")
+        : SetupStatus?.MissingLegalFacts?.Count > 0);
+    private bool IsUnitedKingdomExperience => string.Equals(SelectedPack?.CountryOrRegion, "GB", StringComparison.OrdinalIgnoreCase);
     private bool ShowSetupEditor => SetupStatus?.IsConfigured != true || IsEditingSwedishSetup;
-    private int AccountingSettingsStep => IsSwedishExperience ? 2 : 1;
-    private int ChartStep => IsSwedishExperience ? 3 : 2;
-    private int PeriodsOrSeriesStep => IsSwedishExperience ? 5 : 3;
+    private int AccountingSettingsStep => RequiresLegalProfile ? 2 : 1;
+    private int ChartStep => RequiresLegalProfile ? 3 : 2;
+    private int PeriodsOrSeriesStep => RequiresLegalProfile ? 5 : 3;
     private bool CanCompleteSetup => SetupStatus?.IsConfigured != true && Preview?.IsValid == true;
     private string DisplayPolicyName => PolicyPacks.FirstOrDefault(pack =>
         string.Equals(pack.PackKey, SetupStatus?.Configuration?.PolicyPackKey, StringComparison.OrdinalIgnoreCase) &&
@@ -90,12 +88,13 @@ public partial class AccountingSetupPage : FinancePageBase
                 string.Equals(pack.PackKey, SetupStatus?.Configuration?.PolicyPackKey, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(pack.PackVersion, SetupStatus?.Configuration?.PolicyPackVersion, StringComparison.OrdinalIgnoreCase));
             var selected = configuredPack ??
-                (SetupStatus?.MissingLegalFacts.Count > 0
+                (SetupStatus?.MissingLegalFacts?.Count > 0
                     ? PolicyPacks.FirstOrDefault(pack => string.Equals(pack.CountryOrRegion, "SE", StringComparison.OrdinalIgnoreCase))
                     : null) ?? PolicyPacks.FirstOrDefault(pack => pack.IsCountryNeutral) ?? PolicyPacks[0];
 
             Draft.PolicyPackIdentity = PackIdentity(selected);
             Draft.ChartTemplateKey = selected.ChartTemplates.FirstOrDefault()?.TemplateKey ?? string.Empty;
+            if (SetupStatus?.Configuration is null && IsUnitedKingdomExperience) Draft.BaseCurrency = "GBP";
             if (SetupStatus?.Configuration is { } configuration)
             {
                 Draft.BaseCurrency = configuration.BaseCurrency;
@@ -104,8 +103,14 @@ public partial class AccountingSetupPage : FinancePageBase
             }
 
             ProfileDraft = StatutoryProfileDraft.From(SetupStatus?.StatutoryProfile?.Profile);
+            if (UkVatUpgrade && IsUnitedKingdomExperience)
+            {
+                IsEditingSwedishSetup = true;
+                ProfileDraft.CountryCode = "GB"; ProfileDraft.AccountingCurrency = "GBP";
+                ProfileDraft.RegisteredAddress.CountryCode = "GB";
+            }
             SeriesDraft.SetFiscalYear(Draft.FiscalYearStart);
-            if (IsSwedishExperience && SetupStatus?.StatutoryProfile?.IsCompleteForSelectedPolicyPack != true)
+            if (RequiresLegalProfile && SetupStatus?.StatutoryProfile?.IsCompleteForSelectedPolicyPack != true)
                 IsEditingSwedishSetup = true;
 
             if (SetupStatus?.IsConfigured != true) await ReloadPreviewAsync();
@@ -130,12 +135,16 @@ public partial class AccountingSetupPage : FinancePageBase
     private async Task PolicyPackChangedAsync()
     {
         Draft.ChartTemplateKey = SelectedPack?.ChartTemplates.FirstOrDefault()?.TemplateKey ?? string.Empty;
-        if (IsSwedishExperience)
+        Preview = null;
+        CurrentStep = 1;
+        HighestAvailableStep = CurrentStep;
+        if (IsUnitedKingdomExperience) Draft.BaseCurrency = "GBP";
+        if (RequiresLegalProfile)
         {
-            Draft.BaseCurrency = "SEK";
-            ProfileDraft.AccountingCurrency = "SEK";
-            ProfileDraft.CountryCode = "SE";
-            ProfileDraft.RegisteredAddress.CountryCode = "SE";
+            Draft.BaseCurrency = IsUnitedKingdomExperience ? "GBP" : "SEK";
+            ProfileDraft.AccountingCurrency = Draft.BaseCurrency;
+            ProfileDraft.CountryCode = IsUnitedKingdomExperience ? "GB" : "SE";
+            ProfileDraft.RegisteredAddress.CountryCode = ProfileDraft.CountryCode;
             SeriesDraft.SetFiscalYear(Draft.FiscalYearStart);
         }
         await ReloadPreviewAsync();
@@ -160,7 +169,7 @@ public partial class AccountingSetupPage : FinancePageBase
 
     private async Task NextStepAsync()
     {
-        if (IsSwedishExperience && CurrentStep is 1 or 4 && !await SaveStatutoryProfileAsync()) return;
+        if (RequiresLegalProfile && CurrentStep is 1 or 4 && !await SaveStatutoryProfileAsync()) return;
         if (SetupStatus?.IsConfigured != true && CurrentStep >= AccountingSettingsStep)
         {
             await ReloadPreviewAsync();
@@ -279,7 +288,7 @@ public partial class AccountingSetupPage : FinancePageBase
         public static StatutoryProfileDraft CreateDefault() => new() { RegisteredAddress = new() { CountryCode = "SE" }, OrganisationRegistrationEffectiveFrom = DateOnly.FromDateTime(DateTime.Today) };
         public static StatutoryProfileDraft From(CompanyStatutoryProfileResponse? profile) => profile is null ? CreateDefault() : new()
         {
-            ExpectedVersion = profile.Version, LegalName = profile.LegalName, OrganisationNumber = profile.SwedishOrganisationNumber,
+            ExpectedVersion = profile.Version, LegalName = profile.LegalName, OrganisationNumber = profile.CountryCode == "GB" ? profile.CompanyRegistrationNumber : profile.SwedishOrganisationNumber,
             VatRegistrationNumber = profile.VatRegistrationNumber, VatRegistrationStatus = profile.VatRegistrationStatus,
             RegisteredAddress = profile.RegisteredAddress, CountryCode = profile.CountryCode, AccountingCurrency = profile.AccountingCurrency,
             FiscalYearBasis = profile.FiscalYearBasis, BookkeepingMethod = profile.BookkeepingMethod,
@@ -291,7 +300,7 @@ public partial class AccountingSetupPage : FinancePageBase
         };
         public SaveCompanyStatutoryProfileApiRequest ToRequest() => new()
         {
-            ExpectedVersion = ExpectedVersion, LegalName = LegalName, SwedishOrganisationNumber = OrganisationNumber,
+            ExpectedVersion = ExpectedVersion, LegalName = LegalName, SwedishOrganisationNumber = CountryCode == "GB" ? null : OrganisationNumber, CompanyRegistrationNumber = CountryCode == "GB" ? OrganisationNumber : null,
             VatRegistrationNumber = VatRegistrationNumber, VatRegistrationStatus = VatRegistrationStatus,
             RegisteredAddress = RegisteredAddress, CountryCode = CountryCode, AccountingCurrency = AccountingCurrency,
             FiscalYearBasis = FiscalYearBasis, BookkeepingMethod = BookkeepingMethod,

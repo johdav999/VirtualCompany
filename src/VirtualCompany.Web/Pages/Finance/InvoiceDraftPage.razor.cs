@@ -10,6 +10,7 @@ public partial class InvoiceDraftPage : FinancePageBase
     [Inject] private FinanceApiClient FinanceApiClient { get; set; } = default!;
     [Parameter] public Guid? DraftId { get; set; }
 
+    private bool IsUnitedKingdom { get; set; }
     private InvoiceDraftEditor Editor { get; set; } = InvoiceDraftEditor.Create();
     private CustomerInvoiceDraftResponse? Draft { get; set; }
     private CustomerInvoiceDraftReadinessResponse? Readiness { get; set; }
@@ -75,6 +76,13 @@ public partial class InvoiceDraftPage : FinancePageBase
     {
         try
         {
+            var setup = await FinanceApiClient.GetAccountingSetupStatusAsync(companyId);
+            IsUnitedKingdom = setup?.Configuration?.PolicyPackKey == "uk-domestic-vat-candidate";
+            if (DraftId is null && IsUnitedKingdom)
+            {
+                Editor.Currency = "GBP";
+                foreach (var line in Editor.Lines) line.TaxRuleKey = "gb_domestic_sales_20";
+            }
             var customersTask = FinanceApiClient.GetCustomersAsync(companyId);
             var seriesTask = FinanceApiClient.GetStatutoryDocumentSeriesAsync(companyId);
             var yearsTask = FinanceApiClient.GetAccountingFiscalYearsAsync(companyId);
@@ -91,7 +99,7 @@ public partial class InvoiceDraftPage : FinancePageBase
         }
     }
 
-    private void AddLine() => Editor.Lines.Add(InvoiceDraftLineEditor.Create());
+    private void AddLine() => Editor.Lines.Add(new() { TaxRuleKey = IsUnitedKingdom ? "gb_domestic_sales_20" : "se_domestic_sales_25" });
     private void RemoveLine(InvoiceDraftLineEditor line) { if (Editor.Lines.Count > 1) Editor.Lines.Remove(line); }
 
     private async Task SaveAndPreviewAsync()
@@ -219,8 +227,9 @@ public partial class InvoiceDraftPage : FinancePageBase
         public decimal DiscountPercent { get; set; }
         public string TaxRuleKey { get; set; } = "se_domestic_sales_25";
         public string? DimensionCode { get; set; }
+        public bool UkVatAttested { get; set; }
         public static InvoiceDraftLineEditor Create() => new();
-        public static InvoiceDraftLineEditor From(CustomerInvoiceDraftLineResponse line) => new() { Description = line.Description, Quantity = line.Quantity, UnitPrice = line.UnitPrice, DiscountPercent = line.DiscountPercent, TaxRuleKey = line.TaxRuleKey, DimensionCode = line.DimensionFacts.GetValueOrDefault("cost_center") };
-        public CustomerInvoiceDraftLineApiRequest ToRequest(int sequence) => new(sequence, Description.Trim(), Quantity, "each", UnitPrice, DiscountPercent, TaxRuleKey, "standard_goods_or_services", [new("operator_classified_domestic_standard_25", "invoice_editor")], string.IsNullOrWhiteSpace(DimensionCode) ? null : new Dictionary<string, string> { ["cost_center"] = DimensionCode.Trim() }, "revenue");
+        public static InvoiceDraftLineEditor From(CustomerInvoiceDraftLineResponse line) => new() { Description = line.Description, Quantity = line.Quantity, UnitPrice = line.UnitPrice, DiscountPercent = line.DiscountPercent, TaxRuleKey = line.TaxRuleKey, UkVatAttested = line.TaxEvidence.Any(x => x.Classification == "invoice_date_is_tax_point_no_advance_payment"), DimensionCode = line.DimensionFacts.GetValueOrDefault("cost_center") };
+        public CustomerInvoiceDraftLineApiRequest ToRequest(int sequence) => new(sequence, Description.Trim(), Quantity, "each", UnitPrice, DiscountPercent, TaxRuleKey, "standard_goods_or_services", TaxRuleKey == "gb_domestic_sales_20" ? (UkVatAttested ? [new("gb_domestic_standard_20", "invoice_editor:user_attested"), new("invoice_date_is_tax_point_no_advance_payment", "invoice_editor:user_attested"), new("gb_private_limited_company_standard_accrual_vat", "invoice_editor:user_attested")] : []) : [new("operator_classified_domestic_standard_25", "invoice_editor")], string.IsNullOrWhiteSpace(DimensionCode) ? null : new Dictionary<string, string> { ["cost_center"] = DimensionCode.Trim() }, "revenue");
     }
 }

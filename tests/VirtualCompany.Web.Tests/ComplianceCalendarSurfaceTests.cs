@@ -7,10 +7,10 @@ public sealed class ComplianceCalendarSurfaceTests
     {
         var page=Read("src","VirtualCompany.Web","Pages","Finance","ComplianceCalendarPage.razor");
         var client=Read("src","VirtualCompany.Web","Services","FinanceApiClient.ComplianceObligations.cs");
-        Assert.Contains("Direct submission unavailable",page,StringComparison.Ordinal);
-        Assert.Contains("Manual submission recorded",page,StringComparison.Ordinal);
-        Assert.Contains("Authority received",page,StringComparison.Ordinal);
-        Assert.Contains("Authority approved",page,StringComparison.Ordinal);
+        Assert.Contains("ComplianceUiSubmissionUnavailable",page,StringComparison.Ordinal);
+        Assert.Contains("ComplianceUiManualSubmission",page,StringComparison.Ordinal);
+        Assert.Contains("ComplianceUiReceived",page,StringComparison.Ordinal);
+        Assert.Contains("ComplianceUiApproved",page,StringComparison.Ordinal);
         Assert.Contains("ReviewComplianceEvidenceAsync",client,StringComparison.Ordinal);
         Assert.Contains("compliance-obligations",client,StringComparison.Ordinal);
     }
@@ -22,7 +22,7 @@ public sealed class ComplianceCalendarSurfaceTests
         var nav=Read("src","VirtualCompany.Web","Components","Finance","AccountingNavigation.razor");
         var css=Read("src","VirtualCompany.Web","Pages","Finance","ComplianceCalendarPage.razor.css");
         Assert.Contains("AccountingComplianceCalendar",routes,StringComparison.Ordinal);
-        Assert.Contains("Compliance calendar",nav,StringComparison.Ordinal);
+        Assert.Contains("ComplianceUiTitle",nav,StringComparison.Ordinal);
         Assert.Contains("@media(max-width:950px)",css,StringComparison.Ordinal);
     }
 

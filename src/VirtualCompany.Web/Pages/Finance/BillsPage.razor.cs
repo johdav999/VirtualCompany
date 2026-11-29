@@ -190,6 +190,7 @@ public partial class BillsPage : FinancePageBase
         NativeAccountingPreview = null;
         try
         {
+            UkPurchaseAttested = false; UkPurchaseEvidence = string.Empty;
             NativeAccountingReferenceData = await FinanceApiClient.GetSupplierBillAccountingReferenceDataAsync(companyId, billId);
             NativeAccountingState = SelectedBill?.Accounting ?? await FinanceApiClient.GetSupplierBillAccountingAsync(companyId, billId);
             NativeAccountingPeriodId = NativeAccountingReferenceData.DefaultPeriodId ?? NativeAccountingReferenceData.OpenPeriods.FirstOrDefault()?.Id ?? Guid.Empty;
@@ -214,6 +215,10 @@ public partial class BillsPage : FinancePageBase
         }
     }
 
+    private bool UkPurchaseAttested { get; set; }
+    private string UkPurchaseEvidence { get; set; } = string.Empty;
+    private bool IsUkPurchase => NativeAccountingTaxRuleKey == "gb_domestic_purchase_20_full_recovery";
+
     private SupplierBillAccountingApiRequest BuildNativeAccountingRequest() => new()
     {
         FiscalPeriodId = NativeAccountingPeriodId,
@@ -226,7 +231,15 @@ public partial class BillsPage : FinancePageBase
                 Description = SelectedBill is null ? "Supplier bill" : $"Supplier bill {SelectedBill.BillNumber}",
                 Amount = NativeAccountingLineAmount,
                 CostAccountId = NativeAccountingCostAccountId,
-                TaxRuleKey = NativeAccountingTaxRuleKey
+                TaxRuleKey = NativeAccountingTaxRuleKey,
+                LineClassification = IsUkPurchase ? "expense" : null,
+                CounterpartyJurisdiction = IsUkPurchase ? "GB" : null,
+                CounterpartyVatStatus = IsUkPurchase ? "registered" : null,
+                TaxEvidence = IsUkPurchase && UkPurchaseAttested ? [
+                    new() { Classification = "gb_domestic_standard_20", SourceReference = UkPurchaseEvidence },
+                    new() { Classification = "invoice_date_is_tax_point_no_advance_payment", SourceReference = UkPurchaseEvidence },
+                    new() { Classification = "gb_private_limited_company_standard_accrual_vat", SourceReference = UkPurchaseEvidence },
+                    new() { Classification = "business_use_full_recovery", SourceReference = UkPurchaseEvidence }, new() { Classification = "valid_supplier_vat_invoice", SourceReference = UkPurchaseEvidence }] : []
             }
         ]
     };

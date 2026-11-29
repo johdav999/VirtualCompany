@@ -18,6 +18,7 @@ public static class FinanceModuleRegistration
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        services.AddScoped<VirtualCompany.Application.Reporting.IReportProvider, FinanceReportProvider>();
         services.AddKeyedScoped<IApprovalTargetHandler, FinanceIntegrationWriteApprovalTargetHandler>(ApprovalTargetEntityType.FinanceIntegrationWrite);
         services.AddKeyedScoped<IApprovalTargetHandler, AccountingProviderSwitchMappingDecisionApprovalTargetHandler>(ApprovalTargetEntityType.AccountingProviderSwitchMappingDecision);
         services.AddKeyedScoped<IApprovalTargetHandler, AccountingProviderSwitchCutoverPlanApprovalTargetHandler>(ApprovalTargetEntityType.AccountingProviderSwitchCutoverPlan);
@@ -28,6 +29,8 @@ public static class FinanceModuleRegistration
         services.AddKeyedScoped<IApprovalTargetHandler, TreasurySourceApprovalTargetHandler>(ApprovalTargetEntityType.TreasurySource);
         services.AddSingleton<IAccountingPolicyPack, CountryNeutralAccountingPolicyPack>();
         services.AddSingleton<IAccountingPolicyPack, CountryNeutralBankingAccountingPolicyPack>();
+        services.AddSingleton<IAccountingPolicyPack, UnitedKingdomBookkeepingPolicyPack>();
+        services.AddSingleton<IAccountingPolicyPack, UnitedKingdomDomesticVatPolicyPack>();
         services.AddSingleton<IAccountingPolicyPack, SwedishDomesticVatCandidatePackV1_1>();
         services.AddSingleton<IAccountingPolicyPack, SwedishCandidateAccountingPolicyPack>();
         services.AddSingleton<IAccountingPolicyPack, SwedishStatutoryDocumentCandidatePack>();
@@ -759,7 +762,14 @@ public static class FinanceModuleRegistration
         services.AddScoped<IFinanceAccountingDraftAgentService, FinanceAccountingDraftAgentService>();
         services.AddScoped<IFinanceOperationalProposalAgentService, FinanceOperationalProposalAgentService>();
         services.AddScoped<IFinanceGuardedCommandService, FinanceGuardedCommandService>();
-        services.AddScoped<IVatReturnService, VatReturnService>();
+        services.AddScoped<VatReturnService>();
+        services.AddScoped<IVatReturnService>(sp => sp.GetRequiredService<VatReturnService>());
+        services.Configure<HmrcSandboxOptions>(configuration.GetSection("HmrcSandbox"));
+        services.AddHttpClient<IHmrcSandboxClient, HmrcSandboxClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<HmrcSandboxService>();
+        services.AddScoped<IHmrcSandboxService>(sp => sp.GetRequiredService<HmrcSandboxService>());
+        services.AddScoped<IHmrcSandboxDispatcher>(sp => sp.GetRequiredService<HmrcSandboxService>());
         services.AddSingleton<ComplianceObligationTelemetry>();
         services.AddScoped<IComplianceObligationService, ComplianceObligationService>();
         services.AddScoped<IAuditPackageService, AuditPackageService>();

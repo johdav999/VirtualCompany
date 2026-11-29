@@ -13,7 +13,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Finance.Tests;
 
-public sealed class SwedishVatAccountingPolicyTests
+public sealed partial class SwedishVatAccountingPolicyTests
 {
     [Fact]
     public void Every_checked_in_decision_fixture_executes_against_the_runtime_policy()
@@ -242,7 +242,7 @@ public sealed class SwedishVatAccountingPolicyTests
             "standard_goods_or_services", "SE", "unknown",
             [new("operator_classified_domestic_standard_25", "invoice-evidence")])]);
 
-        public static async Task<Fixture> CreateAsync(string bookkeepingMethod = StatutoryBookkeepingMethodValues.Accrual)
+        public static async Task<Fixture> CreateAsync(string bookkeepingMethod = StatutoryBookkeepingMethodValues.Accrual, bool british = false)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
@@ -259,8 +259,8 @@ public sealed class SwedishVatAccountingPolicyTests
                 new DbContextOptionsBuilder<VirtualCompanyDbContext>().UseSqlite(connection).Options,
                 new Accessor(companyId, actorId));
             await context.Database.EnsureCreatedAsync();
-            var pack = new SwedishCandidateAccountingPolicyPack();
-            var configuration = new AccountingConfiguration(configurationId, companyId, "SEK", 1, 1,
+            IAccountingPolicyPack pack = british ? new UnitedKingdomDomesticVatPolicyPack() : new SwedishCandidateAccountingPolicyPack();
+            var configuration = new AccountingConfiguration(configurationId, companyId, british ? "GBP" : "SEK", 1, 1,
                 pack.Definition.PackKey, pack.Definition.Version, new DateOnly(2026, 1, 1), 2,
                 AccountingRoundingModeValues.MidpointToEven, actorId, now);
             configuration.SetSetupState(AccountingSetupStateValues.Ready, actorId, now);
@@ -270,10 +270,10 @@ public sealed class SwedishVatAccountingPolicyTests
             var accounts = pack.Definition.ChartTemplates.Single().Accounts.ToDictionary(account => account.Code,
                 account => Account(companyId, account.Code, account.Label, account.AccountClass,
                     account.NormalBalance, now, controlRoles.Contains(account.DefaultRoleKey ?? string.Empty)
-                        ? account.DefaultRoleKey : null));
+                        ? account.DefaultRoleKey : null, british ? "GBP" : "SEK"));
             context.Companies.Add(new Company(companyId, "Swedish VAT fixture"));
             var statutoryProfile = new CompanyStatutoryProfile(Guid.NewGuid(), companyId,
-                Profile(bookkeepingMethod, now), actorId, now);
+                british ? Profile(bookkeepingMethod, now) with { LegalName = "Example Ltd", SwedishOrganisationNumber = null, CompanyRegistrationNumber = "12345678", VatRegistrationNumber = "GB123456789", CountryCode = "GB", AccountingCurrency = "GBP", RegisteredCountryCode = "GB", RegisteredPostalCode = "SW1A1AA" } : Profile(bookkeepingMethod, now), actorId, now);
             context.CompanyStatutoryProfiles.Add(statutoryProfile);
             context.FinanceCounterparties.Add(new FinanceCounterparty(counterpartyId, companyId,
                 "Domestic counterparty", "customer", createdUtc: now));
@@ -282,7 +282,7 @@ public sealed class SwedishVatAccountingPolicyTests
             foreach (var account in accounts.Values.Where(account => !string.IsNullOrWhiteSpace(account.ControlAccountRole)))
                 context.AccountingConfigurationAccountRoles.Add(new(Guid.NewGuid(), companyId, configurationId,
                     account.ControlAccountRole!, account.Id, now));
-            foreach (var mapping in new[] { ("revenue", "3001"), ("operating_expense", "4000") })
+            foreach (var mapping in new[] { ("revenue", british ? "4000" : "3001"), ("operating_expense", british ? "7900" : "4000") })
                 context.AccountingConfigurationAccountRoles.Add(new(Guid.NewGuid(), companyId, configurationId,
                     mapping.Item1, accounts[mapping.Item2].Id, now));
             context.FiscalPeriods.Add(new FiscalPeriod(periodId, companyId, "August 2026",
@@ -294,10 +294,10 @@ public sealed class SwedishVatAccountingPolicyTests
                 new Dictionary<string, JsonNode?> { ["checksum_sha256"] = JsonValue.Create(new string('c', 64)) },
                 new CompanyKnowledgeDocumentAccessScope(companyId, CompanyKnowledgeDocumentAccessScope.CompanyVisibility)));
             context.FinanceInvoices.Add(new FinanceInvoice(invoiceId, companyId, counterpartyId, "INV-SE-1", now,
-                now.AddDays(30), 125m, "SEK", "approved", documentId, createdUtc: now, updatedUtc: now));
+                now.AddDays(30), british ? 120m : 125m, british ? "GBP" : "SEK", "approved", documentId, createdUtc: now, updatedUtc: now));
             context.FinanceBills.Add(new FinanceBill(billId, companyId, counterpartyId, "BILL-SE-1", now,
-                now.AddDays(30), 125m, "SEK", "approved", documentId, createdUtc: now, updatedUtc: now));
-            context.IssuedStatutoryDocuments.AddRange(
+                now.AddDays(30), british ? 120m : 125m, british ? "GBP" : "SEK", "approved", documentId, createdUtc: now, updatedUtc: now));
+            if (!british) context.IssuedStatutoryDocuments.AddRange(
                 IssuedDocument(companyId, invoiceId, StatutoryDocumentTypes.CustomerInvoice, "INV-SE-1",
                     "swedish-vat-sales-fixture", statutoryProfile, pack, actorId, now),
                 IssuedDocument(companyId, billId, StatutoryDocumentTypes.SupplierInvoice, "BILL-SE-1",
@@ -305,14 +305,26 @@ public sealed class SwedishVatAccountingPolicyTests
             await context.SaveChangesAsync();
 
             var resolver = new AccountingPolicyPackResolver([pack]);
+            if (british)
+            {
+                var docs = new StatutoryDocumentService(context, new StatutoryDocumentPolicy(context, resolver), resolver,
+                    new AuditEventWriter(context), new AccountingOperationsTelemetry(Microsoft.Extensions.Logging.Abstractions.NullLogger<AccountingOperationsTelemetry>.Instance), new FixedTimeProvider());
+                StatutoryDocumentInput Input(string type, string number) => new(type, "imported", counterpartyId,
+                    "GB Counterparty Ltd", "1 High Street", "SW1A1AA", "London", "GB", "GB987654321",
+                    new(2026, 8, 24), new(2026, 8, 24), new(2026, 8, 24), new(2026, 9, 23), "GBP", "30 days", "Standard-rate supply",
+                    100m, 20m, 120m, [new("Consulting", 1m, 100m, 100m, .20m, 20m)], ProviderDocumentNumber: number)
+                    { UkDomesticVatAttested = true };
+                await docs.RegisterImportedAsync(new(companyId, invoiceId, "uk-sales", Input("customer_invoice", "INV-SE-1"), actorId), default);
+                await docs.RegisterImportedAsync(new(companyId, billId, "uk-purchase", Input("supplier_invoice", "BILL-SE-1"), actorId), default);
+            }
             return new Fixture(connection, context, companyId, actorId, invoiceId, billId, periodId,
-                accounts["4000"].Id, new CustomerInvoiceAccountingPolicy(context, resolver),
+                accounts[british ? "7900" : "4000"].Id, new CustomerInvoiceAccountingPolicy(context, resolver),
                 new SupplierBillAccountingPolicy(context, resolver), resolver);
         }
 
         private static FinanceAccount Account(Guid companyId, string code, string name, string accountClass,
-            string normalBalance, DateTime now, string? role) => new(Guid.NewGuid(), companyId, code, name,
-            accountClass, "SEK", 0m, now, accountClass: accountClass, normalBalance: normalBalance,
+            string normalBalance, DateTime now, string? role, string currency = "SEK") => new(Guid.NewGuid(), companyId, code, name,
+            accountClass, currency, 0m, now, accountClass: accountClass, normalBalance: normalBalance,
             effectiveFrom: new DateOnly(2026, 1, 1), isPostingEnabled: true, controlAccountRole: role);
 
         private static IssuedStatutoryDocument IssuedDocument(Guid companyId, Guid sourceRecordId,

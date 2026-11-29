@@ -6,30 +6,30 @@
 @inject NavigationManager Navigation
 
 <div class="human-room" @ref="root">
-    <header class="room-header"><strong>Virtual Company</strong><span>Browser meeting</span></header>
+    <header class="room-header"><strong>Virtual Company</strong><span>@SalesText["LaunchBrowserGuest"]</span></header>
     <main class="room-layout @(HostCompanyId.HasValue ? "room-layout--host" : "")">
         <section class="room-card room-main" aria-labelledby="room-title">
-            <h1 id="room-title">@(joined ? "Browser meeting" : "Join your meeting")</h1>
-            <p class="room-subtitle">@(joined ? "Real people. Real conversations." : "Check your devices before you ask to join.")</p>
+            <h1 id="room-title">@SalesText[joined ? "LaunchBrowserGuest" : "RoomJoinHeading"]</h1>
+            <p class="room-subtitle">@SalesText[joined ? "RoomJoinedSubtitle" : "RoomPrejoinSubtitle"]</p>
             <p class="room-status" role="status" aria-live="polite">@StatusText</p>
             @if (HostCompanyId.HasValue && finished)
-            { <a class="room-primary" href="@SalesJourneyRoutes.Build($"/app/sales/rooms/{RoomId:D}/review", HostCompanyId!.Value, Navigation.Uri)">Review capture and closing</a> }
+            { <a class="room-primary" href="@SalesJourneyRoutes.Build($"/app/sales/rooms/{RoomId:D}/review", HostCompanyId!.Value, Navigation.Uri)">@SalesText["RoomReviewClosing"]</a> }
             @if ((error ?? mediaError) is string message) { <p class="room-alert" role="alert">@message</p> }
             <div hidden="@(joined || finished)" class="room-prejoin">
-                <div class="room-preview"><span class="room-preview-avatar" hidden="@media.Camera">You</span><span class="room-preview-label">@(media.Camera ? "Your camera preview" : "Camera off")</span><video data-preview autoplay muted playsinline aria-label="Your camera preview"></video></div>
+                <div class="room-preview"><span class="room-preview-avatar" hidden="@media.Camera">@SalesText["PresetYou"]</span><span class="room-preview-label">@SalesText[media.Camera ? "RoomCameraPreview" : "RoomCameraOff"]</span><video data-preview autoplay muted playsinline aria-label="@SalesText["RoomCameraPreview"]"></video></div>
                 @if (!HostCompanyId.HasValue)
                 {
-                    <label class="room-field">Display name<input maxlength="80" autocomplete="name" @bind="displayName" disabled="@(credential is not null)" /></label>
+                    <label class="room-field">@SalesText["RoomDisplayName"]<input maxlength="80" autocomplete="name" @bind="displayName" disabled="@(credential is not null)" /></label>
                 }
-                <div class="room-actions"><button type="button" data-room-action="preview">Check devices</button><button type="button" data-room-action="sound">Test speaker</button></div>
-                <p class="room-hint">Device checks stay on this device. Use headphones to avoid echo. You can join with your microphone and camera off.</p>
-                <button type="button" class="room-primary room-join" disabled="@(busy || !initialized || !canJoin || finished)" @onclick="Join">@(HostCompanyId.HasValue || credential is not null ? "Join meeting" : "Ask to join")</button>
+                <div class="room-actions"><button type="button" data-room-action="preview">@SalesText["RoomCheckDevices"]</button><button type="button" data-room-action="sound">@SalesText["RoomTestSpeaker"]</button></div>
+                <p class="room-hint">@SalesText["RoomDeviceCheckHelp"]</p>
+                <button type="button" class="room-primary room-join" disabled="@(busy || !initialized || !canJoin || finished)" @onclick="Join">@SalesText[HostCompanyId.HasValue || credential is not null ? "LeadJoinMeeting" : "RoomAskToJoin"]</button>
             </div>
             @if (joined && presentationStage is not null)
             {
-                <section class="room-presentation" aria-label="Shared presentation">
+                <section class="room-presentation" aria-label="@SalesText["RoomSharedPresentation"]">
                     <div class="room-presentation__heading">
-                        <div><span class="room-eyebrow">Shared presentation</span><h2>@(presentationStage.SlideTitle ?? $"Slide {presentationStage.SlideNumber}")</h2></div>
+                        <div><span class="room-eyebrow">@SalesText["RoomSharedPresentation"]</span><h2>@(presentationStage.SlideTitle ?? SalesText["RoomSlide", presentationStage.SlideNumber].Value)</h2></div>
                         <span class="room-slide-count">@presentationStage.SlideNumber / @presentationStage.SlideCount</span>
                     </div>
                     <div class="room-presentation__stage" style="@PresentationAspect">
@@ -39,7 +39,7 @@
                         }
                         else
                         {
-                            <div class="room-presentation__empty" role="status"><strong>@(presentationLoading ? "Loading shared slide…" : "Shared slide unavailable")</strong><span>@presentationError</span></div>
+                            <div class="room-presentation__empty" role="status"><strong>@SalesText[presentationLoading ? "RoomLoadingSlide" : "RoomUnavailableSlide"]</strong><span>@presentationError</span></div>
                         }
                     </div>
                     <div class="room-presentation__status" role="status" aria-live="polite">
@@ -49,63 +49,63 @@
                 @if (!HostCompanyId.HasValue && guest?.AiProcessingAllowed == true)
                 {
                     <section class="room-address-agent" aria-labelledby="room-address-agent-title">
-                        <div><span class="room-eyebrow">Address the room agent</span><h2 id="room-address-agent-title">Ask Alex</h2></div>
-                        <p>Use Alex’s name and ask one clear question. The host’s floor mode decides whether an answer is proposed, confirmed, or spoken.</p>
-                        <label class="room-field">Question<textarea rows="2" maxlength="2000" @bind="guestAgentQuestion" placeholder="Alex, how does…?"></textarea></label>
-                        <button type="button" disabled="@(busy || string.IsNullOrWhiteSpace(guestAgentQuestion))" @onclick="AddressAgent">Address Alex</button>
+                        <div><span class="room-eyebrow">@SalesText["RoomAddressAgent"]</span><h2 id="room-address-agent-title">@SalesText["RoomAskAlex"]</h2></div>
+                        <p>@SalesText["RoomAskHelp"]</p>
+                        <label class="room-field">@SalesText["RoomQuestion"]<textarea rows="2" maxlength="2000" @bind="guestAgentQuestion" placeholder="@SalesText["RoomQuestionPlaceholder"]"></textarea></label>
+                        <button type="button" disabled="@(busy || string.IsNullOrWhiteSpace(guestAgentQuestion))" @onclick="AddressAgent">@SalesText["RoomAddressAlex"]</button>
                     </section>
                 }
             }
             <div data-participants class="room-participants" hidden="@(!joined)"></div>
-            <div class="room-toolbar" aria-label="Meeting controls" hidden="@finished">
-                <button type="button" data-room-action="microphone" aria-pressed="@media.Microphone">@(media.Microphone ? "Mute" : "Unmute")</button>
-                <button type="button" data-room-action="camera" aria-pressed="@media.Camera">@(media.Camera ? "Stop camera" : "Start camera")</button>
-                <button type="button" data-room-action="share" disabled="@(!joined || !media.CanShare)" aria-pressed="@media.Sharing">@(media.Sharing ? "Stop sharing" : "Share screen")</button>
-                <button type="button" data-room-action="sound">Enable sound</button>
-                @if (joined || credential is not null || HostCompanyId.HasValue) { <button type="button" class="room-danger" disabled="@busy" @onclick="Leave">Leave</button> }
+            <div class="room-toolbar" aria-label="@SalesText["RoomControls"]" hidden="@finished">
+                <button type="button" data-room-action="microphone" aria-pressed="@media.Microphone">@SalesText[media.Microphone ? "RoomMute" : "RoomUnmute"]</button>
+                <button type="button" data-room-action="camera" aria-pressed="@media.Camera">@SalesText[media.Camera ? "RoomStopCamera" : "RoomStartCamera"]</button>
+                <button type="button" data-room-action="share" disabled="@(!joined || !media.CanShare)" aria-pressed="@media.Sharing">@SalesText[media.Sharing ? "RoomStopSharing" : "RoomShareScreen"]</button>
+                <button type="button" data-room-action="sound">@SalesText["RoomEnableSound"]</button>
+                @if (joined || credential is not null || HostCompanyId.HasValue) { <button type="button" class="room-danger" disabled="@busy" @onclick="Leave">@SalesText["RoomLeave"]</button> }
             </div>
             <details class="room-device-settings" hidden="@finished" open="@(!joined)">
-                <summary>Microphone, camera and speaker</summary>
-                <label class="room-field">Microphone<select data-device="audioinput" aria-label="Microphone"></select></label>
-                <label class="room-field">Camera<select data-device="videoinput" aria-label="Camera"></select></label>
-                <label class="room-field">Speaker<select data-device="audiooutput" aria-label="Speaker"></select></label>
-                <button type="button" data-room-action="devices">Apply devices</button>
-                <p class="room-hint">If your browser cannot change the speaker, use your device's sound settings.</p>
+                <summary>@SalesText["RoomDevices"]</summary>
+                <label class="room-field">@SalesText["RoomMicrophone"]<select data-device="audioinput" aria-label="@SalesText["RoomMicrophone"]"></select></label>
+                <label class="room-field">@SalesText["RoomCamera"]<select data-device="videoinput" aria-label="@SalesText["RoomCamera"]"></select></label>
+                <label class="room-field">@SalesText["RoomSpeaker"]<select data-device="audiooutput" aria-label="@SalesText["RoomSpeaker"]"></select></label>
+                <button type="button" data-room-action="devices">@SalesText["RoomApplyDevices"]</button>
+                <p class="room-hint">@SalesText["RoomSpeakerHelp"]</p>
             </details>
             @if (joined && media.Status is "disconnected" or "provider_unavailable" or "control_lost")
-            { <button type="button" class="room-primary" disabled="@busy" @onclick="Reconnect">Reconnect to meeting</button> }
+            { <button type="button" class="room-primary" disabled="@busy" @onclick="Reconnect">@SalesText["RoomReconnect"]</button> }
             @if (joined)
             {
                 var aiAllowed = HostCompanyId.HasValue ? HostParticipant?.AiProcessingAllowed == true : guest?.AiProcessingAllowed == true;
                 var transcriptAllowed = HostCompanyId.HasValue ? HostParticipant?.TranscriptRetentionAllowed == true : guest?.TranscriptRetentionAllowed == true;
                 <section class="room-consent" aria-labelledby="room-consent-title">
-                    <div><span class="room-eyebrow">Your choice</span><h2 id="room-consent-title">AI audio processing</h2></div>
-                    <p>Alex connects automatically after every admitted person agrees. AI does not listen before consent. Human audio keeps flowing through the meeting. You can withdraw at any time and AI stops.</p>
+                    <div><span class="room-eyebrow">@SalesText["RoomConsentKicker"]</span><h2 id="room-consent-title">@SalesText["RoomConsentTitle"]</h2></div>
+                    <p>@SalesText["RoomConsentHelp"]</p>
                     <div class="room-consent__actions">
-                        <button type="button" class="@(aiAllowed ? "room-consent__active" : null)" disabled="@busy" @onclick='() => SetConsent("ai_processing", !aiAllowed)'>@(aiAllowed ? "Withdraw AI consent" : "Allow AI for this meeting")</button>
-                        <button type="button" class="@(transcriptAllowed ? "room-consent__active" : null)" disabled="@busy" @onclick='() => SetConsent("retained_transcript", !transcriptAllowed)'>@(transcriptAllowed ? "Do not retain my transcript" : "Allow my transcript to be retained")</button>
+                        <button type="button" class="@(aiAllowed ? "room-consent__active" : null)" disabled="@busy" @onclick='() => SetConsent("ai_processing", !aiAllowed)'>@SalesText[aiAllowed ? "RoomWithdrawAi" : "RoomAllowAi"]</button>
+                        <button type="button" class="@(transcriptAllowed ? "room-consent__active" : null)" disabled="@busy" @onclick='() => SetConsent("retained_transcript", !transcriptAllowed)'>@SalesText[transcriptAllowed ? "RoomWithdrawTranscript" : "RoomAllowTranscript"]</button>
                     </div>
-                    <small>Transcript retention is a separate choice. Microphone audio is never stored.</small>
+                    <small>@SalesText["RoomTranscriptHelp"]</small>
                 </section>
             }
-            <div class="room-notice"><strong>@(agent?.State is "ready" or "speaking" && agent.VoiceHealth == "healthy" && agent.Conversation?.Phase is not ("expired" or "stopped" or "unavailable") ? $"{agent.AgentName} is available" : "Human call and manual slides stay available")</strong><p>@AgentPublicStatus</p></div>
-            <div class="room-notice"><strong>Audio and video are not recorded.</strong><p>Raw microphone audio is never retained. A transcript is kept only for a participant who separately allows it.</p></div>
+            <div class="room-notice"><strong>@(agent?.State is "ready" or "speaking" && agent.VoiceHealth == "healthy" && agent.Conversation?.Phase is not ("expired" or "stopped" or "unavailable") ? SalesText["RoomAvailableAgent", agent.AgentName].Value : SalesText["RoomHumanCall"].Value)</strong><p>@AgentPublicStatus</p></div>
+            <div class="room-notice"><strong>@SalesText["RoomNoRecording"]</strong><p>@SalesText["RoomRetentionHelp"]</p></div>
         </section>
         @if (HostCompanyId.HasValue && host is not null)
         {
-            <aside class="room-card room-host" aria-label="Private host controls">
-                <h2>Private host controls</h2><p class="room-hint">Only the organizer can manage meeting access.</p>
+            <aside class="room-card room-host" aria-label="@SalesText["RoomHostControls"]">
+                <h2>@SalesText["RoomHostControls"]</h2><p class="room-hint">@SalesText["RoomHostAccess"]</p>
                 <section class="room-agent" aria-labelledby="room-agent-title">
-                    <div class="room-private-label"><span aria-hidden="true">●</span><strong>Only you can see this</strong></div>
+                    <div class="room-private-label"><span aria-hidden="true">●</span><strong>@SalesText["RoomPrivate"]</strong></div>
                     <div class="room-agent__heading">
-                        <div><span class="room-eyebrow">Agent</span><h3 id="room-agent-title">@((agent?.AgentName ?? "Alex") + " · Sales agent")</h3><p>@AgentStateLabel</p></div>
+                        <div><span class="room-eyebrow">@SalesText["RoomAgent"]</span><h3 id="room-agent-title">@SalesText["RoomAgentTitle", agent?.AgentName ?? "Alex"]</h3><p>@AgentStateLabel</p></div>
                         <span class="room-agent__state room-agent__state--@(agent?.State ?? "not-started")">@AgentStateLabel</span>
                     </div>
                     @if (agent?.AutoStartPending == true && !automaticStartAttempted)
                     {
                         <div class="room-conversation" role="status" aria-live="polite">
-                            <strong>@(joined ? "Alex is waiting to connect" : "Alex will join automatically")</strong>
-                            <p>Join the meeting and allow AI audio processing. Alex connects once everyone has consented; ask Alex when you want the presentation to begin.</p>
+                            <strong>@SalesText[joined ? "RoomAlexWaiting" : "RoomAlexJoins"]</strong>
+                            <p>@SalesText["RoomAgentJoinHelp"]</p>
                         </div>
                     }
                     else if (agent?.Conversation is { } conversation)
@@ -118,9 +118,9 @@
                     @if (agent?.Floor is { } floor)
                     {
                         <div class="room-floor" role="status" aria-live="polite">
-                            <div class="room-floor__owner"><span aria-hidden="true">●</span><div><small>Floor and status</small><strong>Floor: @FloorOwnerLabel(floor)</strong><span>@FloorStatus(floor)</span></div></div>
+                            <div class="room-floor__owner"><span aria-hidden="true">●</span><div><small>@SalesText["RoomFloor"]</small><strong>@SalesText["RoomFloorOwner", FloorOwnerLabel(floor)]</strong><span>@FloorStatus(floor)</span></div></div>
                             <fieldset class="room-floor__modes">
-                                <legend>Agent mode</legend>
+                                <legend>@SalesText["RoomAgentMode"]</legend>
                                 @foreach (var mode in new[] { "manual", "assisted", "autonomous" })
                                 {
                                     <button type="button" class="@(floor.ControlMode == mode ? "is-selected" : null)"
@@ -129,71 +129,71 @@
                                 }
                             </fieldset>
                             <div class="room-floor__actions">
-                                <button type="button" class="room-primary" disabled="@(!CanResumeFloor)" @onclick="ResumeFloor">Resume from current point</button>
-                                <button type="button" class="room-danger" disabled="@(!CanTakeOver)" @onclick="TakeOver">Take over</button>
+                                <button type="button" class="room-primary" disabled="@(!CanResumeFloor)" @onclick="ResumeFloor">@SalesText["RoomResumePoint"]</button>
+                                <button type="button" class="room-danger" disabled="@(!CanTakeOver)" @onclick="TakeOver">@SalesText["RoomTakeOver"]</button>
                             </div>
                             <small>@ModeBehavior(floor.ControlMode, agent.Conversation)</small>
                         </div>
                         @if (floor.PendingTurnId.HasValue)
                         {
-                            <section class="room-pending-turn" aria-label="Pending agent turn">
-                                <div><strong>@(floor.Overlap ? "Overlapping speech" : "Customer asked Alex")</strong><span>@PendingTurnLabel(floor.PendingTurnState)</span></div>
-                                <p><b>@(floor.PendingParticipantLabel ?? "Participant")</b> · @(floor.PendingQuestionId.HasValue ? "A grounded answer is ready for host review." : "No transcript text was retained; use the typed question control if an answer is needed.")</p>
+                            <section class="room-pending-turn" aria-label="@SalesText["RoomPendingTurn"]">
+                                <div><strong>@SalesText[floor.Overlap ? "RoomOverlap" : "RoomCustomerAsked"]</strong><span>@PendingTurnLabel(floor.PendingTurnState)</span></div>
+                                <p><b>@(floor.PendingParticipantLabel ?? "Participant")</b> · @SalesText[floor.PendingQuestionId.HasValue ? "RoomAnswerReady" : "RoomNoTranscriptQuestion"]</p>
                                 @if (floor.PendingTurnState is "confirmation_required" or "host_invocation_required")
                                 {
-                                    <div class="room-floor__actions"><button type="button" class="room-primary" disabled="@agentBusy" @onclick="ConfirmPendingTurn">Approve answer</button><button type="button" disabled="@agentBusy" @onclick="DismissPendingTurn">Dismiss</button></div>
+                                    <div class="room-floor__actions"><button type="button" class="room-primary" disabled="@agentBusy" @onclick="ConfirmPendingTurn">@SalesText["RoomApproveAnswer"]</button><button type="button" disabled="@agentBusy" @onclick="DismissPendingTurn">@SalesText["RoomDismiss"]</button></div>
                                 }
                             </section>
                         }
                         @if (floor.PlaybackStop.StopId.HasValue)
                         {
                             <div class="room-stop-receipt">
-                                <div><strong>Playback stop · @floor.PlaybackStop.State.Replace('_', ' ')</strong><b>@(floor.PlaybackStop.ElapsedMilliseconds?.ToString() ?? "—") ms</b></div>
+                                <div><strong>@SalesText["RoomPlaybackStop", floor.PlaybackStop.State.Replace('_', ' ')]</strong><b>@(floor.PlaybackStop.ElapsedMilliseconds?.ToString() ?? "—") ms</b></div>
                                 <small>@floor.PlaybackStop.AcknowledgedCount of @floor.PlaybackStop.RequiredCount clients acknowledged</small>
                             </div>
                         }
                     }
                     <div class="room-agent__checks">
-                        <div><strong>@(agent?.ConsentedParticipants ?? 0) of @(agent?.RequiredParticipants ?? 0) consented</strong><small>@(agent?.AllParticipantsConsented == true ? "Ready for AI" : "Waiting for every person")</small></div>
-                        <div><strong>@VoiceHealthLabel</strong><small>Independent voice track</small></div>
-                        <div><strong>@AgentDuration</strong><small>Agent audio duration</small></div>
-                        <div><strong>@("$" + (agent?.EstimatedSpendUsd ?? 0).ToString("0.0000"))</strong><small>Estimated spend</small></div>
+                        <div><strong>@SalesText["RoomParticipantCount", agent?.ConsentedParticipants ?? 0, agent?.RequiredParticipants ?? 0]</strong><small>@SalesText[agent?.AllParticipantsConsented == true ? "RoomReadyAi" : "RoomWaitingConsent"]</small></div>
+                        <div><strong>@VoiceHealthLabel</strong><small>@SalesText["RoomVoiceTrack"]</small></div>
+                        <div><strong>@AgentDuration</strong><small>@SalesText["RoomAgentDuration"]</small></div>
+                        <div><strong>@("$" + (agent?.EstimatedSpendUsd ?? 0).ToString("0.0000"))</strong><small>@SalesText["RoomEstimatedSpend"]</small></div>
                     </div>
-                    <button type="button" class="room-primary room-agent__wide" disabled="@(!CanStartAgent)" @onclick="StartAgent">Start agent</button>
+                    <button type="button" class="room-primary room-agent__wide" disabled="@(!CanStartAgent)" @onclick="StartAgent">@SalesText["RoomStartAgent"]</button>
                     @if (agentError is not null) { <p class="room-alert" role="alert">@agentError</p> }
                     <button type="button" class="room-agent__wide" disabled="@(!CanNarrate)" @onclick="Narrate">@NarrationActionLabel</button>
                     @if (agent?.NarrationState is "not_prepared" or "slide_not_prepared")
                     {
-                        <p class="room-alert" role="status">This presentation has no approved narration for the current slide. Prepare and approve its audio in the presentation preset library.</p>
+                        <p class="room-alert" role="status">@SalesText["RoomNoApprovedNarration"]</p>
                     }
-                    <button type="button" class="room-danger room-agent__wide" disabled="@(!CanStopAgent)" @onclick="StopAgent">Stop AI</button>
+                    <button type="button" class="room-danger room-agent__wide" disabled="@(!CanStopAgent)" @onclick="StopAgent">@SalesText["RoomStopAi"]</button>
                     @if (agent?.State == "paused" || agent?.LastErrorCode == "conversation_disabled" || agent?.Conversation?.Phase is "expired" or "unavailable")
                     {
-                        <div class="room-agent__paused" role="status"><strong>@(agent.Conversation?.Phase == "expired" ? "Meeting ended" : agent.Conversation?.Phase == "unavailable" ? "Realtime conversation unavailable" : agent.LastErrorCode == "conversation_disabled" ? "Realtime conversation turned off" : "AI paused")</strong><p>@(agent.Conversation?.Reason ?? agent.LastErrorSummary ?? "Review consent and start the agent when ready.")</p><small>Human call and manual slides stay available.</small></div>
+                        <div class="room-agent__paused" role="status"><strong>@(agent.Conversation?.Phase == "expired" ? SalesText["RoomEndedState"].Value : agent.Conversation?.Phase == "unavailable" ? SalesText["RoomRealtimeUnavailable"].Value : agent.LastErrorCode == "conversation_disabled" ? SalesText["RoomRealtimeDisabled"].Value : SalesText["RoomAiPaused"].Value)</strong><p>@(agent.Conversation?.Reason ?? agent.LastErrorSummary ?? SalesText["RoomConsentReview"].Value)</p><small>@SalesText["RoomHumanCallSentence"]</small></div>
                     }
                     <label class="room-field" for="room-agent-question">Ask a typed question
-                        <textarea id="room-agent-question" rows="3" maxlength="2000" @bind="agentQuestion" placeholder="Type your customer question…"></textarea>
+                        <textarea id="room-agent-question" rows="3" maxlength="2000" @bind="agentQuestion" placeholder="@SalesText["RoomTypeQuestion"]"></textarea>
                     </label>
-                    <button type="button" class="room-agent__wide" disabled="@(agentBusy || agent?.AgentId is null || string.IsNullOrWhiteSpace(agentQuestion))" @onclick="AskAgent">Check approved sources</button>
+                    <button type="button" class="room-agent__wide" disabled="@(agentBusy || agent?.AgentId is null || string.IsNullOrWhiteSpace(agentQuestion))" @onclick="AskAgent">@SalesText["RoomCheckSources"]</button>
                     @if (agent?.LatestAnswer is { } answer)
                     {
                         <details class="room-agent__evidence" open>
-                            <summary>Private evidence</summary>
+                            <summary>@SalesText["RoomPrivateEvidence"]</summary>
                             <strong>@answer.Question</strong>
                             @if (answer.Status == "partially_supported")
                             { <p role="status">@(agent.Floor?.ControlMode == "autonomous"
-                                ? "Partially supported — autonomous answers include the verified information and its limitations."
-                                : "Partially supported — review the answer and its limitations before approving speech.")</p> }
+                                ? SalesText["RoomSourcesPartialAuto"].Value
+                                : SalesText["RoomSourcesPartialReview"].Value)</p> }
                             else if (answer.Status == "failed")
-                            { <p role="status">Answer generation failed. Retry the question; this does not mean the sources are missing.</p> }
-                            <p>@(answer.Answer ?? (answer.Status == "failed" ? "Please retry the question." : "Alex is checking approved sources…"))</p>
+                            { <p role="status">@SalesText["RoomAnswerFailed"]</p> }
+                            <p>@(answer.Answer ?? (answer.Status == "failed" ? SalesText["RoomQuestionRetry"].Value : SalesText["RoomAlexCheckingSources"].Value))</p>
                             @foreach (var source in answer.Evidence)
                             { <div class="room-agent__source"><span>@source.SourceTitle</span><small>@SourceLabel(source.SourceType)</small></div> }
                             @if (ShowSpeakAnswer)
                             {
                                 <button type="button" class="room-primary room-agent__wide"
                                     disabled="@(!CanSpeakAnswer(answer))" @onclick="() => SpeakAnswer(answer)">
-                                    @(answer.Visibility == "approved_for_stage" ? "Speak approved answer" : "Approve and speak")
+                                    @(answer.Visibility == "approved_for_stage" ? SalesText["RoomSpeakApproved"].Value : SalesText["RoomApproveSpeak"].Value)
                                 </button>
                             }
                         </details>
@@ -201,25 +201,25 @@
                     @if (agent is not null)
                     {
                         <details class="room-agent__metrics">
-                            <summary>Audio and billing evidence</summary>
-                            <dl><div><dt>Received</dt><dd>@FormatDuration(agent.ReceivedAudioMilliseconds)</dd></div>
-                                <div><dt>Detected speech</dt><dd>@FormatDuration(agent.DetectedSpeechMilliseconds)</dd></div>
-                                <div><dt>Forwarded</dt><dd>@FormatDuration(agent.ForwardedAudioMilliseconds)</dd></div>
-                                <div><dt>Provider billed</dt><dd>@(agent.ProviderBilledAudioMilliseconds is long billed ? FormatDuration(billed) : "Not reported")</dd></div></dl>
-                            <p>No savings claim is made without provider billing evidence.</p>
+                            <summary>@SalesText["RoomAudioBilling"]</summary>
+                            <dl><div><dt>@SalesText["RoomReceived"]</dt><dd>@FormatDuration(agent.ReceivedAudioMilliseconds)</dd></div>
+                                <div><dt>@SalesText["RoomSpeech"]</dt><dd>@FormatDuration(agent.DetectedSpeechMilliseconds)</dd></div>
+                                <div><dt>@SalesText["RoomForwarded"]</dt><dd>@FormatDuration(agent.ForwardedAudioMilliseconds)</dd></div>
+                                <div><dt>@SalesText["RoomProviderBilled"]</dt><dd>@(agent.ProviderBilledAudioMilliseconds is long billed ? FormatDuration(billed) : "Not reported")</dd></div></dl>
+                            <p>@SalesText["RoomBillingProof"]</p>
                         </details>
                     }
                 </section>
                 @if (presentationPrivate is not null && presentationStage is not null)
                 {
-                    <section class="room-presenter" aria-label="Private presentation controls">
-                        <div class="room-private-label"><span aria-hidden="true">●</span><strong>Only you can see this</strong></div>
-                        <div class="room-deck-ready"><strong>Deck ready</strong><span>@presentationStage.SlideCount slides · version @presentationStage.DeckVersion</span>
+                    <section class="room-presenter" aria-label="@SalesText["RoomPrivatePresentation"]">
+                        <div class="room-private-label"><span aria-hidden="true">●</span><strong>@SalesText["RoomPrivate"]</strong></div>
+                        <div class="room-deck-ready"><strong>@SalesText["RoomDeckReady"]</strong><span>@presentationStage.SlideCount slides · version @presentationStage.DeckVersion</span>
                             @if (host?.InvitationId is Guid invitationId)
-                            { <a href="@($"/app/sales/meeting-invitations/{invitationId:D}/prepare")">Review or select deck</a> }
+                            { <a href="@($"/app/sales/meeting-invitations/{invitationId:D}/prepare")">@SalesText["RoomSelectDeck"]</a> }
                         </div>
                         <fieldset class="room-mode">
-                            <legend>Slide control mode</legend>
+                            <legend>@SalesText["RoomSlideMode"]</legend>
                             @foreach (var mode in new[] { "manual", "assisted", "autonomous" })
                             {
                                 <button type="button" class="@(presentationPrivate.ControlMode == mode ? "is-selected" : null)"
@@ -228,29 +228,29 @@
                             }
                         </fieldset>
                         <div class="room-presenter__actions">
-                            <button type="button" disabled="@(presentationBusy || presentationStage.SlideNumber <= 1)" @onclick='() => PresentationCommand("presentation.previous")'>← Previous</button>
-                            <button type="button" class="room-primary" disabled="@(presentationBusy || presentationStage.SlideNumber >= presentationStage.SlideCount)" @onclick='() => PresentationCommand("presentation.next")'>Next →</button>
-                            <button type="button" disabled="@presentationBusy" @onclick='() => PresentationCommand("presentation.pause")'>Pause</button>
-                            <button type="button" disabled="@presentationBusy" @onclick='() => PresentationCommand("presentation.resume")'>Resume</button>
+                            <button type="button" disabled="@(presentationBusy || presentationStage.SlideNumber <= 1)" @onclick='() => PresentationCommand("presentation.previous")'>@SalesText["RoomPrevious"]</button>
+                            <button type="button" class="room-primary" disabled="@(presentationBusy || presentationStage.SlideNumber >= presentationStage.SlideCount)" @onclick='() => PresentationCommand("presentation.next")'>@SalesText["RoomNext"]</button>
+                            <button type="button" disabled="@presentationBusy" @onclick='() => PresentationCommand("presentation.pause")'>@SalesText["RoomPause"]</button>
+                            <button type="button" disabled="@presentationBusy" @onclick='() => PresentationCommand("presentation.resume")'>@SalesText["RoomResume"]</button>
                         </div>
-                        <div class="room-slide-picker" aria-label="Choose slide">
+                        <div class="room-slide-picker" aria-label="@SalesText["RoomChooseSlide"]">
                             @foreach (var slide in Enumerable.Range(1, presentationStage.SlideCount))
                             {
                                 <button type="button" class="@(slide == presentationStage.SlideNumber ? "is-current" : null)"
-                                    aria-label="@($"Go to slide {slide}")" aria-current="@(slide == presentationStage.SlideNumber ? "page" : null)"
+                                    aria-label="@SalesText["RoomGoToSlide", slide]" aria-current="@(slide == presentationStage.SlideNumber ? "page" : null)"
                                     disabled="@presentationBusy" @onclick='() => PresentationCommand("presentation.goto", slide)'>@slide</button>
                             }
                         </div>
-                        <div class="room-notes"><strong>Speaker notes</strong><p>@(presentationPrivate.SpeakerNotes ?? "No speaker notes for this slide.")</p></div>
+                        <div class="room-notes"><strong>@SalesText["RoomNotes"]</strong><p>@(presentationPrivate.SpeakerNotes ?? SalesText["RoomNoNotes"].Value)</p></div>
                         <dl class="room-presenter__facts">
-                            <div><dt>Objective</dt><dd>@presentationPrivate.Objective</dd></div>
-                            <div><dt>Duration</dt><dd>About @presentationPrivate.ExpectedDurationSeconds seconds</dd></div>
-                            <div><dt>Next slide cue</dt><dd>@presentationPrivate.TransitionText</dd></div>
+                            <div><dt>@SalesText["RoomObjective"]</dt><dd>@presentationPrivate.Objective</dd></div>
+                            <div><dt>@SalesText["LeadDuration"]</dt><dd>@SalesText["RoomAbout"] @presentationPrivate.ExpectedDurationSeconds seconds</dd></div>
+                            <div><dt>@SalesText["RoomNextSlideCue"]</dt><dd>@presentationPrivate.TransitionText</dd></div>
                         </dl>
                         @if (readiness is not null)
                         {
                             <div class="room-readiness">
-                                <strong>Audience readiness</strong>
+                                <strong>@SalesText["RoomReadiness"]</strong>
                                 <p><b>@readiness.RenderedCount of @readiness.RequiredCount rendered</b></p>
                                 @foreach (var audience in readiness.Audience.Where(x => x.State is not ("rendered" or "overridden")))
                                 {
@@ -258,38 +258,38 @@
                                 }
                                 @if (!readiness.Ready)
                                 {
-                                    <button type="button" disabled="@presentationBusy" @onclick="OverridePresentation">Continue anyway</button>
+                                    <button type="button" disabled="@presentationBusy" @onclick="OverridePresentation">@SalesText["RoomContinueAnyway"]</button>
                                 }
                             </div>
                         }
                         @if (presentationError is not null) { <p class="room-alert" role="alert">@presentationError</p> }
                     </section>
                 }
-                <h3>Waiting to join (@host!.Participants.Count(x => x.State == "lobby"))</h3>
-                @if (!host.Participants.Any(x => x.State == "lobby")) { <p>No one is waiting.</p> }
+                <h3>@SalesText["RoomWaitingCount", host!.Participants.Count(x => x.State == "lobby")]</h3>
+                @if (!host.Participants.Any(x => x.State == "lobby")) { <p>@SalesText["RoomNoWaiting"]</p> }
                 @foreach (var participant in host.Participants.Where(x => x.State == "lobby"))
                 {
-                    <div class="room-person" @key="participant.Id"><strong>@participant.DisplayName</strong><small>Display name supplied by guest</small><div class="room-actions"><button type="button" class="room-primary" disabled="@(busy || finished)" @onclick='() => Decide(participant.Id, "admit")'>Admit</button><button type="button" class="room-danger" disabled="@(busy || finished)" @onclick='() => Decide(participant.Id, "deny")'>Deny</button></div></div>
+                    <div class="room-person" @key="participant.Id"><strong>@participant.DisplayName</strong><small>@SalesText["RoomGuestName"]</small><div class="room-actions"><button type="button" class="room-primary" disabled="@(busy || finished)" @onclick='() => Decide(participant.Id, "admit")'>@SalesText["RoomAdmit"]</button><button type="button" class="room-danger" disabled="@(busy || finished)" @onclick='() => Decide(participant.Id, "deny")'>@SalesText["RoomDeny"]</button></div></div>
                 }
-                <h3>Admitted participants</h3>
+                <h3>@SalesText["RoomAdmitted"]</h3>
                 @foreach (var participant in host.Participants.Where(x => x.State is "admitted" or "removal_pending"))
                 {
                     <div class="room-person" @key="participant.Id"><strong>@participant.DisplayName</strong>
-                    @if (participant.IsOrganizer) { <small>Organizer · @(participant.AiProcessingAllowed ? "AI consented" : "AI consent needed")</small> }
-                    else if (participant.State == "removal_pending") { <small>Removal pending</small> }
-                    else { <small>@(participant.AiProcessingAllowed ? "AI consented" : "AI consent needed")</small><button type="button" class="room-danger" disabled="@(busy || finished)" @onclick='() => Decide(participant.Id, "remove")'>Remove</button> }</div>
+                    @if (participant.IsOrganizer) { <small>@SalesText["RoomOrganizer", SalesText[participant.AiProcessingAllowed ? "RoomConsentGiven" : "RoomConsentNeeded"]]</small> }
+                    else if (participant.State == "removal_pending") { <small>@SalesText["RoomRemovalPending"]</small> }
+                    else { <small>@SalesText[participant.AiProcessingAllowed ? "RoomConsentGiven" : "RoomConsentNeeded"]</small><button type="button" class="room-danger" disabled="@(busy || finished)" @onclick='() => Decide(participant.Id, "remove")'>@SalesText["RoomRemove"]</button> }</div>
                 }
                 @if (!finished)
                 {
-                    <h3>Invite another guest</h3><p class="room-hint">Each link lets one guest ask to join. The host must admit them.</p>
-                    <button type="button" disabled="@busy" @onclick="Invite">Create guest link</button>
-                    @if (invitationUrl is not null) { <label class="room-field">Guest link<input readonly value="@invitationUrl" aria-label="Guest invitation link" /></label><p class="room-hint">Select and copy this link. Treat it as private.</p> }
+                    <h3>@SalesText["RoomInviteGuest"]</h3><p class="room-hint">@SalesText["RoomGuestLinkHelp"]</p>
+                    <button type="button" disabled="@busy" @onclick="Invite">@SalesText["RoomCreateGuestLink"]</button>
+                    @if (invitationUrl is not null) { <label class="room-field">@SalesText["RoomGuestLink"]<input readonly value="@invitationUrl" aria-label="@SalesText["RoomGuestInvitation"]" /></label><p class="room-hint">@SalesText["RoomCopyGuestLink"]</p> }
                     <hr />
-                    @if (confirmEnd) { <p>End this meeting for everyone?</p><div class="room-actions"><button type="button" class="room-danger" disabled="@busy" @onclick="End">End for everyone</button><button type="button" @onclick="() => confirmEnd = false">Keep meeting</button></div> }
-                    else { <button type="button" class="room-danger" disabled="@busy" @onclick="() => confirmEnd = true">End meeting</button> }
+                    @if (confirmEnd) { <p>@SalesText["RoomEndQuestion"]</p><div class="room-actions"><button type="button" class="room-danger" disabled="@busy" @onclick="End">@SalesText["RoomEndEveryone"]</button><button type="button" @onclick="() => confirmEnd = false">@SalesText["LeadKeepMeeting"]</button></div> }
+                    else { <button type="button" class="room-danger" disabled="@busy" @onclick="() => confirmEnd = true">@SalesText["RoomEndMeeting"]</button> }
                 }
-                @if (host.Operations.Any(x => x.State == "needs_review")) { <p class="room-alert" role="status">A meeting operation needs organizer recovery. Access restrictions remain in effect. Contact your administrator.</p> }
-                @if (host.State == "ending") { <p role="status">Entry is closed. Media termination is pending confirmation.</p> }
+                @if (host.Operations.Any(x => x.State == "needs_review")) { <p class="room-alert" role="status">@SalesText["RoomRecovery"]</p> }
+                @if (host.State == "ending") { <p role="status">@SalesText["RoomTerminationPending"]</p> }
             </aside>
         }
     </main>
@@ -322,25 +322,25 @@
     private BrowserRoomParticipant? HostParticipant => host?.Participants.SingleOrDefault(x => x.IsOrganizer);
     private string AgentPublicStatus => agent?.State switch
     {
-        _ when agent?.Conversation?.Phase is "expired" or "stopped" or "unavailable" => "Agent audio is not active. Human calling and manual slides remain available.",
-        _ when agent?.Conversation?.Phase is "listening" or "presentation_paused" => "Alex is listening. You can ask a question or clearly request presentation playback.",
-        _ when agent?.Conversation?.Phase == "reconnecting" => "Agent voice is reconnecting. Human calling continues; the presentation stays paused.",
-        "ready" => "The host may invoke approved narration or a released grounded answer.",
-        "speaking" => "The room agent is speaking from approved content. Ask one clear question; only confirmed speech can interrupt playback.",
-        "paused" => "AI is paused. The meeting continues without AI audio processing.",
-        _ => "AI audio processing starts only after everyone consents. Alex connects automatically when the organizer joins; presentation playback waits for your request."
+        _ when agent?.Conversation?.Phase is "expired" or "stopped" or "unavailable" => SalesText["RoomAgentInactive"].Value,
+        _ when agent?.Conversation?.Phase is "listening" or "presentation_paused" => SalesText["RoomAlexListening"].Value,
+        _ when agent?.Conversation?.Phase == "reconnecting" => SalesText["RoomVoiceReconnectingHelp"].Value,
+        "ready" => SalesText["RoomHostNarration"].Value,
+        "speaking" => SalesText["RoomSpeakingHelp"].Value,
+        "paused" => SalesText["RoomAiPausedHelp"].Value,
+        _ => SalesText["RoomAiWaitingHelp"].Value
     };
-    private string AgentStateLabel => !joined ? "Join meeting first" : agent?.State switch
-    { _ when agent?.AutoStartPending == true && !automaticStartAttempted => agent.AllParticipantsConsented ? "Connecting automatically" : "Waiting for consent",
-      _ when agent?.Conversation?.Phase == "listening" => "Listening",
-      _ when agent?.Conversation?.Phase == "presentation_paused" => "Listening · deck paused",
-      _ when agent?.Conversation?.Phase == "reconnecting" => "Reconnecting",
-      _ when agent?.Conversation?.Phase == "checking_sources" => "Checking sources",
-      _ when agent?.Conversation?.Phase == "answering" => "Answering",
+    private string AgentStateLabel => !joined ? SalesText["RoomJoinFirst"].Value : agent?.State switch
+    { _ when agent?.AutoStartPending == true && !automaticStartAttempted => agent.AllParticipantsConsented ? SalesText["RoomAutoConnect"].Value : SalesText["RoomWaitingForConsent"].Value,
+      _ when agent?.Conversation?.Phase == "listening" => SalesText["RoomListening"].Value,
+      _ when agent?.Conversation?.Phase == "presentation_paused" => SalesText["RoomDeckPausedListening"].Value,
+      _ when agent?.Conversation?.Phase == "reconnecting" => SalesText["RoomReconnecting"].Value,
+      _ when agent?.Conversation?.Phase == "checking_sources" => SalesText["RoomCheckingSources"].Value,
+      _ when agent?.Conversation?.Phase == "answering" => SalesText["RoomAnswering"].Value,
       _ when agent?.Conversation?.Phase is "stopped" or "expired" or "unavailable" or "awaiting_approval" or "awaiting_recovery" or "presenting" or "resuming" or "paused" => ConversationLabel(agent.Conversation),
-      "ready" => "Ready to speak", "speaking" => "Speaking", "starting" => "Connecting", "paused" => "Paused", "unavailable" => "Unavailable", "stopped" => "Stopped", _ => "Ready to start" };
+      "ready" => SalesText["RoomReadyToSpeak"].Value, "speaking" => SalesText["RoomSpeaking"].Value, "starting" => SalesText["RoomConnecting"].Value, "paused" => SalesText["RoomPaused"].Value, "unavailable" => SalesText["RoomUnavailable"].Value, "stopped" => SalesText["RoomStopped"].Value, _ => SalesText["RoomReadyToStart"].Value };
     private string VoiceHealthLabel => agent?.VoiceHealth switch
-    { "healthy" => "Voice healthy", "connecting" => "Voice connecting", "degraded" => "Voice unavailable", "stopped" => "Voice stopped", _ => "Voice not connected" };
+    { "healthy" => SalesText["RoomVoiceHealthy"].Value, "connecting" => SalesText["RoomVoiceConnecting"].Value, "degraded" => SalesText["RoomVoiceUnavailable"].Value, "stopped" => SalesText["RoomVoiceStopped"].Value, _ => SalesText["RoomVoiceDisconnected"].Value };
     private string AgentDuration => FormatDuration((agent?.ForwardedAudioMilliseconds ?? 0) + (agent?.OutputAudioMilliseconds ?? 0));
     private bool CanStartAgent => !agentBusy && joined && agent?.AllParticipantsConsented == true &&
         (agent.State is not ("starting" or "ready" or "speaking" or "unavailable") || agent.Conversation?.Availability == "lease_expired");
@@ -353,25 +353,27 @@
         floor.State is "host" or "human" or "paused" or "pending" &&
         floor.PresentationVersion == presentationStage.Version && readiness?.Ready == true && agent.NarrationState == "ready";
     private string PresentationAspect => presentationStage is null ? "" : $"aspect-ratio:{Math.Max(1, presentationStage.ImageWidthPixels)}/{Math.Max(1, presentationStage.ImageHeightPixels)}";
-    private string PresentationAlt => presentationStage is null ? "Shared presentation slide" : $"Slide {presentationStage.SlideNumber}: {presentationStage.SlideTitle ?? "Untitled slide"}";
+    private string PresentationAlt => presentationStage is null
+        ? SalesText["RoomSharedSlideAlt"]
+        : SalesText["RoomSlideAlt", presentationStage.SlideNumber, presentationStage.SlideTitle ?? SalesText["RoomUntitledSlide"].Value];
     private string PresentationStatus => Presentation.State switch
     {
-        SalesPresentationConnectionState.Connected when pendingPresentationAck is null => "Everyone receives the same authoritative slide",
-        SalesPresentationConnectionState.Connected => "Confirming this slide was rendered",
-        SalesPresentationConnectionState.Reconnecting => "Reconnecting · the last confirmed slide stays visible",
-        SalesPresentationConnectionState.Degraded => "Presentation connection interrupted · reconnect to restore live updates",
-        _ => presentationLoading ? "Loading presentation" : "Presentation is waiting to connect"
+        SalesPresentationConnectionState.Connected when pendingPresentationAck is null => SalesText["RoomSlideSynced"].Value,
+        SalesPresentationConnectionState.Connected => SalesText["RoomSlideConfirm"].Value,
+        SalesPresentationConnectionState.Reconnecting => SalesText["RoomSlideReconnect"].Value,
+        SalesPresentationConnectionState.Degraded => SalesText["RoomSlideConnectionLost"].Value,
+        _ => presentationLoading ? SalesText["RoomPresentationLoading"].Value : SalesText["RoomPresentationWaiting"].Value
     };
     public sealed record RoomMediaState(string Status, string Problem, bool Microphone, bool Camera, bool Sharing, bool CanShare);
     public sealed record Entry(string Secret, string Credential);
     private bool ConnectionAllowed => host?.ConnectionAllowed ?? guest?.ConnectionAllowed ?? true;
     private DateTime? OpensUtc => host?.OpensUtc ?? guest?.OpensUtc;
-    private string StatusText => !finished && host?.State is "provisioning" or "reconciliation_required" ? "The host room is being prepared. Admission is unavailable until preparation is confirmed." : finished ? finishedReason ?? "You have left, or the meeting has ended." : !ConnectionAllowed && OpensUtc is DateTime opens && opens > DateTime.UtcNow ? $"This meeting opens at {opens.ToLocalTime():HH:mm} local time, 15 minutes before the scheduled start." : !ConnectionAllowed ? "This meeting is not available to join." : guest?.AdmissionState == "lobby" ? "Waiting for the host to admit you. Nothing is published." : media.Status switch
+    private string StatusText => !finished && host?.State is "provisioning" or "reconciliation_required" ? SalesText["RoomPreparing"].Value : finished ? finishedReason ?? SalesText["RoomFinished"].Value : !ConnectionAllowed && OpensUtc is DateTime opens && opens > DateTime.UtcNow ? SalesText["RoomOpening", opens.ToLocalTime()].Value : !ConnectionAllowed ? SalesText["RoomNotJoinable"].Value : guest?.AdmissionState == "lobby" ? SalesText["RoomWaitingHost"].Value : media.Status switch
     {
-        "connecting" => "Connecting your audio and video…", "connected" => "Connected", "reconnecting" => "The media connection was interrupted. Reconnecting…",
-        "disconnected" => "Media disconnected. Reconnect to check admission and restore your place.", "provider_unavailable" => "The audio/video service could not be reached. Check your network and retry.",
-        "control_lost" => "Meeting controls lost connection. Your media has stopped. Reconnect to continue.",
-        _ => initialized ? "Microphone and camera remain private until you join." : "Loading meeting access…"
+        "connecting" => SalesText["RoomMediaConnecting"].Value, "connected" => SalesText["RoomMediaConnected"].Value, "reconnecting" => SalesText["RoomMediaReconnecting"].Value,
+        "disconnected" => SalesText["RoomMediaDisconnected"].Value, "provider_unavailable" => SalesText["RoomMediaUnavailable"].Value,
+        "control_lost" => SalesText["RoomControlLost"].Value,
+        _ => initialized ? SalesText["RoomPrivateDevices"].Value : SalesText["RoomAccessLoading"].Value
     };
     protected override async Task OnAfterRenderAsync(bool first)
     {
@@ -388,7 +390,7 @@
                 var entry = await module.InvokeAsync<Entry>("entry", RoomId.ToString("D"));
                 secret = string.IsNullOrEmpty(entry.Secret) ? null : entry.Secret;
                 credential = string.IsNullOrEmpty(entry.Credential) ? null : entry.Credential;
-                if (credential is null && secret is null) error = "Open the invitation link from the host to join this room.";
+                if (credential is null && secret is null) error = SalesText["RoomMissingInvitation"].Value;
             }
             initialized = true; await Refresh();
             polling = Poll();
@@ -425,7 +427,7 @@
                 }
                 catch (BrowserRoomRequestException ex) { agentError = ex.Message; agentErrorFromPoll = true; }
                 if (host.State is "ending" or "ended" || host.ExpiresUtc <= DateTime.UtcNow)
-                { finishedReason = "This meeting has ended. Book a new meeting to continue."; await Finish(); return; }
+                { finishedReason = SalesText["RoomHostFinished"].Value; await Finish(); return; }
                 canJoin = host.ConnectionAllowed && host.State is ("lobby" or "live");
                 await module.InvokeVoidAsync("heartbeat", (object)host.Participants.Where(x => x.State == "admitted").Select(x => new BrowserRoomAudience(x.Id, x.DisplayName, x.MediaIdentity)).ToArray());
                 await EnsureAutomaticAgentStart(company, deadline.Token);
@@ -435,10 +437,10 @@
             {
                 guest = await Guests.StatusAsync(RoomId, credential, deadline.Token);
                 if (guest.RoomState is "ending" or "ended" || guest.ExpiresUtc <= DateTime.UtcNow)
-                { finishedReason = "This meeting has ended. Ask the host for a new invitation."; await Finish(); return; }
+                { finishedReason = SalesText["RoomGuestFinished"].Value; await Finish(); return; }
                 canJoin = guest.ConnectionAllowed && guest.AdmissionState == "admitted";
                 await module.InvokeVoidAsync("heartbeat", guest.Participants);
-                await module.InvokeVoidAsync("setAgentPresence", new { name = "Alex", status = "AI agent · waiting for the host and consent" });
+                await module.InvokeVoidAsync("setAgentPresence", new { name = "Alex", status = SalesText["RoomAgentPresenceWaiting"].Value });
             }
             else { canJoin = secret is not null; await module.InvokeVoidAsync("heartbeat", Array.Empty<BrowserRoomAudience>()); }
         }
@@ -451,7 +453,7 @@
                 {
                     await module.InvokeVoidAsync("disconnect"); await module.InvokeVoidAsync("forgetSession", RoomId.ToString("D"));
                     credential = null; guest = null; joined = false; canJoin = true;
-                    error = "Your previous session ended. Enter your name to use the new invitation.";
+                    error = SalesText["RoomPreviousSessionEnded"].Value;
                 }
                 else await Finish();
             }
@@ -475,11 +477,11 @@
             // provider failures or an explicit host stop on every polling tick.
             if (ex.Code == "sales.room_agent.conflict" && ++automaticStartConflicts < 3)
                 automaticStartAttempted = false;
-            else agentError = "Alex could not connect automatically. " + ex.Message + " Use Start agent to retry.";
+            else agentError = SalesText["RoomAgentConnectionDetail", ex.Message].Value;
         }
         catch (Exception ex) when (Recoverable(ex))
         {
-            agentError = "Alex could not connect automatically. Check the room status and use Start agent to retry.";
+            agentError = SalesText["RoomAgentConnectionRetry"].Value;
         }
         finally { agentBusy = false; }
     }
@@ -495,12 +497,12 @@
     {
         if (!HostCompanyId.HasValue && credential is null)
         {
-            if (secret is null || string.IsNullOrWhiteSpace(displayName) || displayName.Any(char.IsControl)) { error = "Enter a display name and open a valid invitation."; return; }
+            if (secret is null || string.IsNullOrWhiteSpace(displayName) || displayName.Any(char.IsControl)) { error = SalesText["RoomValidInvitation"].Value; return; }
             var session = await Guests.RedeemAsync(secret, displayName.Trim(), lifetime.Token);
             if (session.Participant.RoomId != RoomId) throw new BrowserRoomRequestException(403, "wrong_room");
             credential = session.Credential; guest = session.Participant; secret = null;
             var stored = await module!.InvokeAsync<bool>("saveSession", RoomId.ToString("D"), credential);
-            if (!stored) error = "Your browser cannot save this session. Keep this tab open; a reload will require a new invitation.";
+            if (!stored) error = SalesText["RoomBrowserSessionUnavailable"].Value;
             return;
         }
         await Connect();
@@ -527,7 +529,7 @@
             {
                 var current = await Hosts.PresentationAsync(company, RoomId, lifetime.Token);
                 if (current?.Presentation?.Stage is null)
-                    throw new SalesPresentationRuntimeClientException("The room presentation response was incomplete.");
+                    throw new SalesPresentationRuntimeClientException(SalesText["RoomPresentationIncomplete"].Value);
                 hostPresentationParticipantId = current.ParticipantId;
                 hostPresentationGeneration = current.ActorGeneration;
                 presentationPrivate = current.Presentation.Private;
@@ -540,7 +542,7 @@
             {
                 var current = await Guests.PresentationAsync(RoomId, credential!, lifetime.Token);
                 if (current?.Stage is null)
-                    throw new SalesPresentationRuntimeClientException("The room presentation response was incomplete.");
+                    throw new SalesPresentationRuntimeClientException(SalesText["RoomPresentationIncomplete"].Value);
                 await RenderPresentation(current.Stage);
                 await Presentation.ConnectBrowserAsync(Guid.Empty, RoomId, current.Stage.SessionId, credential,
                     RenderPresentation, cancellationToken: lifetime.Token);
@@ -550,7 +552,7 @@
         }
         catch (Exception ex) when (RecoverablePresentation(ex))
         {
-            presentationError = "The shared presentation could not connect. Your meeting audio and video remain available.";
+            presentationError = SalesText["RoomPresentationConnectFailed"].Value;
         }
     }
     private async Task RenderPresentation(SalesPresentationStageSnapshotViewModel snapshot)
@@ -572,7 +574,7 @@
         }
         catch (Exception ex) when (RecoverablePresentation(ex))
         {
-            presentationError = "The shared slide could not be loaded. The last confirmed slide remains visible.";
+            presentationError = SalesText["RoomSlideLoadFailed"].Value;
         }
         finally { presentationLoading = false; await InvokeAsync(StateHasChanged); }
     }
@@ -593,12 +595,12 @@
         }
         catch (Exception ex) when (RecoverablePresentation(ex))
         {
-            presentationError = "The slide is visible, but its render confirmation could not be sent.";
+            presentationError = SalesText["RoomSlideAckFailed"].Value;
         }
         await InvokeAsync(StateHasChanged);
     }
     private void PresentationImageFailed()
-    { pendingPresentationAck = null; presentationError = "The shared slide image could not be displayed."; }
+    { pendingPresentationAck = null; presentationError = SalesText["RoomSlideRenderFailed"].Value; }
     private async Task PresentationCommand(string toolName, int? slideNumber = null, int? talkingPoint = null)
     {
         if (HostCompanyId is not Guid company || presentationStage is null || presentationPrivate is null || presentationBusy) return;
@@ -614,7 +616,7 @@
             await RenderPresentation(result.Snapshot.Stage);
         }
         catch (Exception ex) when (RecoverablePresentation(ex))
-        { presentationError = "The presentation changed before this command completed. The current slide has been restored."; await ReloadPresentation(); }
+        { presentationError = SalesText["RoomPresentationChanged"].Value; await ReloadPresentation(); }
         finally { presentationBusy = false; await InvokeAsync(StateHasChanged); }
     }
     private Guid hostPresentationParticipantId;
@@ -632,7 +634,7 @@
             if (agent?.LastErrorCode is null) { agentError = null; agentErrorFromPoll = false; }
         }
         catch (Exception ex) when (RecoverablePresentation(ex))
-        { presentationError = "The presentation mode could not be changed. Review the current state and retry."; }
+        { presentationError = SalesText["RoomPresentationModeFailed"].Value; }
         finally { presentationBusy = false; await InvokeAsync(StateHasChanged); }
     }
     private async Task OverridePresentation()
@@ -640,7 +642,7 @@
         if (HostCompanyId is not Guid company || presentationStage is null || presentationBusy) return;
         presentationBusy = true;
         try { readiness = await Hosts.OverridePresentationAsync(company, RoomId, presentationStage.Version, lifetime.Token); }
-        catch (Exception ex) when (RecoverablePresentation(ex)) { presentationError = "Audience readiness changed. Review it before continuing."; }
+        catch (Exception ex) when (RecoverablePresentation(ex)) { presentationError = SalesText["RoomAudienceStateChanged"].Value; }
         finally { presentationBusy = false; await InvokeAsync(StateHasChanged); }
     }
     private async Task ReloadPresentation()
@@ -653,62 +655,68 @@
         readiness = current.Readiness;
         await RenderPresentation(current.Presentation.Stage);
     }
-    private static string ModeLabel(string mode) => char.ToUpperInvariant(mode[0]) + mode[1..];
-    private static string ModeBehavior(string mode, BrowserRoomConversationStatus? conversation) => mode switch
+    private string ModeLabel(string mode) => mode switch
     {
-        "assisted" => "Speaks the rest of this slide. Answers require your approval before speech.",
-        "autonomous" when conversation?.Availability == "available" => "Alex stays available for conversation, can answer grounded questions and control the presentation after a clear request without a routine approval click. You can take over at any time.",
-        "autonomous" => "Deck control is autonomous, but voice conversation is not available. Use the approved-answer and manual recovery controls.",
-        _ => "Speaks one talking point. Answers require your approval before speech."
+        "manual" => SalesText["RoomManual"],
+        "assisted" => SalesText["RoomAssisted"],
+        "autonomous" => SalesText["RoomAutonomous"],
+        _ => mode
+    };
+    private string ModeBehavior(string mode, BrowserRoomConversationStatus? conversation) => mode switch
+    {
+        "assisted" => SalesText["RoomAssistedHelp"].Value,
+        "autonomous" when conversation?.Availability == "available" => SalesText["RoomAutonomousHelp"].Value,
+        "autonomous" => SalesText["RoomAutonomousNoVoice"].Value,
+        _ => SalesText["RoomManualHelp"].Value
     };
     private bool ShowSpeakAnswer => agent?.Floor?.ControlMode != "autonomous" ||
         agent?.Conversation?.Availability != "available" || agent?.State == "paused" ||
         agent?.Conversation?.Phase == "awaiting_recovery";
     private string ConversationLabel(BrowserRoomConversationStatus status) => status.Phase switch
     {
-        "listening" => media.Microphone ? "Listening" : "Listening — your microphone is muted",
-        "presentation_paused" => media.Microphone ? "Listening · presentation paused" : "Listening · presentation paused — your microphone is muted",
-        "reconnecting" => "Reconnecting agent voice",
-        "stopped" => "Agent stopped",
-        "listening_for_reply" => media.Microphone ? "Listening for your reply" : "Waiting for your reply — microphone muted",
-        "checking_sources" => "Checking approved sources",
-        "answering" => "Answering",
-        "awaiting_approval" => "Awaiting host approval",
-        "awaiting_recovery" => "Answer needs host recovery",
-        "resuming" => "Resuming presentation — queued",
-        "presenting" => "Presenting",
-        "paused" => "Conversation paused",
-        "expired" => "Meeting ended",
-        "unavailable" => "Realtime conversation unavailable",
-        "legacy" => "Approved-answer mode",
-        "not_started" => "Ready to start",
-        "connecting" => "Connecting agent voice",
-        _ => "Ready for a question"
+        "listening" => media.Microphone ? SalesText["RoomListening"].Value : SalesText["RoomListeningMuted"].Value,
+        "presentation_paused" => media.Microphone ? SalesText["RoomPresentationPausedListening"].Value : SalesText["RoomPresentationPausedMuted"].Value,
+        "reconnecting" => SalesText["RoomReconnectAgentVoice"].Value,
+        "stopped" => SalesText["RoomAgentStopped"].Value,
+        "listening_for_reply" => media.Microphone ? SalesText["RoomListeningReply"].Value : SalesText["RoomWaitingReplyMuted"].Value,
+        "checking_sources" => SalesText["RoomCheckingApprovedSources"].Value,
+        "answering" => SalesText["RoomAnswering"].Value,
+        "awaiting_approval" => SalesText["RoomWaitingHostApproval"].Value,
+        "awaiting_recovery" => SalesText["RoomHostRecovery"].Value,
+        "resuming" => SalesText["RoomResumeQueued"].Value,
+        "presenting" => SalesText["RoomPresenting"].Value,
+        "paused" => SalesText["RoomConversationPaused"].Value,
+        "expired" => SalesText["RoomEndedState"].Value,
+        "unavailable" => SalesText["RoomRealtimeUnavailable"].Value,
+        "legacy" => SalesText["RoomApprovedAnswers"].Value,
+        "not_started" => SalesText["RoomReadyToStart"].Value,
+        "connecting" => SalesText["RoomConnectAgentVoice"].Value,
+        _ => SalesText["RoomReadyQuestion"].Value
     };
-    private static string ConversationDetail(BrowserRoomConversationStatus status) => status.Phase switch
+    private string ConversationDetail(BrowserRoomConversationStatus status) => status.Phase switch
     {
-        "listening" or "presentation_paused" => status.Reason ?? "Alex remains available. Ask a question or clearly request presentation playback; silence does not resume the deck.",
-        "reconnecting" => status.Reason ?? "The presentation stays paused. Wait until Alex is listening, then ask again or request resume; pending speech will not replay.",
-        "stopped" => status.Reason ?? "Review consent and room allowance, then use Start agent. Human calling continues.",
-        "listening_for_reply" => "Alex has finished the follow-up. A clear reply can continue the conversation; silence will not resume the presentation.",
-        "checking_sources" => "Alex is verifying the question against approved meeting sources.",
-        "answering" => "A released answer is being prepared or spoken. Wait for the voice track before continuing.",
-        "awaiting_approval" => "Review the private evidence below and approve speech; Alex will not speak this answer automatically in this mode.",
-        "awaiting_recovery" => status.Reason ?? "Review the answer and use the host recovery control.",
-        "resuming" => "The server accepted the continuation. Waiting for approved narration to begin; the slide has not been confirmed as played yet.",
-        "presenting" => "Approved presentation audio is in progress.",
-        "paused" or "expired" or "unavailable" or "legacy" => status.Reason ?? "Human calling and manual slides remain available.",
-        "not_started" or "connecting" => status.Reason ?? "Wait for the agent to be ready.",
-        _ => status.Reason ?? "Alex is ready when the microphone is on and all participants have consented."
+        "listening" or "presentation_paused" => status.Reason ?? SalesText["RoomAlexAvailableHelp"].Value,
+        "reconnecting" => status.Reason ?? SalesText["RoomPauseReconnectHelp"].Value,
+        "stopped" => status.Reason ?? SalesText["RoomStartAgentHelp"].Value,
+        "listening_for_reply" => SalesText["RoomFollowupReady"].Value,
+        "checking_sources" => SalesText["RoomQuestionVerification"].Value,
+        "answering" => SalesText["RoomAnswerInProgress"].Value,
+        "awaiting_approval" => SalesText["RoomAnswerApprovalHelp"].Value,
+        "awaiting_recovery" => status.Reason ?? SalesText["RoomReviewRecovery"].Value,
+        "resuming" => SalesText["RoomResumeAccepted"].Value,
+        "presenting" => SalesText["RoomAudioInProgress"].Value,
+        "paused" or "expired" or "unavailable" or "legacy" => status.Reason ?? SalesText["RoomCallAvailable"].Value,
+        "not_started" or "connecting" => status.Reason ?? SalesText["RoomAgentWait"].Value,
+        _ => status.Reason ?? SalesText["RoomAlexReady"].Value
     };
     private string NarrationActionLabel => agent?.Floor?.ControlMode switch
     {
-        "assisted" => "Present this slide",
-        "autonomous" => "Present full deck from start",
-        _ => "Present this point"
+        "assisted" => SalesText["RoomPresentSlide"].Value,
+        "autonomous" => SalesText["RoomPresentDeck"].Value,
+        _ => SalesText["RoomPresentPoint"].Value
     };
-    private static string ReadinessLabel(string state) => state switch
-    { "slow" => "Still rendering", "disconnected" => "Disconnected", "revoked" => "Access revoked", _ => "Rendering" };
+    private string ReadinessLabel(string state) => state switch
+    { "slow" => SalesText["RoomStillRendering"].Value, "disconnected" => SalesText["RoomDisconnected"].Value, "revoked" => SalesText["RoomAccessRevoked"].Value, _ => SalesText["RoomRendering"].Value };
     private static bool RecoverablePresentation(Exception ex) => Recoverable(ex) || ex is SalesPresentationRuntimeClientException;
     private Task SetConsent(string purpose, bool granted) => Run(async () =>
     {
@@ -747,7 +755,7 @@
         }
         if (state is not { NarrationRevisionId: Guid revisionId, NarrationSegmentId: Guid segmentId })
         {
-            agentError = "The current presentation has no approved narration for this slide. Prepare and approve its audio in the presentation preset library.";
+            agentError = SalesText["RoomSlideNoNarration"].Value;
             return state;
         }
         return await Hosts.InvokeNarrationAsync(company, RoomId, state.RoomVersion, revisionId, segmentId, ct);
@@ -782,29 +790,29 @@
         module is null ? Task.CompletedTask : module.InvokeVoidAsync("allowAgentPlayback", request.ResponseGeneration).AsTask();
     private string FloorOwnerLabel(BrowserRoomFloor floor) => floor.State == "agent" &&
         (agent?.Conversation?.Phase is "stopped" or "expired" or "unavailable" or "reconnecting" or "listening" or "presentation_paused" ||
-         agent?.State is "stopped" or "unavailable" or "paused") ? "No one" : floor.OwnerLabel;
+         agent?.State is "stopped" or "unavailable" or "paused") ? SalesText["RoomNobody"].Value : floor.OwnerLabel;
     private string FloorStatus(BrowserRoomFloor floor) => agent?.Conversation?.Phase switch
     {
-        "stopped" or "expired" or "unavailable" => "Agent audio is not active. Human calling and manual slides remain available.",
-        "reconnecting" => "Voice reconnecting; presentation remains paused.",
-        "presentation_paused" => $"Presentation paused at slide {floor.SlideNumber} · point {Math.Max(1, floor.TalkingPointIndex)}; Alex is listening.",
-        "listening" => "Alex is listening; no agent audio is playing.",
-        _ when agent?.State is "stopped" or "unavailable" => "Agent audio is not active. Human calling and manual slides remain available.",
-        _ when agent?.State == "paused" => "Agent audio is paused. Review the recovery guidance.",
+        "stopped" or "expired" or "unavailable" => SalesText["RoomAgentInactive"].Value,
+        "reconnecting" => SalesText["RoomVoicePausedReconnect"].Value,
+        "presentation_paused" => SalesText["RoomFloorPaused", floor.SlideNumber, Math.Max(1, floor.TalkingPointIndex)].Value,
+        "listening" => SalesText["RoomAlexNoPlayingAudio"].Value,
+        _ when agent?.State is "stopped" or "unavailable" => SalesText["RoomAgentInactive"].Value,
+        _ when agent?.State == "paused" => SalesText["RoomAudioRecovery"].Value,
         _ => LegacyFloorStatus(floor)
     };
-    private static string LegacyFloorStatus(BrowserRoomFloor floor) => floor.State switch
+    private string LegacyFloorStatus(BrowserRoomFloor floor) => floor.State switch
     {
-        "agent" => $"Agent speaking from slide {floor.SlideNumber} · point {Math.Max(1, floor.TalkingPointIndex)}",
-        "overlap" => "Waiting for a clear human floor",
-        "pending" => $"Agent paused at slide {floor.SlideNumber} · point {Math.Max(1, floor.TalkingPointIndex)}",
-        "paused" => $"AI paused at slide {floor.SlideNumber} · point {Math.Max(1, floor.TalkingPointIndex)}",
-        _ => $"Human-owned · slide {floor.SlideNumber} · point {Math.Max(1, floor.TalkingPointIndex)}"
+        "agent" => SalesText["RoomFloorSpeaking", floor.SlideNumber, Math.Max(1, floor.TalkingPointIndex)].Value,
+        "overlap" => SalesText["RoomAwaitHumanFloor"].Value,
+        "pending" => SalesText["RoomFloorAgentPaused", floor.SlideNumber, Math.Max(1, floor.TalkingPointIndex)].Value,
+        "paused" => SalesText["RoomFloorAiPaused", floor.SlideNumber, Math.Max(1, floor.TalkingPointIndex)].Value,
+        _ => SalesText["RoomFloorHumanOwned", floor.SlideNumber, Math.Max(1, floor.TalkingPointIndex)].Value
     };
-    private static string PendingTurnLabel(string state) => state switch
+    private string PendingTurnLabel(string state) => state switch
     {
-        "confirmation_required" => "Needs host confirmation", "authorized" => "Authorized",
-        "overlap_waiting" => "Waiting for clear floor", "host_invocation_required" => "Manual mode",
+        "confirmation_required" => SalesText["RoomHostConfirmation"].Value, "authorized" => SalesText["RoomAuthorized"].Value,
+        "overlap_waiting" => SalesText["RoomAwaitClearFloor"].Value, "host_invocation_required" => SalesText["RoomManualMode"].Value,
         _ => state.Replace('_', ' ')
     };
     private bool CanSpeakAnswer(BrowserRoomAgentAnswer answer) => !agentBusy && agent?.State is "ready" or "paused" &&
@@ -848,20 +856,20 @@
         media = value;
         mediaError = string.IsNullOrEmpty(value.Problem) ? null : value.Problem switch
         {
-            "permission_denied" => "Microphone or camera permission was denied. Allow access in your browser's site settings, then check devices again. You can still join with devices off.",
-            "disconnect_unconfirmed" => "Your local devices have stopped, but the connection close was not confirmed. Leave the room or ask the host to remove your session.",
-            "device_missing" => "The selected device is unavailable. Connect it or choose another device.",
-            "device_unavailable" => "The device could not start. Close other apps using it and check devices again.",
-            "other_tab" => "This meeting is already open in another tab. Leave that tab before reconnecting here.",
-            "unsupported" => "Device access requires HTTPS and a supported browser. Check the address and browser permissions.",
-            "sound_blocked" => "Your browser paused playback. Select Enable sound to hear and see the meeting.",
-            "share_unavailable" => "Screen sharing was cancelled or is unavailable in this browser. Try again on a supported desktop browser.",
-            _ => "The media action could not be completed. Check your devices and try again."
+            "permission_denied" => SalesText["RoomDeviceDenied"].Value,
+            "disconnect_unconfirmed" => SalesText["RoomCloseUnconfirmed"].Value,
+            "device_missing" => SalesText["RoomDeviceUnavailable"].Value,
+            "device_unavailable" => SalesText["RoomDeviceBusy"].Value,
+            "other_tab" => SalesText["RoomOpenInAnotherTab"].Value,
+            "unsupported" => SalesText["RoomDeviceHttps"].Value,
+            "sound_blocked" => SalesText["RoomPlaybackPaused"].Value,
+            "share_unavailable" => SalesText["RoomShareUnavailable"].Value,
+            _ => SalesText["RoomMediaActionFailed"].Value
         };
         return disposed ? Task.CompletedTask : InvokeAsync(StateHasChanged);
     }
     private static bool Recoverable(Exception ex) => ex is BrowserRoomRequestException or HttpRequestException or JSException or OperationCanceledException or System.Text.Json.JsonException;
-    private static string Friendly(Exception ex) => ex is BrowserRoomRequestException request ? request.Message : "The meeting connection could not complete. Check your connection and try again.";
+    private string Friendly(Exception ex) => ex is BrowserRoomRequestException request ? request.Message : SalesText["RoomConnectionFailed"].Value;
     public async ValueTask DisposeAsync()
     {
         disposed = true; await lifetime.CancelAsync();

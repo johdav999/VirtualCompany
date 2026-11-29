@@ -72,13 +72,13 @@ public sealed class SupplierBillAccountingPolicy : ISupplierBillAccountingPolicy
         var period = input.FiscalPeriodId == Guid.Empty ? null : await _dbContext.FiscalPeriods.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CompanyId == query.CompanyId && x.Id == input.FiscalPeriodId, cancellationToken);
         var billDate = DateOnly.FromDateTime(bill.ReceivedUtc);
-        var statutoryProfile = pack?.Definition.CountryOrRegion == "SE"
+        var statutoryProfile = pack?.Definition.CountryOrRegion is "SE" or "GB"
             ? await _dbContext.CompanyStatutoryProfiles.IgnoreQueryFilters().AsNoTracking()
                 .SingleOrDefaultAsync(x => x.CompanyId == query.CompanyId, cancellationToken)
             : null;
         var vatRegistrationStatus = IsVatRegistered(statutoryProfile, billDate)
             ? StatutoryVatRegistrationStatusValues.Registered
-            : statutoryProfile?.VatRegistrationStatus ?? "unknown";
+            : statutoryProfile?.VatRegistrationStatus == StatutoryVatRegistrationStatusValues.Registered ? "unknown" : statutoryProfile?.VatRegistrationStatus ?? "unknown";
         if (period is null || period.IsClosed || period.IsReportingLocked ||
             billDate < DateOnly.FromDateTime(period.StartUtc) || billDate >= DateOnly.FromDateTime(period.EndUtc))
             Add(issues, SupplierBillAccountingReasonCodes.PeriodUnavailable, "The bill date must fall in an open accounting period.");
@@ -174,7 +174,7 @@ public sealed class SupplierBillAccountingPolicy : ISupplierBillAccountingPolicy
                 var decision = _taxPolicy.Decide(pack, new(
                     line.TaxRuleKey, billDate, AccountingTaxDirectionValues.Purchase,
                     isCredit ? "supplier_credit_note" : "supplier_invoice",
-                    line.LineClassification ?? (pack.Definition.CountryOrRegion == "SE" ? "unknown" : costAccount.AccountClass!), line.Amount,
+                    line.LineClassification ?? (pack.Definition.CountryOrRegion is "SE" or "GB" ? "unknown" : costAccount.AccountClass!), line.Amount,
                     configuration?.RoundingPrecision ?? 2, configuration?.RoundingMode ?? AccountingRoundingModeValues.MidpointToEven,
                     vatRegistrationStatus, CounterpartyJurisdiction: line.CounterpartyJurisdiction ?? "unknown",
                     CounterpartyVatStatus: line.CounterpartyVatStatus ?? "unknown",
@@ -214,7 +214,7 @@ public sealed class SupplierBillAccountingPolicy : ISupplierBillAccountingPolicy
                     nonRecoverable, gross, Round((net + nonRecoverable) * exchangeRate, configuration),
                     Round(recoverable * exchangeRate, configuration), recoverableTaxAccount?.Id,
                     decision.RuleVersion!, decision.VatBoxMappings, decision.EvidenceClassification,
-                    line.Amount, line.LineClassification ?? (pack.Definition.CountryOrRegion == "SE" ? "unknown" : costAccount.AccountClass!),
+                    line.Amount, line.LineClassification ?? (pack.Definition.CountryOrRegion is "SE" or "GB" ? "unknown" : costAccount.AccountClass!),
                     line.CounterpartyJurisdiction ?? "unknown", line.CounterpartyVatStatus ?? "unknown", decision.SuppliedEvidence,
                     decision.LiabilityAccountRoleKey, decision.RecoverableAccountRoleKey, decision.Recoverability));
             }
@@ -224,6 +224,10 @@ public sealed class SupplierBillAccountingPolicy : ISupplierBillAccountingPolicy
         var recoverableTaxAmount = calculated.Sum(x => x.RecoverableTaxAmount);
         var nonRecoverableTaxAmount = calculated.Sum(x => x.NonRecoverableTaxAmount);
         var grossAmount = calculated.Sum(x => x.GrossAmount);
+        if (pack?.Definition.PackKey == UnitedKingdomDomesticVatPolicyPack.PackKey &&
+            await UnitedKingdomVatDocumentGuard.ValidateAsync(_dbContext, query.CompanyId, bill.Id,
+                billDate, netAmount, recoverableTaxAmount, grossAmount, cancellationToken) is { } documentIssue)
+            Add(issues, "uk_vat_document_mismatch", documentIssue);
         var expectedGross = Round(Math.Abs(bill.Amount), configuration);
         if (grossAmount != expectedGross)
             Add(issues, SupplierBillAccountingReasonCodes.AmountMismatch,
@@ -376,7 +380,7 @@ public sealed class SupplierBillAccountingPolicy : ISupplierBillAccountingPolicy
 
     private static bool IsApproved(string status) => status.Trim().ToLowerInvariant() is "approved" or "paid" or "booked";
     private static bool IsVatRegistered(CompanyStatutoryProfile? profile, DateOnly accountingDate) =>
-        profile is { IsUserAttested: true, VatRegistrationStatus: StatutoryVatRegistrationStatusValues.Registered } &&
+        profile is { IsFormatComplete: true, IsUserAttested: true, VatRegistrationStatus: StatutoryVatRegistrationStatusValues.Registered } &&
         profile.VatRegistrationEffectiveFrom <= accountingDate &&
         (!profile.VatRegistrationEffectiveTo.HasValue || accountingDate <= profile.VatRegistrationEffectiveTo.Value);
     private static void Add(ICollection<SupplierBillAccountingIssueDto> issues, string code, string message) => issues.Add(new(code, message));

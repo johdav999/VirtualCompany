@@ -43,7 +43,10 @@ public sealed record CompanyStatutoryProfileInput(
     string? SourceReference,
     DateTime SourceCapturedUtc,
     string? ExternalVerifier,
-    DateTime? ExternallyVerifiedUtc);
+    DateTime? ExternallyVerifiedUtc)
+{
+    public string? CompanyRegistrationNumber { get; init; }
+}
 
 public sealed record GetCompanyStatutoryProfileQuery(Guid CompanyId);
 public sealed record CreateCompanyStatutoryProfileCommand(

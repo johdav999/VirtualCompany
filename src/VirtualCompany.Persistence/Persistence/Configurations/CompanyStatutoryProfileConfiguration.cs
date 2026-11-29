@@ -22,6 +22,7 @@ public sealed class CompanyStatutoryProfileConfiguration : IEntityTypeConfigurat
         builder.HasAlternateKey(profile => new { profile.CompanyId, profile.Id });
         builder.Property(profile => profile.Id).HasColumnName("id");
         builder.Property(profile => profile.CompanyId).HasColumnName("company_id").IsRequired();
+        builder.Property(profile => profile.CompanyRegistrationNumber).HasColumnName("company_registration_number").HasMaxLength(8);
         builder.Property(profile => profile.LegalName).HasColumnName("legal_name").HasMaxLength(200);
         builder.Property(profile => profile.SwedishOrganisationNumber).HasColumnName("swedish_organisation_number").HasMaxLength(10).IsFixedLength();
         builder.Property(profile => profile.VatRegistrationNumber).HasColumnName("vat_registration_number").HasMaxLength(14).IsFixedLength();

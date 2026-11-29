@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Resources;
+using VirtualCompany.Web.Localization.Operations;
+
 namespace VirtualCompany.Web.Tests;
 
 public sealed class CompanyOperationSurfaceTests
@@ -7,14 +11,26 @@ public sealed class CompanyOperationSurfaceTests
     {
         var source = Read("src", "VirtualCompany.Web", "Pages", "CompanyOperation.razor");
 
-        Assert.Contains("Pause automatic work", source, StringComparison.Ordinal);
-        Assert.Contains("Emergency stop", source, StringComparison.Ordinal);
-        Assert.Contains("Automatic review activity", source, StringComparison.Ordinal);
-        Assert.Contains("Agent work delivery", source, StringComparison.Ordinal);
-        Assert.Contains("Company observations", source, StringComparison.Ordinal);
-        Assert.Contains("Today's operating usage", source, StringComparison.Ordinal);
-        Assert.Contains("Model calls", source, StringComparison.Ordinal);
-        Assert.Contains("Scheduled and event-led company reviews continue while you are signed out.", source, StringComparison.Ordinal);
+        var resources = new ResourceManager(typeof(OperationsResources));
+        var labels = new (string Key, string English, string Swedish)[]
+        {
+            ("Pause", "Pause automatic work", "Pausa automatiskt arbete"),
+            ("EmergencyStop", "Emergency stop", "Nödstopp"),
+            ("AutomaticReviews", "Automatic review activity", "Automatiska granskningar"),
+            ("WorkDelivery", "Agent work delivery", "Agenternas arbete"),
+            ("CompanyObservations", "Company observations", "Observationer om företaget"),
+            ("Usage", "Today's operating usage", "Dagens resursanvändning"),
+            ("ModelCalls", "Model calls", "Modellanrop"),
+            ("AutomaticReviewsHelp", "Scheduled and event-led company reviews continue while you are signed out.",
+                "Schemalagda och händelsestyrda företagsgranskningar fortsätter när du är utloggad.")
+        };
+        foreach (var (key, english, swedish) in labels)
+        {
+            var resourceKey = "CompanyOperation" + key;
+            Assert.Contains($"OpsText[\"{resourceKey}\"]", source, StringComparison.Ordinal);
+            Assert.Equal(english, resources.GetString(resourceKey, CultureInfo.GetCultureInfo("en-GB")));
+            Assert.Equal(swedish, resources.GetString(resourceKey, CultureInfo.GetCultureInfo("sv-SE")));
+        }
     }
 
     [Fact]

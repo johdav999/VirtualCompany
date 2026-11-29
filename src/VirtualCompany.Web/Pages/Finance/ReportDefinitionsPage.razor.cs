@@ -18,8 +18,10 @@ public partial class ReportDefinitionsPage : FinancePageBase
     private Guid SelectedPeriodId { get; set; }
     private string SelectedTemplateKey { get; set; } = "cash-flow-management";
     private string NewDefinitionCode { get; set; } = "CASH_FLOW_MGMT";
-    private string NewDefinitionName { get; set; } = "Management cash flow";
-    private string DecisionNote { get; set; } = "Reviewed independently against the validated definition.";
+    private string? newDefinitionName;
+    private string NewDefinitionName { get => newDefinitionName ?? FinanceText["ReportDesignerDefaultName"].Value; set => newDefinitionName = value; }
+    private string? decisionNote;
+    private string DecisionNote { get => decisionNote ?? FinanceText["ReportDesignerDefaultNote"].Value; set => decisionNote = value; }
     private DateOnly EffectiveDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
     private bool IsBusy { get; set; }
     private string? ActionMessage { get; set; }
@@ -74,7 +76,7 @@ public partial class ReportDefinitionsPage : FinancePageBase
         });
         SelectedLine = Selected.Sections.SelectMany(x => x.Lines).FirstOrDefault();
         await RefreshDefinitionsAsync(companyId);
-        ActionMessage = "The system template was copied into a company-owned draft.";
+        ActionMessage = FinanceText["ReportDesignerCopied"].Value;
     });
 
     private async Task SaveAsync() => await ActAsync(async companyId =>
@@ -100,24 +102,24 @@ public partial class ReportDefinitionsPage : FinancePageBase
             }).ToList()
         });
         SelectedLine = Selected.Sections.SelectMany(x => x.Lines).FirstOrDefault(x => x.Code == SelectedLine?.Code);
-        await RefreshDefinitionsAsync(companyId); ActionMessage = "Draft changes saved with optimistic concurrency.";
+        await RefreshDefinitionsAsync(companyId); ActionMessage = FinanceText["ReportDesignerSaved"].Value;
     });
 
     private Task ValidateAsync() => RevisionActionAsync((companyId, selected) =>
         FinanceApiClient.ValidateReportDefinitionVersionAsync(companyId, selected.VersionId, selected.Revision),
-        "Validation completed.");
+        FinanceText["ReportDesignerValidated"].Value);
     private Task SubmitAsync() => RevisionActionAsync((companyId, selected) =>
         FinanceApiClient.SubmitReportDefinitionVersionAsync(companyId, selected.VersionId, selected.Revision),
-        "The definition was submitted for independent approval.");
+        FinanceText["ReportDesignerSubmittedApproval"].Value);
     private Task ApproveAsync(bool approve) => RevisionActionAsync((companyId, selected) =>
         FinanceApiClient.DecideReportDefinitionVersionAsync(companyId, selected.VersionId, selected.Revision,
-            approve, DecisionNote), approve ? "Definition approved." : "Definition rejected and returned to draft.");
+            approve, DecisionNote), approve ? FinanceText["ReportDesignerApproved"].Value : FinanceText["ReportDesignerRejected"].Value);
     private Task ActivateAsync() => RevisionActionAsync((companyId, selected) =>
         FinanceApiClient.ActivateReportDefinitionVersionAsync(companyId, selected.VersionId, selected.Revision, EffectiveDate),
-        "The approved version is active prospectively from the selected date.");
+        FinanceText["ReportDesignerActivated"].Value);
     private Task RetireAsync() => RevisionActionAsync((companyId, selected) =>
         FinanceApiClient.RetireReportDefinitionVersionAsync(companyId, selected.VersionId, selected.Revision, EffectiveDate),
-        "The definition version was retired without changing historical snapshots.");
+        FinanceText["ReportDesignerRetired"].Value);
 
     private async Task CreateNextVersionAsync() => await ActAsync(async companyId =>
     {
@@ -131,8 +133,8 @@ public partial class ReportDefinitionsPage : FinancePageBase
     {
         if (Selected is null || SelectedPeriodId == Guid.Empty) return;
         Preview = await FinanceApiClient.PreviewReportDefinitionVersionAsync(companyId, Selected.VersionId, SelectedPeriodId);
-        ActionMessage = Preview.Blockers.Count == 0 ? "Preview generated from posted journals." :
-            $"Preview generated with {Preview.Blockers.Count} blocking issue(s).";
+        ActionMessage = Preview.Blockers.Count == 0 ? FinanceText["ReportDesignerPreviewReady"].Value :
+            FinanceText["ReportDesignerPreviewBlocked", Preview.Blockers.Count].Value;
     });
 
     private async Task RevisionActionAsync(Func<Guid, ReportDefinitionVersionResponse, Task<ReportDefinitionVersionResponse>> action,
@@ -158,15 +160,15 @@ public partial class ReportDefinitionsPage : FinancePageBase
     {
         if (Selected is null || !Selected.CanEdit) return;
         var order = Selected.Sections.Count + 1;
-        Selected.Sections = [.. Selected.Sections, new() { Code = $"SECTION_{order}", Label = $"New section {order}", DisplayOrder = order }];
+        Selected.Sections = [.. Selected.Sections, new() { Code = $"SECTION_{order}", Label = FinanceText["ReportDesignerNewSection", order].Value, DisplayOrder = order }];
     }
 
     private void AddLine(ReportDefinitionSectionResponse section)
     {
         if (Selected is null || !Selected.CanEdit) return;
         var order = section.Lines.Count + 1;
-        var line = new ReportDefinitionLineResponse { Code = $"LINE_{section.DisplayOrder}_{order}", Label = "New line", DisplayOrder = order,
-            AccountGroups = [new() { Code = $"GROUP_{section.DisplayOrder}_{order}", Name = "Mapped accounts" }] };
+        var line = new ReportDefinitionLineResponse { Code = $"LINE_{section.DisplayOrder}_{order}", Label = FinanceText["ReportDesignerNewLine"].Value, DisplayOrder = order,
+            AccountGroups = [new() { Code = $"GROUP_{section.DisplayOrder}_{order}", Name = FinanceText["ReportDesignerMappedAccountsName"].Value }] };
         section.Lines = [.. section.Lines, line]; SelectedLine = line;
     }
 

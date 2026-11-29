@@ -4,6 +4,8 @@ using VirtualCompany.Api.Tests;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 
+if (Environment.GetEnvironmentVariable("REPORT_ENGINE_UAT") == "1") { await ReportEngineUatHost.RunAsync(args); return; }
+
 if (Environment.GetEnvironmentVariable("SUPPORT_DISCORD_UAT") == "1") { await SupportDiscordUatHost.RunAsync(args); return; }
 
 if (Environment.GetEnvironmentVariable("VIDEO_PRODUCTION_UAT") == "1") { await VideoProductionUatHost.RunAsync(args); return; }

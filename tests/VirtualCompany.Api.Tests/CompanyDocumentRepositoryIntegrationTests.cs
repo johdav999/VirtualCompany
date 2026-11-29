@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Documents;
+using VirtualCompany.Application.Support;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Auth;
@@ -208,7 +209,11 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         var created = await client.PostAsJsonAsync($"/api/companies/{seed.CompanyId}/document-repositories", Command());
         var connection = await created.Content.ReadFromJsonAsync<DocumentRepositoryConnectionDto>();
         await client.PostAsync($"/api/companies/{seed.CompanyId}/document-repositories/{connection!.Id}/validate", null);
-        _factory.Adapter.Files = [new GraphRepositoryFile("file-1", "Handbook.txt", 17, "etag-1", "https://tenant.sharepoint.com/Handbook.txt", "text/plain", DateTime.UtcNow)];
+        _factory.Adapter.Files =
+        [
+            new GraphRepositoryFile("file-1", "Handbook.txt", 17, "etag-1", "https://tenant.sharepoint.com/Handbook.txt", "text/plain", DateTime.UtcNow),
+            new GraphRepositoryFile("unsupported", "Unsupported.exe", 17, "etag-1", "https://tenant.sharepoint.com/Unsupported.exe", "application/octet-stream", DateTime.UtcNow)
+        ];
         _factory.Adapter.Content = "Company handbook.";
         await client.PostAsJsonAsync($"/api/companies/{seed.CompanyId}/document-repositories/{connection.Id}/imports", new StartDocumentRepositoryImportCommand("worker-1"));
 
@@ -224,6 +229,10 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         Assert.Equal("etag-1", mapping.RemoteVersion);
         Assert.Equal(CompanyKnowledgeDocumentIngestionStatus.Processed, document.IngestionStatus);
         Assert.Equal(CompanyKnowledgeDocumentIndexingStatus.Indexed, document.IndexingStatus);
+        var job = await db.CompanyDocumentRepositoryImportJobs.IgnoreQueryFilters().Include(x => x.Items)
+            .SingleAsync(x => x.CompanyId == seed.CompanyId);
+        Assert.Equal(DocumentRepositoryImportStates.PartiallyFailed, job.Status);
+        Assert.Equal(DocumentRepositoryImportItemStates.Failed, Assert.Single(job.Items, item => item.ItemId == "unsupported").Status);
     }
 
     [Fact]
@@ -249,6 +258,76 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         Assert.Equal("virus_scanner_unavailable", document.FailureCode);
         Assert.Equal(CompanyKnowledgeDocumentIndexingStatus.NotIndexed, document.IndexingStatus);
         Assert.Empty(await db.CompanyKnowledgeChunks.IgnoreQueryFilters().Where(x => x.DocumentId == document.Id).ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("virus_scanner_unavailable")]
+    [InlineData("virus_scan_timeout")]
+    public async Task OneDrive_import_recovers_after_the_scanner_responds_without_rescanning_blocked_files(string scannerFailure)
+    {
+        var seed = await SeedAsync(twoCompanies: false);
+        using var client = CreateClient(seed.Subject, seed.Email);
+        var repositories = $"/api/companies/{seed.CompanyId:D}/document-repositories";
+        using var created = await client.PostAsJsonAsync(repositories,
+            Command() with { ProviderKind = DocumentRepositoryProviderKinds.OneDriveForBusiness });
+        created.EnsureSuccessStatusCode();
+        var connection = (await created.Content.ReadFromJsonAsync<DocumentRepositoryConnectionDto>())!;
+        var repository = $"{repositories}/{connection.Id:D}";
+        using var validated = await client.PostAsync($"{repository}/validate", null);
+        validated.EnsureSuccessStatusCode();
+        _factory.Adapter.Files =
+        [
+            new GraphRepositoryFile("guide", "Magni Help.txt", 24, "guide-v1", "https://tenant.sharepoint.com/Guide.txt", "text/plain", DateTime.UtcNow),
+            new GraphRepositoryFile("blocked", "Quarantined.txt", 24, "blocked-v1", "https://tenant.sharepoint.com/Blocked.txt", "text/plain", DateTime.UtcNow)
+        ];
+        _factory.Adapter.ContentByItem["guide"] = "Magni startup troubleshooting";
+        _factory.Adapter.ContentByItem["blocked"] = "Quarantined test placeholder";
+        var scanner = _factory.DocumentVirusScanner;
+        scanner.Available = false;
+        scanner.EnqueueResult(CompanyDocumentVirusScanResult.Error("test_scanner", null, scannerFailure, "The scanner is unavailable."));
+        scanner.EnqueueResult(CompanyDocumentVirusScanResult.Blocked("test_scanner", null, "malware_detected", "The file was blocked."));
+        using var queued = await client.PostAsJsonAsync($"{repository}/imports", new StartDocumentRepositoryImportCommand("onedrive-onboarding"));
+        queued.EnsureSuccessStatusCode();
+        using (var scope = _factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ICompanyDocumentRepositoryImportService>().ProcessPendingAsync(default);
+
+        async Task PollRecoveryAsync()
+        {
+            using var scope = _factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ICompanyDocumentRepositorySynchronizationService>()
+                .ProcessPendingAsync(default, recoveryOnly: true);
+        }
+
+        await PollRecoveryAsync();
+        Assert.Equal(2, scanner.ScanCount);
+        var failed = (await client.GetFromJsonAsync<DocumentRepositoryConnectionDto>(repository))!;
+        Assert.Equal(0, failed.IndexedDocumentCount);
+        Assert.Equal(1, failed.RetryableFailedItemCount);
+        Assert.Equal("degraded", failed.DependencyHealth);
+
+        scanner.Available = true;
+        await PollRecoveryAsync();
+        await PollRecoveryAsync();
+
+        var recovered = (await client.GetFromJsonAsync<DocumentRepositoryConnectionDto>(repository))!;
+        Assert.Equal(1, recovered.IndexedDocumentCount);
+        Assert.Equal(1, recovered.FailedDocumentCount);
+        Assert.Equal(0, recovered.RetryableFailedItemCount);
+        Assert.Equal("healthy", recovered.DependencyHealth);
+        Assert.Equal(3, scanner.ScanCount);
+
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<VirtualCompanyDbContext>();
+        var job = await db.CompanyDocumentRepositorySynchronizationJobs.IgnoreQueryFilters()
+            .SingleAsync(x => x.CompanyId == seed.CompanyId && x.ConnectionId == connection.Id);
+        Assert.Equal(DocumentRepositorySynchronizationModes.ScannerRecovery, job.Mode);
+        Assert.Equal(DocumentRepositorySynchronizationStates.Completed, job.Status);
+        Assert.Equal(1, job.AttemptCount);
+        var sources = await db.CompanyKnowledgeDocumentRemoteSources.IgnoreQueryFilters().Include(x => x.Document)
+            .Where(x => x.CompanyId == seed.CompanyId && x.ConnectionId == connection.Id).ToDictionaryAsync(x => x.ItemId);
+        Assert.Equal(CompanyKnowledgeDocumentIngestionStatus.Blocked, sources["blocked"].Document.IngestionStatus);
+        Assert.True(await db.CompanyKnowledgeChunks.IgnoreQueryFilters().AnyAsync(x =>
+            x.CompanyId == seed.CompanyId && x.DocumentId == sources["guide"].DocumentId && x.IsActive));
     }
 
     [Fact]
@@ -280,6 +359,119 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         Assert.True(source.IsAvailable);
         Assert.Contains(active, x => x.Content.Contains("Version two", StringComparison.Ordinal));
         Assert.NotEmpty(inactive);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Scheduled_onedrive_sync_indexes_new_and_edited_files_in_the_active_folder(bool deltaAvailable)
+    {
+        var seed = await SeedAsync(twoCompanies: true);
+        _factory.Clock.Now = DateTimeOffset.UtcNow;
+        using var client = CreateClient(seed.Subject, seed.Email);
+        var command = Command() with { ProviderKind = DocumentRepositoryProviderKinds.OneDriveForBusiness };
+        var repositories = $"/api/companies/{seed.CompanyId}/document-repositories";
+        var otherRepositories = $"/api/companies/{seed.OtherCompanyId}/document-repositories";
+        var created = await client.PostAsJsonAsync(repositories, command);
+        var otherCreated = await client.PostAsJsonAsync(otherRepositories, command);
+        var connection = (await created.Content.ReadFromJsonAsync<DocumentRepositoryConnectionDto>())!;
+        var otherConnection = (await otherCreated.Content.ReadFromJsonAsync<DocumentRepositoryConnectionDto>())!;
+        var path = $"{repositories}/{connection.Id}";
+        var otherPath = $"{otherRepositories}/{otherConnection.Id}";
+        (await client.PostAsync($"{path}/validate", null)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"{otherPath}/validate", null)).EnsureSuccessStatusCode();
+        var currentOther = (await client.GetFromJsonAsync<DocumentRepositoryConnectionDto>(otherPath))!;
+        (await client.PostAsJsonAsync($"{otherPath}/pause",
+            new SetDocumentRepositoryPauseCommand(DocumentRepositoryPauseScopes.Synchronization, true, currentOther.ConcurrencyVersion)))
+            .EnsureSuccessStatusCode();
+
+        var policy = new GraphRepositoryFile("file-policy", "Policy.txt", 18, "policy-1",
+            "https://tenant.sharepoint.com/Policy.txt", "text/plain", _factory.Clock.GetUtcNow().UtcDateTime);
+        var guide = new GraphRepositoryFile("file-guide", "Guide.txt", 19, "guide-1",
+            "https://tenant.sharepoint.com/Guide.txt", "text/plain", _factory.Clock.GetUtcNow().UtcDateTime);
+        _factory.Adapter.Files = [policy];
+        _factory.Adapter.ContentByItem[policy.ItemId] = "Version one policy";
+        if (!deltaAvailable)
+            _factory.Adapter.DeltaFailure = new DocumentRepositoryUnavailableException(DocumentRepositoryValidationCodes.MissingAccess,
+                "Delta is unavailable for this selected grant.");
+        (await client.PostAsJsonAsync($"{path}/imports", new StartDocumentRepositoryImportCommand("onedrive-baseline")))
+            .EnsureSuccessStatusCode();
+        await PollAsync();
+        Assert.Empty(_factory.Adapter.Downloads);
+        using (var scope = _factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ICompanyDocumentRepositoryImportService>().ProcessPendingAsync(default);
+
+        Guid policyDocumentId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var importedDb = scope.ServiceProvider.GetRequiredService<VirtualCompanyDbContext>();
+            var import = await importedDb.CompanyDocumentRepositoryImportJobs.IgnoreQueryFilters().Include(job => job.Items).SingleAsync();
+            Assert.Equal(DocumentRepositoryImportStates.Completed, import.Status);
+            Assert.Equal(DocumentRepositoryImportItemStates.Completed, Assert.Single(import.Items).Status);
+            policyDocumentId = (await importedDb.CompanyKnowledgeDocumentRemoteSources.IgnoreQueryFilters().SingleAsync()).DocumentId;
+            var staleUtc = _factory.Clock.GetUtcNow().UtcDateTime.AddHours(-1);
+            var abandonedImport = new CompanyDocumentRepositoryImportJob(seed.CompanyId, connection.Id, "old-import", "test-correlation", staleUtc);
+            abandonedImport.Start(staleUtc);
+            importedDb.CompanyDocumentRepositoryImportJobs.Add(abandonedImport);
+            await importedDb.SaveChangesAsync();
+        }
+
+        await PollAsync();
+        Assert.Equal([policy.ItemId], _factory.Adapter.Downloads);
+        _factory.Adapter.Files = [policy with { RemoteVersion = "policy-2" }, guide];
+        _factory.Adapter.DeltaChanges = _factory.Adapter.Files.Select(file => new GraphRepositoryChange(file.ItemId, "root-1",
+            file.Name, false, false, file.SizeBytes, file.RemoteVersion, file.WebUrl, file.ContentType, file.LastModifiedUtc)).ToArray();
+        _factory.Adapter.ContentByItem[policy.ItemId] = "Version two policy";
+        _factory.Adapter.ContentByItem[guide.ItemId] = "New troubleshooting";
+        var beforeScan = (await client.GetFromJsonAsync<DocumentRepositoryBrowseResult>($"{path}/browse"))!;
+        Assert.All(beforeScan.Items, item => Assert.Equal("pending", item.ScanStatus));
+
+        _factory.Clock.Now += TimeSpan.FromMinutes(1);
+        await PollAsync();
+        Assert.Equal([policy.ItemId], _factory.Adapter.Downloads);
+        _factory.Clock.Now += TimeSpan.FromMinutes(1);
+        await PollAsync();
+        await PollAsync();
+        _factory.Clock.Now += TimeSpan.FromMinutes(2);
+        await PollAsync();
+
+        Assert.Equal([policy.ItemId, policy.ItemId, guide.ItemId], _factory.Adapter.Downloads);
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<VirtualCompanyDbContext>();
+        var jobs = await db.CompanyDocumentRepositorySynchronizationJobs.IgnoreQueryFilters().OrderBy(job => job.CreatedUtc).ToListAsync();
+        Assert.Equal([0, 2, 0], jobs.Select(job => job.ChangedCount));
+        Assert.All(jobs, job =>
+        {
+            Assert.Equal(seed.CompanyId, job.CompanyId);
+            Assert.Equal(connection.Id, job.ConnectionId);
+            Assert.StartsWith("scheduled:", job.IdempotencyKey);
+            Assert.Equal(DocumentRepositorySynchronizationStates.Completed, job.Status);
+            Assert.Equal(deltaAvailable ? DocumentRepositorySynchronizationModes.Delta : DocumentRepositorySynchronizationModes.FullReconciliation, job.Mode);
+        });
+        var sources = await db.CompanyKnowledgeDocumentRemoteSources.IgnoreQueryFilters().ToDictionaryAsync(source => source.ItemId);
+        Assert.Equal(2, sources.Count);
+        Assert.Equal(policyDocumentId, sources[policy.ItemId].DocumentId);
+        Assert.Equal("policy-2", sources[policy.ItemId].RemoteVersion);
+        Assert.All(sources.Values, source => Assert.Equal(seed.CompanyId, source.CompanyId));
+        var active = await db.CompanyKnowledgeChunks.IgnoreQueryFilters().Where(chunk => chunk.IsActive).ToListAsync();
+        Assert.Contains(active, chunk => chunk.DocumentId == policyDocumentId && chunk.Content.Contains("Version two policy", StringComparison.Ordinal));
+        Assert.Contains(active, chunk => chunk.DocumentId == sources[guide.ItemId].DocumentId && chunk.Content.Contains("New troubleshooting", StringComparison.Ordinal));
+        Assert.DoesNotContain(active, chunk => chunk.Content.Contains("Version one policy", StringComparison.Ordinal));
+        var afterScan = (await client.GetFromJsonAsync<DocumentRepositoryBrowseResult>($"{path}/browse"))!;
+        Assert.Equal("https://tenant.sharepoint.com/Documents/Approved", afterScan.FolderWebUrl);
+        Assert.Equal(2, afterScan.Items.Count);
+        Assert.All(afterScan.Items, item =>
+        {
+            Assert.Equal("clean", item.ScanStatus);
+            Assert.Equal("indexed", item.IndexingStatus);
+            Assert.NotNull(item.IndexedUtc);
+        });
+
+        async Task PollAsync()
+        {
+            using var scope = _factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ICompanyDocumentRepositorySynchronizationService>().ProcessPendingAsync(default);
+        }
     }
 
     [Fact]
@@ -451,6 +643,82 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         Assert.DoesNotContain("Project Apollo", JsonSerializer.Serialize(afterRevocation), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Imported_OneDrive_guide_grounds_Discord_drafts_only_for_the_granted_support_agent()
+    {
+        var seed = await SeedAsync(twoCompanies: true);
+        var benId = Guid.NewGuid();
+        var otherAgentId = Guid.NewGuid();
+        await _factory.SeedAsync(db =>
+        {
+            db.Agents.AddRange(
+                new Agent(benId, seed.CompanyId, "support-ben", "Ben", "Support Manager", "Support", null,
+                    AgentSeniority.Lead, AgentStatus.Active),
+                new Agent(otherAgentId, seed.CompanyId, "support-riley", "Riley", "Support Agent", "Support", null,
+                    AgentSeniority.Senior, AgentStatus.Active));
+            return Task.CompletedTask;
+        });
+
+        using var client = CreateClient(seed.Subject, seed.Email);
+        client.DefaultRequestHeaders.Add("X-Company-Id", seed.CompanyId.ToString("D"));
+        var repositoryPath = $"/api/companies/{seed.CompanyId}/document-repositories";
+        var command = Command([benId]) with { ProviderKind = DocumentRepositoryProviderKinds.OneDriveForBusiness };
+        using var created = await client.PostAsJsonAsync(repositoryPath, command);
+        created.EnsureSuccessStatusCode();
+        var connection = (await created.Content.ReadFromJsonAsync<DocumentRepositoryConnectionDto>())!;
+        var connectionPath = $"{repositoryPath}/{connection.Id:D}";
+        using var validated = await client.PostAsync($"{connectionPath}/validate", null);
+        validated.EnsureSuccessStatusCode();
+        const string guideTitle = "Magni Help Startup";
+        _factory.Adapter.Files =
+        [
+            new GraphRepositoryFile("guide", guideTitle + ".txt", 160, "guide-v1",
+                "https://tenant.sharepoint.com/Magni-Help-Startup.txt", "text/plain", DateTime.UtcNow)
+        ];
+        _factory.Adapter.ContentByItem["guide"] =
+            "Magni closes on startup. If Magni closes when you open it, collect the operating system version and check the startup error.";
+        using var queued = await client.PostAsJsonAsync($"{connectionPath}/imports", new StartDocumentRepositoryImportCommand("magni-initial-import"));
+        queued.EnsureSuccessStatusCode();
+        using (var scope = _factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ICompanyDocumentRepositoryImportService>().ProcessPendingAsync(default);
+
+        using var createdCase = await client.PostAsJsonAsync("/api/support/cases",
+            new CreateSupportCaseRequest("Magni closes on startup", "Magni closes when I open it. What startup error should I check?", "Discord"));
+        createdCase.EnsureSuccessStatusCode();
+        var supportCase = (await createdCase.Content.ReadFromJsonAsync<SupportCaseDetailResponse>())!;
+        var casePath = $"/api/support/cases/{supportCase.Id:D}";
+
+        var evidence = (await client.GetFromJsonAsync<SupportKnowledgeContext>($"{casePath}/knowledge"))!;
+        Assert.Contains(evidence.Sources, source => source.IsTrusted && source.Label == guideTitle);
+        using var generated = await client.PostAsJsonAsync($"{casePath}/reply-drafts/generate", new GenerateSupportReplyDraftRequest());
+        generated.EnsureSuccessStatusCode();
+        var draft = (await generated.Content.ReadFromJsonAsync<SupportReplyDraftDto>())!;
+        Assert.Contains(guideTitle, draft.SourceReferencesJson, StringComparison.Ordinal);
+        Assert.Contains("startup error", draft.DraftBody, StringComparison.Ordinal);
+        Assert.Equal(benId, _factory.Reasoning.LastDraftRequest?.AgentId);
+        Assert.Contains(_factory.Reasoning.LastDraftRequest!.Sources, source => source.Title == guideTitle);
+
+        using var assigned = await client.PostAsJsonAsync($"{casePath}/assign", new AssignSupportCaseRequest(otherAgentId, null, "Check repository grants."));
+        assigned.EnsureSuccessStatusCode();
+        var ungranted = (await client.GetFromJsonAsync<SupportKnowledgeContext>($"{casePath}/knowledge"))!;
+        Assert.DoesNotContain(ungranted.Sources, source => source.Label == guideTitle);
+
+        var current = (await client.GetFromJsonAsync<DocumentRepositoryConnectionDto>(connectionPath))!;
+        using var revoked = await client.PutAsJsonAsync(connectionPath, command with
+        {
+            AgentIds = [],
+            ExpectedConcurrencyVersion = current.ConcurrencyVersion
+        });
+        revoked.EnsureSuccessStatusCode();
+        var currentDrafts = (await client.GetFromJsonAsync<List<SupportReplyDraftDto>>($"{casePath}/reply-drafts"))!;
+        Assert.DoesNotContain(guideTitle, Assert.Single(currentDrafts).SourceReferencesJson ?? "", StringComparison.Ordinal);
+
+        using var otherCompany = CreateClient(seed.Subject, seed.Email);
+        otherCompany.DefaultRequestHeaders.Add("X-Company-Id", seed.OtherCompanyId.ToString("D"));
+        using var foreign = await otherCompany.GetAsync($"{casePath}/knowledge");
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+    }
+
     private static async Task<ExecuteAgentToolResultDto> ExecuteToolAsync(
         HttpClient client,
         Seed seed,
@@ -540,7 +808,13 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
 
     private sealed class RepositoryFactory : TestWebApplicationFactory
     {
+        public RepositoryFactory() : this(new RepositoryClock()) { }
+
+        private RepositoryFactory(RepositoryClock clock) : base(clock) => Clock = clock;
+
+        public RepositoryClock Clock { get; }
         public FakeGraphAdapter Adapter { get; } = new();
+        public RepositoryDraftReasoning Reasoning { get; } = new();
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
@@ -548,10 +822,36 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
             {
                 services.RemoveAll<IDocumentRepositoryGraphAdapter>();
                 services.AddSingleton<IDocumentRepositoryGraphAdapter>(Adapter);
+                services.RemoveAll<IAgentReasoningGateway>();
+                services.AddSingleton<IAgentReasoningGateway>(Reasoning);
                 services.RemoveAll<IInternalCompanyToolContract>();
                 services.AddScoped<IInternalCompanyToolContract, InternalCompanyToolContract>();
             });
         }
+    }
+
+    private sealed class RepositoryClock : TimeProvider
+    {
+        public DateTimeOffset? Now { get; set; }
+        public override DateTimeOffset GetUtcNow() => Now ?? base.GetUtcNow();
+    }
+
+    private sealed class RepositoryDraftReasoning : IAgentReasoningGateway
+    {
+        public AgentReasoningRequest? LastDraftRequest { get; private set; }
+
+        public Task<AgentReasoningResult> ReasonAsync(AgentReasoningRequest request, CancellationToken cancellationToken)
+        {
+            if (request.CapabilityId == "support.reply_drafting")
+                LastDraftRequest = request;
+
+            var answer = "Hello, please share your operating system version and the startup error you see. Best regards, Ben";
+            return Task.FromResult(new AgentReasoningResult(Guid.NewGuid(), AgentAiRunStatuses.Completed, "1.0", answer,
+                [], 0.9m, [], [], [], request.Sources.Select(x => x.Id).ToArray()));
+        }
+
+        public Task<AgentReasoningResult?> GetRunAsync(Guid companyId, Guid agentId, Guid runId, CancellationToken cancellationToken) =>
+            Task.FromResult<AgentReasoningResult?>(null);
     }
 
     private sealed class FakeGraphAdapter : IDocumentRepositoryGraphAdapter
@@ -560,10 +860,12 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         public int BrowseCount { get; private set; }
         public DocumentRepositoryUnavailableException? ValidationFailure { get; set; }
         public DocumentRepositoryUnavailableException? DeltaFailure { get; set; }
+        public IReadOnlyList<GraphRepositoryChange> DeltaChanges { get; set; } = [];
         public bool ItemAvailable { get; set; } = true;
         public IReadOnlyList<GraphRepositoryFile> Files { get; set; } = [];
         public string Content { get; set; } = string.Empty;
         public Dictionary<string, string> ContentByItem { get; } = new(StringComparer.Ordinal);
+        public List<string> Downloads { get; } = [];
         public Task<GraphRepositoryValidation> ValidateAsync(GraphRepositoryContext context, CancellationToken cancellationToken)
         {
             ValidationCount++;
@@ -573,19 +875,22 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         public Task<GraphBrowsePage> BrowseAsync(GraphRepositoryContext context, string parentItemId, int maxItems, CancellationToken cancellationToken)
         {
             BrowseCount++;
-            return Task.FromResult(new GraphBrowsePage(
-                [new DocumentRepositoryBrowseItem("child-1", "Policy.docx", false, 128, DateTime.UtcNow)], false));
+            IReadOnlyList<GraphBrowseItem> items = Files.Count == 0
+                ? [new("child-1", "Policy.docx", false, 128, DateTime.UtcNow, "etag-1")]
+                : Files.Select(file => new GraphBrowseItem(file.ItemId, file.Name, false, file.SizeBytes, file.LastModifiedUtc, file.RemoteVersion)).ToArray();
+            return Task.FromResult(new GraphBrowsePage(items, false, "Approved", "https://tenant.sharepoint.com/Documents/Approved"));
         }
         public Task<IReadOnlyList<GraphRepositoryFile>> EnumerateFilesAsync(GraphRepositoryContext context, CancellationToken cancellationToken) => Task.FromResult(Files);
         public Task<GraphRepositoryDeltaPage> ReadDeltaPageAsync(GraphRepositoryContext context, string? cursor, CancellationToken cancellationToken)
         {
             if (DeltaFailure is not null) throw DeltaFailure;
-            return Task.FromResult(new GraphRepositoryDeltaPage([], null, "https://graph.microsoft.com/v1.0/drives/drive-1/items/root-1/delta?token=next"));
+            return Task.FromResult(new GraphRepositoryDeltaPage(DeltaChanges, null, "https://graph.microsoft.com/v1.0/drives/drive-1/items/root-1/delta?token=next"));
         }
         public Task<GraphRepositoryItemAvailability> ValidateItemAsync(GraphRepositoryContext context, string itemId, CancellationToken cancellationToken) =>
             Task.FromResult(new GraphRepositoryItemAvailability(ItemAvailable, ItemAvailable ? Files.FirstOrDefault(x => x.ItemId == itemId)?.RemoteVersion ?? "etag-1" : null));
         public async Task CopyContentAsync(GraphRepositoryContext context, string itemId, Stream destination, long maxBytes, CancellationToken cancellationToken)
         {
+            Downloads.Add(itemId);
             var bytes = System.Text.Encoding.UTF8.GetBytes(ContentByItem.TryGetValue(itemId, out var content) ? content : Content);
             await destination.WriteAsync(bytes, cancellationToken);
         }
