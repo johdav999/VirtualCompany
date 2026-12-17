@@ -1,6 +1,4 @@
-using System.Security.Claims;
 using VirtualCompany.Application.Agents;
-using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Companies;
@@ -30,6 +28,53 @@ public sealed class FinancePlanningContextProjectionTests
     }
 
     [Fact]
+    public void Typed_report_and_invoice_draft_references_do_not_become_unrelated_matches()
+    {
+        var runId = Guid.NewGuid().ToString("D");
+        var draftId = Guid.NewGuid().ToString("D");
+        var references = FinancePlanningReferenceParser.Extract(
+            $"Open customer invoice draft {draftId} and rapportkörning {runId}.",
+            [new(FinancePlanningReferenceTypes.ReportRun, runId)]);
+
+        Assert.Equal(2, references.Count);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.ReportRun, runId), references);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.CustomerInvoiceDraft, draftId), references);
+    }
+
+    [Fact]
+    public void Typed_accounting_references_capture_one_exact_id_per_record()
+    {
+        var series = Guid.NewGuid().ToString("D");
+        var artifact = Guid.NewGuid().ToString("D");
+        var delivery = Guid.NewGuid().ToString("D");
+        var payment = Guid.NewGuid().ToString("D");
+        var references = FinancePlanningReferenceParser.Extract(
+            $"Use invoice number series {series}, customer invoice PDF {artifact}, invoice delivery {delivery}, payment {payment}.",
+            null);
+
+        Assert.Equal(4, references.Count);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.StatutoryDocumentSeries, series), references);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.CustomerInvoiceArtifact, artifact), references);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.CustomerInvoiceDelivery, delivery), references);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.Payment, payment), references);
+    }
+
+    [Fact]
+    public void Typed_statement_and_bank_references_retain_distinct_exact_records()
+    {
+        var job = Guid.NewGuid().ToString("D");
+        var row = Guid.NewGuid().ToString("D");
+        var bank = Guid.NewGuid().ToString("D");
+        var references = FinancePlanningReferenceParser.Extract(
+            $"Review statement import {job}, kontoutdragsrad {row}, and bank transaction {bank}.", null);
+
+        Assert.Equal(3, references.Count);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.StatementImport, job), references);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.StatementImportRow, row), references);
+        Assert.Contains(new FinancePlanningReference(FinancePlanningReferenceTypes.BankTransaction, bank), references);
+    }
+
+    [Fact]
     public async Task Projection_contains_only_actor_and_agent_permitted_tools()
     {
         var harness = Harness.Create("get_cash_balance", "approve_invoice");
@@ -38,6 +83,8 @@ public sealed class FinancePlanningContextProjectionTests
         var bundle = await harness.ProjectAsync("Show the cash balance");
 
         Assert.Collection(bundle.Tools, tool => Assert.Equal("get_cash_balance", tool.ToolName));
+        Assert.NotEmpty(harness.Actor.Requests);
+        Assert.All(harness.Actor.Requests, request => Assert.Null(request.ActorUserId));
         Assert.DoesNotContain("approve_invoice", bundle.Hash, StringComparison.OrdinalIgnoreCase);
         Assert.All(bundle.Tools, tool =>
         {
@@ -260,7 +307,6 @@ public sealed class FinancePlanningContextProjectionTests
                 Actor,
                 Registry,
                 Entities,
-                new FakeCurrentUser(),
                 TimeProvider.System);
         }
 
@@ -319,11 +365,13 @@ public sealed class FinancePlanningContextProjectionTests
     private sealed class MutableActorAuthorization : IFinanceAgentAuthorizationService
     {
         public HashSet<string> DeniedTools { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<FinanceAgentAuthorizationRequest> Requests { get; } = [];
 
         public Task<FinanceAgentAuthorizationDecisionDto> AuthorizeAsync(
             FinanceAgentAuthorizationRequest request,
             CancellationToken cancellationToken)
         {
+            Requests.Add(request);
             var allowed = !DeniedTools.Contains(request.ToolName);
             return Task.FromResult(new FinanceAgentAuthorizationDecisionDto(
                 request.CompanyId,
@@ -375,12 +423,4 @@ public sealed class FinancePlanningContextProjectionTests
         }
     }
 
-    private sealed class FakeCurrentUser : ICurrentUserAccessor
-    {
-        private readonly Guid _id = Guid.NewGuid();
-        public ClaimsPrincipal Principal { get; } = new(new ClaimsIdentity());
-        public bool IsAuthenticated => true;
-        public Guid? UserId => _id;
-        public AuthenticatedUserIdentity Current => new(true, _id, null);
-    }
 }

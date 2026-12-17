@@ -1,3 +1,4 @@
+@using VirtualCompany.Web.Localization.Operations
 @page "/audit"
 @inject AuditApiClient AuditApiClient
 @inject OnboardingApiClient OnboardingApiClient
@@ -30,7 +31,7 @@ else if (CompanyId is null)
                             <a class="template-card text-decoration-none text-reset" href="@($"/audit?companyId={membership.CompanyId}")">
                                 <strong>@membership.CompanyName</strong>
                                 <CompanyIdentityHint Membership="membership" />
-                                <div class="text-body-secondary mt-2">Role: @membership.MembershipRole | Access: @membership.Status</div>
+                                <div class="text-body-secondary mt-2">@OpsText["FormatRoleAccess01", membership.MembershipRole, membership.Status]</div>
                             </a>
                         }
                     </div>
@@ -282,7 +283,7 @@ else
 
     private static string DisplaySummary(AuditHistoryListItemViewModel item) =>
         string.IsNullOrWhiteSpace(item.Explanation?.Summary)
-            ? "Action completed using configured policy and available company data."
+            ? OperationsResources.Text("ActionCompletedUsingConfiguredPolicyAndAvailableCompanyData")
             : item.Explanation.Summary;
 
     private static bool CanReviewAudit(string role) =>

@@ -49,10 +49,11 @@ public sealed partial class CampaignPlanningService : ICampaignPlanningService
             request.PlanningStartsUtc, request.ScheduledLaunchUtc, request.EndsUtc, request.TimeZoneId,
             request.PlannedBudget, request.BudgetCurrency, request.ReviewDueUtc);
         _db.SalesCampaignObjectives.RemoveRange(campaign.Objectives.Where(x => x.IsPrimary));
-        _db.SalesCampaignOffers.RemoveRange(campaign.Offers);
+        var catalogBound = campaign.Offers.Any(x => x.OfferingRevisionId.HasValue);
+        if (!catalogBound) _db.SalesCampaignOffers.RemoveRange(campaign.Offers);
         campaign.Objectives.Add(new SalesCampaignObjective(Guid.NewGuid(), companyId, campaign.Id, request.ObjectiveType,
             request.ObjectiveTarget, request.ObjectiveUnit, request.ObjectiveTargetUtc, true));
-        campaign.Offers.Add(new SalesCampaignOffer(Guid.NewGuid(), companyId, campaign.Id, request.Offer.Name,
+        if (!catalogBound) campaign.Offers.Add(new SalesCampaignOffer(Guid.NewGuid(), companyId, campaign.Id, request.Offer.Name,
             request.Offer.SourceType, request.Offer.SourceReference, request.Offer.KnowledgeDocumentId, request.Offer.NoOfferRequired));
         if (!await _db.SalesCampaignKpiDefinitions.IgnoreQueryFilters()
                 .AnyAsync(x => x.CompanyId == companyId && x.SalesCampaignId == campaign.Id, cancellationToken))

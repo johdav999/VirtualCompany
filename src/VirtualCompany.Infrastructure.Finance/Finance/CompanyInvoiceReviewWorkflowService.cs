@@ -11,7 +11,7 @@ namespace VirtualCompany.Infrastructure.Finance;
 
 public sealed class CompanyInvoiceReviewWorkflowService : IInvoiceReviewWorkflowService
 {
-    private const string ReviewTaskType = "invoice_approval_review";
+    internal const string ReviewTaskType = "invoice_approval_review";
     private const string ReviewCorrelationPrefix = "invoice-review";
     private const string FinanceApproverRole = "finance_approver";
 
@@ -574,7 +574,7 @@ public sealed class CompanyInvoiceReviewWorkflowService : IInvoiceReviewWorkflow
             : null;
     }
 
-    private static string BuildInvoiceReviewCorrelationId(Guid companyId, Guid invoiceId) =>
+    internal static string BuildInvoiceReviewCorrelationId(Guid companyId, Guid invoiceId) =>
         $"{ReviewCorrelationPrefix}:{companyId:N}:{invoiceId:N}";
 
     private static void Validate(Guid companyId, Guid invoiceId)

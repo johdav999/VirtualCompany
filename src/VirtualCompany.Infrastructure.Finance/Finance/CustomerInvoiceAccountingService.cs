@@ -428,7 +428,10 @@ public sealed class CustomerInvoiceAccountingService : ICustomerInvoiceAccountin
         {
             var document = await _dbContext.CompanyKnowledgeDocuments.IgnoreQueryFilters().AsNoTracking()
                 .SingleOrDefaultAsync(x => x.CompanyId == profile.CompanyId && x.Id == invoice.DocumentId.Value, cancellationToken);
-            var checksum = document?.Metadata.TryGetValue("checksum_sha256", out var checksumNode) == true ? checksumNode?.ToString() : null;
+            if (document is not null && CustomerInvoicePdf.IsTestCopy(document.Metadata))
+                throw new CustomerInvoiceAccountingException(CustomerInvoiceAccountingReasonCodes.OriginalEvidenceRequired,
+                    CustomerInvoicePdf.OriginalEvidenceMessage);
+            var checksum = CustomerInvoicePdf.AccountingChecksum(document);
             if (document is not null && !string.IsNullOrWhiteSpace(checksum)) evidence.Add(new(document.Id, checksum, document.Title));
         }
         Guid? originalLedgerEntryId = null;

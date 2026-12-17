@@ -1,3 +1,5 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using System.Globalization
 @implements IDisposable
 @inject IMonthlyReviewApiClient Reviews
@@ -5,37 +7,37 @@
 @inject IJSRuntime JS
 
 <section class="review-panel" data-testid="monthly-review-history" aria-busy="@busy">
-    <header><div><h2>@(opened is null ? "Management review" : $"Saved review · Revision {opened.Summary.Revision}")</h2>
+    <header><div><h2>@(opened is null ? OperationsResources.Text("ManagementReview") : WorkspaceText["MonthlySavedRevision", opened.Summary.Revision].Value)</h2>
         <small>@Workspace.Header.CompanyName · @Workspace.ActiveLens · @Workspace.Period.Year-@Workspace.Period.Month.ToString("D2")</small></div>
         <div class="review-actions">
-            @if(opened is null) { <button disabled="@busy" @onclick="Save">Save current review</button> }
-            else { <button disabled="@busy" @onclick="Refresh">Refresh as new revision</button><button disabled="@busy" @onclick="Export">Export saved results</button><a href="@CurrentPath">Back to current review</a> }
-            <button disabled="@busy" @onclick="History">Saved reviews</button>
+            @if(opened is null) { <button disabled="@busy" @onclick="Save">@OpsText["SaveCurrentReview"]</button> }
+            else { <button disabled="@busy" @onclick="Refresh">@SalesText["ManagementNewRevision"]</button><button disabled="@busy" @onclick="Export">@OpsText["ExportSavedResults"]</button><a href="@CurrentPath">@OpsText["BackToCurrentReview"]</a> }
+            <button disabled="@busy" @onclick="History">@OpsText["SavedReviews"]</button>
         </div>
     </header>
-    @if(busy) { <p role="status">Loading or saving review…</p> }
-    @if(error is not null) { <p role="alert">@error</p><button disabled="@busy" @onclick="Retry">Retry</button> }
+    @if(busy) { <p role="status">@OpsText["LoadingOrSavingReview"]</p> }
+    @if(error is not null) { <p role="alert">@error</p><button disabled="@busy" @onclick="Retry">@OpsText["AgentStaffOverviewRetry"]</button> }
     @if(opened is not null)
     {
-        <p data-testid="saved-review-provenance">As of @opened.Summary.AsOfUtc.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture) UTC · Saved @opened.Summary.SavedAtUtc.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture) UTC · @opened.Summary.Coverage</p>
-        <p>These are retained results. Source links open current authorized records and may be deleted or restricted.</p>
+        <p data-testid="saved-review-provenance">@WorkspaceText["MonthlySavedProvenance", opened.Summary.AsOfUtc, opened.Summary.SavedAtUtc, opened.Summary.Coverage]</p>
+        <p>@OpsText["TheseAreRetainedResultsSourceLinksOpenCurrentAuthorized"]</p>
         @foreach (var finding in opened.Workspace.Review?.Measures ?? [])
-        { <p><a href="@DecisionWorkRoutes.Create(Workspace.CompanyId, "month", opened.Summary.Id, finding.Key)">Create work: @finding.Label</a></p> }
-        <details><summary>Refresh changes</summary><ul>@foreach(var change in opened.Changes) { <li>@change</li> }</ul></details>
-        <details><summary>Access and retention</summary><p>@opened.Retention</p><p>History is private to the reviewer and requires the original current responsibility scope. A changed scope can withhold an older review.</p></details>
+        { <p><a href="@DecisionWorkRoutes.Create(Workspace.CompanyId, "month", opened.Summary.Id, finding.Key)">@WorkspaceText["MonthlyCreateFindingWork", finding.Label]</a></p> }
+        <details><summary>@OpsText["RefreshChanges"]</summary><ul>@foreach(var change in opened.Changes) { <li>@change</li> }</ul></details>
+        <details><summary>@OpsText["AccessAndRetention"]</summary><p>@opened.Retention</p><p>@OpsText["HistoryIsPrivateToTheReviewerAndRequiresThe"]</p></details>
     }
-    <label for="monthly-review-notes">Review decisions and notes</label>
-    <textarea id="monthly-review-notes" maxlength="2000" @bind="notes" @bind:after="NotesChanged" disabled="@busy" placeholder="Record the review conclusion and next-period decisions. Saving notes does not approve or execute business actions."></textarea>
-    <small>Save captures fresh authorized sources. Edited notes on a saved review are retained only in a new revision.</small>
+    <label for="monthly-review-notes">@OpsText["ReviewDecisionsAndNotes"]</label>
+    <textarea id="monthly-review-notes" maxlength="2000" @bind="notes" @bind:after="NotesChanged" disabled="@busy" placeholder="@OpsText["RecordTheReviewConclusionAndNextPeriodDecisionsSaving"]"></textarea>
+    <small>@OpsText["SaveCapturesFreshAuthorizedSourcesEditedNotesOnA"]</small>
     @if(showHistory)
     {
-        <h3>Saved reviews for this responsibility and month</h3>
-        @if(history?.Items.Count==0) { <p>No accessible saved reviews on this page. Older reviews may be withheld if your access changed.</p> }
+        <h3>@OpsText["SavedReviewsForThisResponsibilityAndMonth"]</h3>
+        @if(history?.Items.Count==0) { <p>@OpsText["NoAccessibleSavedReviewsOnThisPageOlderReviews"]</p> }
         @foreach(var row in history?.Items ?? [])
         {
-            <div class="review-history-row"><span>Revision @row.Revision · @row.AsOfUtc.ToString("yyyy-MM-dd HH:mm") UTC · @row.Coverage</span><a href="@SnapshotPath(row.Id)">Open</a></div>
+            <div class="review-history-row"><span>@WorkspaceText["MonthlyRevisionSummary", row.Revision, row.AsOfUtc, row.Coverage]</span><a href="@SnapshotPath(row.Id)">@OpsText["AuditOpen"]</a></div>
         }
-        <div class="review-actions"><button disabled="@(busy || skip==0)" @onclick="Previous">Previous page</button><button disabled="@(busy || history?.HasMore!=true)" @onclick="Next">Next page</button></div>
+        <div class="review-actions"><button disabled="@(busy || skip==0)" @onclick="Previous">@OpsText["AgentWorkBoardPrevious"]</button><button disabled="@(busy || history?.HasMore!=true)" @onclick="Next">@SalesText["ManagementNext"]</button></div>
     }
 </section>
 @code {
@@ -70,7 +72,7 @@
             var value=await Reviews.OpenAsync(Workspace.CompanyId,SnapshotId.Value,ct);
             EnsureCurrent(ct);
             if(value.Summary.Lens!=Workspace.ActiveLens || value.Summary.Year!=Workspace.Period.Year || value.Summary.Month!=Workspace.Period.Month)
-                throw new InvalidOperationException("The selected saved review belongs to another responsibility or month. Open it from its original review history.");
+                throw new InvalidOperationException(OperationsResources.Text("TheSelectedSavedReviewBelongsToAnotherResponsibilityOr"));
             opened=value;notes=value.ReviewNotes;await Opened.InvokeAsync(value);
         });
     }
@@ -103,9 +105,9 @@
         busy=true;error=null;retryAction=action;
         try {await body(ct);}
         catch(OperationCanceledException) {}
-        catch(TodayWorkspaceAccessException){if(version==generation && !disposed){opened=null;history=null;await Opened.InvokeAsync(null);error="Access changed. Saved results are withheld. Return to the current authorized review.";}}
+        catch(TodayWorkspaceAccessException){if(version==generation && !disposed){opened=null;history=null;await Opened.InvokeAsync(null);error=OperationsResources.Text("AccessChangedSavedResultsAreWithheldReturnToThe");}}
         catch(Exception ex) when(ex is HttpRequestException or InvalidOperationException or InvalidDataException or JSException)
-        {if(version==generation && !disposed)error=ex is HttpRequestException ? "The review request failed. Retry when the connection is available." : ex.Message;}
+        {if(version==generation && !disposed)error=ex is HttpRequestException ? OperationsResources.Text("TheReviewRequestFailedRetryWhenTheConnectionIs") : ex.Message;}
         finally {if(version==generation && !disposed)busy=false;}
     }
     public void Dispose(){disposed=true;generation++;cancellation.Cancel();cancellation.Dispose();}

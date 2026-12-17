@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.AspNetCore.WebUtilities;
 using VirtualCompany.Shared;
 
 namespace VirtualCompany.Web.Services;
@@ -7,7 +9,8 @@ public sealed record FinanceRouteDefinition(
     string Path,
     string Description,
     bool RequiresSandboxAdminAccess = false,
-    IReadOnlyList<string>? ActivePathPrefixes = null)
+    IReadOnlyList<string>? ActivePathPrefixes = null,
+    string? TitleResourceKey = null)
 {
     public string BuildPath(Guid? companyId) => FinanceRoutes.WithCompanyContext(Path, companyId);
     public bool IsVisibleTo(string? membershipRole) => !RequiresSandboxAdminAccess || FinanceAccess.CanAccessSandboxAdmin(membershipRole);
@@ -89,45 +92,45 @@ public static class FinanceRoutes
     public const string AlertDetail = "/finance/alerts/{AlertId:guid}";
 
     public static FinanceRouteDefinition HomePage { get; } =
-        new("Finance", Home, "Open the finance workspace.");
+        new("Finance", Home, "Open the finance workspace.", TitleResourceKey: "ContextWorkflowFinance");
 
     public static IReadOnlyList<FinanceRouteDefinition> SummaryPages { get; } =
         [
-            new("Cash & liquidity", CashPosition, "Track company cash coverage and liquidity."),
-            new("Balances", Balances, "Browse account balances for the active company."),
-            new("Monthly summary", MonthlySummary, "Summarize the current month's finance posture for the active company."),
-            new("Issues", Issues, "Review finance items that need attention.", ActivePathPrefixes: [Issues, Anomalies])
+            new("Cash & liquidity", CashPosition, "Track company cash coverage and liquidity.", TitleResourceKey: "CashLiquidity"),
+            new("Balances", Balances, "Browse account balances for the active company.", TitleResourceKey: "Balances"),
+            new("Monthly summary", MonthlySummary, "Summarize the current month's finance posture for the active company.", TitleResourceKey: "MonthlySummary"),
+            new("Issues", Issues, "Review finance items that need attention.", ActivePathPrefixes: [Issues, Anomalies], TitleResourceKey: "FinanceSecondaryIssues")
         ];
 
     public static IReadOnlyList<FinanceRouteDefinition> SectionPages { get; } =
         [
-            new("Overview", Home, "Review key finance actions and open the operational finance workspace."),
-            new("Ask Laura", AgentWorkbench, "Supervise evidence-backed Finance requests from plan to outcome."),
-            new("Reports", Reports, "Generate financial reports, review saved results, and manage schedules."),
-            new("Cash", CashPosition, "Track cash, liquidity, balances, and monthly results.", ActivePathPrefixes: [CashPosition, Balances, MonthlySummary]),
-            new("Customer invoices", Invoices, "Track invoice review and collection workflows.", ActivePathPrefixes: [Invoices, Reviews, Receivables, "/finance/customers"]),
-            new("Supplier bills", SupplierBills, "Review supplier bills and bill intake work.", ActivePathPrefixes: [SupplierBills, Bills, BillInbox]),
-            new("Subscriptions", SupplierSubscriptions, "Track recurring supplier agreements and bill matching."),
-            new("Payments", Payments, "Track money coming in and going out.", ActivePathPrefixes: [Payments, PaymentBatches]),
-            new("Transactions", Transactions, "Review account activity, categories, references, and reconciliation signals.", ActivePathPrefixes: [Transactions, Activity, StatementImports]),
-            new("Accounting", AccountingSetup, "Set up and administer native accounting.", ActivePathPrefixes: [AccountingSetup, AccountingCloseWorkspace, AccountingAccounts, AccountingPeriods, AccountingJournal, AccountingReconciliation, AccountingReports, AccountingComplianceCalendar, AccountingAuditPackages, AccountingReportDefinitions, AccountingYearEnd, AccountingAdvanced, AccountingCurrencyRates, AccountingDimensions, AccountingSchedules, AccountingFixedAssets, AccountingRevaluation, AccountingConnections]),
-            new("Issues", Issues, "Review finance items that need attention.", ActivePathPrefixes: [Issues, Anomalies])
+            new("Overview", Home, "Review key finance actions and open the operational finance workspace.", TitleResourceKey: "Overview"),
+            new("Ask Laura", AgentWorkbench, "Supervise evidence-backed Finance requests from plan to outcome.", TitleResourceKey: "AskLaura"),
+            new("Reports", Reports, "Generate financial reports, review saved results, and manage schedules.", TitleResourceKey: "ReportingTitle"),
+            new("Cash", CashPosition, "Track cash, liquidity, balances, and monthly results.", ActivePathPrefixes: [CashPosition, Balances, MonthlySummary], TitleResourceKey: "ReportingColumn_cash_evidence_amount"),
+            new("Customer invoices", Invoices, "Track invoice review and collection workflows.", ActivePathPrefixes: [Invoices, Reviews, Receivables, "/finance/customers"], TitleResourceKey: "CustomerInvoices"),
+            new("Supplier bills", SupplierBills, "Review supplier bills and bill intake work.", ActivePathPrefixes: [SupplierBills, Bills, BillInbox], TitleResourceKey: "SupplierBills"),
+            new("Subscriptions", SupplierSubscriptions, "Track recurring supplier agreements and bill matching.", TitleResourceKey: "FinanceSecondarySubscriptions"),
+            new("Payments", Payments, "Track money coming in and going out.", ActivePathPrefixes: [Payments, PaymentBatches], TitleResourceKey: "Payments"),
+            new("Transactions", Transactions, "Review account activity, categories, references, and reconciliation signals.", ActivePathPrefixes: [Transactions, Activity, StatementImports], TitleResourceKey: "Transactions"),
+            new("Accounting", AccountingSetup, "Set up and administer native accounting.", ActivePathPrefixes: [AccountingSetup, AccountingCloseWorkspace, AccountingAccounts, AccountingPeriods, AccountingJournal, AccountingReconciliation, AccountingReports, AccountingComplianceCalendar, AccountingAuditPackages, AccountingReportDefinitions, AccountingYearEnd, AccountingAdvanced, AccountingCurrencyRates, AccountingDimensions, AccountingSchedules, AccountingFixedAssets, AccountingRevaluation, AccountingConnections], TitleResourceKey: "Accounting"),
+            new("Issues", Issues, "Review finance items that need attention.", ActivePathPrefixes: [Issues, Anomalies], TitleResourceKey: "FinanceSecondaryIssues")
         ];
 
     public static IReadOnlyList<FinanceRouteDefinition> SimulationLabPages { get; } =
         [
-            new("Simulation control", SandboxAdmin, "Control company simulation timing and generated finance activity.", true),
-            new("Dataset generation", SandboxAdmin, "Generate and inspect finance test datasets.", true),
-            new("Anomaly injection", SandboxAdmin, "Register anomaly scenarios for simulation testing.", true),
-            new("Simulation history", SandboxAdmin, "Review recent simulation runs and output.", true)
+            new("Simulation control", SandboxAdmin, "Control company simulation timing and generated finance activity.", true, TitleResourceKey: "SimulationControl"),
+            new("Dataset generation", SandboxAdmin, "Generate and inspect finance test datasets.", true, TitleResourceKey: "SandboxDatasetGeneration"),
+            new("Anomaly injection", SandboxAdmin, "Register anomaly scenarios for simulation testing.", true, TitleResourceKey: "AnomalyInjection"),
+            new("Simulation history", SandboxAdmin, "Review recent simulation runs and output.", true, TitleResourceKey: "SimulationHistory")
         ];
 
     public static IReadOnlyList<FinanceRouteDefinition> SystemAdminPages { get; } =
         [
-            new("Email providers", EmailProviderSettings, "Configure the shared OAuth applications used to connect company mailboxes.", true),
-            new("Tool registry", TransparencyToolRegistry, "Inspect finance tool manifests, schema summaries, and provider metadata.", true),
-            new("Tool executions", TransparencyToolExecutions, "Review finance tool execution history and related approval links.", true),
-            new("Transparency events", TransparencyEvents, "Inspect finance events, payload summaries, and trigger trace coverage.", true)
+            new("Email providers", EmailProviderSettings, "Configure the shared OAuth applications used to connect company mailboxes.", true, TitleResourceKey: "EmailProviders"),
+            new("Tool registry", TransparencyToolRegistry, "Inspect finance tool manifests, schema summaries, and provider metadata.", true, TitleResourceKey: "ToolRegistry"),
+            new("Tool executions", TransparencyToolExecutions, "Review finance tool execution history and related approval links.", true, TitleResourceKey: "ToolExecutions"),
+            new("Transparency events", TransparencyEvents, "Inspect finance events, payload summaries, and trigger trace coverage.", true, TitleResourceKey: "TransparencyEvents")
         ];
 
     public static string BuildTransactionDetailPath(Guid transactionId, Guid? companyId) =>
@@ -142,6 +145,9 @@ public static class FinanceRoutes
     public static string BuildBillDetailPath(Guid billId, Guid? companyId) =>
         WithCompanyContext($"/finance/supplier-bills/{billId:D}", companyId);
 
+    public static string BuildBillPostingApprovalPath(Guid billId, Guid companyId, Guid approvalId) =>
+        $"/finance/supplier-bills/{billId:D}?companyId={companyId:D}&postingApprovalId={approvalId:D}#supplier-bill-posting-approval";
+
     public static string BuildSupplierSubscriptionPath(Guid? companyId) =>
         WithCompanyContext(SupplierSubscriptions, companyId);
 
@@ -153,6 +159,9 @@ public static class FinanceRoutes
 
     public static string BuildInvoiceDetailPath(Guid invoiceId, Guid? companyId) =>
         WithCompanyContext($"/finance/invoices/{invoiceId:D}", companyId);
+
+    public static string BuildOverdueReceivablesAgingPath(DateOnly asOfDate, Guid? companyId) =>
+        WithCompanyContext($"/finance/receivables-aging?bucket=overdue&asOfDate={asOfDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}", companyId);
 
     public static string BuildInvoiceDraftPath(Guid draftId, Guid? companyId) =>
         WithCompanyContext($"/finance/invoices/drafts/{draftId:D}", companyId);
@@ -186,7 +195,7 @@ public static class FinanceRoutes
             $"companyId={companyId:D}",
             $"agentId={agentId:D}"
         };
-        if (TryResolveVisibleReference(currentUri, out var type, out var value))
+        if (TryResolveVisibleReference(currentUri, companyId, out var type, out var value))
         {
             parameters.Add($"referenceType={Uri.EscapeDataString(type)}");
             parameters.Add($"referenceValue={Uri.EscapeDataString(value)}");
@@ -203,7 +212,7 @@ public static class FinanceRoutes
 
     private static IReadOnlySet<string> SupportedAgentWorkflowCodes { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "finance", "coverage", "cash", "transactions", "receivables", "payables", "payments", "ledger",
+        "finance", "coverage", "cash", "transactions", "receivables", "payables", "payments", "reports", "ledger",
         "close", "compliance", "advanced-accounting", "banking", "approvals", "administration"
     };
 
@@ -221,6 +230,7 @@ public static class FinanceRoutes
             var value when value.StartsWith("finance/invoices", StringComparison.Ordinal) || value.StartsWith("finance/reviews", StringComparison.Ordinal) || value.StartsWith("finance/receivables", StringComparison.Ordinal) || value.StartsWith("finance/customers", StringComparison.Ordinal) => "receivables",
             var value when value.StartsWith("finance/supplier-bills", StringComparison.Ordinal) || value.StartsWith("finance/bills", StringComparison.Ordinal) || value.StartsWith("finance/bill-inbox", StringComparison.Ordinal) || value.StartsWith("finance/supplier-subscriptions", StringComparison.Ordinal) => "payables",
             var value when value.StartsWith("finance/payments", StringComparison.Ordinal) => "payments",
+            var value when value == "finance/reports" || value.StartsWith("finance/reports/", StringComparison.Ordinal) => "reports",
             var value when value.StartsWith("finance/accounting/close", StringComparison.Ordinal) || value.StartsWith("finance/accounting/periods", StringComparison.Ordinal) || value.StartsWith("finance/accounting/year-end", StringComparison.Ordinal) => "close",
             var value when value.StartsWith("finance/accounting/compliance", StringComparison.Ordinal) || value.StartsWith("finance/accounting/audit-packages", StringComparison.Ordinal) => "compliance",
             var value when value.StartsWith("finance/accounting/advanced", StringComparison.Ordinal) || value.StartsWith("finance/accounting/currency-rates", StringComparison.Ordinal) || value.StartsWith("finance/accounting/dimensions", StringComparison.Ordinal) || value.StartsWith("finance/accounting/schedules", StringComparison.Ordinal) || value.StartsWith("finance/accounting/fixed-assets", StringComparison.Ordinal) || value.StartsWith("finance/accounting/revaluation", StringComparison.Ordinal) => "advanced-accounting",
@@ -233,20 +243,51 @@ public static class FinanceRoutes
         return workflow.Length > 0;
     }
 
-    internal static bool TryResolveVisibleReference(string? uri, out string type, out string value)
+    internal static bool TryResolveVisibleReference(string? uri, Guid companyId, out string type, out string value)
     {
         type = string.Empty;
         value = string.Empty;
         if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed)) return false;
         var segments = parsed.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length < 3 || !string.Equals(segments[0], "finance", StringComparison.OrdinalIgnoreCase)) return false;
+        if (segments.Length < 2 || !string.Equals(segments[0], "finance", StringComparison.OrdinalIgnoreCase)) return false;
+        var query = QueryHelpers.ParseQuery(parsed.Query);
+        if (query.TryGetValue(CompanyIdQueryKey, out var pickedCompany) &&
+            (pickedCompany.Count != 1 || !Guid.TryParse(pickedCompany[0], out var routeCompany) || routeCompany != companyId))
+            return false;
 
-        var candidate = segments[^1];
-        if (!Guid.TryParse(candidate, out var id)) return false;
+        if (segments.Length == 2 && string.Equals(segments[1], "reports", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var (key, referenceType) in new[] { ("runId", "report_run"), ("scheduleId", "report_schedule") })
+            {
+                if (!query.TryGetValue(key, out var selected)) continue;
+                if (selected.Count != 1 || !Guid.TryParse(selected[0], out var referenceId) || referenceId == Guid.Empty)
+                    return false;
+                type = referenceType;
+                value = referenceId.ToString("D");
+                return true;
+            }
+            return false;
+        }
+
+        if (segments.Length == 2 && string.Equals(segments[1], "receivables", StringComparison.OrdinalIgnoreCase) &&
+            query.TryGetValue("view", out var selectedView) && selectedView.Count == 1 &&
+            string.Equals(selectedView[0], "recurring", StringComparison.OrdinalIgnoreCase) &&
+            query.TryGetValue("scheduleId", out var selectedRecurring) && selectedRecurring.Count == 1 &&
+            Guid.TryParse(selectedRecurring[0], out var recurringId) && recurringId != Guid.Empty)
+        {
+            type = "customer_invoice_schedule";
+            value = recurringId.ToString("D");
+            return true;
+        }
+
+        if (segments.Length < 3 || !Guid.TryParse(segments[^1], out var id) || id == Guid.Empty) return false;
         type = segments[1].ToLowerInvariant() switch
         {
+            "invoices" when segments.Length == 4 && string.Equals(segments[2], "drafts", StringComparison.OrdinalIgnoreCase) => "customer_invoice_draft",
             "invoices" or "reviews" => "invoice",
-            "supplier-bills" or "bills" or "bill-inbox" => "bill",
+            "supplier-bills" when segments.Length == 4 && string.Equals(segments[2], "review", StringComparison.OrdinalIgnoreCase) => "supplier_bill_inbox",
+            "supplier-bills" or "bills" => "bill",
+            "bill-inbox" => "supplier_bill_inbox",
             "customers" => "customer",
             _ => string.Empty
         };
@@ -257,6 +298,30 @@ public static class FinanceRoutes
 
     public static string BuildManualJournalDraftPath(Guid draftId, Guid? companyId) =>
         WithCompanyContext($"/finance/accounting/journals/drafts/{draftId:D}", companyId);
+
+    public static string BuildReportRunPath(Guid runId, Guid? companyId) =>
+        WithCompanyContext($"/finance/reports?runId={runId:D}", companyId);
+
+    public static string BuildReportSchedulePath(Guid scheduleId, Guid? companyId) =>
+        WithCompanyContext($"/finance/reports?scheduleId={scheduleId:D}", companyId);
+
+    public static string BuildRecurringSchedulePath(Guid scheduleId, Guid? companyId) =>
+        WithCompanyContext($"/finance/receivables?view=recurring&scheduleId={scheduleId:D}", companyId);
+
+    internal static string? ResolveOutcomePath(string? path, Guid companyId)
+    {
+        if (path is null || path.Contains('\\') ||
+            !(path.StartsWith("/finance/", StringComparison.Ordinal) || path.StartsWith("/work?", StringComparison.Ordinal) ||
+              path.StartsWith("/approvals?", StringComparison.Ordinal)) ||
+            path.Any(char.IsControl))
+            return null;
+        var target = path.Split('#', 2)[0];
+        var queryStart = target.IndexOf('?');
+        if (queryStart < 0) return null;
+        var query = QueryHelpers.ParseQuery(target[queryStart..]);
+        return query.TryGetValue(CompanyIdQueryKey, out var selected) && selected.Count == 1 &&
+            Guid.TryParse(selected[0], out var linkedCompany) && linkedCompany == companyId ? path : null;
+    }
 
     public static string BuildFinanceIntegrationSettingsPath(string providerKey, Guid? companyId) =>
         WithCompanyContext($"/finance/settings/integrations/{Uri.EscapeDataString(providerKey)}", companyId);

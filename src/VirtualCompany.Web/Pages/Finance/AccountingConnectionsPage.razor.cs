@@ -41,6 +41,16 @@ public partial class AccountingConnectionsPage : FinancePageBase, IDisposable
     private string MigrationStrategy { get; set; } = "opening_balances_and_open_items";
     private string MigrationReason { get; set; } = "Move the authoritative books at a reviewed monthly boundary.";
     private Guid EffectiveFiscalPeriodId { get; set; }
+    private AccountingAuthorityChangePreviewResponse? PeriodPreview { get; set; }
+    private string PeriodReason { get; set; } = "";
+    private bool UsesXeroPeriods => MigrationTarget == "external:xero" || Authority?.CurrentPeriod?.ProviderKey == "xero";
+    private string TargetAuthority => MigrationTarget == "internal" ? "internal_ledger" : "external_provider";
+    private string? TargetProvider => MigrationTarget.StartsWith("external:", StringComparison.Ordinal) ? MigrationTarget[9..] : null;
+    private bool HasMatchingPreview => PeriodPreview is { IsAllowed: true } p && p.CompanyId == AccessState.CompanyId &&
+        p.EffectiveFiscalPeriodId == EffectiveFiscalPeriodId && p.TargetAuthority == TargetAuthority && p.ProviderKey == TargetProvider;
+    private bool SavedChecksReady => CurrentCutover is { IsCutoverReady: true } p &&
+        OpeningBalancesReconciled == p.OpeningBalancesReconciled && TrialBalanceReconciled == p.TrialBalanceReconciled &&
+        SourceMappingsReconciled == p.SourceMappingsReconciled && ConflictCount == p.ConflictCount && CutoverSummary == p.ValidationSummary;
     private bool OpeningBalancesReconciled { get; set; }
     private bool TrialBalanceReconciled { get; set; }
     private bool SourceMappingsReconciled { get; set; }
@@ -71,6 +81,8 @@ public partial class AccountingConnectionsPage : FinancePageBase, IDisposable
     private async Task LoadAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         ActionError = null;
+        PeriodPreview = null;
+        PeriodReason = "";
         var authorityTask = FinanceApiClient.GetAccountingAuthorityAsync(companyId, cancellationToken: cancellationToken);
         var yearsTask = FinanceApiClient.GetAccountingFiscalYearsAsync(companyId, cancellationToken);
         var switchesTask = FinanceApiClient.GetAccountingProviderSwitchesAsync(companyId, cancellationToken: cancellationToken);
@@ -213,7 +225,7 @@ public partial class AccountingConnectionsPage : FinancePageBase, IDisposable
 
     private async Task StartGuidedMigrationAsync()
     {
-        if (AccessState.CompanyId is not Guid companyId || CurrentUserContext?.User.Id is not Guid responsibleUserId ||
+        if (UsesXeroPeriods || CurrentCutover != null || AccessState.CompanyId is not Guid companyId || CurrentUserContext?.User.Id is not Guid responsibleUserId ||
             responsibleUserId == Guid.Empty || EffectiveFiscalPeriodId == Guid.Empty) return;
         var sourceExternal = Authority?.CurrentPeriod?.Authority == "external_provider";
         var targetParts = MigrationTarget.Split(':', 2);
@@ -234,6 +246,54 @@ public partial class AccountingConnectionsPage : FinancePageBase, IDisposable
             SelectedSwitch = created;
             ActionMessage = MigrationText["GuidedMigrationCreated"];
             await LoadAsync(companyId, _loadCancellation?.Token ?? default);
+        });
+    }
+
+    private void ClearPeriodPreview() => PeriodPreview = null;
+
+    private string PeriodIssue(AccountingAuthorityIssueResponse issue) => issue.ReasonCode switch
+    {
+        "accounting_authority_period_not_found" => MigrationText["AuthorityPeriodNoCoverage"],
+        "accounting_authority_period_boundary_required" => MigrationText["AuthorityPeriodLaterBoundary"],
+        "accounting_authority_provider_required" => MigrationText["AuthorityPeriodSelectProvider"],
+        "accounting_authority_provider_not_connected" => MigrationText["AuthorityPeriodConnectProvider"],
+        "accounting_authority_conflicting_activity" when issue.SubjectId.HasValue => MigrationText["AuthorityPeriodActiveCutover"],
+        "accounting_authority_conflicting_activity" when issue.Explanation.StartsWith("The selected system", StringComparison.Ordinal) => MigrationText["AuthorityPeriodAlreadySelected"],
+        "accounting_authority_conflicting_activity" when !issue.IsBlocking && issue.Explanation.Contains("historical journal", StringComparison.Ordinal) => MigrationText["AuthorityPeriodUnmappedJournals"],
+        "accounting_authority_conflicting_activity" when !issue.IsBlocking => MigrationText["AuthorityPeriodPendingExports"],
+        "accounting_authority_conflicting_activity" => MigrationText["AuthorityPeriodPostedConflict"],
+        _ => issue.Explanation
+    };
+
+    private async Task ReviewPeriodAsync()
+    {
+        if (IsActing || !CanManageAccounting || !UsesXeroPeriods || CurrentCutover != null ||
+            AccessState.CompanyId is not Guid company || EffectiveFiscalPeriodId == Guid.Empty) return;
+        await ActAsync(async () =>
+        {
+            PeriodPreview = null;
+            PeriodPreview = await FinanceApiClient.PreviewAccountingAuthorityChangeAsync(company, new()
+            {
+                EffectiveFiscalPeriodId = EffectiveFiscalPeriodId, TargetAuthority = TargetAuthority, ProviderKey = TargetProvider
+            }, _loadCancellation?.Token ?? default);
+        });
+    }
+
+    private async Task StartReviewedPeriodAsync()
+    {
+        if (IsActing || !CanManageAccounting || !UsesXeroPeriods || CurrentCutover != null || !HasMatchingPreview ||
+            string.IsNullOrWhiteSpace(PeriodReason) || PeriodPreview is not { } review || AccessState.CompanyId is not Guid company) return;
+        await ActAsync(async () =>
+        {
+            PeriodPreview = null;
+            Authority = await FinanceApiClient.StartAccountingAuthorityChangeAsync(company, new()
+            {
+                EffectiveFiscalPeriodId = review.EffectiveFiscalPeriodId, TargetAuthority = review.TargetAuthority,
+                ProviderKey = review.ProviderKey, Reason = PeriodReason.Trim(), PreviewToken = review.PreviewToken,
+                ExpectedCurrentVersion = review.ExpectedCurrentVersion
+            }, _loadCancellation?.Token ?? default);
+            LoadLegacyCutoverForm();
+            ActionMessage = MigrationText["AuthorityPeriodStarted"];
         });
     }
 
@@ -445,7 +505,7 @@ public partial class AccountingConnectionsPage : FinancePageBase, IDisposable
 
     private async Task CompleteCutoverAsync()
     {
-        if (AccessState.CompanyId is not Guid companyId || CurrentCutover?.IsCutoverReady != true) return;
+        if (AccessState.CompanyId is not Guid companyId || CurrentCutover is null || !SavedChecksReady) return;
         await ActAsync(async () =>
         {
             Authority = await FinanceApiClient.CompleteAccountingAuthorityCutoverAsync(companyId, CurrentCutover.Id,
@@ -489,7 +549,7 @@ public partial class AccountingConnectionsPage : FinancePageBase, IDisposable
         TrialBalanceReconciled = CurrentCutover.TrialBalanceReconciled;
         SourceMappingsReconciled = CurrentCutover.SourceMappingsReconciled;
         ConflictCount = CurrentCutover.ConflictCount;
-        CutoverSummary = CurrentCutover.ValidationSummary ?? CutoverSummary;
+        CutoverSummary = CurrentCutover.ValidationSummary ?? (CurrentCutover.ProviderKey == "xero" ? "" : CutoverSummary);
     }
 
     private static string AuthorityIcon(string authority) => authority switch { "internal_ledger" => "◇", "external_provider" => "▣", _ => "↔" };

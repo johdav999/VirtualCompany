@@ -4,33 +4,37 @@
 @inherits FinancePageBase
 
 <PageTitle>@FinanceText["PaymentBatches"]</PageTitle>
-<VirtualCompany.Web.Components.Work.AgentWorkReturnLink CompanyId="AccessState.CompanyId" />
 
 <FinancePageLayout IsLoading="@IsLoading" AccessState="@AccessState" ErrorMessage="@ErrorMessage"
     Title="@FinanceText["PaymentBatches"]" Description="@FinanceText["PaymentBatchesDescription"]"
-    LoadingMessage="@FinanceText["LoadingPaymentBatches"]" ShowShellHeader="false" ShowShellNavigation="false">
+    LoadingMessage="@FinanceText["LoadingPaymentBatches"]" ShowShellHeader="false" ShowShellNavigation="false" ShowShellJourney="false">
     <section class="batch-workspace" aria-labelledby="payment-batches-heading">
-        <div class="finance-overview-header batch-workspace__header">
-            <div>
-                <span class="finance-overview-kicker">@FinanceText["FinanceModule"] / @FinanceText["Payments"]</span>
-                <h1 id="payment-batches-heading" class="finance-overview-title">@FinanceText["PaymentBatches"]</h1>
-                <p class="finance-overview-subtitle">@FinanceText["PaymentBatchesDescription"]</p>
-            </div>
+        <PaymentWorkspaceHeader CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole"
+                                HeadingId="payment-batches-heading" Title="@FinanceText["PaymentBatches"]" IncludeWorkReturn="true">
+            <a class="btn btn-sm btn-outline-primary" href="@BuildFinancePath(FinanceRoutes.Payments)">@FinanceText["Payments"]</a>
             @if (CanManage)
             {
+                <button class="btn btn-sm btn-primary" type="button" disabled="@IsSubmitting" aria-controls="batch-create"
+                        aria-expanded="@(ShowCreate ? "true" : "false")" @onclick="() => ShowCreate = !ShowCreate">
+                    <i class="bi @(ShowCreate ? "bi-chevron-up" : "bi-plus-lg")" aria-hidden="true"></i> @FinanceText["CreateBatch"]
+                </button>
+            }
+        </PaymentWorkspaceHeader>
+
+        @if (CanManage)
+        {
+            <div id="batch-create" hidden="@(!ShowCreate)">
                 <div class="batch-create">
-                    <input aria-label="@FinanceText["BatchName"]" @bind="NewBatchName" placeholder="@FinanceText["BatchName"]" />
-                    <input aria-label="@FinanceText["PlannedExecutionDate"]" type="date" @bind="NewPlannedDate" />
+                    <label>@FinanceText["BatchName"]<input @bind="NewBatchName" /></label>
+                    <label>@FinanceText["PlannedExecutionDate"]<input type="date" @bind="NewPlannedDate" /></label>
                     <button class="btn btn-primary" type="button" disabled="@IsSubmitting" @onclick="CreateBatchAsync">@FinanceText["CreateBatch"]</button>
                 </div>
-            }
-        </div>
-
-        <FinanceSectionNav CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole" />
+            </div>
+        }
 
         <div class="batch-approval-notice" role="note">
             <span aria-hidden="true">!</span>
-            <div><strong>@FinanceText["InternalApprovalOnly"]</strong><p>@FinanceText["InternalApprovalOnlyDescription"]</p></div>
+            <div><strong>@FinanceText["InternalApprovalOnly"]</strong> @FinanceText["InternalApprovalOnlyDescription"]</div>
         </div>
 
         @if (!string.IsNullOrWhiteSpace(ActionMessage))
@@ -42,43 +46,57 @@
             <div class="alert alert-danger" role="alert">@ActionError</div>
         }
 
-        <div class="batch-kpis" aria-label="@FinanceText["PaymentBatchOverview"]">
-            <article><span class="batch-kpi__icon batch-kpi__icon--blue">D</span><div><small>@FinanceText["DraftBatches"]</small><strong>@(Workspace?.DraftCount ?? 0)</strong></div></article>
-            <article><span class="batch-kpi__icon batch-kpi__icon--amber">!</span><div><small>@FinanceText["NeedsValidation"]</small><strong>@(Workspace?.NeedsValidationCount ?? 0)</strong></div></article>
-            <article><span class="batch-kpi__icon batch-kpi__icon--violet">A</span><div><small>@FinanceText["WaitingForApproval"]</small><strong>@(Workspace?.AwaitingApprovalCount ?? 0)</strong></div></article>
-            <article><span class="batch-kpi__icon batch-kpi__icon--green">$</span><div><small>@FinanceText["PlannedTotal"]</small><strong>@PlannedTotalText</strong></div></article>
-        </div>
+        @if (Workspace?.Items.Count > 0)
+        {
+            <dl class="batch-kpis" aria-label="@FinanceText["PaymentBatchOverview"]">
+                <div><dt>@FinanceText["WaitingForApproval"]</dt><dd>@Workspace.AwaitingApprovalCount</dd></div>
+                <div><dt>@FinanceText["NeedsValidation"]</dt><dd>@Workspace.NeedsValidationCount</dd></div>
+                <div><dt>@FinanceText["DraftBatches"]</dt><dd>@Workspace.DraftCount</dd></div>
+                <div><dt>@FinanceText["PlannedTotal"]</dt><dd>@PlannedTotalText</dd></div>
+            </dl>
+        }
 
         <div class="batch-main-grid">
-            <article class="batch-list-card">
-                <div class="batch-card-header"><div><h2>@FinanceText["Batches"]</h2><p>@FinanceText["BatchListDescription"]</p></div><span>@(Workspace?.Items.Count ?? 0)</span></div>
+            <article class="batch-list-card" aria-label="@FinanceText["BatchListDescription"]">
+                <div class="batch-card-header"><h2>@FinanceText["Batches"]</h2><span>@(Workspace?.Items.Count ?? 0)</span></div>
                 @if (Workspace?.Items.Count > 0)
                 {
                     <div class="batch-list">
                         @foreach (var batch in Workspace.Items)
                         {
-                            <a class="batch-list-row @(Selected?.Summary.Id == batch.Id ? "is-selected" : null)" href="@FinanceRoutes.BuildPaymentBatchPath(batch.Id, AccessState.CompanyId)">
-                                <div><strong>@batch.Reference</strong><span>@batch.Name</span><small>@FinanceText["PlannedDateShort"] @FormatDate(batch.PlannedExecutionDate) · @batch.ObligationCount @FinanceText["Obligations"]</small></div>
-                                <div><span class="batch-status batch-status--@StatusTone(batch.Status)">@StatusLabel(batch.Status)</span><strong>@FormatTotals(batch.Totals)</strong></div>
+                            <a class="batch-list-row @(Selected?.Summary.Id == batch.Id ? "is-selected" : null)"
+                               aria-current="@(Selected?.Summary.Id == batch.Id ? "page" : null)"
+                               href="@BuildFinancePath(FinanceRoutes.BuildPaymentBatchPath(batch.Id, AccessState.CompanyId))">
+                                <strong>@batch.Reference</strong>
+                                <span class="batch-status batch-status--@StatusTone(batch.Status)">@StatusLabel(batch.Status)</span>
+                                <span>@batch.Name</span>
+                                <strong>@FormatTotals(batch.Totals)</strong>
+                                <small>@FinanceText["PlannedDateShort"] @FormatDate(batch.PlannedExecutionDate) · @batch.ObligationCount @FinanceText["Obligations"]</small>
                             </a>
                         }
                     </div>
                 }
                 else
                 {
-                    <div class="batch-empty"><span aria-hidden="true">+</span><h3>@FinanceText["NoPaymentBatches"]</h3><p>@FinanceText["NoPaymentBatchesDescription"]</p></div>
+                    <div class="batch-empty">
+                        <h3>@FinanceText["NoPaymentBatches"]</h3>
+                        @if (CanManage) { <p>@FinanceText["NoPaymentBatchesDescription"]</p> }
+                        <a href="@BuildFinancePath(FinanceRoutes.SupplierBills)">@FinanceText["SupplierBills"]</a>
+                    </div>
                 }
             </article>
 
-            <article class="batch-detail-card">
+            @if (Selected is not null || Workspace?.Items.Count > 0)
+            {
+            <article class="batch-detail-card @(BatchId.HasValue ? "has-selection" : "")">
                 @if (Selected is null)
                 {
-                    <div class="batch-empty"><span aria-hidden="true">✓</span><h2>@FinanceText["NoBatchSelected"]</h2><p>@FinanceText["SelectBatchToReview"]</p></div>
+                    <div class="batch-empty"><h2>@FinanceText["NoBatchSelected"]</h2><p>@FinanceText["SelectBatchToReview"]</p></div>
                 }
                 else
                 {
                     <header class="batch-detail-header">
-                        <div><small>@FinanceText["SelectedBatch"]</small><h2>@Selected.Summary.Reference</h2><span class="batch-status batch-status--@StatusTone(Selected.Summary.Status)">@StatusLabel(Selected.Summary.Status)</span></div>
+                        <div class="batch-title"><h2>@Selected.Summary.Reference</h2><span class="batch-status batch-status--@StatusTone(Selected.Summary.Status)">@StatusLabel(Selected.Summary.Status)</span></div>
                         <div class="batch-actions">
                             <button class="btn btn-outline-primary" type="button" disabled="@IsSubmitting" @onclick="PreviewAsync">@FinanceText["Preview"]</button>
                             @if (Selected.AllowedActions.CanValidate && CanManage) { <button class="btn btn-outline-primary" type="button" disabled="@IsSubmitting" @onclick="ValidateAsync">@FinanceText["Validate"]</button> }
@@ -91,11 +109,11 @@
                     </header>
 
                     <dl class="batch-facts">
-                        <div><dt>@FinanceText["PlannedExecutionDate"]</dt><dd>@FormatDate(Selected.Summary.PlannedExecutionDate)</dd></div>
-                        <div><dt>@FinanceText["InstructionVersion"]</dt><dd>v@Selected.Summary.InstructionSetVersion</dd></div>
                         <div><dt>@FinanceText["TotalAmount"]</dt><dd>@FormatTotals(Selected.Summary.Totals)</dd></div>
+                        <div><dt>@FinanceText["PlannedExecutionDate"]</dt><dd>@FormatDate(Selected.Summary.PlannedExecutionDate)</dd></div>
                         <div><dt>@FinanceText["ValidationStatus"]</dt><dd>@ValidationLabel</dd></div>
                         <div><dt>@FinanceText["SeparationOfDuties"]</dt><dd>@FinanceText["DifferentApproverRequired"]</dd></div>
+                        <div><dt>@FinanceText["InstructionVersion"]</dt><dd>v@Selected.Summary.InstructionSetVersion</dd></div>
                         <div><dt>@FinanceText["Evidence"]</dt><dd>@(Selected.ExportArtifactHash is null ? FinanceText["NotGenerated"] : FinanceText["VersionLocked"])</dd></div>
                     </dl>
 
@@ -197,7 +215,9 @@
                                     </div>
                                 }
 
-                                <div class="execution-evidence-grid">
+                                <details class="execution-evidence" @key="Execution.Id">
+                                    <summary>@FinanceText["ProviderAcknowledgements"] (@Execution.Acknowledgements.Count) · @FinanceText["ExecutionAttempts"] (@Execution.Attempts.Count)</summary>
+                                    <div class="execution-evidence-grid">
                                     <section>
                                         <h4>@FinanceText["ProviderAcknowledgements"]</h4>
                                         @if (Execution.Acknowledgements.Count == 0) { <p>@FinanceText["AwaitingProviderAcknowledgement"]</p> }
@@ -214,7 +234,8 @@
                                             <div class="execution-evidence-row"><strong>#@attempt.AttemptNumber · @FriendlyType(attempt.Operation) · @FriendlyType(attempt.Outcome)</strong><span>@FriendlyType(attempt.RetryClassification) · @attempt.StartedUtc.ToLocalTime().ToString("g")</span></div>
                                         }
                                     </section>
-                                </div>
+                                    </div>
+                                </details>
                                 @if (Execution.Remittances.Count > 0)
                                 {
                                     <section class="execution-remittances">
@@ -250,7 +271,19 @@
                             <div class="batch-table-wrap"><table><thead><tr><th>@FinanceText["Source"]</th><th>@FinanceText["Beneficiary"]</th><th>@FinanceText["DueDate"]</th><th>@FinanceText["Amount"]</th><th>@FinanceText["Verification"]</th><th></th></tr></thead><tbody>
                                 @foreach (var item in Selected.Obligations)
                                 {
-                                    <tr><td><strong>@item.SourceReference</strong><span>@FriendlyType(item.ObligationType) · v@item.SourceVersion</span></td><td><strong>@item.BeneficiaryName</strong><span>@FriendlyType(item.Rail) · @item.MaskedDestination</span></td><td>@FormatDate(item.DueDate)</td><td>@FormatMoney(item.Amount, item.Currency)</td><td><span class="batch-verified">✓ @FinanceText["Verified"]</span><small>v@item.BeneficiaryVersion</small></td><td>@if (Selected.AllowedActions.CanAddOrRemove && CanManage) { <button class="btn btn-sm btn-outline-danger" type="button" disabled="@IsSubmitting" @onclick="() => RemoveAsync(item)">@FinanceText["Remove"]</button> }</td></tr>
+                                    <tr>
+                                        <td data-label="@FinanceText["Source"]"><strong>@item.SourceReference</strong><span>@FriendlyType(item.ObligationType) · v@item.SourceVersion</span></td>
+                                        <td data-label="@FinanceText["Beneficiary"]"><strong>@item.BeneficiaryName</strong><span>@FriendlyType(item.Rail) · @item.MaskedDestination</span></td>
+                                        <td data-label="@FinanceText["DueDate"]">@FormatDate(item.DueDate)</td>
+                                        <td data-label="@FinanceText["Amount"]">@FormatMoney(item.Amount, item.Currency)</td>
+                                        <td data-label="@FinanceText["Verification"]"><span class="batch-verified">✓ @FinanceText["Verified"]</span><small>v@item.BeneficiaryVersion</small></td>
+                                        <td>
+                                            @if (Selected.AllowedActions.CanAddOrRemove && CanManage)
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger" type="button" disabled="@IsSubmitting" @onclick="() => RemoveAsync(item)">@FinanceText["Remove"]</button>
+                                            }
+                                        </td>
+                                    </tr>
                                 }
                             </tbody></table></div>
                         }
@@ -268,6 +301,7 @@
                     }
                 }
             </article>
+            }
         </div>
 
         <section class="batch-laura"><div class="batch-laura__avatar">L</div><div><strong>@FinanceText["LauraRecommends"]</strong><p>@FinanceText["LauraPaymentBatchRecommendation"]</p></div><a class="btn btn-outline-primary" href="@LauraHref">@FinanceText["MessageLaura"]</a></section>

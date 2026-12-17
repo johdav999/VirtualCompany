@@ -2,8 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using VirtualCompany.Api.Tests;
+using VirtualCompany.Shared.Contracts.Chat;
+using VirtualCompany.Web.Components.Agents;
 using VirtualCompany.Web.Layout;
 using VirtualCompany.Web.Pages;
 using VirtualCompany.Web.Services;
@@ -130,6 +134,126 @@ public sealed class WorkspaceShellTests
     }
 
     [Fact]
+    public async Task Prerendered_sidebar_can_be_disposed_after_its_service_scope()
+    {
+        using var context = CreateContext(new TodayClient((id, _) => Task.FromResult<TodayWorkspaceViewModel?>(Today(id))));
+        context.Services.AddScoped<CompanyContextDiagnostics>();
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(DashboardRoutes.BuildTodayPath(A));
+        var scope = context.Services.CreateAsyncScope();
+        await using var renderer = new HtmlRenderer(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<ILoggerFactory>());
+
+        try
+        {
+            await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<WorkspaceSidebar>());
+        }
+        finally
+        {
+            await scope.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Prerendered_company_picker_is_disabled_until_it_can_receive_input()
+    {
+        using var context = CreateContext(new TodayClient((id, _) => Task.FromResult<TodayWorkspaceViewModel?>(Today(id))));
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(DashboardRoutes.BuildTodayPath(A));
+        await using var renderer = new HtmlRenderer(context.Services, context.Services.GetRequiredService<ILoggerFactory>());
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<NavMenu>()).ToHtmlString());
+        var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+        Assert.True(document.QuerySelector("#workspace-company")!.HasAttribute("disabled"));
+
+        var menu = context.RenderComponent<NavMenu>();
+        menu.WaitForAssertion(() => Assert.False(menu.Find("#workspace-company").HasAttribute("disabled")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Company_switch_waits_for_the_saved_choice_before_opening_chat(bool accepted)
+    {
+        var gate = new TaskCompletionSource<HttpStatusCode>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new ShellHandler { SelectionResponse = gate.Task };
+        using var context = CreateContext(new TodayClient((id, _) => Task.FromResult<TodayWorkspaceViewModel?>(Today(id))), handler);
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(DashboardRoutes.BuildTodayPath(A));
+        var sidebar = context.RenderComponent<WorkspaceSidebar>();
+        sidebar.WaitForAssertion(() => Assert.Equal(A, sidebar.FindComponent<SharedAgentChatPanel>().Instance.CompanyId));
+
+        var change = sidebar.Find("#workspace-company").ChangeAsync(new ChangeEventArgs { Value = B.ToString("D") });
+        try
+        {
+            sidebar.WaitForAssertion(() =>
+            {
+                Assert.True(sidebar.Find("#workspace-company").HasAttribute("disabled"));
+                Assert.Empty(sidebar.FindComponents<SharedAgentChatPanel>());
+                Assert.Empty(sidebar.FindAll(".nav-chat-toggle--menu"));
+                Assert.Equal(DashboardRoutes.BuildTodayPath(A), LocalUri(context));
+            });
+        }
+        finally
+        {
+            gate.SetResult(accepted ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
+        }
+        await change;
+
+        var expected = accepted ? B : A;
+        sidebar.WaitForAssertion(() =>
+        {
+            Assert.Equal(DashboardRoutes.BuildTodayPath(expected), LocalUri(context));
+            Assert.Equal(expected, sidebar.FindComponent<SharedAgentChatPanel>().Instance.CompanyId);
+            Assert.False(sidebar.Find("#workspace-company").HasAttribute("disabled"));
+            Assert.Equal(expected.ToString("D"), sidebar.Find("#workspace-company option[selected]").GetAttribute("value"));
+            Assert.Equal(accepted ? "Company B" : "Company A", sidebar.Find(".nav-company-switcher-name").TextContent);
+            Assert.Equal(!accepted, sidebar.FindAll(".nav-company-switcher [role=alert]").Any());
+        });
+        navigation.NavigateTo("/dashboard");
+        sidebar.Find(".nav-chat-toggle--menu").Click();
+        sidebar.WaitForAssertion(() => Assert.Contains($"Chat history for {expected:D}", sidebar.FindComponent<SharedAgentChatPanel>().Markup));
+    }
+
+    [Fact]
+    public void Agent_chat_opens_for_the_selected_company_while_the_account_context_is_refreshing()
+    {
+        var handler = new ShellHandler();
+        using var context = CreateContext(new TodayClient((id, _) => Task.FromResult<TodayWorkspaceViewModel?>(Today(id))), handler);
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(DashboardRoutes.BuildTodayPath(A));
+        var cut = context.RenderComponent<WorkspaceSidebar>();
+        cut.WaitForAssertion(() => Assert.Equal(A, cut.FindComponent<SharedAgentChatPanel>().Instance.CompanyId));
+
+        var refresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.ContextReadGate = refresh.Task;
+        try
+        {
+            cut.Find("#workspace-company").Change(B.ToString("D"));
+            cut.Find(".nav-chat-toggle--menu").Click();
+
+            cut.WaitForAssertion(() =>
+            {
+                var chat = cut.FindComponent<SharedAgentChatPanel>();
+                Assert.Equal(B, chat.Instance.CompanyId);
+                Assert.True(chat.Instance.Visible);
+                Assert.Contains($"Chat history for {B:D}", chat.Markup);
+                Assert.DoesNotContain($"Chat history for {A:D}", chat.Markup);
+                Assert.Equal(B.ToString("D"), cut.Find("#workspace-company option[selected]").GetAttribute("value"));
+                Assert.Contains("Test company", cut.Find("[data-testid='test-company-badge']").TextContent);
+                Assert.Contains($"/agents/staff?companyId={B:D}", cut.Markup);
+            });
+        }
+        finally
+        {
+            refresh.SetResult();
+        }
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains($"/agents/staff?companyId={B:D}", cut.Markup);
+            Assert.Equal(B, cut.FindComponent<SharedAgentChatPanel>().Instance.CompanyId);
+            Assert.Equal(DashboardRoutes.BuildTodayPath(B), LocalUri(context));
+        });
+    }
+
+    [Fact]
     public void Company_context_label_does_not_reuse_the_active_company_on_a_foreign_link()
     {
         using var context = CreateContext(new TodayClient((id, _) => Task.FromResult<TodayWorkspaceViewModel?>(Today(id))));
@@ -213,7 +337,7 @@ public sealed class WorkspaceShellTests
         public Task<WeeklyWorkspaceViewModel?> GetAsync(Guid id, string? lens = null, DateOnly? week = null, CancellationToken token = default) => get(id, lens, week);
     }
 
-    private static TestContext CreateContext(ITodayWorkspaceApiClient today)
+    private static TestContext CreateContext(ITodayWorkspaceApiClient today, ShellHandler? handler = null)
     {
         var context = new TestContext().AddVirtualCompanyWebPresentationServices();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -221,8 +345,9 @@ public sealed class WorkspaceShellTests
         context.Services.AddScoped<IDashboardInteractionService, DashboardInteractionService>();
         context.Services.AddSingleton<OverviewNavigationContext>();
         context.Services.AddSingleton(new FinanceAccessResolver());
-        var http = new HttpClient(new ShellHandler()) { BaseAddress = new Uri("http://localhost/") };
+        var http = new HttpClient(handler ?? new ShellHandler()) { BaseAddress = new Uri("http://localhost/") };
         context.Services.AddSingleton(new OnboardingApiClient(http));
+        context.Services.AddSingleton(new SharedAgentChatApiClient(new CompanyApiTransport(http), offline: false));
         context.Services.AddSingleton(new FinanceIntegrationApplicationApiClient(http));
         context.Services.AddSingleton(today);
         context.Services.AddSingleton<IMonthlyWorkspaceApiClient>(new MonthlyClient());
@@ -259,26 +384,43 @@ public sealed class WorkspaceShellTests
     private sealed class ShellHandler : HttpMessageHandler
     {
         private Guid activeCompany = A;
+        public Task ContextReadGate { get; set; } = Task.CompletedTask;
+        public Task<HttpStatusCode> SelectionResponse { get; set; } = Task.FromResult(HttpStatusCode.OK);
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath;
             object? body = null;
             if (path == "/api/auth/select-company")
             {
+                var status = await SelectionResponse.WaitAsync(cancellationToken);
+                if (status != HttpStatusCode.OK) return new(status) { Content = JsonContent.Create(new { title = "Selection unavailable" }) };
                 var selection = await request.Content!.ReadFromJsonAsync<SelectCompanyRequest>(cancellationToken);
                 activeCompany = selection!.CompanyId;
                 body = new CompanySelectionViewModel { CompanyId = activeCompany };
             }
             else if (path == "/api/auth/me")
+            {
+                await ContextReadGate.WaitAsync(cancellationToken);
                 body = new CurrentUserContextViewModel
                 {
                     User = new() { Id = A, UiCulture = "en-GB" },
                     ActiveCompany = new() { CompanyId = activeCompany, CompanyName = activeCompany == A ? "Company A" : "Company B", Status = "active" },
                     Memberships = [
                         new() { CompanyId = A, CompanyName = "Company A", Status = "active", MembershipRole = "owner" },
-                        new() { CompanyId = B, CompanyName = "Company B", Status = "active", MembershipRole = "employee" },
+                        new() { CompanyId = B, CompanyName = "Company B", Status = "active", MembershipRole = "employee", IsTestCompany = true },
                         new() { CompanyId = Inactive, CompanyName = "Inactive", Status = "revoked", MembershipRole = "owner" }]
                 };
+            }
+            else if (path.EndsWith("/agent-chat", StringComparison.Ordinal))
+            {
+                var companyId = Guid.Parse(request.Headers.GetValues("X-Company-Id").Single());
+                Assert.Equal($"/api/companies/{companyId:D}/agent-chat", path);
+                body = new SharedAgentChatPage([], [
+                    new(Guid.NewGuid(), "user", A, null, $"Chat history for {companyId:D}", DateTimeOffset.UtcNow, null)
+                ], false, A);
+            }
+            else if (path.EndsWith("/agent-chat/activity", StringComparison.Ordinal)) body = Array.Empty<SharedAgentChatActivity>();
             else if (path == "/api/onboarding/progress") body = new OnboardingProgressViewModel { Status = "completed", IsCompleted = true };
             else if (path.EndsWith("/access")) body = new CompanyAccessViewModel { CompanyId = activeCompany, Status = "active", MembershipRole = "owner" };
             else if (path.EndsWith("/dashboard-entry")) body = new CompanyDashboardEntryViewModel { CompanyId = activeCompany };

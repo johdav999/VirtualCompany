@@ -1,0 +1,14 @@
+.counterparties-workspace { container-type: inline-size; min-width: 0; }
+.counterparties-layout { align-items: start; display: grid; font-size: .85rem; gap: .75rem; grid-template-columns: minmax(0, .75fr) minmax(0, 1fr); overflow-wrap: anywhere; }
+.counterparties-layout > div { min-width: 0; }
+.counterparties-layout .wizard-card { padding: 1rem; }
+.counterparty-list { max-height: 60vh; overflow-y: auto; }
+.counterparty-list .list-group-item { color: #0f172a; font-size: .85rem; padding: .65rem; }
+.counterparty-list .list-group-item.active { background: #eff6ff; border-color: #bfdbfe; box-shadow: inset 3px 0 #2563eb; }
+.counterparties-layout .form-label { margin-bottom: .2rem; font-size: .82rem; }
+.counterparties-layout ::deep .form-control { font-size: .85rem; }
+.counterparties-layout summary { padding: .5rem 0; border-top: 1px solid #e2e8f0; font-weight: 600; }
+@container (max-width: 40rem) {
+    .counterparties-layout { grid-template-columns: minmax(0, 1fr); }
+    .counterparty-list { max-height: 32vh; }
+}

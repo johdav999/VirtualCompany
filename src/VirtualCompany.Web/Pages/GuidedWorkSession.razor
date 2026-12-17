@@ -1,3 +1,5 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/agents/{AgentId:guid}/workshops/{ArtifactType}"
 @implements IAsyncDisposable
 @rendermode InteractiveServer
@@ -124,7 +126,7 @@ else
                     @if (session.Status == "completed")
                     {
                         <strong class="guided-complete"><span class="bi bi-check-circle-fill" aria-hidden="true"></span>@Text["Completed"]</strong>
-                        @if (ArtifactDestination() is { } destination) { <a class="btn btn-sm btn-primary" href="@destination">Open saved result</a> }
+                        @if (ArtifactDestination() is { } destination) { <a class="btn btn-sm btn-primary" href="@destination">@OpsText["OpenSavedResult"]</a> }
                     }
                     else if (session.Status == "cancelled")
                     {
@@ -194,7 +196,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender){if(firstRender)refreshTask=RefreshSessionAsync(refreshCancellation.Token);if(!resizeInitialized&&session is not null){try{resizeModule??=await JS.InvokeAsync<IJSObjectReference>("import","./js/guided-workspace-resize.js?v=20260813");await resizeModule.InvokeVoidAsync("initialize","guided-workspace-columns",$"guided-workshop-width:{ArtifactType}");resizeInitialized=true;}catch(JSDisconnectedException){}}if(!scrollLiveTranscript||voiceModule is null)return;scrollLiveTranscript=false;try{await voiceModule.InvokeVoidAsync("scrollTranscriptToEnd");}catch(JSDisconnectedException){}}
     private async Task RefreshSessionAsync(CancellationToken cancellationToken){using var timer=new PeriodicTimer(TimeSpan.FromSeconds(5));try{while(await timer.WaitForNextTickAsync(cancellationToken)){if(busy||session is null||CompanyId is not Guid companyId||session.Status is "completed" or "cancelled")continue;var latest=await Api.GetAsync(companyId,session.Id);if(latest.Version==session.Version)continue;session=latest;changes=[];scrollLiveTranscript=true;await InvokeAsync(StateHasChanged);}}catch(OperationCanceledException)when(cancellationToken.IsCancellationRequested){}catch(Exception){} }
     private string VoiceStateLabel()=>Text[$"VoiceState_{voiceState}"];
-    private bool ResearchInProgress => session?.SafeSummary.StartsWith("Public research is being checked",StringComparison.OrdinalIgnoreCase)==true;
+    private bool ResearchInProgress => session?.SafeSummary.StartsWith(OperationsResources.Text("PublicResearchIsBeingChecked"),StringComparison.OrdinalIgnoreCase)==true;
     private void ClearVoiceWork(){voiceWorkTitle=null;voiceWorkDetail=null;}
     private async Task RunAsync(Func<Task> action) { busy=true; actionError=null; notice=null; try{await action();}catch(Exception ex){actionError=ex.Message;}finally{busy=false;} }
     private async Task<T> ExecuteWithVersionReconciliationAsync<T>(Guid companyId,Func<int,Task<T>> action)

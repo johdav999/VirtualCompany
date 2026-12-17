@@ -59,12 +59,16 @@
                 </div>
             </div>
             <div class="accounting-migration-start-card">
-                <header><div><h3>@FinanceText["StartGuidedMigration"]</h3><p>@FinanceText["StartGuidedMigrationDescription"]</p></div><span aria-hidden="true">→</span></header>
-                @if (CanManageAccounting)
+                <header><div><h3>@FinanceText[UsesXeroPeriods || CurrentCutover?.ProviderKey == "xero" ? "ReviewAccountingAuthorityPeriod" : "StartGuidedMigration"]</h3><p>@FinanceText[UsesXeroPeriods || CurrentCutover?.ProviderKey == "xero" ? "ReviewAccountingAuthorityPeriodHelp" : "StartGuidedMigrationDescription"]</p></div><span aria-hidden="true">→</span></header>
+                @if (CurrentCutover != null)
+                {
+                    <a class="btn btn-outline-primary" href="#authority-reconciliation">@FinanceText["CutoverReadiness"]</a>
+                }
+                else if (CanManageAccounting)
                 {
                     <div class="accounting-migration-start-fields">
                         <label>@FinanceText["MoveAccountingTo"]
-                            <select class="form-select" @bind="MigrationTarget">
+                            <select class="form-select" @bind="MigrationTarget" @bind:after="ClearPeriodPreview" disabled="@IsActing">
                                 <option value="internal">@FinanceText["VirtualCompanyBuiltInAccounting"]</option>
                                 @foreach (var provider in Authority?.Providers ?? [])
                                 {
@@ -73,13 +77,21 @@
                             </select>
                         </label>
                         <label>@FinanceText["EffectiveAccountingPeriod"]
-                            <select class="form-select" @bind="EffectiveFiscalPeriodId">
+                            <select class="form-select" @bind="EffectiveFiscalPeriodId" @bind:after="ClearPeriodPreview" disabled="@IsActing">
                                 @foreach (var period in AvailablePeriods)
                                 {
                                     <option value="@period.Id">@period.Name · @period.StartDate.ToString("d")</option>
                                 }
                             </select>
                         </label>
+                        @if (UsesXeroPeriods)
+                        {
+                            <label>@FinanceText["AuthorityPeriodReason"]
+                                <textarea class="form-control" rows="2" maxlength="1000" @bind="PeriodReason" disabled="@IsActing"></textarea>
+                            </label>
+                        }
+                        else
+                        {
                         <label>@FinanceText["MigrationBoundary"]
                             <select class="form-select" @bind="MigrationStrategy">
                                 <option value="opening_balances_and_open_items">@FinanceText["OpeningBalancesAndOpenItems"]</option>
@@ -90,8 +102,28 @@
                         <label>@FinanceText["ReasonForMigration"]
                             <textarea class="form-control" rows="2" @bind="MigrationReason"></textarea>
                         </label>
+                        }
                     </div>
+                    @if (UsesXeroPeriods)
+                    {
+                        <button class="btn btn-outline-primary" type="button" @onclick="ReviewPeriodAsync" disabled="@(IsActing || EffectiveFiscalPeriodId == Guid.Empty)">@FinanceText["ReviewAccountingAuthorityPeriod"]</button>
+                        @if (PeriodPreview is { } preview && preview.CompanyId == AccessState.CompanyId)
+                        {
+                            <div class="mt-3" role="status" data-testid="authority-period-preview">
+                                <strong>@FinanceText["AuthorityPeriodBoundary", preview.EffectiveFrom.ToString("d")]</strong>
+                                <p>@FinanceText["AuthorityPeriodReviewCounts", preview.PostedJournalCount, preview.PendingExportCount, preview.UnmappedSourceCount]</p>
+                                @foreach (var issue in preview.Issues.Concat(preview.Warnings))
+                                {
+                                    <p>@PeriodIssue(issue)</p>
+                                }
+                                <button class="btn btn-primary" type="button" @onclick="StartReviewedPeriodAsync" disabled="@(IsActing || !HasMatchingPreview || string.IsNullOrWhiteSpace(PeriodReason))">@FinanceText["StartReviewedAuthorityPeriod"]</button>
+                            </div>
+                        }
+                    }
+                    else
+                    {
                     <button class="btn btn-primary" type="button" @onclick="StartGuidedMigrationAsync" disabled="@(IsActing || EffectiveFiscalPeriodId == Guid.Empty)">@FinanceText["StartGuidedMigration"]</button>
+                    }
                     @if (AvailablePeriods.Count == 0)
                     {
                         <p class="accounting-migration-start-warning">@FinanceText["FutureMonthlyPeriodRequired"]</p>
@@ -159,10 +191,10 @@
 
     @if (SelectedSwitch is null && CurrentCutover is not null)
     {
-        <details class="accounting-legacy-cutover mt-3">
-            <summary>@FinanceText["LegacyCutoverChecks"]</summary>
+        <details id="authority-reconciliation" class="accounting-legacy-cutover mt-3" open="@(CurrentCutover.ProviderKey == "xero" || UsesXeroPeriods)">
+            <summary>@FinanceText[CurrentCutover.ProviderKey == "xero" || UsesXeroPeriods ? "CutoverReadiness" : "LegacyCutoverChecks"]</summary>
             <section class="accounting-connection-card accounting-cutover-card">
-                <header><div><h3>@FinanceText["CutoverReadiness"]</h3><p>@FinanceText["LegacyCutoverDescription"]</p></div></header>
+                <header><div><h3>@FinanceText["CutoverReadiness"]</h3><p>@FinanceText[CurrentCutover.ProviderKey == "xero" || UsesXeroPeriods ? "AuthorityPeriodReconciliationHelp" : "LegacyCutoverDescription"]</p></div></header>
                 @if (CanManageAccounting)
                 {
                     <label><input type="checkbox" @bind="OpeningBalancesReconciled" /> <span>@FinanceText["OpeningBalances"]</span></label>
@@ -170,8 +202,8 @@
                     <label><input type="checkbox" @bind="SourceMappingsReconciled" /> <span>@FinanceText["SourceMappings"]</span></label>
                     <label class="is-conflict"><span>@FinanceText["UnresolvedConflicts"]</span><input class="form-control" type="number" min="0" @bind="ConflictCount" /></label>
                     <textarea class="form-control" rows="3" @bind="CutoverSummary" aria-label="@FinanceText["CutoverValidationSummary"]"></textarea>
-                    <button class="btn btn-outline-primary w-100" @onclick="SaveCutoverValidationAsync" disabled="@IsActing">@FinanceText["SaveReconciliationChecks"]</button>
-                    <button class="btn btn-primary w-100" @onclick="CompleteCutoverAsync" disabled="@(!CurrentCutover.IsCutoverReady || IsActing)">@FinanceText["CompleteCutover"]</button>
+                    <button class="btn btn-outline-primary w-100" @onclick="SaveCutoverValidationAsync" disabled="@(IsActing || string.IsNullOrWhiteSpace(CutoverSummary) || ConflictCount < 0)">@FinanceText["SaveReconciliationChecks"]</button>
+                    <button class="btn btn-primary w-100" @onclick="CompleteCutoverAsync" disabled="@(!SavedChecksReady || IsActing)">@FinanceText["CompleteCutover"]</button>
                 }
             </section>
         </details>

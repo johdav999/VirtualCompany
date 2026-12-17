@@ -71,16 +71,164 @@
     padding-top: 0.75rem;
 }
 
+.nav-chat-toggle {
+    min-height: 2.75rem;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+}
+
+.nav-chat-toggle--menu {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    padding: .65rem .8rem;
+    font-weight: 650;
+    text-align: left;
+}
+
+.nav-chat-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: 0 0 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nav-chat-toggle--menu:hover,
+.nav-chat-toggle--menu.active {
+    background: #e7efff;
+    color: #1d4ed8;
+}
+
+.nav-chat-toggle--mobile {
+    display: none;
+}
+
+.nav-company-switcher-icon {
+    display: none;
+}
+
+@media (max-width: 640.98px) {
+    .nav-chat-toggle--mobile {
+        position: absolute;
+        z-index: 1;
+        inset-inline-end: 10px;
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        color: inherit;
+        background: #fff;
+    }
+}
+
+@media (min-width: 1080px) {
+    .nav-chat-open .nav-section-label,
+    .nav-chat-open ::deep .contextual-agent-sidebar-card {
+        display: none;
+    }
+
+    .nav-chat-open .nav-link > span:not(.nav-icon),
+    .nav-chat-open .nav-chat-toggle--menu > span:not(.nav-icon),
+    .nav-chat-open .nav-company-switcher-heading {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .nav-chat-open ::deep .nav-item.px-3 {
+        padding-inline: 8px !important;
+    }
+
+    .nav-chat-open ::deep .nav-item a,
+    .nav-chat-open .nav-chat-toggle--menu {
+        justify-content: center;
+        min-height: 44px;
+        padding: 0;
+    }
+
+    .nav-chat-open .nav-company-switcher {
+        position: relative;
+        margin: .25rem .5rem;
+        padding: 0;
+    }
+
+    .nav-chat-open .nav-company-switcher-icon {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        grid-template-columns: minmax(0, 1fr);
+        position: absolute;
+        inset: 0;
+        color: #475569;
+        pointer-events: none;
+    }
+
+    .nav-company-switcher-name {
+        max-width: 100%;
+        padding-inline: .2rem;
+        overflow: hidden;
+        font-size: .6875rem;
+        line-height: 1.15;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .nav-chat-open .nav-company-switcher select {
+        appearance: none;
+        color: transparent;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .nav-chat-open .nav-company-switcher option {
+        color: #0f172a;
+    }
+}
+
 .nav-company-switcher {
     padding: 12px 16px 4px;
 }
 
-.nav-company-switcher label {
-    display: block;
+.nav-company-switcher-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 1.25rem;
     margin-bottom: 6px;
+}
+
+.nav-company-switcher label {
     color: #64748b;
     font-size: .75rem;
     font-weight: 600;
+}
+
+.test-company-badge {
+    min-width: 0;
+    overflow: hidden;
+    padding: .125rem .4rem;
+    border-radius: 1rem;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .nav-company-switcher select {
@@ -143,6 +291,7 @@
 
 .nav-icon-overview,
 .nav-icon-agents,
+.nav-icon-products,
 .nav-icon-marketing {
     border: 0;
     border-radius: 0;
@@ -248,5 +397,3 @@
         display: block;
     }
 }
-
-.test-company-badge{display:inline-block;margin-top:.5rem;padding:.25rem .6rem;border-radius:1rem;background:#fef3c7;color:#92400e;font-size:.8rem;font-weight:600}

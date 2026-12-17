@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using VirtualCompany.Application.Reporting;
 using VirtualCompany.Persistence.Migrations.Persistence.Migrations;
 
 namespace VirtualCompany.Api.Tests;
@@ -176,7 +177,11 @@ public sealed class FinanceConversationRunPersistenceTests
             ToolActionType.Read, step.Scope, new Dictionary<string, JsonNode?>(), correlationId: stableCorrelation,
             startedAtUtc: Now, toolVersion: step.ToolVersion);
         prior.MarkExecuted(new Dictionary<string, JsonNode?> { ["outcome"] = "allowed" },
-            new Dictionary<string, JsonNode?> { ["recordId"] = "retained-reference" }, Now.AddMinutes(1));
+            new Dictionary<string, JsonNode?>
+            {
+                ["recordId"] = "retained-reference",
+                ["data"] = new JsonObject { ["description"] = "Pending approval for the invoice", ["status"] = "queued" }
+            }, Now.AddMinutes(1));
         db.FinanceConversationRuns.Add(run);
         db.ToolExecutionAttempts.Add(prior);
         await db.SaveChangesAsync();
@@ -195,6 +200,184 @@ public sealed class FinanceConversationRunPersistenceTests
         var stored = await db.FinanceConversationRuns.IgnoreQueryFilters().Include(x => x.Steps).SingleAsync();
         Assert.Equal(FinanceConversationRunStatuses.Completed, stored.Status);
         Assert.Equal(prior.Id, Assert.Single(stored.Steps).ToolExecutionAttemptId);
+    }
+
+    [Theory]
+    [InlineData("completed", FinanceConversationRunStepStatuses.Completed)]
+    [InlineData("blocked", FinanceConversationRunStepStatuses.Blocked)]
+    [InlineData("failed", FinanceConversationRunStepStatuses.Failed)]
+    public async Task Approved_report_follows_its_owning_report_to_a_terminal_outcome(string outcome, string expectedStep)
+    {
+        await using var db = CreateProcessorDatabase();
+        var company = Guid.NewGuid();
+        var run = CreateRun(company);
+        const string key = "finance.profit_loss";
+        var arguments = new Dictionary<string, JsonNode?> { ["reportKey"] = key, ["parameters"] = new JsonObject() };
+        var step = CreateWorkflowStep(run, ReportAgentToolIds.Generate, arguments);
+        var execution = new ToolExecutionAttempt(Guid.NewGuid(), company, run.AgentId, step.ToolName, ToolActionType.Execute,
+            step.Scope, arguments, toolVersion: step.ToolVersion);
+        var approval = new ApprovalRequest(Guid.NewGuid(), company, run.AgentId, execution.Id, run.InitiatingUserId,
+            step.ToolName, ToolActionType.Execute, null, new Dictionary<string, JsonNode?> { ["bound"] = true });
+        execution.MarkAwaitingApproval(approval.Id, new Dictionary<string, JsonNode?>());
+        step.AwaitApproval(execution.Id, approval.Id, "{}", Now);
+        run.SetState(FinanceConversationRunStatuses.AwaitingApproval, "Waiting for review.", Now);
+        db.AddRange(run, execution, approval);
+        await db.SaveChangesAsync();
+        var executor = new NeverInvokeExecutor();
+        var clock = new FixedClock(Now.AddMinutes(1));
+        var processor = CreateProcessor(db, executor, clock);
+
+        await processor.RunOnceAsync(1, default);
+        Assert.Equal(FinanceConversationRunStepStatuses.AwaitingApproval, (await ReadRunAsync(db)).Steps.Single().Status);
+        var reviewed = await db.ApprovalRequests.IgnoreQueryFilters().Include(item => item.Steps).SingleAsync();
+        reviewed.ApproveCurrentStep(reviewed.CurrentActionableStep!.Id, Guid.NewGuid(), null);
+        var queuedAttempt = await db.ToolExecutionAttempts.IgnoreQueryFilters().SingleAsync();
+        queuedAttempt.MarkAwaitingApproval(approval.Id, new Dictionary<string, JsonNode?>(),
+            new Dictionary<string, JsonNode?> { [ActionApprovalTargetHandler.FinanceWorkflowQueuedKey] = true });
+        await db.SaveChangesAsync();
+        clock.Now = clock.Now.AddMinutes(1);
+        await processor.RunOnceAsync(1, default);
+        Assert.Equal(FinanceConversationRunStepStatuses.Queued, (await ReadRunAsync(db)).Steps.Single().Status);
+
+        var report = new ReportRun(Guid.NewGuid(), company, run.InitiatingUserId, key, "finance", "P&L",
+            $"finance-agent-report:{execution.Id:N}", new string('a', 64), "[]", "manual", Now);
+        (await db.ToolExecutionAttempts.IgnoreQueryFilters().SingleAsync()).MarkExecuted(new Dictionary<string, JsonNode?>(),
+            new Dictionary<string, JsonNode?> { ["data"] = new JsonObject
+            {
+                ["report"] = new JsonObject { ["run"] = new JsonObject { ["id"] = report.Id, ["status"] = "queued" } }
+            } });
+        db.ReportRuns.Add(report);
+        await db.SaveChangesAsync();
+        clock.Now = clock.Now.AddMinutes(1);
+        await processor.RunOnceAsync(1, default);
+        var waiting = (await ReadRunAsync(db)).Steps.Single();
+        Assert.Equal(FinanceConversationRunStepStatuses.Queued, waiting.Status);
+        Assert.Equal("queued", JsonNode.Parse(waiting.ResultSummaryJson!)!["workflowOutcome"]!["status"]!.GetValue<string>());
+
+        var retained = await db.ReportRuns.IgnoreQueryFilters().SingleAsync();
+        var token = Guid.NewGuid();
+        Assert.True(retained.TryClaim(clock.Now, token));
+        if (outcome == "failed") retained.Fail(token, "report_source_unavailable", "Report source is unavailable.", false, clock.Now);
+        else retained.Complete(token, "{}", new string('b', 64), outcome == "blocked", clock.Now);
+        await db.SaveChangesAsync();
+        clock.Now = clock.Now.AddMinutes(1);
+        await processor.RunOnceAsync(1, default);
+        var observed = (await ReadRunAsync(db)).Steps.Single();
+        Assert.Equal(expectedStep, observed.Status);
+        Assert.Equal(outcome, JsonNode.Parse(observed.ResultSummaryJson!)!["workflowOutcome"]!["status"]!.GetValue<string>());
+        Assert.Equal($"/finance/reports?companyId={company:D}&runId={report.Id:D}",
+            JsonNode.Parse(observed.ResultSummaryJson!)!["workflowOutcome"]!["path"]!.GetValue<string>());
+        Assert.Equal(0, executor.CallCount);
+    }
+
+    [Fact]
+    public async Task Pending_invoice_delivery_is_observed_without_resending_and_foreign_receipt_cannot_complete_it()
+    {
+        await using var db = CreateProcessorDatabase();
+        var company = Guid.NewGuid();
+        var run = CreateRun(company);
+        var invoice = Guid.NewGuid();
+        var artifact = Guid.NewGuid();
+        var arguments = new Dictionary<string, JsonNode?>
+        {
+            ["invoiceId"] = invoice, ["artifactId"] = artifact, ["channel"] = "email"
+        };
+        var key = FinanceApprovalContinuationBinding.BuildCustomerInvoiceWorkflowKey(arguments);
+        var delivery = new CustomerInvoiceEmailDelivery(Guid.NewGuid(), company, invoice, artifact, new string('a', 64),
+            "fixture@example.test", new string('b', 64), "Invoice", "Test safe delivery receipt", key, run.InitiatingUserId, Now);
+        var foreign = new CustomerInvoiceEmailDelivery(Guid.NewGuid(), Guid.NewGuid(), invoice, artifact, new string('a', 64),
+            "fixture@example.test", new string('b', 64), "Invoice", "Other company's receipt", key, run.InitiatingUserId, Now);
+        foreign.Accepted("provider-foreign", Now);
+        var step = CreateWorkflowStep(run, CustomerInvoiceWorkflowAgentTools.RequestDelivery, arguments);
+        var execution = new ToolExecutionAttempt(Guid.NewGuid(), company, run.AgentId, step.ToolName, ToolActionType.Execute,
+            step.Scope, arguments, toolVersion: step.ToolVersion);
+        void SetReceipt(ToolExecutionAttempt attempt, Guid deliveryId)
+        {
+            attempt.MarkExecuted(new Dictionary<string, JsonNode?>(), new Dictionary<string, JsonNode?>
+            {
+                ["data"] = new JsonObject { ["result"] = new JsonObject { ["delivery"] = new JsonObject { ["id"] = deliveryId } } }
+            });
+        }
+        SetReceipt(execution, foreign.Id);
+        step.MarkQueued(execution.Id, "{}", "{}", Now);
+        run.SetState(FinanceConversationRunStatuses.Queued, "Waiting for delivery.", Now);
+        db.AddRange(run, execution, delivery, foreign);
+        await db.SaveChangesAsync();
+        var executor = new NeverInvokeExecutor();
+        var clock = new FixedClock(Now.AddMinutes(1));
+        var processor = CreateProcessor(db, executor, clock);
+        await processor.RunOnceAsync(1, default);
+        var held = (await ReadRunAsync(db)).Steps.Single();
+        Assert.Equal(FinanceConversationRunStepStatuses.Reconciling, held.Status);
+        Assert.Null(JsonNode.Parse(held.ResultSummaryJson!)!["workflowOutcome"]);
+
+        SetReceipt(await db.ToolExecutionAttempts.IgnoreQueryFilters().SingleAsync(), delivery.Id);
+        await db.SaveChangesAsync();
+        clock.Now = clock.Now.AddMinutes(1);
+        await processor.RunOnceAsync(1, default);
+        Assert.Equal(FinanceConversationRunStepStatuses.Queued, (await ReadRunAsync(db)).Steps.Single().Status);
+
+        var owned = await db.CustomerInvoiceEmailDeliveries.IgnoreQueryFilters().SingleAsync(item => item.CompanyId == company);
+        owned.Accepted("provider-confirmed", clock.Now);
+        await db.SaveChangesAsync();
+        clock.Now = clock.Now.AddMinutes(1);
+        await processor.RunOnceAsync(1, default);
+        var finished = (await ReadRunAsync(db)).Steps.Single();
+        Assert.Equal(FinanceConversationRunStepStatuses.Completed, finished.Status);
+        Assert.Equal("accepted", JsonNode.Parse(finished.ResultSummaryJson!)!["workflowOutcome"]!["status"]!.GetValue<string>());
+        Assert.Equal(0, executor.CallCount);
+    }
+
+    [Fact]
+    public async Task Recovered_execution_restores_its_approval_link_before_projecting_the_result()
+    {
+        await using var db = CreateProcessorDatabase();
+        var company = Guid.NewGuid();
+        var run = CreateRun(company);
+        var arguments = new Dictionary<string, JsonNode?> { ["name"] = "Monthly review" };
+        var step = CreateWorkflowStep(run, ReportAgentToolIds.CreateSchedule, arguments);
+        run.SetState(FinanceConversationRunStatuses.Ready, "Recover before admitting another action.", Now);
+        var correlation = "fcr:" + Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(step.BusinessIdempotencyKey))).ToLowerInvariant();
+        var attempt = new ToolExecutionAttempt(Guid.NewGuid(), company, run.AgentId, step.ToolName, ToolActionType.Execute,
+            step.Scope, arguments, correlationId: correlation, toolVersion: step.ToolVersion);
+        var approvalId = Guid.NewGuid();
+        attempt.MarkAwaitingApproval(approvalId, new Dictionary<string, JsonNode?>());
+        attempt.MarkExecuted(new Dictionary<string, JsonNode?>(), new Dictionary<string, JsonNode?>
+        {
+            ["data"] = new JsonObject { ["report"] = new JsonObject { ["status"] = "active" } }
+        });
+        db.AddRange(run, attempt);
+        await db.SaveChangesAsync();
+
+        var executor = new NeverInvokeExecutor();
+        var processor = CreateProcessor(db, executor, new FixedClock(Now.AddMinutes(1)));
+        await processor.RunOnceAsync(1, default);
+        var recovered = (await ReadRunAsync(db)).Steps.Single();
+        Assert.Equal(FinanceConversationRunStepStatuses.Completed, recovered.Status);
+        Assert.Equal(approvalId, recovered.ApprovalRequestId);
+        Assert.Equal(attempt.Id, recovered.ToolExecutionAttemptId);
+        Assert.Equal(0, executor.CallCount);
+    }
+
+    private static VirtualCompanyDbContext CreateProcessorDatabase() => new(
+        new DbContextOptionsBuilder<VirtualCompanyDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options,
+        new TestCompanyContextAccessor(null));
+
+    private static FinanceConversationRunProcessor CreateProcessor(VirtualCompanyDbContext db, NeverInvokeExecutor executor, TimeProvider clock) =>
+        new(db, executor, new MatchingAuthorityResolver(), new EmptyToolRegistry(), new RecordingAuditWriter(), clock,
+            Options.Create(new FinanceConversationRunOptions { LeaseSeconds = 30 }), NullLogger<FinanceConversationRunProcessor>.Instance);
+
+    private static Task<FinanceConversationRun> ReadRunAsync(VirtualCompanyDbContext db) =>
+        db.FinanceConversationRuns.IgnoreQueryFilters().AsNoTracking().Include(item => item.Steps).SingleAsync();
+
+    private static FinanceConversationRunStep CreateWorkflowStep(FinanceConversationRun run, string tool, Dictionary<string, JsonNode?> arguments)
+    {
+        var step = new FinanceConversationRunStep(Guid.NewGuid(), run.CompanyId, run.Id, "workflow", 1, "[]", tool, "1.0.0",
+            "execute", "finance", System.Text.Json.JsonSerializer.Serialize(arguments), new string('a', 64), "Observe the Finance workflow.",
+            "[]", $"workbench:{run.Id:N}", FinanceConversationRunStepStatuses.Ready, Now);
+        run.Steps.Add(step);
+        return step;
     }
 
     private static FinanceConversationRun CreateRun(Guid companyId) => new(
@@ -221,7 +404,8 @@ public sealed class FinanceConversationRunPersistenceTests
 
     private sealed class FixedClock(DateTime utcNow) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => new(utcNow);
+        public DateTime Now { get; set; } = utcNow;
+        public override DateTimeOffset GetUtcNow() => new(Now);
     }
 
     private sealed class MatchingAuthorityResolver : IAgentEffectiveAuthorityResolver

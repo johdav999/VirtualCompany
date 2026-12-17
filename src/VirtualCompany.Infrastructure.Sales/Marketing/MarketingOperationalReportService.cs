@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VirtualCompany.Application.Cockpit;
 using VirtualCompany.Application.Marketing;
+using VirtualCompany.Domain.Entities;
 using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Sales;
@@ -12,6 +13,16 @@ public sealed class MarketingOperationalReportService(VirtualCompanyDbContext db
     {
         var scope = await access.ResolveAsync(companyId, TodayWorkspaceLenses.Marketing, ct);
         if (!scope.AvailableLenses.Any(x => x.Lens == TodayWorkspaceLenses.Marketing)) throw new UnauthorizedAccessException();
+    }
+
+    public async Task<IReadOnlyList<VirtualCompany.Shared.Contracts.Marketing.MarketingCampaignCard>> ListCampaignsAsync(Guid companyId, CancellationToken ct)
+    {
+        await Authorize(companyId, ct);
+        return await db.SalesCampaigns.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.CompanyId == companyId).OrderByDescending(x => x.UpdatedUtc).ThenBy(x => x.Id)
+            .Select(x => new VirtualCompany.Shared.Contracts.Marketing.MarketingCampaignCard(x.Id, x.Name, x.LifecycleStatus,
+                x.PrimaryObjectiveType, x.PrimaryObjectiveTarget, x.PrimaryObjectiveUnit, x.PrimaryObjectiveTargetUtc,
+                x.PlannedBudget, x.BudgetCurrency, x.UpdatedUtc) { Goal = x.Description }).ToListAsync(ct);
     }
 
     public async Task<MarketingOperationalReport> GetAsync(Guid companyId, MarketingOperationalFilter filter, CancellationToken ct)
@@ -27,7 +38,29 @@ public sealed class MarketingOperationalReportService(VirtualCompanyDbContext db
         var now = clock.GetUtcNow().UtcDateTime;
         var campaigns = await db.SalesCampaigns.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId &&
             x.CreatedUtc < to && (!filter.CampaignId.HasValue || x.Id == filter.CampaignId)).OrderBy(x => x.Name).ThenBy(x => x.Id).ToListAsync(ct);
+        var promoted = await (from link in db.SalesCampaignOffers.IgnoreQueryFilters().AsNoTracking()
+            join revision in db.Set<CatalogOfferingRevision>().IgnoreQueryFilters().AsNoTracking()
+                on link.OfferingRevisionId equals (Guid?)revision.Id
+            where link.CompanyId == companyId && revision.CompanyId == companyId
+            select new { link.SalesCampaignId, revision.OfferingId, revision.Id, revision.Name, revision.Revision })
+            .ToDictionaryAsync(x => x.SalesCampaignId, ct);
+        if (filter.OfferingId is Guid offering)
+            campaigns = campaigns.Where(x => (promoted.GetValueOrDefault(x.Id)?.OfferingId ?? Guid.Empty) == offering).ToList();
         var ids = campaigns.Select(x => x.Id).ToArray();
+        var inquiries = await db.WebsiteLeadSubmissions.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.SalesCampaignId.HasValue && ids.Contains(x.SalesCampaignId.Value)
+                && x.ReceivedUtc >= from && x.ReceivedUtc < to)
+            .Select(x => new { x.SalesCampaignId, x.OfferingRevisionId, x.LeadId,
+                Qualified = db.Leads.IgnoreQueryFilters().Any(l => l.CompanyId == companyId && l.Id == x.LeadId && !l.IsDeleted && l.QualifiedUtc != null),
+                Accepted = db.MarketingSalesHandoffs.IgnoreQueryFilters().Any(h => h.CompanyId == companyId &&
+                    h.SalesCampaignId == x.SalesCampaignId && h.LinkedLeadId == x.LeadId && h.Status == MarketingStatuses.Accepted) })
+            .ToListAsync(ct);
+        var demos = await (from touch in db.MarketingAttributionTouches.IgnoreQueryFilters().AsNoTracking()
+            join meeting in db.SalesMeetingInvitations.IgnoreQueryFilters().AsNoTracking() on touch.SubjectId equals meeting.Id
+            where touch.CompanyId == companyId && meeting.CompanyId == companyId &&
+                touch.SubjectType == "sales_meeting" && touch.TouchType == "sales_accepted_demo" &&
+                meeting.Status == VirtualCompany.Domain.Enums.SalesMeetingInvitationStatus.Scheduled
+            select new { meeting.Id, meeting.LeadId, touch.SourceReference }).ToListAsync(ct);
         var actions = await db.MarketingChannelActions.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId &&
             x.UpdatedUtc >= from && x.UpdatedUtc < to && (!filter.CampaignId.HasValue || x.SalesCampaignId == filter.CampaignId)).ToListAsync(ct);
         var touches = await db.MarketingAttributionTouches.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId &&
@@ -46,6 +79,11 @@ public sealed class MarketingOperationalReportService(VirtualCompanyDbContext db
         var leads = new List<MarketingLeadEvidence>();
         var rows = campaigns.Where(x => currency is null || x.BudgetCurrency == currency || spend.Any(y => y.CampaignId == x.Id)).Select(c =>
         {
+            var offer = promoted.GetValueOrDefault(c.Id);
+            var cohort = inquiries.Where(x => x.SalesCampaignId == c.Id && x.OfferingRevisionId == offer?.Id).ToArray();
+            var eligible = cohort.Where(x => x.Qualified && x.Accepted).Select(x => x.LeadId).ToHashSet();
+            var demoCount = demos.Where(x => x.SourceReference == $"campaign:{c.Id:D}" && eligible.Contains(x.LeadId))
+                .Select(x => x.Id).Distinct().Count();
             var costs = spend.Where(x => x.CampaignId == c.Id).ToArray();
             var source = observations.Where(x => x.SalesCampaignId == c.Id).OrderBy(x => x.PeriodStartUtc).ToArray();
             var overlapping = source.Select((x, i) => source.Skip(i + 1).Any(y => y.PeriodStartUtc < x.PeriodEndUtc && y.PeriodEndUtc > x.PeriodStartUtc)).Any(x => x);
@@ -63,11 +101,14 @@ public sealed class MarketingOperationalReportService(VirtualCompanyDbContext db
             if (outcomes.Length == 0 || covered < outcomes.Length) gaps.Add("Attribution coverage is incomplete; campaign success is not causal evidence.");
             return new MarketingCampaignEvidence(c.Id, c.Name, c.LifecycleStatus, c.AudienceType, c.ScheduledLaunchUtc, c.UpdatedUtc,
                 c.PlannedBudget, c.BudgetCurrency, known.Length == 0 ? null : known.Sum(x => x.Cost!.Value),
-                costs.Count(x => !x.Cost.HasValue || string.IsNullOrEmpty(x.Currency)), source.Length == 0 || !validLeads ? null : source.Sum(x => x.Value), covered, outcomes.Length, gaps);
+                costs.Count(x => !x.Cost.HasValue || string.IsNullOrEmpty(x.Currency)), source.Length == 0 || !validLeads ? null : source.Sum(x => x.Value), covered, outcomes.Length, gaps,
+                offer?.OfferingId, offer?.Id, offer?.Name, offer?.Revision, cohort.Length,
+                cohort.Where(x => x.Qualified).Select(x => x.LeadId).Distinct().Count(),
+                cohort.Where(x => x.Accepted).Select(x => x.LeadId).Distinct().Count(), demoCount);
         }).ToArray();
         var rowIds = rows.Select(x => x.Id).ToHashSet();
         return new(companyId, now, filter, "marketing-operational-v1", rows,
-            actions.Where(x => (x.SalesCampaignId is null && currency is null || x.SalesCampaignId.HasValue && rowIds.Contains(x.SalesCampaignId.Value)) &&
+            actions.Where(x => (x.SalesCampaignId is null && currency is null && !filter.OfferingId.HasValue || x.SalesCampaignId.HasValue && rowIds.Contains(x.SalesCampaignId.Value)) &&
                 (state is null || x.Status == state)).OrderBy(x => x.UpdatedUtc).ThenBy(x => x.Id).Select(x => new MarketingDeliveryEvidence(x.Id,
                     x.SalesCampaignId, x.MarketingContentBriefId, x.Status, x.ScheduledUtc, x.UpdatedUtc, x.AttemptCount, x.ApprovalRequestId, x.ProviderReference, x.FailureCode)).ToArray(),
             spend.Where(x => rowIds.Contains(x.CampaignId)).ToArray(), leads.Where(x => rowIds.Contains(x.CampaignId)).ToArray(),

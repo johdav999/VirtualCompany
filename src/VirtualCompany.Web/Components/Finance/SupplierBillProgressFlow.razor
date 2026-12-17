@@ -1,20 +1,47 @@
+@using ActorKinds = VirtualCompany.Application.Finance.SupplierBillCompletionActorKinds
+
 <section class="supplier-bill-progress" aria-labelledby="supplier-bill-progress-title">
+    @{ var current = Progress.Steps.FirstOrDefault(step => step.Key == Progress.CurrentStepKey); }
     <header class="supplier-bill-progress__header">
-        <div>
-            <p class="supplier-bill-progress__eyebrow">Bill workflow</p>
-            <h3 id="supplier-bill-progress-title">Bill progress</h3>
-        </div>
+        <h3 id="supplier-bill-progress-title">@FinanceText["BillProgress"]</h3>
         <span class="supplier-bill-progress__summary">
-            @(Progress.IsComplete ? "Complete" : $"{Progress.CompletedCount} of {Progress.Steps.Count} steps complete")
+            @(Progress.IsComplete ? FinanceText["Complete"] : FinanceText["BillWorkflowCompletedStepCount", Progress.CompletedCount, Progress.Steps.Count])
         </span>
     </header>
 
+    @if (current is not null)
+    {
+        <div class="@($"supplier-bill-progress__current supplier-bill-progress__current--{current.State} supplier-bill-progress__step--{current.State}")"
+             aria-current="step">
+            <div class="supplier-bill-progress__title-row">
+                <h4>@current.Title</h4>
+                <span class="@($"supplier-bill-progress__status supplier-bill-progress__status--{current.State}")">@current.StatusLabel</span>
+            </div>
+            <p>@current.Description</p>
+            @if (!string.IsNullOrWhiteSpace(current.SupportingText))
+            {
+                <small>@current.SupportingText</small>
+            }
+            @if (CurrentStepContent is not null)
+            {
+                <div class="supplier-bill-progress__current-actions">@CurrentStepContent</div>
+            }
+        </div>
+    }
+
+    <div class="supplier-bill-progress__strip" aria-hidden="true">
+        @foreach (var step in Progress.Steps)
+        {
+            <span class="@($"supplier-bill-progress__marker supplier-bill-progress__marker--{step.State}")"></span>
+        }
+    </div>
+    <details class="supplier-bill-progress__disclosure">
+        <summary>@FinanceText["BillWorkflow"]</summary>
     <ol class="supplier-bill-progress__steps">
         @for (var index = 0; index < Progress.Steps.Count; index++)
         {
             var step = Progress.Steps[index];
-            var isCurrent = step.Key == Progress.CurrentStepKey;
-            <li class="@($"supplier-bill-progress__step supplier-bill-progress__step--{step.State}")" aria-current="@(isCurrent ? "step" : null)">
+            <li class="@($"supplier-bill-progress__step supplier-bill-progress__step--{step.State}")">
                 <div class="supplier-bill-progress__rail" aria-hidden="true">
                     <span class="supplier-bill-progress__node">
                         @if (step.State == SupplierBillProgressStates.Completed)
@@ -34,26 +61,65 @@
                 <div class="supplier-bill-progress__body">
                     <div class="supplier-bill-progress__title-row">
                         <h4>@step.Title</h4>
-                        <span class="@($"supplier-bill-progress__status supplier-bill-progress__status--{step.State}")">@step.StatusLabel</span>
+                        <div class="supplier-bill-progress__step-meta">
+                            @if (step.State == SupplierBillProgressStates.Completed && step.CompletionActor is { } actor)
+                            {
+                                var label = actor.Kind switch
+                                {
+                                    ActorKinds.Agent => "BillCompletionActorAgent",
+                                    ActorKinds.User => "BillCompletionActorUser",
+                                    ActorKinds.System => "BillCompletionActorSystem",
+                                    _ => null
+                                };
+                                if (label is not null)
+                                {
+                                    var tooltipId = $"{_actorTooltipPrefix}-{index}";
+                                    <span class="supplier-bill-progress__actor" tabindex="0" aria-describedby="@tooltipId">
+                                        <svg class="@($"supplier-bill-progress__actor-icon supplier-bill-progress__actor-icon--{actor.Kind}")"
+                                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            @switch (actor.Kind)
+                                            {
+                                                case ActorKinds.Agent:
+                                                    <rect x="4" y="8" width="16" height="12" rx="3" />
+                                                    <path d="M12 8V5m-4 8h.1m7.9 0h.1M10 17h4M2 12v4m20-4v4" />
+                                                    <circle cx="12" cy="3.5" r="1.5" />
+                                                    break;
+                                                case ActorKinds.User:
+                                                    <circle cx="12" cy="7" r="4" />
+                                                    <path d="M4 21a8 7 0 0 1 16 0Z" />
+                                                    break;
+                                                case ActorKinds.System:
+                                                    <path d="M9.5 3h5l.5 2.4 2 .9 2.1-1.3 2.5 4.3-1.7 1.7v2l1.7 1.7-2.5 4.3-2.1-1.3-2 .9-.5 2.4h-5L9 18.6l-2-.9L4.9 19l-2.5-4.3L4.1 13v-2L2.4 9.3 4.9 5 7 6.3l2-.9Z" />
+                                                    <circle cx="12" cy="12" r="3" />
+                                                    break;
+                                            }
+                                        </svg>
+                                        @FinanceText[label]
+                                        <span class="supplier-bill-progress__actor-tooltip" role="tooltip" id="@tooltipId">
+                                            @(actor.DisplayName ?? FinanceText["BillCompletionActorNameUnavailable"].Value)
+                                        </span>
+                                    </span>
+                                }
+                            }
+                            <span class="@($"supplier-bill-progress__status supplier-bill-progress__status--{step.State}")">@step.StatusLabel</span>
+                        </div>
                     </div>
                     <p>@step.Description</p>
                     @if (!string.IsNullOrWhiteSpace(step.SupportingText))
                     {
                         <small>@step.SupportingText</small>
                     }
-                    @if (isCurrent && CurrentStepContent is not null)
-                    {
-                        <div class="supplier-bill-progress__current-actions">
-                            @CurrentStepContent
-                        </div>
-                    }
                 </div>
             </li>
         }
     </ol>
+    </details>
 </section>
 
 @code {
+    private readonly string _actorTooltipPrefix = $"bill-actor-{Guid.NewGuid():N}";
+
     [Parameter, EditorRequired] public SupplierBillProgressViewModel Progress { get; set; } = null!;
     [Parameter] public RenderFragment? CurrentStepContent { get; set; }
 }

@@ -1,18 +1,21 @@
+@using VirtualCompany.Web.Localization.Operations
 @inject ApprovalApiClient ApprovalApiClient
 @implements IDisposable
 @inject IStringLocalizer<UiConsolidationResources> UiText
 
+<div class="vc-approvals-workspace">
 <div class="vc-work-layout">
     <section class="vc-panel vc-work-list" aria-label="@UiText["Approvals"]">
+        <h2 class="approval-queue-title">@UiText["Approvals"]</h2>
         @if (isLoading)
         {
             <p class="text-body-secondary mb-0">@UiText["LoadingApprovals"]</p>
         }
-        else if (!string.IsNullOrWhiteSpace(errorMessage))
+        else if (queueUnavailable)
         {
-            <div class="alert alert-danger mb-0" role="alert">@errorMessage <button type="button" class="btn btn-outline-secondary" @onclick="OnParametersSetAsync">@CommonText["Retry"]</button></div>
+            <div class="approval-queue-feedback" role="alert">@WorkspaceText["ApprovalQueueUnavailable"] <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="LoadAsync">@CommonText["Retry"]</button></div>
         }
-        else if (approvals.Count == 0)
+        else if (Queue.Count == 0)
         {
             <div class="vc-empty-state">
                 <h2>@UiText["NoPendingApprovals"]</h2>
@@ -21,41 +24,61 @@
         }
         else
         {
-            <div class="vc-list" role="list">
-                @foreach (var approval in approvals)
+            <ul class="approval-queue">
+                @foreach (var approval in Queue)
                 {
-                    <button type="button" class="@ItemClass(approval.Id)" @onclick="() => SelectAsync(approval.Id)">
-                        <div>
+                    <li @key="approval.Id">
+                    <button type="button" class="@ItemClass(approval.Id)" aria-current="@(selected?.Id == approval.Id ? "true" : null)" @onclick="() => SelectAsync(approval.Id)">
+                        <span class="approval-queue-icon" aria-hidden="true">
+                            @if (ApprovalPresentationFormatter.IsCatalogPublication(approval))
+                            { <ProductCatalogIcon Name="tag" Size="17" /> }
+                            else
+                            { <DocumentImportIcon Name="shield" /> }
+                        </span>
+                        <span class="approval-queue-label">
                             <strong>@Title(approval)</strong>
-                            <span>@Reason(approval)</span>
-                        </div>
-                        <div class="vc-list-meta">
+                            <span>@Subtitle(approval)</span>
                             @if (!string.IsNullOrWhiteSpace(approval.DisplayAmount))
                             {
                                 <span>@approval.DisplayAmount</span>
                             }
-                            <span class="vc-status">@approval.DisplayStatus</span>
-                        </div>
+                        </span>
+                        <span class="approval-queue-status" data-status="@approval.Status">@approval.DisplayStatus</span>
                     </button>
+                    </li>
                 }
-            </div>
+            </ul>
         }
     </section>
 
     <aside class="vc-panel vc-work-detail" aria-label="@UiText["ApprovalDetails"]">
-        @if (decisionRecorded) { <p class="alert alert-info" role="status">@CommonText["PriorityDecisionRecorded"]</p> }
-        @if (selected is null)
+        @if (isLoading || selecting)
+        {
+            <p class="approval-queue-feedback" role="status">@UiText["LoadingApprovals"]</p>
+        }
+        else if (detailUnavailable)
+        {
+            <div class="approval-queue-feedback" role="alert">@WorkspaceText["ApprovalDetailUnavailable"] <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="RetryDetailAsync">@CommonText["Retry"]</button></div>
+        }
+        else if (selected is null)
         {
             <div class="vc-empty-state">
                 <h2>@UiText["SelectApproval"]</h2>
                 <p>@UiText["SelectApprovalDescription"]</p>
             </div>
         }
+        else if (FinanceApprovalDestination.Resolve(selected, CompanyId) is { } destination)
+        {
+            <DecisionReview @key="selected.Id" CompanyId="CompanyId" Approval="selected" Workspace="true" ReadOnly="true" />
+            <a class="btn btn-primary" href="@destination.BuildHref(CompanyId, selected.Id)">@FinanceText[destination.OpenLabel]</a>
+        }
         else
         {
-            <DecisionReview CompanyId="CompanyId" Approval="selected" OnDecision="ReviewDecidedAsync" />
+            <DecisionReview @key="selected.Id" CompanyId="CompanyId" Approval="selected" Workspace="true"
+                            OnDecision="ReviewDecidedAsync" OnRefresh="OnReviewRefreshed" />
         }
     </aside>
+</div>
 </div>
 
 @code {
@@ -65,78 +88,132 @@
 
     private static bool IsTaskReview(ApprovalRequestViewModel item) => item.TargetEntityType == "task" && !item.ApprovalType.Contains("payment", StringComparison.OrdinalIgnoreCase);
     private string Title(ApprovalRequestViewModel item) => IsTaskReview(item) ? item.AffectedEntities.FirstOrDefault()?.Label ?? CommonText["PriorityTaskReview"]
-        : item.TargetEntityType == "sales_meeting_invitation" ? "Review meeting invitation" : item.DisplayTitle;
-    private string Reason(ApprovalRequestViewModel item) => IsTaskReview(item)
+        : item.TargetEntityType == "sales_meeting_invitation" ? OperationsResources.Text("ReviewMeetingInvitation") : item.DisplayTitle;
+    private string Subtitle(ApprovalRequestViewModel item) => ApprovalPresentationFormatter.IsCatalogPublication(item)
+        ? string.IsNullOrWhiteSpace(item.DisplayReference) ? item.DisplayReason : item.DisplayReference
+        : IsTaskReview(item)
         ? item.ThresholdContext.TryGetValue("reason", out var reason) && reason is not null ? reason.ToString() : CommonText["PriorityTaskReviewReason"].Value
         : item.DisplayReason;
     private List<ApprovalRequestViewModel> approvals = [];
     private ApprovalRequestViewModel? selected;
     private bool isLoading = true;
-    private string? errorMessage;
+    private bool queueUnavailable, detailUnavailable, selecting;
     private int loadVersion;
+    private int selectionVersion;
     private bool disposed;
-    private bool decisionRecorded;
+    private Guid loadedCompany;
+    private Guid? loadedId;
+    private Guid? detailId;
     private CancellationTokenSource? cancellation;
+    private IReadOnlyList<ApprovalRequestViewModel> Queue => selected is not { } current ? approvals
+        : approvals.Any(item => item.Id == current.Id)
+            ? approvals.Select(item => item.Id == current.Id ? current : item).ToArray()
+            : [current, .. approvals];
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync()
+    {
+        if (cancellation is null || loadedCompany != CompanyId)
+            return LoadAsync();
+        if (loadedId == SelectedId) return Task.CompletedTask;
+        loadedId = SelectedId;
+        if (SelectedId is null && detailId.HasValue)
+        {
+            ++selectionVersion;
+            selected = null;
+            detailId = null;
+            selecting = detailUnavailable = false;
+        }
+        return SelectedId is Guid id && id != detailId ? SelectAsync(id, notify: false) : Task.CompletedTask;
+    }
+
+    private async Task LoadAsync()
     {
         cancellation?.Cancel(); cancellation?.Dispose();
         var token = (cancellation = new CancellationTokenSource()).Token;
         var version = ++loadVersion;
         var company = CompanyId;
         var selectedId = SelectedId;
+        loadedCompany = company;
+        loadedId = selectedId;
+        detailId = null;
         bool Current() => !disposed && version == loadVersion && !token.IsCancellationRequested;
         isLoading = true;
-        errorMessage = null;
-        selected = null; approvals = []; decisionRecorded = false;
+        queueUnavailable = detailUnavailable = false;
+        selected = null;
+        approvals = [];
         try
         {
-            var items = ApprovalPresentationFormatter.Format(await ApprovalApiClient.ListAsync(company, "pending", token));
-            var detail = selectedId is Guid id
-                ? ApprovalPresentationFormatter.Format(await ApprovalApiClient.GetAsync(company, id, token)) : null;
-            if (!Current()) return;
-            approvals = items;
-            if (selectedId.HasValue)
-            {
-                selected = detail;
-            }
+            await Task.WhenAll(LoadQueueAsync(company, version, token),
+                selectedId is Guid id ? SelectAsync(id, notify: false) : Task.CompletedTask);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            if (!Current()) return;
-            errorMessage = ex.Message;
-            approvals = [];
-            selected = null;
-        }
         finally
         {
             if (Current()) isLoading = false;
         }
     }
 
-    private async Task SelectAsync(Guid id)
+    private async Task LoadQueueAsync(Guid company, int version, CancellationToken token)
     {
-        var company = CompanyId; var version = loadVersion;
+        bool Current() => !disposed && version == loadVersion && !token.IsCancellationRequested;
         try
         {
-            var detail = ApprovalPresentationFormatter.Format(await ApprovalApiClient.GetAsync(company, id));
-            if (disposed || version != loadVersion || company != CompanyId) return;
-            selected = detail; errorMessage = null;
-            await SelectedIdChanged.InvokeAsync(id);
+            var items = ApprovalPresentationFormatter.Format(await ApprovalApiClient.ListAsync(company, "pending", token));
+            if (!Current()) return;
+            approvals = items;
+            queueUnavailable = false;
         }
-        catch (Exception ex) { if (!disposed && version == loadVersion) errorMessage = ex.Message; }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            if (Current()) queueUnavailable = true;
+        }
+    }
+
+    private Task RetryDetailAsync() => detailId is Guid id ? SelectAsync(id, notify: false) : Task.CompletedTask;
+
+    private async Task SelectAsync(Guid id, bool notify = true)
+    {
+        var company = CompanyId;
+        var version = loadVersion;
+        var selection = ++selectionVersion;
+        var token = cancellation?.Token ?? CancellationToken.None;
+        bool Current() => !disposed && version == loadVersion && selection == selectionVersion && !token.IsCancellationRequested;
+        selecting = true;
+        detailId = id;
+        detailUnavailable = false;
+        try
+        {
+            var detail = ApprovalPresentationFormatter.Format(await ApprovalApiClient.GetAsync(company, id, token));
+            if (!Current()) return;
+            selected = detail;
+            if (notify) await SelectedIdChanged.InvokeAsync(id);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (Current()) detailUnavailable = true;
+        }
+        finally
+        {
+            if (Current()) selecting = false;
+        }
     }
 
     private async Task ReviewDecidedAsync(ApprovalRequestViewModel result)
     {
-        selected = ApprovalPresentationFormatter.Format(result);
-        approvals = ApprovalPresentationFormatter.Format(await ApprovalApiClient.ListAsync(CompanyId, "pending"));
-        decisionRecorded = true;
+        if (!ReviewRefreshed(result)) return;
+        try { await LoadQueueAsync(CompanyId, loadVersion, cancellation?.Token ?? CancellationToken.None); }
+        catch (OperationCanceledException) { }
     }
 
+    private bool ReviewRefreshed(ApprovalRequestViewModel result)
+    {
+        if (disposed || CompanyId != result.CompanyId || detailId != result.Id) return false;
+        selected = ApprovalPresentationFormatter.Format(result);
+        return true;
+    }
+
+    private void OnReviewRefreshed(ApprovalRequestViewModel result) => ReviewRefreshed(result);
     private string ItemClass(Guid id) => selected?.Id == id ? "vc-list-item selected" : "vc-list-item";
-    private static bool IsPending(ApprovalRequestViewModel approval) =>
-        string.Equals(approval.Status, "pending", StringComparison.OrdinalIgnoreCase);
     public void Dispose() { disposed = true; cancellation?.Cancel(); cancellation?.Dispose(); }
 }

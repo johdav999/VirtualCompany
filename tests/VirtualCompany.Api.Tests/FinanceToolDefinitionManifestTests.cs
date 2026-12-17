@@ -104,6 +104,21 @@ public sealed class FinanceToolDefinitionManifestTests : IDisposable
         Assert.Equal(1, contract.ExecutionCount);
     }
 
+    [Fact]
+    public async Task Finance_tool_executor_preserves_authoritative_failure_codes_without_success_data()
+    {
+        var contract = new StubInternalToolContract(validOutput: false, failureCode: "supplier_bill_evidence_required");
+        var executor = new NoOpCompanyToolExecutor(new StaticCompanyToolRegistry(), contract);
+        var request = CreateRequest(SupplierBillAccountingAgentToolIds.PrepareAccounting, ToolActionType.Recommend,
+            new() { ["billId"] = Guid.NewGuid().ToString("D") });
+
+        var result = await executor.ExecuteAsync(request, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal("supplier_bill_evidence_required", result.ErrorCode);
+        Assert.Equal(1, contract.ExecutionCount);
+    }
+
     public static IEnumerable<object[]> ValidFinanceRequests()
     {
         yield return
@@ -344,10 +359,12 @@ public sealed class FinanceToolDefinitionManifestTests : IDisposable
     private sealed class StubInternalToolContract : IInternalCompanyToolContract
     {
         private readonly bool _validOutput;
+        private readonly string? _failureCode;
 
-        public StubInternalToolContract(bool validOutput)
+        public StubInternalToolContract(bool validOutput, string? failureCode = null)
         {
             _validOutput = validOutput;
+            _failureCode = failureCode;
         }
 
         public int ExecutionCount { get; private set; }
@@ -355,6 +372,9 @@ public sealed class FinanceToolDefinitionManifestTests : IDisposable
         public Task<InternalToolExecutionResponse> ExecuteAsync(InternalToolExecutionRequest request, CancellationToken cancellationToken)
         {
             ExecutionCount++;
+            if (_failureCode is not null)
+                return Task.FromResult(InternalToolExecutionResponse.Failed(
+                    "blocked", _failureCode, "The source document is missing."));
             var data = _validOutput
                 ? ValidData(request.ToolName)
                 : new Dictionary<string, JsonNode?>(StringComparer.OrdinalIgnoreCase)

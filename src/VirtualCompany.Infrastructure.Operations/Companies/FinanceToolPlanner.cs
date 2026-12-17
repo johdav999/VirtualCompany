@@ -107,13 +107,12 @@ public sealed class FinanceToolPlanner : IFinanceToolPlanner
                 FinanceToolPlanStates.NeedsClarification, FinanceToolPlanReasonCodes.ClarificationRequired,
                 projection.SafeExplanation, projection: projection), cancellationToken);
 
-        var permitted = projection.Tools;
-        if (permitted.Count == 0)
+        if (projection.Tools.Count == 0)
             return await CompleteAsync(CreateTerminal(request, authority, limits, requestHash, correlationId,
                 FinanceToolPlanStates.Unsupported, FinanceToolPlanReasonCodes.NoPermittedTools,
                 "No currently permitted Finance tool can be used for this request.", projection: projection), cancellationToken);
 
-        var relevantContextTypes = permitted.SelectMany(item => item.TargetEntityTypes.Concat(item.RequiredEvidenceTypes))
+        var relevantContextTypes = projection.Tools.SelectMany(item => item.TargetEntityTypes.Concat(item.RequiredEvidenceTypes))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var relevantSuppliedContext = suppliedContext
             .Where(item => relevantContextTypes.Contains(item.SourceType.Trim()))
@@ -133,9 +132,25 @@ public sealed class FinanceToolPlanner : IFinanceToolPlanner
                 FinanceToolPlanStates.Unsupported, FinanceToolPlanReasonCodes.LimitExceeded,
                 "The grounded Finance evidence exceeded the bounded planning context.", projection: projection), cancellationToken);
 
-        var sources = BuildSources(context, permitted);
-        var inputSize = request.UserRequest.Length + sources.Sum(source => source.Snippet.Length);
-        if (inputSize > limits.MaximumInputCharacters || sources.Count > 50 || sources.Any(source => source.Snippet.Length > 5_000))
+        var sources = context.Select(item => new AgentAiSource(
+            item.SourceId.Trim(), item.SourceType.Trim(), item.Title.Trim(), item.Content.Trim(), item.UpdatedUtc)).ToList();
+        var remainingCharacters = limits.MaximumInputCharacters - request.UserRequest.Length - sources.Sum(source => source.Snippet.Length);
+        if (remainingCharacters <= 0 || sources.Count >= 50 || sources.Any(source => source.Snippet.Length > 5_000))
+            return await CompleteAsync(CreateTerminal(request, authority, limits, requestHash, correlationId,
+                FinanceToolPlanStates.Unsupported, FinanceToolPlanReasonCodes.LimitExceeded,
+                "The request and permitted evidence exceed the bounded planning context.", projection: projection), cancellationToken);
+
+        var permitted = new List<FinanceProjectedToolManifest>();
+        foreach (var tool in projection.Tools)
+        {
+            if (sources.Count == 50) break;
+            var source = BuildToolSource(tool);
+            if (source.Snippet.Length > Math.Min(5_000, remainingCharacters)) continue;
+            sources.Add(source);
+            permitted.Add(tool);
+            remainingCharacters -= source.Snippet.Length;
+        }
+        if (permitted.Count == 0)
             return await CompleteAsync(CreateTerminal(request, authority, limits, requestHash, correlationId,
                 FinanceToolPlanStates.Unsupported, FinanceToolPlanReasonCodes.LimitExceeded,
                 "The request and permitted evidence exceed the bounded planning context.", projection: projection), cancellationToken);
@@ -213,14 +228,8 @@ public sealed class FinanceToolPlanner : IFinanceToolPlanner
         return await CompleteAsync(normalized, cancellationToken);
     }
 
-    private static List<AgentAiSource> BuildSources(
-        IReadOnlyList<FinanceToolPlanContextItem> context,
-        IReadOnlyList<FinanceProjectedToolManifest> permitted)
-    {
-        var sources = new List<AgentAiSource>(context.Count + permitted.Count);
-        sources.AddRange(context.Select(item => new AgentAiSource(
-            item.SourceId.Trim(), item.SourceType.Trim(), item.Title.Trim(), item.Content.Trim(), item.UpdatedUtc)));
-        sources.AddRange(permitted.Select(item => new AgentAiSource(
+    private static AgentAiSource BuildToolSource(FinanceProjectedToolManifest item) =>
+        new(
             $"manifest:{item.ToolName}:{item.ToolVersion}",
             "permitted_tool_manifest",
             item.ToolName,
@@ -242,9 +251,7 @@ public sealed class FinanceToolPlanner : IFinanceToolPlanner
                 item.RankingScore,
                 inputSchema = item.InputSchema
             }),
-            null)));
-        return sources;
-    }
+            null);
 
     private FinanceToolPlan ValidateAndNormalize(
         FinanceToolPlanRequest request,
@@ -553,6 +560,7 @@ public sealed class FinanceToolPlanner : IFinanceToolPlanner
     private static bool IsTargetProperty(string? name) =>
         !string.IsNullOrWhiteSpace(name) &&
         !name.Equals("correlationId", StringComparison.OrdinalIgnoreCase) &&
+        !name.Equals("timeZoneId", StringComparison.OrdinalIgnoreCase) &&
         (name.EndsWith("Id", StringComparison.OrdinalIgnoreCase) || name.EndsWith("Ids", StringComparison.OrdinalIgnoreCase));
 
     private static IReadOnlyDictionary<string, JsonNode?> NormalizeObject(JsonObject value) =>
@@ -570,10 +578,26 @@ public sealed class FinanceToolPlanner : IFinanceToolPlanner
     private static string ClassifyRequestedAction(string request)
     {
         var text = $" {request.Trim().ToLowerInvariant()} ";
+        var command = text.TrimStart();
+        foreach (var courtesy in new[] { "please ", "vänligen " })
+        {
+            if (command.StartsWith(courtesy, StringComparison.Ordinal)) { command = command[courtesy.Length..]; break; }
+        }
+        if (new[] { "assign ", "track ", "complete ", "pause ", "resume ", "activate ", "attach ", "scan ",
+                "schedule ", "reschedule ", "edit ", "schemalägg ", "redigera ", "ändra ", "skapa ",
+                "reconcile ", "skip ", "save match ", "save reconciliation ", "stäm av ", "hoppa över ", "spara matchning ", "spara avstämning ",
+                "record ", "resolve ", "apply ", "bookkeep ", "register ", "submit ", "end recurring ", "end schedule ", "execute correction ",
+                "tilldela ", "följ upp ", "slutför ", "pausa ", "återuppta ", "aktivera ", "bifoga ", "skanna ",
+                "registrera ", "lös ", "tillämpa ", "bokför ", "avsluta schema ", "avsluta återkommande " }.Any(prefix => command.StartsWith(prefix, StringComparison.Ordinal)))
+            return ToolActionType.Execute.ToStorageValue();
         if (ContainsAny(text, " should ", " recommend ", " suggest ", " advise ", " review ", " what would ",
-                " analyze ", " analysis ", " treatment ", " blocker ", " blockers "))
+                " analyze ", " analysis ", " treatment ", " blocker ", " blockers ", " prepare ", " preview ",
+                " förbered ", " förhandsgranska ", " föreslå "))
             return ToolActionType.Recommend.ToStorageValue();
-        if (ContainsAny(text, " execute ", " approve ", " reject ", " categorize ", " update ", " change ", " mark ", " post ", " submit ", " create ", " migrate ", " switch ", " lock ", " send ", " pay "))
+        if (ContainsAny(text, " execute ", " approve ", " reject ", " categorize ", " update ", " change ", " mark ", " post ", " submit ", " create ",
+                " migrate ", " switch ", " lock ", " send ", " pay ", " issue ", " generate ", " queue ", " save report ", " render invoice ",
+                " assign ", " track ", " complete ", " pause ", " resume ", " activate ", " attach ", " scan ", " record ",
+                " resolve ", " apply ", " bookkeep ", " register ", " utfärda ", " generera ", " bokför ", " godkänn ", " skicka "))
             return ToolActionType.Execute.ToStorageValue();
         return ToolActionType.Read.ToStorageValue();
     }

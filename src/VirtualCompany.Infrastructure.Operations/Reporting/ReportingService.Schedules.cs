@@ -32,6 +32,12 @@ public sealed partial class ReportingService
         ReportScheduleRequest request, CancellationToken ct)
     {
         await RequireActorAsync(companyId, actorUserId, ct);
+        return await SaveScheduleCoreAsync(companyId, actorUserId, scheduleId, request, null, ct);
+    }
+
+    private async Task<ReportScheduleSummary> SaveScheduleCoreAsync(Guid companyId, Guid actorUserId, Guid? scheduleId,
+        ReportScheduleRequest request, FinanceScheduleOrigin? origin, CancellationToken ct)
+    {
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 200 || request.ReportKeys is not { Count: >= 1 and <= 20 } ||
             request.ReportKeys.Distinct(StringComparer.Ordinal).Count() != request.ReportKeys.Count ||
             request.DayOfMonth < 1 || request.DayOfMonth > (request.BusinessDays ? 20 : 28) ||
@@ -61,17 +67,29 @@ public sealed partial class ReportingService
                 x.Id == scheduleId && x.OwnerUserId == actorUserId, ct) ?? throw new KeyNotFoundException();
             if (expectedVersion != row.Version)
                 throw new ReportingException("report_schedule_conflict", "The schedule changed. Reload before saving.", true);
+            if (origin is not null) origin.Before = ScheduleApprovalState(row);
         }
         else
         {
             if (await db.ReportSchedules.IgnoreQueryFilters().CountAsync(x => x.CompanyId == companyId && x.OwnerUserId == actorUserId, ct) >= 100)
                 throw new ArgumentException("A user can retain up to 100 report schedules per company.");
-            row = new ReportSchedule(Guid.NewGuid(), companyId, actorUserId);
+            row = new ReportSchedule(origin?.Change.ExecutionId ?? Guid.NewGuid(), companyId, actorUserId);
             db.ReportSchedules.Add(row);
         }
         row.Configure(request.Name, JsonSerializer.Serialize(request, Json), request.Enabled, request.Enabled ? next : null);
-        await AuditAsync(companyId, actorUserId, "report.schedule.saved", row.Id, request.Enabled ? "enabled" : "paused", ct);
+        if (origin is null)
+            await AuditAsync(companyId, actorUserId, "report.schedule.saved", row.Id, request.Enabled ? "enabled" : "paused", ct);
+        else
+            await WriteFinanceScheduleReceiptAsync(companyId, actorUserId, row, origin, ct);
         try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) when (origin is not null)
+        {
+            db.Entry(row).State = EntityState.Detached;
+            foreach (var receipt in db.AuditEvents.Local.Where(item => item.CompanyId == companyId &&
+                         item.CorrelationId == origin.CorrelationId && db.Entry(item).State == EntityState.Added).ToArray())
+                db.Entry(receipt).State = EntityState.Detached;
+            throw;
+        }
         catch (DbUpdateConcurrencyException) { throw new ReportingException("report_schedule_conflict", "The schedule changed. Reload before saving.", true); }
         return ScheduleSummary(row);
     }

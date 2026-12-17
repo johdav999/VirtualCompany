@@ -53,8 +53,8 @@
         <section class="year-end-kpis" aria-label="@FinanceText["YearEndUiSummary"]">
             <article><span>@FinanceText["YearEndUiFiscalYear"]</span><strong>@Selected.FiscalYearStart.Year</strong><small>@Selected.FiscalYearStart.ToString("d") – @Selected.FiscalYearEnd.ToString("d")</small></article>
             <article class="@(BlockerCount > 0 ? "danger" : "ok")"><span>@FinanceText["YearEndUiBlockingChecks"]</span><strong>@BlockerCount</strong><small>@FinanceText[BlockerCount == 0 ? "YearEndUiReady" : "YearEndUiActivationBlocked"]</small></article>
-            <article><span>@FinanceText["YearEndUiCurrentResult"]</span><strong>@Money(NetIncome)</strong><small>@FinanceText["YearEndUiTransferProposal", Currency]</small></article>
-            <article><span>@FinanceText["YearEndUiOpeningDifference"]</span><strong>@Money(OpeningDifference)</strong><small>@FinanceText["YearEndUiAccountCurrencyDimension"]</small></article>
+            <article><span>@FinanceText["YearEndUiCurrentResult"]</span><strong class="vc-amount">@Money(NetIncome)</strong><small>@FinanceText["YearEndUiTransferProposal", Currency]</small></article>
+            <article><span>@FinanceText["YearEndUiOpeningDifference"]</span><strong class="vc-amount">@Money(OpeningDifference)</strong><small>@FinanceText["YearEndUiAccountCurrencyDimension"]</small></article>
         </section>
 
         <section class="lifecycle-card">

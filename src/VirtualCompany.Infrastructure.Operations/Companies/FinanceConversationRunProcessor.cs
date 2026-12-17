@@ -16,7 +16,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
-public sealed class FinanceConversationRunProcessor : IFinanceConversationRunProcessor
+public sealed partial class FinanceConversationRunProcessor : IFinanceConversationRunProcessor
 {
     private readonly VirtualCompanyDbContext _db;
     private readonly IFinanceDurableToolExecutionService _executor;
@@ -163,14 +163,10 @@ public sealed class FinanceConversationRunProcessor : IFinanceConversationRunPro
                     }
                     if (dependencyRows.Any(x => x.Status != FinanceConversationRunStepStatuses.Completed)) continue;
                     if (step.Status == FinanceConversationRunStepStatuses.Planned) step.SetReady(_clock.GetUtcNow().UtcDateTime);
-                    if (step.Status == FinanceConversationRunStepStatuses.AwaitingApproval)
+                    if (step.Status is FinanceConversationRunStepStatuses.AwaitingApproval or
+                        FinanceConversationRunStepStatuses.Queued or FinanceConversationRunStepStatuses.Reconciling)
                     {
-                        progressed |= await RefreshApprovalAsync(step, cancellationToken);
-                        continue;
-                    }
-                    if (step.Status is FinanceConversationRunStepStatuses.Queued or FinanceConversationRunStepStatuses.Reconciling)
-                    {
-                        step.MarkReconciling(_clock.GetUtcNow().UtcDateTime);
+                        progressed |= await RefreshPersistedAttemptAsync(run, step, cancellationToken);
                         continue;
                     }
                     if (step.Status is FinanceConversationRunStepStatuses.Ready or FinanceConversationRunStepStatuses.Executing)
@@ -210,6 +206,12 @@ public sealed class FinanceConversationRunProcessor : IFinanceConversationRunPro
         CancellationToken cancellationToken)
     {
         var now = _clock.GetUtcNow().UtcDateTime;
+        var stableCorrelation = "fcr:" + Hash(step.BusinessIdempotencyKey);
+        var prior = await MatchingToolAttempts(run, step)
+            .Where(x => x.CorrelationId == stableCorrelation)
+            .OrderByDescending(x => x.CreatedUtc).FirstOrDefaultAsync(cancellationToken);
+        if (prior is not null) return await RecoverPriorAttemptAsync(run, step, prior, now, cancellationToken);
+
         if (step.ActionType == ToolActionType.Execute.ToStorageValue())
         {
             if (!step.ConfirmedUtc.HasValue || step.ConfirmationExpiresUtc <= now)
@@ -220,12 +222,6 @@ public sealed class FinanceConversationRunProcessor : IFinanceConversationRunPro
             }
             if (!await ConfirmationStillCurrentAsync(run, step, cancellationToken)) return true;
         }
-
-        var stableCorrelation = "fcr:" + Hash(step.BusinessIdempotencyKey);
-        var prior = await _db.ToolExecutionAttempts.IgnoreQueryFilters().AsNoTracking()
-            .Where(x => x.CompanyId == run.CompanyId && x.AgentId == run.AgentId && x.CorrelationId == stableCorrelation)
-            .OrderByDescending(x => x.CreatedUtc).FirstOrDefaultAsync(cancellationToken);
-        if (prior is not null) return RecoverPriorAttempt(step, prior, now);
 
         var stopped = await _db.FinanceConversationRuns.IgnoreQueryFilters().AsNoTracking()
             .AnyAsync(x => x.CompanyId == run.CompanyId && x.Id == run.Id &&
@@ -256,23 +252,18 @@ public sealed class FinanceConversationRunProcessor : IFinanceConversationRunPro
                 DelegationAuthorityId: run.DelegationAuthorityId,
                 ExpectedAuthorityVersion: run.EffectiveAuthorityVersion, ExpectedAuthorityHash: run.EffectiveAuthorityHash),
             cancellationToken);
-        var resultJson = SafeResult(response.ExecutionResult);
         var policyJson = SafePolicy(response.PolicyDecision);
-        if (response.ApprovalRequestId.HasValue || response.Status == ToolExecutionStatus.AwaitingApproval.ToStorageValue())
+        if (response.Status == ToolExecutionStatus.AwaitingApproval.ToStorageValue() && response.ApprovalRequestId is Guid approvalId)
         {
-            step.AwaitApproval(response.ExecutionId, response.ApprovalRequestId!.Value, policyJson, now);
+            step.AwaitApproval(response.ExecutionId, approvalId, policyJson, now);
             attempt.Complete("awaiting_approval", now, response.ExecutionId, summary: "The step is awaiting P0 approval.");
-        }
-        else if (response.Status == ToolExecutionStatus.Executed.ToStorageValue() && !HasPendingSemantics(response.ExecutionResult))
-        {
-            step.Complete(response.ExecutionId, resultJson, policyJson, now);
-            attempt.Complete("completed", now, response.ExecutionId, summary: "The step completed with a structured result.");
         }
         else if (response.Status == ToolExecutionStatus.Executed.ToStorageValue() ||
                  response.Status == ToolExecutionStatus.ReconciliationRequired.ToStorageValue())
         {
-            step.MarkQueued(response.ExecutionId, resultJson, policyJson, now);
-            attempt.Complete("reconciling", now, response.ExecutionId, summary: "Completion is pending authoritative reconciliation.");
+            await ObserveToolResultAsync(run, step, response.ExecutionId, response.ExecutionResult, policyJson,
+                response.Status == ToolExecutionStatus.ReconciliationRequired.ToStorageValue(), now, cancellationToken);
+            attempt.Complete(step.Status, now, response.ExecutionId, step.FailureCode, step.SafeFailureSummary);
         }
         else
         {
@@ -308,32 +299,73 @@ public sealed class FinanceConversationRunProcessor : IFinanceConversationRunPro
         return false;
     }
 
-    private async Task<bool> RefreshApprovalAsync(FinanceConversationRunStep step, CancellationToken cancellationToken)
+    private IQueryable<ToolExecutionAttempt> MatchingToolAttempts(FinanceConversationRun run, FinanceConversationRunStep step)
     {
-        if (!step.ToolExecutionAttemptId.HasValue) return false;
-        var attempt = await _db.ToolExecutionAttempts.IgnoreQueryFilters().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.CompanyId == step.CompanyId && x.Id == step.ToolExecutionAttemptId.Value,
-                cancellationToken);
-        if (attempt is null) { step.Fail("finance_run_approval_attempt_missing", "The approval execution link is unavailable.", _clock.GetUtcNow().UtcDateTime); return true; }
-        return RecoverPriorAttempt(step, attempt, _clock.GetUtcNow().UtcDateTime);
+        ToolActionTypeValues.TryParse(step.ActionType, out var action);
+        return _db.ToolExecutionAttempts.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.CompanyId == run.CompanyId && x.AgentId == run.AgentId && x.ToolName == step.ToolName &&
+                x.ToolVersion == step.ToolVersion && x.ActionType == action && x.Scope == step.Scope);
     }
 
-    private static bool RecoverPriorAttempt(FinanceConversationRunStep step, ToolExecutionAttempt attempt, DateTime now)
+    private async Task<bool> RefreshPersistedAttemptAsync(FinanceConversationRun run, FinanceConversationRunStep step,
+        CancellationToken cancellationToken)
     {
-        var result = JsonSerializer.Serialize(FinanceConversationRunSerialization.SafeArguments(attempt.ResultPayload));
-        var policy = JsonSerializer.Serialize(FinanceConversationRunSerialization.SafeArguments(attempt.PolicyDecision));
-        if (attempt.Status == ToolExecutionStatus.AwaitingApproval)
+        var attempt = await MatchingToolAttempts(run, step)
+            .SingleOrDefaultAsync(x => x.Id == step.ToolExecutionAttemptId, cancellationToken);
+        if (attempt is not null)
+            return await RecoverPriorAttemptAsync(run, step, attempt, _clock.GetUtcNow().UtcDateTime, cancellationToken);
+        if (step.Status != FinanceConversationRunStepStatuses.AwaitingApproval)
         {
-            if (attempt.ApprovalRequestId.HasValue) step.AwaitApproval(attempt.Id, attempt.ApprovalRequestId.Value, policy, now);
+            if (step.Status != FinanceConversationRunStepStatuses.Reconciling)
+                step.MarkReconciling(_clock.GetUtcNow().UtcDateTime);
             return false;
         }
-        if (attempt.Status == ToolExecutionStatus.Executed && !HasPendingSemantics(attempt.ResultPayload))
-        { step.Complete(attempt.Id, result, policy, now); return true; }
-        if (attempt.Status == ToolExecutionStatus.ReconciliationRequired ||
-            attempt.Status == ToolExecutionStatus.Executed && HasPendingSemantics(attempt.ResultPayload))
-        { step.MarkReconciling(now); return false; }
+        step.Fail("finance_run_approval_attempt_missing", WorkflowText("The linked approval execution is unavailable.",
+            "Körningen som är kopplad till godkännandet är inte tillgänglig."), _clock.GetUtcNow().UtcDateTime);
+        return true;
+    }
+
+    private async Task<bool> RecoverPriorAttemptAsync(FinanceConversationRun run, FinanceConversationRunStep step,
+        ToolExecutionAttempt attempt, DateTime now, CancellationToken cancellationToken)
+    {
+        var policy = JsonSerializer.Serialize(FinanceConversationRunSerialization.SafeArguments(attempt.PolicyDecision));
+        if (attempt.ApprovalRequestId is Guid recordedApproval &&
+            (step.ApprovalRequestId != recordedApproval || step.ToolExecutionAttemptId != attempt.Id))
+            step.AwaitApproval(attempt.Id, recordedApproval, policy, now);
+        if (attempt.Status == ToolExecutionStatus.AwaitingApproval)
+        {
+            if (attempt.ApprovalRequestId is not Guid approvalId) return false;
+            var approval = await _db.ApprovalRequests.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(row =>
+                row.CompanyId == run.CompanyId && row.AgentId == run.AgentId && row.RequestedByUserId == run.InitiatingUserId &&
+                row.Id == approvalId && row.TargetEntityType == "action" &&
+                row.TargetEntityId == attempt.Id, cancellationToken);
+            if (approval is { CanExecuteGuardedAction: true } &&
+                attempt.ResultPayload.GetValueOrDefault(ActionApprovalTargetHandler.FinanceWorkflowQueuedKey) is JsonValue queued &&
+                queued.TryGetValue<bool>(out var queuedForExecution) && queuedForExecution)
+            {
+                if (step.Status != FinanceConversationRunStepStatuses.Queued)
+                    step.MarkQueued(attempt.Id, SafeResult(attempt.ResultPayload), policy, now);
+            }
+            else if (approval is { IsTerminal: true, CanExecuteGuardedAction: false })
+            {
+                step.Fail("finance_run_approval_closed", WorkflowText("The approval closed without authorizing execution.",
+                    "Godkännandet avslutades utan att körningen godkändes."), now);
+                return true;
+            }
+            return false;
+        }
+        if (attempt.Status is ToolExecutionStatus.Executed or ToolExecutionStatus.ReconciliationRequired)
+            return await ObserveToolResultAsync(run, step, attempt.Id, attempt.ResultPayload, policy,
+                attempt.Status == ToolExecutionStatus.ReconciliationRequired, now, cancellationToken);
         if (attempt.Status is ToolExecutionStatus.Failed or ToolExecutionStatus.Denied or ToolExecutionStatus.Rejected)
-        { step.Fail("finance_run_prior_attempt_failed", "The persisted tool attempt did not complete successfully.", now); return true; }
+        {
+            step.MarkQueued(attempt.Id, SafeResult(attempt.ResultPayload), policy, now);
+            step.Fail("finance_run_prior_attempt_failed", WorkflowText("The workflow action did not complete successfully.",
+                "Åtgärden i arbetsflödet kunde inte slutföras."), now);
+            return true;
+        }
+        if (step.ToolExecutionAttemptId != attempt.Id)
+            step.MarkQueued(attempt.Id, SafeResult(attempt.ResultPayload), policy, now);
         return false;
     }
 
@@ -377,12 +409,6 @@ public sealed class FinanceConversationRunProcessor : IFinanceConversationRunPro
         JsonSerializer.Serialize(FinanceConversationRunSerialization.SafeArguments(result ?? new Dictionary<string, JsonNode?>()));
     private static string SafePolicy(ToolExecutionDecisionDto decision) => JsonSerializer.Serialize(new
     { decision.Outcome, decision.ReasonCodes, decision.ApprovalRequired, Metadata = FinanceConversationRunSerialization.SafeArguments(decision.Metadata) });
-    private static bool HasPendingSemantics(IReadOnlyDictionary<string, JsonNode?>? values) => values?.Values.Any(HasPendingNode) == true;
-    private static bool HasPendingNode(JsonNode? node) => node switch
-    {
-        JsonValue value when value.TryGetValue<string>(out var text) => new[] { "pending", "queued", "processing", "reconcil", "in_progress" }.Any(x => text.Contains(x, StringComparison.OrdinalIgnoreCase)),
-        JsonObject obj => obj.Any(x => HasPendingNode(x.Value)), JsonArray array => array.Any(HasPendingNode), _ => false
-    };
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
 
     private Task WriteTransitionAuditAsync(FinanceConversationRun run, string outcome,

@@ -1,6 +1,7 @@
 @using static VirtualCompany.Web.Features.Agents.AgentIdentityPresentation
 @using VirtualCompany.Web.Features.Agents
 @inject IStringLocalizer<AgentsResources> AgentText
+@inject NavigationManager Navigation
 
 <section class="agents-roster-section" aria-labelledby="agents-roster-title">
     <div class="agents-section-heading">
@@ -26,7 +27,7 @@
             {
                 <article class="agents-roster-card @(SelectedAgentId == agent.Id ? "is-selected" : null)">
                     <div class="agents-roster-card__identity">
-                        <span class="agents-avatar agents-avatar--@GetDepartmentTone(agent.Department)" aria-hidden="true">@GetInitials(agent.DisplayName)</span>
+                        <AgentPortrait AvatarUrl="@agent.AvatarUrl" DisplayName="@agent.DisplayName" Department="@agent.Department" />
                         <div>
                             <h3>@agent.DisplayName</h3>
                             <p>@agent.RoleName</p>
@@ -48,7 +49,7 @@
                     <div class="agents-card-actions">
                         @if (IsDirectChatEligible(agent.Status))
                         {
-                            <a class="btn btn-outline-primary" href="@BuildChatUri(agent.CompanyId, agent.Id)">@AgentText["MessageAgent"]</a>
+                            <a class="btn btn-outline-primary" href="@BuildChatUri(agent.CompanyId, agent.Id, Navigation.Uri)">@AgentText["MessageAgent"]</a>
                         }
                         <a class="btn btn-outline-secondary" href="@GetProfileRoute(agent)">@AgentText["ViewProfile"]</a>
                         @if (CanManageProfiles)

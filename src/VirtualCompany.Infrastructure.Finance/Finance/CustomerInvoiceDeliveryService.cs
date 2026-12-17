@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -209,7 +210,7 @@ public sealed class CustomerInvoiceDeliveryService(
             if (existing.InvoiceId != command.InvoiceId || existing.ArtifactId != command.ArtifactId || existing.RecipientEmail != recipient || existing.SenderConnectionId != command.SenderConnectionId) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.IdempotencyConflict, "This delivery key was already used for a different invoice delivery.", true);
             return Map(existing);
         }
-        var delivery = new CustomerInvoiceEmailDelivery(Guid.NewGuid(), command.CompanyId, command.InvoiceId, artifact.Id, artifact.ContentHash, recipient, issued.SnapshotHash, $"Invoice {ReadDocumentNumber(issued.SnapshotJson)}", command.Reason, command.IdempotencyKey, command.ActorUserId, DateTime.UtcNow, requestSource, fallbackReasonCode, fallbackProviderKey);
+        var delivery = new CustomerInvoiceEmailDelivery(Guid.NewGuid(), command.CompanyId, command.InvoiceId, artifact.Id, artifact.ContentHash, recipient, issued.SnapshotHash, BillingDocumentText.Format(artifact.Locale, "InvoiceSubject", ReadDocumentNumber(issued.SnapshotJson)), command.Reason, command.IdempotencyKey, command.ActorUserId, DateTime.UtcNow, requestSource, fallbackReasonCode, fallbackProviderKey);
         db.CustomerInvoiceEmailDeliveries.Add(delivery);
         delivery.BindSender(command.SenderConnectionId);
         QueueDelivery(delivery, command.CorrelationId);
@@ -291,7 +292,7 @@ public sealed class CustomerInvoiceDeliveryService(
             var context = StandardMailboxSessionCodec.Decode(StandardMailboxSessionCodec.Create(connection, encryption));
             await using var pdf = await storage.OpenReadAsync(artifact.ObjectKey, ct); using var memory = new MemoryStream(); await pdf.CopyToAsync(memory, ct);
             if (!string.Equals(Hash(memory.ToArray()), delivery.ArtifactHash, StringComparison.OrdinalIgnoreCase)) throw new CustomerInvoiceDeliveryException(CustomerInvoiceDeliveryReasonCodes.ArtifactNotReady, "The stored PDF does not match the approved artifact hash.");
-            var message = new MailboxOutboundMessage($"<invoice-{delivery.Id:N}@virtualcompany.local>", connection.EmailAddress, [delivery.RecipientEmail], [], [], delivery.Subject, "Please find your invoice attached.", null, null, [], [new MailboxOutboundAttachment(artifact.FileName, artifact.MediaType, memory.ToArray())]);
+            var message = new MailboxOutboundMessage($"<invoice-{delivery.Id:N}@virtualcompany.local>", connection.EmailAddress, [delivery.RecipientEmail], [], [], delivery.Subject, BillingDocumentText.Get(artifact.Locale, "AttachmentBody"), null, null, [], [new MailboxOutboundAttachment(artifact.FileName, artifact.MediaType, memory.ToArray())]);
             await TestCompanyExecutionProtection.EnsureEmailAllowedAsync(testCompanyGuard, new(companyId, connection.Id,
                 connection.Provider.ToStorageValue(), message.To.Concat(message.Cc).Concat(message.Bcc).ToArray(), false,
                 message.FromAddress, TestCompanyMailboxBinding.TransportFingerprint(context)), context.Credential.Secret, ct);
@@ -359,7 +360,7 @@ public sealed class CustomerInvoiceDeliveryService(
             "More than one Peppol provider is registered and no single route can be selected safely.", true);
     }
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-    private static string NormalizeLocale(string value) => value?.Trim().ToLowerInvariant() switch { "sv" or "sv-se" => "sv-SE", null or "" or "en" or "en-us" => "en-US", _ => throw new ArgumentException("Only English and Swedish invoice locales are supported.") };
+    private static string NormalizeLocale(string value) => value?.Trim().ToLowerInvariant() switch { "sv" or "sv-se" => "sv-SE", "es" or "es-es" => "es-ES", "fr" or "fr-fr" => "fr-FR", null or "" or "en" or "en-us" => "en-US", _ => throw new ArgumentException("The invoice locale is unsupported.") };
     private static string? NormalizeEmail(string? value) => string.IsNullOrWhiteSpace(value) || !value.Trim().Contains('@') ? null : value.Trim().ToLowerInvariant();
     private static string NormalizePreferredIdempotencyKey(string value)
     {
@@ -387,16 +388,41 @@ internal static class DeterministicInvoicePdf
     {
         using var doc = JsonDocument.Parse(snapshotJson); var r = doc.RootElement; var lines = new List<string>();
         string Get(JsonElement e, string key) => e.TryGetProperty(key, out var x) ? x.ToString() : "";
-        var title = Get(r, "documentNumber"); lines.Add(locale == "sv-SE" ? $"FAKTURA {title}" : $"INVOICE {title}"); lines.Add($"Issue date: {Get(r.GetProperty("draft"), "issueDate")}    Due date: {Get(r.GetProperty("draft"), "dueDate")}");
-        var seller = r.GetProperty("seller"); var buyer = r.GetProperty("buyer"); lines.Add($"Seller: {Get(seller, "legalName")}"); lines.Add($"Buyer: {Get(buyer, "legalName")}"); lines.Add($"{Get(buyer, "billingAddressLine1")}, {Get(buyer, "billingPostalCode")} {Get(buyer, "billingCity")}"); lines.Add(""); lines.Add("Description                                      Qty       Net        VAT      Gross");
-        foreach (var l in r.GetProperty("lines").EnumerateArray()) lines.Add($"{Get(l, "description")} | {Get(l, "quantity")} | {Get(l, "netAmount")} | {Get(l, "taxAmount")} | {Get(l, "grossAmount")}");
-        var draft = r.GetProperty("draft"); lines.Add(""); lines.Add($"Net: {Get(draft, "netTotal")}   VAT: {Get(draft, "taxTotal")}   Total: {Get(draft, "grossTotal")} {Get(draft, "currency")}"); lines.Add($"Template: {templateVersion}");
+        string Label(string key) => BillingDocumentText.Get(locale, key);
+        var title = Get(r, "documentNumber");
+        var heading = Label("InvoiceHeading");
+        var draft = r.GetProperty("draft");
+        var seller = r.GetProperty("seller");
+        var buyer = r.GetProperty("buyer");
+        string Display(JsonElement element, string key)
+        {
+            var raw = Get(element, key);
+            if (locale is not ("es-ES" or "fr-FR")) return raw;
+            var culture = CultureInfo.GetCultureInfo(locale);
+            if (DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                return date.ToString("d", culture);
+            return decimal.TryParse(raw, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture, out var amount) ? amount.ToString(culture) : raw;
+        }
+
+        lines.Add($"{heading} {title}");
+        lines.Add($"{Label("IssueDate")}: {Display(draft, "issueDate")}    {Label("DueDate")}: {Display(draft, "dueDate")}");
+        lines.Add($"{Label("Seller")}: {Get(seller, "legalName")}");
+        lines.Add($"{Label("Buyer")}: {Get(buyer, "legalName")}");
+        lines.Add($"{Get(buyer, "billingAddressLine1")}, {Get(buyer, "billingPostalCode")} {Get(buyer, "billingCity")}");
+        lines.Add("");
+        lines.Add(Label("InvoiceColumns"));
+        foreach (var line in r.GetProperty("lines").EnumerateArray())
+            lines.Add($"{Get(line, "description")} | {Display(line, "quantity")} | {Display(line, "netAmount")} | {Display(line, "taxAmount")} | {Display(line, "grossAmount")}");
+        lines.Add("");
+        lines.Add($"{Label("Net")}: {Display(draft, "netTotal")}   {Label("Tax")}: {Display(draft, "taxTotal")}   {Label("Total")}: {Display(draft, "grossTotal")} {Get(draft, "currency")}");
+        lines.Add($"{Label("Template")}: {templateVersion}");
         return Build(lines, title, locale);
     }
     internal static byte[] Build(IReadOnlyList<string> lines, string title, string locale)
     {
         var perPage = 38; var pages = lines.Chunk(perPage).ToArray(); var objects = new List<string> { "<< /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /Lang (" + Esc(locale) + ") >>", "<< /Type /Pages /Kids [" + string.Join(" ", Enumerable.Range(0, pages.Length).Select(i => $"{3 + i * 2} 0 R")) + $"] /Count {pages.Length} >>" };
-        for (var p = 0; p < pages.Length; p++) { var content = new StringBuilder("BT /F1 10 Tf 48 790 Td "); foreach (var line in pages[p]) content.Append('(').Append(Esc(line)).Append(") Tj 0 -18 Td "); content.Append($"0 -18 Td (Page {p + 1} of {pages.Length}) Tj ET"); var contentText = content.ToString(); var pageId = 3 + p * 2; var contentId = pageId + 1; objects.Add($"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 {3 + pages.Length * 2} 0 R >> >> /MediaBox [0 0 595 842] /Contents {contentId} 0 R >>"); objects.Add($"<< /Length {Encoding.Latin1.GetByteCount(contentText)} >>\nstream\n{contentText}\nendstream"); }
+        for (var p = 0; p < pages.Length; p++) { var content = new StringBuilder("BT /F1 10 Tf 48 790 Td "); foreach (var line in pages[p]) content.Append('(').Append(Esc(line)).Append(") Tj 0 -18 Td "); content.Append($"0 -18 Td ({Esc(BillingDocumentText.Format(locale, "PageNumber", p + 1, pages.Length))}) Tj ET"); var contentText = content.ToString(); var pageId = 3 + p * 2; var contentId = pageId + 1; objects.Add($"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 {3 + pages.Length * 2} 0 R >> >> /MediaBox [0 0 595 842] /Contents {contentId} 0 R >>"); objects.Add($"<< /Length {Encoding.Latin1.GetByteCount(contentText)} >>\nstream\n{contentText}\nendstream"); }
         objects.Add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); objects.Add("<< /Title (" + Esc(title) + ") /Producer (Virtual Company deterministic invoice renderer) >>");
         var sb = new StringBuilder("%PDF-1.7\n%âãÏÓ\n"); var offsets = new List<int> { 0 }; for (var i = 0; i < objects.Count; i++) { offsets.Add(Encoding.Latin1.GetByteCount(sb.ToString())); sb.Append(i + 1).Append(" 0 obj\n").Append(objects[i]).Append("\nendobj\n"); } var xref = Encoding.Latin1.GetByteCount(sb.ToString()); sb.Append("xref\n0 ").Append(objects.Count + 1).Append("\n0000000000 65535 f \n"); foreach (var o in offsets.Skip(1)) sb.Append(o.ToString("D10")).Append(" 00000 n \n"); sb.Append("trailer\n<< /Size ").Append(objects.Count + 1).Append(" /Root 1 0 R /Info ").Append(objects.Count).Append(" 0 R >>\nstartxref\n").Append(xref).Append("\n%%EOF"); return Encoding.Latin1.GetBytes(sb.ToString());
     }

@@ -1,0 +1,47 @@
+.invoice-review-page {
+    container: invoice-review / inline-size;
+    font-size: .875rem;
+    gap: .75rem;
+}
+.invoice-review-page__layout {
+    align-items: start;
+    gap: .75rem;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.invoice-review-page__layout--unselected { grid-template-columns: minmax(0, 1fr); }
+.invoice-review-page ::deep .invoice-review-summary-bar,
+.invoice-review-page ::deep .invoice-review-workbench,
+.invoice-review-page ::deep .invoice-review-detail-panel {
+    background: #fff;
+    border: 1px solid #dfe7f1;
+    border-radius: .75rem;
+    box-shadow: none;
+    gap: .65rem;
+    padding: .8rem;
+}
+.invoice-review-page ::deep .invoice-review-summary-metrics { gap: .4rem; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); }
+.invoice-review-page ::deep .invoice-review-summary-card { background: #f8fafc; border-radius: .5rem; gap: .2rem; padding: .45rem .6rem; }
+.invoice-review-page ::deep .invoice-review-summary-card__label { font-size: .75rem; letter-spacing: 0; text-transform: none; }
+.invoice-review-page ::deep .invoice-review-summary-card__value { font-size: 1rem; overflow-wrap: anywhere; }
+.invoice-review-page ::deep .invoice-review-summary-actions { gap: .4rem; }
+.invoice-review-page ::deep .invoice-review-summary-actions .btn { min-width: 0; width: auto; }
+.invoice-review-page ::deep .invoice-review-filters__fields { grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); }
+.invoice-review-page ::deep .invoice-review-filters__field { min-width: 0; }
+.invoice-review-page ::deep .invoice-review-filters :is(.form-control, .form-select, .form-label),
+.invoice-review-page ::deep .btn,
+.invoice-review-page ::deep .invoice-review-filter-chip { font-size: .8125rem; }
+.invoice-review-page ::deep .invoice-review-filter-chip { padding: .3rem .6rem; }
+.invoice-review-page ::deep .invoice-review-disclosure { border-block: 1px solid #e2e8f0; padding-block: .4rem; }
+.invoice-review-page ::deep .invoice-review-disclosure summary { color: #334155; cursor: pointer; font-weight: 650; }
+.invoice-review-page ::deep .invoice-review-disclosure[open] summary { margin-bottom: .45rem; }
+.invoice-review-page ::deep .invoice-review-workbench .h4,
+.invoice-review-page ::deep .invoice-review-detail-panel .h4 { font-size: 1.05rem; }
+.invoice-review-page ::deep .invoice-review-detail-panel .h5 { font-size: .9rem; }
+.invoice-review-page ::deep .invoice-review-empty-state { background: #f8fafc; border-radius: .55rem; padding: .8rem; }
+.invoice-review-page ::deep .invoice-review-table-shell .table-responsive { contain: inline-size; }
+.invoice-review-page ::deep .invoice-review-table-workbench { min-width: 0; }
+.invoice-review-page ::deep .invoice-review-detail-panel__header { justify-content: space-between; }
+.invoice-review-page ::deep .invoice-review-detail-panel__actions .btn { width: auto; }
+@container invoice-review (max-width: 42rem) {
+    .invoice-review-page__layout { grid-template-columns: minmax(0, 1fr); }
+}

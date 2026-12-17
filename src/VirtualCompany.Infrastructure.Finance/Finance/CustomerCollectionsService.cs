@@ -13,7 +13,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Finance;
 
-public sealed class CustomerCollectionsService(
+public sealed partial class CustomerCollectionsService(
     VirtualCompanyDbContext db,
     ICustomerInvoiceAccountingService accounting,
     ICompanyOutboxEnqueuer outbox,
@@ -65,7 +65,7 @@ public sealed class CustomerCollectionsService(
                 ? Money(Math.Max(0m, accountingProfile!.GrossBaseAmount - functionalAllocated!.Value))
                 : (decimal?)null;
             return new AgingRow(invoice, allocated, open, collectionCase, accountingProfile,
-                functionalAllocated, functionalOpen, hasAuthoritativeFunctionalFacts);
+                functionalAllocated, functionalOpen, hasAuthoritativeFunctionalFacts, allocation?.ObservedUtc, allocation?.ObservedProvider);
         }).Where(x => x.OpenAmount > 0m).ToArray();
         var currencies = openRows.Select(x => x.Invoice.Currency).Distinct(StringComparer.Ordinal).ToArray();
         if (currency is null && currencies.Length > 1)
@@ -124,6 +124,16 @@ public sealed class CustomerCollectionsService(
         if (statementCandidateCount > MaximumProjectionItems)
             throw Error(CustomerCollectionReasonCodes.StaleEvidence, "The statement exceeds the supported item bound. Use a later start date.");
         var invoiceIds = invoices.Select(x => x.Id).ToArray();
+        if (await db.FinanceInvoices.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == command.CompanyId &&
+            invoiceIds.Contains(x.Id) && EF.Property<string?>(x, "ProviderKey") == FinanceDataSources.Spiris, ct))
+            throw Error(CustomerCollectionReasonCodes.StaleEvidence, LocalizedText(
+                "Use Spiris for this statement. The imported invoice balances have no dated payment transactions.",
+                "Skapa kontoutdraget i Spiris. De importerade fakturasaldona saknar daterade betalningstransaktioner."));
+        if (await db.FinanceExternalReferences.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == command.CompanyId &&
+            x.ProviderKey == "xero" && x.EntityType == "invoice" && invoiceIds.Contains(x.InternalRecordId), ct))
+            throw Error(CustomerCollectionReasonCodes.StaleEvidence, LocalizedText(
+                "Use Xero for this statement. The imported invoice balances do not include dated payment transactions.",
+                "Skapa kontoutdraget i Xero. De importerade fakturasaldona saknar daterade betalningstransaktioner."));
         var accountingProfiles = await db.CustomerInvoiceAccountingProfiles.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == command.CompanyId && invoiceIds.Contains(x.InvoiceId))
             .ToDictionaryAsync(x => x.InvoiceId, ct);
@@ -319,20 +329,22 @@ public sealed class CustomerCollectionsService(
     public Task<CustomerCollectionCaseDto> RecordDisputeAsync(RecordCustomerDisputeCommand command, CancellationToken ct) =>
         ChangeCaseAsync(command.CompanyId, command.InvoiceId, null, command.ExpectedVersion, command.IdempotencyKey,
             "dispute_recorded", command.Reason, command.ActorUserId, command.CorrelationId,
-            (x, now) => x.RecordDispute(command.Amount, command.Reason, command.OwnerUserId, command.FollowUpDueUtc, now), ct);
+            (x, now) => x.RecordDispute(command.Amount, command.Reason, command.OwnerUserId, command.FollowUpDueUtc, now),
+            ct, command.OwnerUserId);
 
     public Task<CustomerCollectionCaseDto> ResolveDisputeAsync(ResolveCustomerDisputeCommand command, CancellationToken ct) =>
-        ChangeCaseAsync(command.CompanyId, null, command.CaseId, command.ExpectedVersion, $"resolve-dispute:{command.CaseId:N}:{command.ExpectedVersion}",
+        ChangeCaseAsync(command.CompanyId, null, command.CaseId, command.ExpectedVersion, command.IdempotencyKey ?? $"resolve-dispute:{command.CaseId:N}:{command.ExpectedVersion}",
             "dispute_resolved", command.Resolution, command.ActorUserId, command.CorrelationId,
             (x, now) => x.ResolveDispute(command.Resolution, now), ct);
 
     public Task<CustomerCollectionCaseDto> RecordPromiseAsync(RecordPromiseToPayCommand command, CancellationToken ct) =>
         ChangeCaseAsync(command.CompanyId, command.InvoiceId, null, command.ExpectedVersion, command.IdempotencyKey,
             "promise_recorded", $"Promise to pay {command.Amount:0.00} by {command.DueDate:yyyy-MM-dd}.", command.ActorUserId, command.CorrelationId,
-            (x, now) => x.RecordPromise(command.Amount, command.DueDate, command.OwnerUserId, command.FollowUpDueUtc, now), ct);
+            (x, now) => x.RecordPromise(command.Amount, command.DueDate, command.OwnerUserId, command.FollowUpDueUtc, now),
+            ct, command.OwnerUserId);
 
     public Task<CustomerCollectionCaseDto> ResolvePromiseAsync(ResolvePromiseToPayCommand command, CancellationToken ct) =>
-        ChangeCaseAsync(command.CompanyId, null, command.CaseId, command.ExpectedVersion, $"resolve-promise:{command.CaseId:N}:{command.ExpectedVersion}",
+        ChangeCaseAsync(command.CompanyId, null, command.CaseId, command.ExpectedVersion, command.IdempotencyKey ?? $"resolve-promise:{command.CaseId:N}:{command.ExpectedVersion}",
             command.Kept ? "promise_kept" : "promise_broken", command.Resolution, command.ActorUserId, command.CorrelationId,
             (x, now) => x.ResolvePromise(command.Kept, command.Resolution, now), ct);
 
@@ -344,7 +356,7 @@ public sealed class CustomerCollectionsService(
         var summary = Required(command.Summary, 1000);
         return ChangeCaseAsync(command.CompanyId, null, command.CaseId, command.ExpectedVersion, command.IdempotencyKey,
             $"customer_response_{responseType}", summary, command.ActorUserId, command.CorrelationId,
-            (x, now) => x.RecordCustomerResponse(command.OwnerUserId, command.FollowUpDueUtc, now), ct);
+            (x, now) => x.RecordCustomerResponse(command.OwnerUserId, command.FollowUpDueUtc, now), ct, command.OwnerUserId);
     }
 
     public async Task<CustomerReminderDraftDto> PrepareReminderAsync(PrepareCustomerReminderCommand command, CancellationToken ct)
@@ -357,6 +369,7 @@ public sealed class CustomerCollectionsService(
             telemetry?.Operation("reminder_prepare", "succeeded", true); return MapDraft(replay, true);
         }
         var policy = await RequirePolicyAsync(command.CompanyId, ct); var invoice = await RequireInvoiceAsync(command.CompanyId, command.InvoiceId, ct);
+        EnsureReminderSource(invoice);
         EnsureCustomerNotExcepted(policy, invoice.CounterpartyId, DateOnly.FromDateTime(DateTime.UtcNow));
         var live = await LiveEvidenceAsync(invoice, DateTime.UtcNow, ct);
         if (live.OpenAmount <= policy.MaterialityThreshold) throw Error(CustomerCollectionReasonCodes.NoOpenBalance, "The invoice no longer has a material open balance.");
@@ -376,11 +389,17 @@ public sealed class CustomerCollectionsService(
         var sourceHash = ReminderSourceHash(invoice, live, collectionCase, recipient, stage.Stage, statement?.Checksum);
         var duplicate = await db.CustomerReminderDrafts.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.InvoiceId == invoice.Id && x.Stage == stage.Stage && x.SourceHash == sourceHash, ct);
         if (duplicate is not null) { telemetry?.Operation("reminder_prepare", "succeeded", true); return MapDraft(duplicate, true); }
-        var locale = profile?.LanguageCode is "sv" or "sv-SE" ? "sv-SE" : policy.DefaultLocale;
-        var subject = locale == "sv-SE" ? $"Påminnelse om faktura {invoice.InvoiceNumber}" : $"Reminder for invoice {invoice.InvoiceNumber}";
-        var body = locale == "sv-SE"
-            ? $"Vi vill påminna om att faktura {invoice.InvoiceNumber}, med förfallodatum {DateOnly.FromDateTime(invoice.DueUtc):yyyy-MM-dd}, har ett kvarstående belopp på {live.OpenAmount:0.00} {invoice.Currency}. Kontakta oss om betalning redan har gjorts eller om fakturan behöver utredas."
-            : $"This is a reminder that invoice {invoice.InvoiceNumber}, due {DateOnly.FromDateTime(invoice.DueUtc):yyyy-MM-dd}, has an outstanding balance of {live.OpenAmount:0.00} {invoice.Currency}. Please contact us if payment has already been made or the invoice needs review.";
+        var locale = profile?.LanguageCode switch
+        {
+            "sv" or "sv-SE" => "sv-SE",
+            "es" or "es-ES" => "es-ES",
+            "fr" or "fr-FR" => "fr-FR",
+            "en" or "en-US" => "en-US",
+            _ => policy.DefaultLocale
+        };
+        var subject = BillingDocumentText.Format(locale, "ReminderSubject", invoice.InvoiceNumber);
+        var body = BillingDocumentText.ReminderBody(locale, invoice.InvoiceNumber,
+            DateOnly.FromDateTime(invoice.DueUtc), live.OpenAmount, invoice.Currency);
         var draftId = Guid.NewGuid(); var requiresApproval = policy.RequireApproval || stage.RequiresApproval; Guid? approvalId = null;
         if (requiresApproval)
         {
@@ -483,6 +502,7 @@ public sealed class CustomerCollectionsService(
     internal async Task EnsureDraftSendableAsync(CustomerReminderDraft draft, CancellationToken ct)
     {
         var invoice = await RequireInvoiceAsync(draft.CompanyId, draft.InvoiceId, ct);
+        EnsureReminderSource(invoice);
         EnsureCustomerNotExcepted(await RequirePolicyAsync(draft.CompanyId, ct), invoice.CounterpartyId, DateOnly.FromDateTime(DateTime.UtcNow));
         var collectionCase = await db.CustomerCollectionCases.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CompanyId == draft.CompanyId && x.Id == draft.CaseId, ct) ?? throw Error(CustomerCollectionReasonCodes.NotFound, "The collection case could not be found.");
@@ -506,21 +526,30 @@ public sealed class CustomerCollectionsService(
 
     private async Task<CustomerCollectionCaseDto> ChangeCaseAsync(Guid companyId, Guid? invoiceId, Guid? caseId,
         long? expectedVersion, string idempotencyKey, string actionType, string summary, Guid actorUserId,
-        string? correlationId, Action<CustomerCollectionCase, DateTime> change, CancellationToken ct)
+        string? correlationId, Action<CustomerCollectionCase, DateTime> change, CancellationToken ct, Guid? ownerUserId = null)
     {
         EnsureCompany(companyId); EnsureActor(actorUserId); Required(idempotencyKey, 200);
         var replay = await db.CustomerCollectionActions.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.IdempotencyKey == idempotencyKey.Trim(), ct);
         if (replay is not null)
         {
             var replayCase = await db.CustomerCollectionCases.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.CompanyId == companyId && x.Id == replay.CaseId, ct);
-            if (!string.Equals(replay.ActionType, actionType, StringComparison.Ordinal) || invoiceId.HasValue && replayCase.InvoiceId != invoiceId.Value)
+            if (!string.Equals(replay.ActionType, actionType, StringComparison.Ordinal) ||
+                invoiceId.HasValue && replayCase.InvoiceId != invoiceId.Value || caseId.HasValue && replayCase.Id != caseId.Value)
                 throw Error(CustomerCollectionReasonCodes.IdempotencyConflict, "This case action key was already used for different collection inputs.", true);
             return MapCase(replayCase);
         }
+        if (ownerUserId.HasValue && !await db.CompanyMemberships.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(item => item.CompanyId == companyId && item.UserId == ownerUserId &&
+                item.Status == CompanyMembershipStatus.Active, ct))
+            throw Error(CustomerCollectionReasonCodes.OwnerUnavailable, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv"
+                ? "Välj en aktiv medlem i företaget som ansvarig för inkassoärendet."
+                : "Choose an active member of this company as the collection owner.");
         CustomerCollectionCase collectionCase;
         if (caseId.HasValue) collectionCase = await db.CustomerCollectionCases.IgnoreQueryFilters().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == caseId, ct) ?? throw Error(CustomerCollectionReasonCodes.NotFound, "The collection case could not be found.");
         else collectionCase = await GetOrCreateCaseAsync(await RequireInvoiceAsync(companyId, invoiceId!.Value, ct), ct);
-        if (expectedVersion.HasValue && collectionCase.Version != expectedVersion.Value) throw Error(CustomerCollectionReasonCodes.StaleVersion, "The collection case changed. Refresh and try again.", true, collectionCase.Version);
+        var caseExists = db.Entry(collectionCase).State != EntityState.Added;
+        if (expectedVersion.HasValue && expectedVersion.Value != (caseExists ? collectionCase.Version : 0L))
+            throw Error(CustomerCollectionReasonCodes.StaleVersion, "The collection case changed. Refresh and try again.", true, collectionCase.Version);
         var now = DateTime.UtcNow; change(collectionCase, now); var sourceHash = Hash($"case|{collectionCase.Id:N}|{collectionCase.Version}|{collectionCase.Status}|{collectionCase.DisputeStatus}|{collectionCase.PromiseStatus}");
         db.CustomerCollectionActions.Add(new(Guid.NewGuid(), companyId, collectionCase.Id, actionType, "recorded", summary, sourceHash, idempotencyKey, actorUserId, now));
         await audit.WriteAsync(new(companyId, AuditActorTypes.User, actorUserId, $"finance.customer_collection.{actionType}", "customer_collection_case", collectionCase.Id.ToString("N"), AuditEventOutcomes.Succeeded,
@@ -584,7 +613,7 @@ public sealed class CustomerCollectionsService(
         var released = await db.CustomerInvoiceCorrectionAllocationAdjustments.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == companyId && rowIds.Contains(x.PaymentAllocationId)).GroupBy(x => x.PaymentAllocationId)
             .Select(x => new { Id = x.Key, Amount = x.Sum(y => y.ReleasedAmount) }).ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
-        return rows.GroupBy(x => x.InvoiceId).ToDictionary(group => group.Key, group =>
+        var result = rows.GroupBy(x => x.InvoiceId).ToDictionary(group => group.Key, group =>
         {
             var effectiveRows = group.Select(row =>
             {
@@ -600,7 +629,56 @@ public sealed class CustomerCollectionsService(
                 authoritative ? Money(effectiveRows.Sum(row => row.Functional!.Value)) : null,
                 authoritative);
         });
+        var spirisBalances = await db.FinanceInvoices.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.CompanyId == companyId && invoiceIds.Contains(x.Id) && EF.Property<string?>(x, "ProviderKey") == FinanceDataSources.Spiris)
+            .Select(x => new
+            {
+                x.Id, x.PaidAmount,
+                ObservedUtc = db.FinanceExternalReferences.IgnoreQueryFilters()
+                    .Where(r => r.CompanyId == companyId && r.Id == EF.Property<Guid?>(x, "FinanceExternalReferenceId") &&
+                        r.ProviderKey == FinanceDataSources.Spiris && r.EntityType == "invoice" && r.InternalRecordId == x.Id)
+                    .Select(r => (DateTime?)r.UpdatedUtc).SingleOrDefault()
+            }).ToListAsync(ct);
+        foreach (var invoice in spirisBalances)
+        {
+            if (invoice.ObservedUtc is null || invoice.ObservedUtc >= cutoffExclusive)
+                throw Error(CustomerCollectionReasonCodes.StaleEvidence, LocalizedText(
+                    "The retained Spiris balance is unavailable for this cutoff. Select a later date or review the invoice in Spiris.",
+                    "Det sparade saldot från Spiris saknas vid brytdatumet. Välj ett senare datum eller granska fakturan i Spiris."));
+            result[invoice.Id] = new EffectiveAllocation(invoice.PaidAmount, null, false, invoice.ObservedUtc, "Spiris");
+        }
+
+        var xeroInvoices = await db.FinanceInvoices.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.CompanyId == companyId && invoiceIds.Contains(x.Id) && EF.Property<string?>(x, "ProviderKey") == "xero")
+            .Select(x => new { x.Id, x.Amount }).ToListAsync(ct);
+        if (xeroInvoices.Count == 0) return result;
+        var ids = xeroInvoices.Select(x => x.Id).ToArray();
+        var observations = await XeroReceivableObservation.ReadAsync(db, companyId, ids, cutoffExclusive, ct);
+        foreach (var invoice in xeroInvoices)
+        {
+            if (!observations.TryGetValue(invoice.Id, out var observed) || observed.Total != invoice.Amount)
+                throw Error(CustomerCollectionReasonCodes.StaleEvidence, LocalizedText(
+                    "Xero has no matching balance observation for this cutoff. Choose a later cutoff or review the invoice in Xero.",
+                    "Det finns inget matchande fakturasaldo från Xero vid brytdatumet. Välj ett senare datum eller granska fakturan i Xero."));
+            result[invoice.Id] = new EffectiveAllocation(invoice.Amount - observed.Open, null, false, observed.ObservedUtc, "Xero");
+        }
+        return result;
     }
+
+    private void EnsureReminderSource(FinanceInvoice invoice)
+    {
+        if (db.Entry(invoice).Property<string?>("ProviderKey").CurrentValue == FinanceDataSources.Spiris)
+            throw Error(CustomerCollectionReasonCodes.CollectionOnHold, LocalizedText(
+                "Manage reminders for this imported invoice in Spiris.",
+                "Hantera påminnelser för den importerade fakturan i Spiris."));
+        if (db.Entry(invoice).Property<string?>("ProviderKey").CurrentValue == "xero")
+            throw Error(CustomerCollectionReasonCodes.CollectionOnHold, LocalizedText(
+                "Manage reminders for this imported invoice in Xero.",
+                "Hantera påminnelser för den importerade fakturan i Xero."));
+    }
+
+    private static string LocalizedText(string english, string swedish) =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv" ? swedish : english;
 
     private static void EnsureCaseAllowsContact(CustomerCollectionCase collectionCase)
     {
@@ -614,7 +692,8 @@ public sealed class CustomerCollectionsService(
     {
         var days = DaysOverdue(row.Invoice.DueUtc, cutoff); var key = new CustomerCurrencyKey(row.Invoice.CounterpartyId, row.Invoice.Currency);
         var customerExposure = exposure.TryGetValue(key, out var amount) ? amount : row.OpenAmount;
-        var action = row.Case?.DisputeStatus == "open" ? "Review the customer dispute before taking collection action."
+        var action = row.ObservedUtc.HasValue ? LocalizedText($"Review the balance and any reminder in {row.ObservedProvider}.", $"Granska saldot och eventuella påminnelser i {row.ObservedProvider}.")
+            : row.Case?.DisputeStatus == "open" ? "Review the customer dispute before taking collection action."
             : row.Case?.PromiseStatus == "pending" ? "Follow up on the recorded promise to pay."
             : days <= 0 ? "Monitor until the invoice due date." : "Prepare the next governed reminder stage.";
         return new(row.Invoice.Id, row.Invoice.CounterpartyId, row.Invoice.InvoiceNumber, row.Invoice.Counterparty.Name,
@@ -622,7 +701,9 @@ public sealed class CustomerCollectionsService(
             row.Invoice.Currency, row.Invoice.Amount, row.AllocatedAmount, row.OpenAmount, row.Case?.DisputeStatus == "open",
             row.Case?.IsOnHold == true, row.Case?.PromiseStatus, row.Case?.PromiseDueDate, row.Case?.ReminderStage ?? 0,
             profile?.CreditLimit, customerExposure, action,
-            [$"Invoice {row.Invoice.InvoiceNumber}: due {DateOnly.FromDateTime(row.Invoice.DueUtc):yyyy-MM-dd}, open {row.OpenAmount:0.00} {row.Invoice.Currency}.", $"Recorded allocations through cutoff: {row.AllocatedAmount:0.00} {row.Invoice.Currency}."],
+            [$"Invoice {row.Invoice.InvoiceNumber}: due {DateOnly.FromDateTime(row.Invoice.DueUtc):yyyy-MM-dd}, open {row.OpenAmount:0.00} {row.Invoice.Currency}.",
+                row.ObservedUtc.HasValue ? LocalizedText($"Balance observed in {row.ObservedProvider} on {row.ObservedUtc:yyyy-MM-dd HH:mm} UTC.",
+                    $"Saldo observerat i {row.ObservedProvider} {row.ObservedUtc:yyyy-MM-dd HH:mm} UTC.") : $"Recorded allocations through cutoff: {row.AllocatedAmount:0.00} {row.Invoice.Currency}."],
             row.AccountingProfile?.GrossBaseAmount,
             row.FunctionalAllocatedAmount,
             row.FunctionalOpenAmount,
@@ -670,7 +751,7 @@ public sealed class CustomerCollectionsService(
         catch (TimeZoneNotFoundException) { throw Error(CustomerCollectionReasonCodes.StaleEvidence, "The requested statement time zone is not supported."); }
         catch (InvalidTimeZoneException) { throw Error(CustomerCollectionReasonCodes.StaleEvidence, "The requested statement time zone is invalid."); }
     }
-    private static string Locale(string value) => value?.Trim().ToLowerInvariant() switch { "sv" or "sv-se" => "sv-SE", "en" or "en-us" => "en-US", _ => throw Error(CustomerCollectionReasonCodes.StaleEvidence, "Only English and Swedish statements are supported.") };
+    private static string Locale(string value) => value?.Trim().ToLowerInvariant() switch { "sv" or "sv-se" => "sv-SE", "es" or "es-es" => "es-ES", "fr" or "fr-fr" => "fr-FR", "en" or "en-us" => "en-US", _ => throw Error(CustomerCollectionReasonCodes.StaleEvidence, "Unsupported statement language.") };
     private static string? NormalizeCurrency(string? value) => string.IsNullOrWhiteSpace(value) ? null : Required(value, 3).ToUpperInvariant();
     private static string? NormalizeEmail(string? value) { if (string.IsNullOrWhiteSpace(value)) return null; var x = value.Trim().ToLowerInvariant(); return x.Length <= 320 && x.Contains('@') && !x.Contains(' ') ? x : null; }
     private static int PageSize(int value) => Math.Clamp(value <= 0 ? 100 : value, 1, 200);
@@ -686,13 +767,14 @@ public sealed class CustomerCollectionsService(
         bool functionalComplete, IReadOnlyList<CustomerStatementItem> items)
     {
         var sb = new StringBuilder(); sb.Append('\uFEFF');
-        sb.AppendLine(locale == "sv-SE" ? "Kundreskontra" : "Customer statement");
-        sb.AppendLine($"Customer,{Csv(customer)}"); sb.AppendLine($"Period,{from:yyyy-MM-dd} - {cutoff:yyyy-MM-dd}"); sb.AppendLine($"Document currency,{currency}");
-        sb.AppendLine($"Functional currency,{functionalCurrency}"); sb.AppendLine($"Functional evidence,{(functionalComplete ? "authoritative" : "legacy_or_imported_unavailable")}");
-        sb.AppendLine($"Opening balance,{opening:0.00},{functionalOpening:0.00}");
-        sb.AppendLine("Date,Type,Reference,Document debit,Document credit,Document balance,Functional debit,Functional credit,Functional balance,Functional currency,Exchange rate,Rate date,Rate identity,Currency provenance,Source checksum");
-        foreach (var x in items.OrderBy(x => x.Sequence)) sb.AppendLine($"{x.EffectiveDate:yyyy-MM-dd},{Csv(x.ItemType)},{Csv(x.Reference)},{x.DebitAmount:0.00},{x.CreditAmount:0.00},{x.RunningBalance:0.00},{x.FunctionalDebitAmount:0.00},{x.FunctionalCreditAmount:0.00},{x.FunctionalRunningBalance:0.00},{x.FunctionalCurrency},{x.ExchangeRate},{x.ExchangeRateDate:yyyy-MM-dd},{x.ExchangeRateIdentity},{x.CurrencyProvenance},{x.SourceHash}");
-        sb.AppendLine($"Closing balance,,,,,{closing:0.00},,,{functionalClosing:0.00},,,,,,"); return Encoding.UTF8.GetBytes(sb.ToString());
+        string Label(string key) => BillingDocumentText.Get(locale, key);
+        sb.AppendLine(Label("StatementTitle"));
+        sb.AppendLine(FormattableString.Invariant($"{Label("Customer")},{Csv(customer)}")); sb.AppendLine(FormattableString.Invariant($"{Label("Period")},{from:yyyy-MM-dd} - {cutoff:yyyy-MM-dd}")); sb.AppendLine(FormattableString.Invariant($"{Label("Currency")},{currency}"));
+        sb.AppendLine(FormattableString.Invariant($"{Label("FunctionalCurrency")},{functionalCurrency}")); sb.AppendLine(FormattableString.Invariant($"{Label("FunctionalEvidence")},{(functionalComplete ? "authoritative" : "legacy_or_imported_unavailable")}"));
+        sb.AppendLine(FormattableString.Invariant($"{Label("Opening")},{opening:0.00},{functionalOpening:0.00}"));
+        sb.AppendLine(Label("StatementColumns"));
+        foreach (var x in items.OrderBy(x => x.Sequence)) sb.AppendLine(FormattableString.Invariant($"{x.EffectiveDate:yyyy-MM-dd},{Csv(x.ItemType)},{Csv(x.Reference)},{x.DebitAmount:0.00},{x.CreditAmount:0.00},{x.RunningBalance:0.00},{x.FunctionalDebitAmount:0.00},{x.FunctionalCreditAmount:0.00},{x.FunctionalRunningBalance:0.00},{x.FunctionalCurrency},{x.ExchangeRate},{x.ExchangeRateDate:yyyy-MM-dd},{x.ExchangeRateIdentity},{x.CurrencyProvenance},{x.SourceHash}"));
+        sb.AppendLine(FormattableString.Invariant($"{Label("Closing")},,,,,{closing:0.00},,,{functionalClosing:0.00},,,,,,")); return Encoding.UTF8.GetBytes(sb.ToString());
     }
     private static string Csv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
     private static CustomerCollectionException Error(string code, string message, bool conflict = false, long? version = null) => new(code, message, conflict, version);
@@ -700,9 +782,9 @@ public sealed class CustomerCollectionsService(
     private sealed record AgingRow(FinanceInvoice Invoice, decimal AllocatedAmount, decimal OpenAmount,
         CustomerCollectionCase? Case, CustomerInvoiceAccountingProfile? AccountingProfile,
         decimal? FunctionalAllocatedAmount, decimal? FunctionalOpenAmount,
-        bool HasAuthoritativeFunctionalFacts);
+        bool HasAuthoritativeFunctionalFacts, DateTime? ObservedUtc, string? ObservedProvider);
     private sealed record EffectiveAllocation(decimal DocumentAmount, decimal? FunctionalAmount,
-        bool HasAuthoritativeFunctionalFacts);
+        bool HasAuthoritativeFunctionalFacts, DateTime? ObservedUtc = null, string? ObservedProvider = null);
     private sealed record CustomerCurrencyKey(Guid CustomerId, string Currency);
     private sealed record LiveEvidence(decimal AllocatedAmount, decimal OpenAmount);
     private sealed record StatementEvent(DateTime OccurredUtc, string Type, Guid? InvoiceId, Guid? PaymentAllocationId,

@@ -8,8 +8,8 @@ public static class CompanyHealthPresentation
     public static IReadOnlyList<DepartmentIndicator> Indicators(TodayWorkspaceViewModel w, string lens) => lens switch
     {
         "finance" when w.Finance is { } finance => [
-            new("HealthOverdueReceivables", finance.OverdueReceivables, Path: FinanceRoutes.Invoices),
-            new("HealthDuePayables", finance.DuePayables, Path: FinanceRoutes.SupplierBills),
+            new("HealthOverdueReceivables", finance.OverdueReceivables, Path: "/finance/receivables-aging?bucket=overdue"),
+            new("HealthOverdueBookedPayables", finance.OverduePayables, Path: "/finance/payables-aging?bucket=overdue"),
             new("HealthReconciliationExceptions", finance.ReconciliationExceptions, Path: FinanceRoutes.AccountingReconciliation)],
         "sales" when w.Sales is { } sales => [
             new("TodayPipeline", Amount: sales.PipelineValue, Currency: sales.Currency, Path: "/app/sales/pipeline"),

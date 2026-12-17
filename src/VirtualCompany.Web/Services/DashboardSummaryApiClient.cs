@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Operations;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -28,7 +29,7 @@ public sealed class DashboardSummaryApiClient
         {
             return new DashboardBriefingSummaryViewModel
             {
-                Summary = "The workspace is consolidating attention around a small set of operational items. Review-oriented finance work is leading the queue, with approvals and anomaly follow-up carrying the most urgency. The current focus suggests that near-term execution discipline matters more than broad exploration. Clearing the highest-priority decisions first should reduce friction across the rest of the day.",
+                Summary = OperationsResources.Text("OfflineBriefingSummary"),
                 GeneratedUtc = DateTime.UtcNow,
                 UsedArtificialIntelligence = false
             };

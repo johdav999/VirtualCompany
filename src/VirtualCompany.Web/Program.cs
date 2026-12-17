@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Localization;
+using VirtualCompany.Web.Localization.UserPreferences;
 using System.Net.Sockets;
 using System.Text.Json;
 using VirtualCompany.Web;
@@ -24,12 +26,14 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
     options.RequestCultureProviders =
     [
         new CookieRequestCultureProvider(),
-        new AcceptLanguageHeaderRequestCultureProvider()
+        new BrowserLanguageProvider()
     ];
 });
 // Blazor's restricted frame-ancestors CSP is the embedding authority for Teams.
 builder.Services.AddAntiforgery(options => options.SuppressXFrameOptionsHeader = true);
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<LocalAccountSessions>();
 builder.Services.Configure<FinanceSimulationControlPanelOptions>(builder.Configuration.GetSection(FinanceSimulationControlPanelOptions.SectionName));
 builder.Services.Configure<TeamsMeetingUiOptions>(builder.Configuration.GetSection(TeamsMeetingUiOptions.SectionName));
 builder.Services.AddScoped<TeamsMeetingContextService>();
@@ -52,17 +56,23 @@ builder.Services.AddScoped(sp =>
     var httpContext = httpContextAccessor.HttpContext;
     var configuredApiBaseUrl = builder.Configuration["ApiBaseUrl"];
     var useOfflineMode = ShouldUseOfflineMode(configuredApiBaseUrl, httpContext);
-    var developmentAuth = ResolveDevelopmentAuth(configuration, environment, httpContext);
+    var localAccounts = sp.GetRequiredService<LocalAccountSessions>();
+    var session = localAccounts.GetRequestSession(httpContext);
+    var developmentAuth = session?.Account.Identity ?? ResolveDevelopmentAuth(configuration, environment, httpContext);
 
-    var httpClient = new HttpClient
+    var httpClient = session is null ? new HttpClient() : new HttpClient(localAccounts.GuardTransport(session));
+    httpClient.BaseAddress = session?.ApiBaseAddress ?? ResolveApiBaseAddress(configuredApiBaseUrl, useOfflineMode, httpContext);
+    // A text workshop can perform checkpoint -> permitted research -> checkpoint.
+    // Keep the client timeout above the bounded aggregate provider timeout.
+    httpClient.Timeout = TimeSpan.FromMinutes(3);
+
+    httpClient.DefaultRequestHeaders.AcceptLanguage.ParseAdd(
+        SupportedWebCultures.TryNormalize(System.Globalization.CultureInfo.CurrentUICulture.Name, out var language)
+            ? language : SupportedWebCultures.Default);
+    if (session is null)
     {
-        BaseAddress = ResolveApiBaseAddress(configuredApiBaseUrl, useOfflineMode, httpContext),
-        // A text workshop can perform checkpoint -> permitted research -> checkpoint.
-        // Keep the client timeout above the bounded aggregate provider timeout.
-        Timeout = TimeSpan.FromMinutes(3)
-    };
-
-    httpClient.ApplyRequestHeaders(httpContext);
+        httpClient.ApplyRequestHeaders(httpContext);
+    }
     httpClient.ApplyDevelopmentAuth(developmentAuth);
     return httpClient;
 });
@@ -83,20 +93,46 @@ if (Directory.Exists(sharedImagesPath))
         RequestPath = "/images"
     });
 }
+if (app.Environment.IsDevelopment())
+{
+    var localAccounts = app.Services.GetRequiredService<LocalAccountSessions>();
+    app.Use(localAccounts.UseSessionAsync);
+    app.MapPost(LocalAccountSessions.SelectPath, (HttpContext context, IAntiforgery antiforgery) =>
+        localAccounts.ChangeAsync(context, antiforgery, signOut: false));
+    app.MapPost(LocalAccountSessions.LogoutPath, (HttpContext context, IAntiforgery antiforgery) =>
+        localAccounts.ChangeAsync(context, antiforgery, signOut: true));
+}
 app.UseAntiforgery();
 
 app.MapGuidedRealtimeProxyEndpoints();
 
-app.MapPost("/localization/apply", async (HttpContext context, IAntiforgery antiforgery) =>
+app.MapPost("/localization/apply", async (HttpContext context, IAntiforgery antiforgery,
+    IStringLocalizer<UserPreferencesResources> preferencesText, OnboardingApiClient onboarding) =>
 {
     await antiforgery.ValidateRequestAsync(context);
     var form = await context.Request.ReadFormAsync(context.RequestAborted);
     if (!SupportedWebCultures.TryNormalize(form["culture"], out var culture))
     {
-        return Results.BadRequest("Unsupported culture.");
+        return Results.BadRequest(preferencesText["Validation.UiCulture"].Value);
     }
 
     var returnUrl = LocalizationRequestPolicy.NormalizeLocalReturnUrl(form["returnUrl"]);
+    if (string.Equals(form["savePreference"], "true", StringComparison.Ordinal))
+    {
+        try
+        {
+            if (!await onboarding.UpdateInterfaceLanguageAsync(culture, context.RequestAborted))
+            {
+                return Results.Problem(preferencesText["States.Failed"].Value, statusCode: StatusCodes.Status502BadGateway);
+            }
+        }
+        catch (Exception ex) when (ex is OnboardingApiException ||
+            ex is OperationCanceledException && !context.RequestAborted.IsCancellationRequested)
+        {
+            return Results.Problem(preferencesText["States.Failed"].Value, statusCode: StatusCodes.Status502BadGateway);
+        }
+    }
+
     context.Response.Cookies.Append(
         CookieRequestCultureProvider.DefaultCookieName,
         LocalizationRequestPolicy.CreateCookieValue(culture),
@@ -126,7 +162,32 @@ app.MapRazorComponents<App>()
 
 app.MapSalesNarrationPreview();
 app.MapMarketingVideoPreview();
+app.MapMarketingRecordingProcessing();
+app.MapGet("/marketing/capture/{company:guid}/{agent:guid}/{job:guid}/video",
+    async (Guid company, Guid agent, Guid job, ICompanyApiTransport transport, HttpContext context, CancellationToken ct) =>
+    {
+        System.Net.Http.Headers.RangeHeaderValue? range = null;
+        if (context.Request.Headers.TryGetValue("Range", out var requested) &&
+            (!System.Net.Http.Headers.RangeHeaderValue.TryParse(requested.ToString(), out range) ||
+                range.Unit != "bytes" || range.Ranges.Count != 1))
+        {
+            context.Response.StatusCode = StatusCodes.Status416RangeNotSatisfiable;
+            return;
+        }
+        using var source = await transport.SendStreamingAsync(company, HttpMethod.Get,
+            $"api/marketing/capture/agents/{agent:D}/video/{job:D}", null, range, ct);
+        context.Response.StatusCode = (int)source.StatusCode;
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        if (!source.IsSuccessStatusCode || source.Content.Headers.ContentType?.MediaType != "video/mp4") return;
+        context.Response.ContentType = "video/mp4";
+        context.Response.ContentLength = source.Content.Headers.ContentLength;
+        if (source.Headers.AcceptRanges.Contains("bytes")) context.Response.Headers.AcceptRanges = "bytes";
+        if (source.Content.Headers.ContentRange is { } servedRange) context.Response.Headers.ContentRange = servedRange.ToString();
+        await source.Content.CopyToAsync(context.Response.Body, ct);
+    });
 app.MapSalesPresentationPresetCover();
+app.MapCustomerInvoiceSourcePdf();
 app.Run();
 
 static Uri ResolveApiBaseAddress(string? configuredValue, bool useOfflineMode, HttpContext? httpContext)
@@ -192,8 +253,6 @@ static DevelopmentAuthSettings? ResolveDevelopmentAuth(IConfiguration configurat
 
     var subject = configuration["DevelopmentAuth:Subject"]?.Trim();
     var email = configuration["DevelopmentAuth:Email"]?.Trim();
-    var displayName = configuration["DevelopmentAuth:DisplayName"]?.Trim();
-    var provider = configuration["DevelopmentAuth:Provider"]?.Trim();
 
     if (string.IsNullOrWhiteSpace(subject) && string.IsNullOrWhiteSpace(email))
     {
@@ -207,11 +266,7 @@ static DevelopmentAuthSettings? ResolveDevelopmentAuth(IConfiguration configurat
             : null;
     }
 
-    return new DevelopmentAuthSettings(
-        subject ?? email!,
-        email,
-        displayName,
-        string.IsNullOrWhiteSpace(provider) ? "dev-header" : provider);
+    return DevelopmentAuthSettings.FromConfiguration(configuration);
 }
 
 static Uri ResolveHostUri(HttpContext? httpContext)
@@ -383,4 +438,18 @@ sealed record DevelopmentAuthSettings(
     string Subject,
     string? Email,
     string? DisplayName,
-    string? Provider);
+    string? Provider)
+{
+    internal static DevelopmentAuthSettings FromConfiguration(IConfiguration configuration, string sectionPath = "DevelopmentAuth")
+    {
+        var section = configuration.GetSection(sectionPath);
+        var subject = section["Subject"]?.Trim();
+        var email = section["Email"]?.Trim();
+        var displayName = section["DisplayName"]?.Trim();
+        var provider = section["Provider"]?.Trim();
+        return string.IsNullOrWhiteSpace(subject) && string.IsNullOrWhiteSpace(email)
+            ? new("alice", "alice@example.com", "Alice Admin", "dev-header")
+            : new(string.IsNullOrWhiteSpace(subject) ? email! : subject, email, displayName,
+                string.IsNullOrWhiteSpace(provider) ? "dev-header" : provider);
+    }
+}

@@ -583,7 +583,9 @@ public sealed class CompanyMailboxConnectionService : IMailboxConnectionService
             throw new KeyNotFoundException("Mailbox connection was not found.");
         }
 
-        if (!CanRunManualScan(connection.Status))
+        if (command.RequireActiveConnection
+            ? connection.Status != MailboxConnectionStatus.Active
+            : !CanRunManualScan(connection.Status))
         {
             throw new InvalidOperationException("Mailbox connection is not active.");
         }

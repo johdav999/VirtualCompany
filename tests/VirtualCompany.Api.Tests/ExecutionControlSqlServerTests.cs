@@ -11,6 +11,38 @@ namespace VirtualCompany.Api.Tests;
 public sealed class ExecutionControlSqlServerTests
 {
     [ApiSqlServerFact]
+    public async Task Registered_tool_admission_commits_once_with_SQL_Server_retries_enabled()
+    {
+        using var factory = TestWebApplicationFactory.CreateSqlServer(TimeProvider.System, enableRetries: true);
+        var company = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        await BusinessWorkEvidenceIntegrationTests.SeedOwner(factory, company, owner);
+        var profile = await AuthorityExplanationFixture.SeedAsync(factory, company, owner);
+
+        var admissionId = Guid.Empty;
+        await factory.ExecuteScopeAsync(async scope =>
+        {
+            var db = scope.ServiceProvider.GetRequiredService<VirtualCompanyDbContext>();
+            Assert.True(db.Database.CreateExecutionStrategy().RetriesOnFailure);
+            var gate = scope.ServiceProvider.GetRequiredService<IAgentExecutionControlGate>();
+            admissionId = await gate.AdmitAsync(company, profile.AgentId, "tool", "registered-read", default);
+        });
+        await factory.ExecuteScopeAsync(async scope =>
+        {
+            var gate = scope.ServiceProvider.GetRequiredService<IAgentExecutionControlGate>();
+            await Assert.ThrowsAsync<ExecutionControlConflictException>(() =>
+                gate.AdmitAsync(company, profile.AgentId, "tool", "registered-read", default));
+            await gate.AcknowledgeAsync(company, admissionId, confirmed: true, default);
+        });
+        await factory.SeedAsync(async db =>
+        {
+            var persisted = await db.AgentExecutionAdmissions.IgnoreQueryFilters().SingleAsync(x => x.CompanyId == company);
+            Assert.Equal(admissionId, persisted.Id);
+            Assert.True(persisted.Confirmed);
+        });
+    }
+
+    [ApiSqlServerFact]
     public async Task Migration_round_trip_preserves_previous_work_and_policy_and_serializes_pause_with_admission()
     {
         using var f=TestWebApplicationFactory.CreateSqlServer(TimeProvider.System);var company=Guid.NewGuid();var owner=Guid.NewGuid();

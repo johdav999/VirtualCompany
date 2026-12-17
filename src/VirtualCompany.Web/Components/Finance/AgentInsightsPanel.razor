@@ -4,17 +4,17 @@
     <div class="cockpit-card__header">
         <div>
             <span class="dashboard-kicker">@FinanceText["AgentInsights"]</span>
-            <h3 class="h6 mt-2 mb-1">@Title</h3>
-            @if (!string.IsNullOrWhiteSpace(Subtitle))
+            <h3 class="h6 mt-2 mb-1">@(Title ?? FinanceText["AgentInsights"].Value)</h3>
+            @if (!string.IsNullOrWhiteSpace(Subtitle ?? FinanceText["PersistedFinanceAgentInsightsForTheSelected"].Value))
             {
-                <p class="text-body-secondary mb-0">@Subtitle</p>
+                <p class="text-body-secondary mb-0">@(Subtitle ?? FinanceText["PersistedFinanceAgentInsightsForTheSelected"].Value)</p>
             }
         </div>
     </div>
 
     @if (Items.Count == 0)
     {
-        <p class="text-body-secondary mt-3 mb-0">@EmptyMessage</p>
+        <p class="text-body-secondary mt-3 mb-0">@(EmptyMessage ?? FinanceText["NoAgentInsightsAreLinkedToThis"].Value)</p>
     }
     else
     {
@@ -32,7 +32,7 @@
                             <div class="text-body-secondary mt-1">@insight.Message</div>
                             <div class="small mt-2">@insight.Recommendation</div>
                             <small class="text-body-secondary d-block mt-2">
-                                @ResolveEntitySummary(insight) | Updated @FormatDateTime(insight.UpdatedAt)
+                                @ResolveEntitySummary(insight) | @FinanceText["UpdatedAt", FormatDateTime(insight.UpdatedAt)]
                             </small>
                         </div>
                     </div>
@@ -43,9 +43,9 @@
 </section>
 
 @code {
-    [Parameter] public string Title { get; set; } = "Agent insights";
-    [Parameter] public string? Subtitle { get; set; } = "Persisted finance agent insights for the selected entity.";
-    [Parameter] public string EmptyMessage { get; set; } = "No agent insights are linked to this record.";
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? EmptyMessage { get; set; }
     [Parameter] public string TestId { get; set; } = "agent-insights-panel";
     [Parameter] public IReadOnlyList<NormalizedFinanceInsightResponse> Items { get; set; } = [];
 

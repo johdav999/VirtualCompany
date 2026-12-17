@@ -1,0 +1,15 @@
+.acquisition { padding:clamp(1rem,2vw,1.5rem); min-width:0 }
+.acquisition header,.acquisition h3,.controls { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap }
+.acquisition h2,.acquisition h3 { margin:0; font-size:1.12rem }
+.acquisition header,.acquisition h3,.step { margin-bottom:.75rem }
+.funnel,.acq-columns { display:grid; gap:1rem }
+.funnel { grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); margin:1rem 0 }
+.funnel div,.offer-copy,.step { border:1px solid var(--bs-border-color,#dce2e9); border-radius:.6rem; padding:.75rem }
+.funnel dt,.step small { font-size:.8rem; color:var(--bs-secondary-color,#526173) }
+.funnel dd { font-size:1.5rem; font-weight:650; margin:0 }
+.acq-columns { grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); margin-top:1.3rem }
+.acquisition label,.step { display:grid; gap:.35rem }
+.acquisition label,.acquisition details,.offer-copy { margin:.75rem 0 }
+.acquisition input,.acquisition select,.acquisition textarea { width:100%; min-width:0; border:1px solid var(--bs-border-color,#bdc7d4); border-radius:.35rem; padding:.5rem; background:var(--bs-body-bg,white); color:inherit }
+.offer-copy p,.step p { white-space:pre-wrap; overflow-wrap:anywhere; max-height:16rem; overflow:auto }
+.acquisition summary { cursor:pointer; font-weight:600 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
+using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Domain.Finance;
 using VirtualCompany.Infrastructure.Persistence;
@@ -17,7 +18,6 @@ public sealed class FinanceOperationalReportService(VirtualCompanyDbContext db, 
         if (query.HorizonDays is < 1 or > 30) throw new ArgumentException("Choose a forecast horizon from 1 to 30 days.");
         var source = string.IsNullOrWhiteSpace(query.SourceFilter) ? "operational" : query.SourceFilter.Trim().ToLowerInvariant();
         if (source is not ("operational" or "fortnox")) throw new ArgumentException("Choose operational or Fortnox obligation evidence.");
-        var sourcePolicy = new FinanceRecordSourcePolicy(db);
         var currency = string.IsNullOrWhiteSpace(query.Currency) ? null : query.Currency.Trim().ToUpperInvariant();
         if (currency is not null && (currency.Length != 3 || !currency.All(char.IsAsciiLetter))) throw new ArgumentException("Choose a three-letter currency.");
         var buckets = new[] { "current", "past_due_1_30", "past_due_31_60", "past_due_61_90", "past_due_over_90", "overdue" };
@@ -25,17 +25,13 @@ public sealed class FinanceOperationalReportService(VirtualCompanyDbContext db, 
         if (bucket is not null && !buckets.Contains(bucket)) throw new ArgumentException("Choose a supported aging bucket.");
         var exclusive = query.AsOfDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var through = query.AsOfDate.AddDays(query.HorizonDays);
-        var invoices = await sourcePolicy.ApplyFilter(db.FinanceInvoices.IgnoreQueryFilters().AsNoTracking().Include(x => x.Counterparty), query.CompanyId, source, "invoice")
-            .Where(x => x.CompanyId == query.CompanyId && x.Counterparty.CompanyId == query.CompanyId && x.IssuedUtc < exclusive &&
-                x.SourceSimulationEventRecordId == null && x.Amount > 0 && x.PostingStatus == FinanceDocumentPostingStatuses.Booked &&
-                x.DocumentKind == FinanceDocumentKinds.Invoice && x.SettlementStatus != FinanceSettlementStatuses.Paid &&
-                x.Status != "cancelled" && (currency == null || x.Currency == currency))
+        var invoices = await OpenBookedCustomerInvoices(db, query.CompanyId, source, exclusive)
+            .Include(x => x.Counterparty)
+            .Where(x => currency == null || x.Currency == currency)
             .OrderBy(x => x.DueUtc).ThenBy(x => x.Id).Take(5001).ToListAsync(token);
-        var bills = await sourcePolicy.ApplyFilter(db.FinanceBills.IgnoreQueryFilters().AsNoTracking().Include(x => x.Counterparty), query.CompanyId, source, "supplier_invoice")
-            .Where(x => x.CompanyId == query.CompanyId && x.Counterparty.CompanyId == query.CompanyId && x.ReceivedUtc < exclusive &&
-                x.SourceSimulationEventRecordId == null && x.Amount > 0 && x.PostingStatus == FinanceDocumentPostingStatuses.Booked &&
-                x.DocumentKind == FinanceDocumentKinds.SupplierInvoice && x.SettlementStatus != FinanceSettlementStatuses.Paid && x.Status != "cancelled" &&
-                (currency == null || x.Currency == currency))
+        var bills = await OpenSupplierBills(db, query.CompanyId, source, exclusive)
+            .Include(x => x.Counterparty)
+            .Where(x => x.PostingStatus == FinanceDocumentPostingStatuses.Booked && (currency == null || x.Currency == currency))
             .OrderBy(x => x.DueUtc).ThenBy(x => x.Id).Take(5001).ToListAsync(token);
         if (invoices.Count > 5000 || bills.Count > 5000) throw new ArgumentException("Too many obligations. Filter by currency before retrying.");
         FinanceObligationRowDto Row(Guid id, string kind, string number, string counterparty, DateTime due, decimal amount,
@@ -43,7 +39,7 @@ public sealed class FinanceOperationalReportService(VirtualCompanyDbContext db, 
         {
             var age = FinancialReportSuiteCalculator.AgingBucket(DateOnly.FromDateTime(due), query.AsOfDate);
             return new(id, kind, number, counterparty, DateTime.SpecifyKind(due, DateTimeKind.Utc), age.DaysPastDue, age.Bucket,
-                FinancialReportSuiteCalculator.Round(Math.Max(0, amount - paid)), code, status, DateTime.SpecifyKind(updated, DateTimeKind.Utc),
+                RemainingBalance(amount, paid), code, status, DateTime.SpecifyKind(updated, DateTimeKind.Utc),
                 $"/finance/{(kind == "invoice" ? "invoices" : "supplier-bills")}/{id:D}?companyId={query.CompanyId:D}&financeSource={source}");
         }
         bool Include(FinanceObligationRowDto row) => row.RemainingAmount > 0 && (bucket is null || row.Bucket == bucket || bucket == "overdue" && row.DaysOverdue > 0);
@@ -94,4 +90,21 @@ public sealed class FinanceOperationalReportService(VirtualCompanyDbContext db, 
             await db.BankTransactions.IgnoreQueryFilters().AsNoTracking().CountAsync(x => x.CompanyId == query.CompanyId &&
                 x.BookingDate < exclusive && x.Status != BankTransactionReconciliationStatuses.Reconciled, token));
     }
+
+    internal static IQueryable<FinanceInvoice> OpenBookedCustomerInvoices(VirtualCompanyDbContext db, Guid companyId, string source, DateTime issuedBeforeUtc) =>
+        new FinanceRecordSourcePolicy(db).ApplyFilter(db.FinanceInvoices.IgnoreQueryFilters().AsNoTracking(), companyId, source, "invoice")
+            .Where(x => x.CompanyId == companyId && x.Counterparty.CompanyId == companyId && x.IssuedUtc < issuedBeforeUtc &&
+                (source == FinanceDataSources.Simulation || x.SourceSimulationEventRecordId == null) &&
+                x.Amount > 0 && x.PostingStatus == FinanceDocumentPostingStatuses.Booked && x.DocumentKind == FinanceDocumentKinds.Invoice &&
+                x.SettlementStatus != FinanceSettlementStatuses.Paid && x.Status != "cancelled");
+
+    internal static IQueryable<FinanceBill> OpenSupplierBills(VirtualCompanyDbContext db, Guid companyId, string source, DateTime receivedBeforeUtc) =>
+        new FinanceRecordSourcePolicy(db).ApplyFilter(db.FinanceBills.IgnoreQueryFilters().AsNoTracking(), companyId, source, "supplier_invoice")
+            .Where(x => x.CompanyId == companyId && x.Counterparty.CompanyId == companyId && x.ReceivedUtc < receivedBeforeUtc &&
+                (source == FinanceDataSources.Simulation || x.SourceSimulationEventRecordId == null) &&
+                x.Amount > 0 && x.DocumentKind == FinanceDocumentKinds.SupplierInvoice &&
+                x.SettlementStatus != FinanceSettlementStatuses.Paid && x.Status != "cancelled");
+
+    internal static decimal RemainingBalance(decimal amount, decimal paid) =>
+        FinancialReportSuiteCalculator.Round(Math.Max(0, amount - paid));
 }

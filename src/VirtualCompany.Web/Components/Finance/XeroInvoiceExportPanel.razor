@@ -1,0 +1,110 @@
+@using VirtualCompany.Shared.Contracts.Finance
+@inject FinanceApiClient Api
+
+<section class="card rounded-3 shadow-sm p-3 mt-3" id="invoice-xero-export">
+    <h2 class="h5 mb-1">@FinanceText["XeroExportTitle"]</h2>
+    <p class="text-body-secondary mb-3">@FinanceText["XeroExportHelp"]</p>
+    @if (_status is not null)
+    {
+        <p role="status">@FinanceText[StatusLabel]</p>
+        @if (_status.ExternalId is { Length: > 0 } externalId)
+        {
+            <p>@FinanceText["XeroInvoiceId"] <code>@externalId</code></p>
+        }
+        @if (CanManage && _status.FailureCategory == "reconciliation_required")
+        {
+            <button type="button" class="btn btn-outline-primary" @onclick="ReconcileAsync" disabled="@_busy">@FinanceText["XeroCheckDraft"]</button>
+        }
+    }
+    @if ((RequestedApprovalId ?? _status?.ApprovalId) is Guid approvalId)
+    {
+        <InlineFinanceApprovalReview @key="approvalId" CompanyId="@CompanyId" ApprovalId="@approvalId"
+            VerifyApproval="@MatchesApproval" ReadOnly="@(_status is not { Status: "awaiting_approval" } || _status.ApprovalId != approvalId)"
+            ShowFallback="false" OnDecision="@(_ => LoadAsync())" />
+    }
+    @if (_status is null && _connected == false)
+    {
+        <a href="@FinanceRoutes.BuildFinanceIntegrationSettingsPath("xero", CompanyId)">@FinanceText["XeroConnection"]</a>
+    }
+    else if (_connected == true && CanManage && CanPrepare)
+    {
+        <div class="row g-3">
+            <label class="col-md-6"><span>@FinanceText["XeroContactId"]</span><input class="form-control" @bind="_contact" @bind:event="oninput" maxlength="36" /></label>
+            <label class="col-md-6"><span>@FinanceText["XeroAccountCode"]</span><input class="form-control" @bind="_account" @bind:event="oninput" maxlength="10" /></label>
+        </div>
+        <button type="button" class="btn btn-primary align-self-start mt-3" @onclick="RequestAsync" disabled="@(!CanRequest)">@FinanceText["XeroRequestApproval"]</button>
+    }
+    else if (_status is null && _connected == true && !CanManage)
+    {
+        <p>@FinanceText["IntegrationAdminRequired"]</p>
+    }
+    @if (_status is not null || _error is not null)
+    {
+        <button type="button" class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@_busy">@FinanceText["Refresh"]</button>
+    }
+    @if (_error is not null)
+    {
+        <p class="text-danger mt-2" role="alert">@_error</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public Guid DraftId { get; set; }
+    [Parameter, EditorRequired] public string ResultHash { get; set; } = "";
+    [Parameter] public bool CanManage { get; set; }
+    [Parameter] public Guid? RequestedApprovalId { get; set; }
+
+    private bool MatchesApproval(ApprovalRequestViewModel approval) =>
+        FinanceApprovalDestination.Resolve(approval, CompanyId) ==
+        new FinanceApprovalDestination(FinanceApprovalKind.CustomerInvoiceXeroExport, DraftId);
+
+    private bool? _connected;
+    private XeroInvoiceExportStatus? _status;
+    private string _contact = "";
+    private string _account = "";
+    private string? _error;
+    private bool _busy;
+    private bool CanPrepare => _status is null || _status is { Status: "failed", FailureCategory: "provider_rejected" or "review_changed" or "approval_changed" };
+    private bool CanRequest => !_busy && CanManage && CanPrepare && !string.IsNullOrWhiteSpace(ResultHash) &&
+        Guid.TryParse(_contact, out var contact) && contact != Guid.Empty && !string.IsNullOrWhiteSpace(_account);
+    private string StatusLabel => _status?.FailureCategory == "reconciliation_required" ? "XeroExportUncertain" : _status?.Status switch
+    {
+        "awaiting_approval" => "XeroExportPending",
+        "approved" or "executing" => "XeroExportProcessing",
+        "executed" => "XeroExportDone",
+        "rejected" or "cancelled" or "expired" => "XeroExportClosed",
+        _ => "XeroExportFailed"
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task LoadAsync() => RunAsync(async () =>
+    {
+        _status = await Api.GetXeroInvoiceExportAsync(CompanyId, DraftId);
+        _connected = (await Api.GetFinanceIntegrationStatusAsync(CompanyId, "xero")).IsConnected;
+    });
+
+    private Task RequestAsync() => CanRequest ? RunAsync(async () =>
+    {
+        _status = await Api.RequestXeroInvoiceExportAsync(CompanyId, DraftId, new(Guid.Parse(_contact), _account.Trim(), ResultHash));
+    }) : Task.CompletedTask;
+
+    private Task ReconcileAsync() => RunAsync(async () =>
+    {
+        _status = await Api.ReconcileXeroInvoiceExportAsync(CompanyId, DraftId);
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try { await action(); }
+        catch (FinanceApiException ex)
+        {
+            _error = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["XeroExportUnavailable"]);
+        }
+        finally { _busy = false; }
+    }
+}

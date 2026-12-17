@@ -1,0 +1,53 @@
+@inject NavigationManager Navigation
+
+<header class="supplier-workflow-header">
+    <div class="supplier-workflow-header__top">
+        <div>
+            @if (!string.IsNullOrWhiteSpace(ReturnHref))
+            {
+                <a class="supplier-workflow-header__back" href="@ReturnHref">
+                    <WorkBoardIcon Name="previous" /> @FinanceText["SupplierBillReview"]
+                </a>
+            }
+            <h1 id="@TitleId">@Title</h1>
+            @if (!string.IsNullOrWhiteSpace(Description))
+            {
+                <p>@Description</p>
+            }
+        </div>
+        <div class="supplier-workflow-header__actions">
+            @Actions
+            <details class="supplier-workflow-header__finance">
+                <summary>@FinanceText["FinancePages"]</summary>
+                <FinanceSectionNav CompanyId="@CompanyId" MembershipRole="@MembershipRole" />
+            </details>
+        </div>
+    </div>
+    <nav aria-label="@FinanceText["SupplierBillSections"]">
+        @foreach (var section in Sections)
+        {
+            <a href="@FinanceJourneyRoutes.Build(section.Path, CompanyId, Navigation.Uri)"
+               aria-current="@(section.Key == Active ? "page" : null)">
+                @FinanceText[section.Label]
+            </a>
+        }
+    </nav>
+</header>
+
+@code {
+    private static readonly (string Key, string Path, string Label)[] Sections =
+    [
+        ("bills", FinanceRoutes.SupplierBills, "Bills"),
+        ("review", FinanceRoutes.SupplierBillsReview, "ReviewQueue"),
+        ("mailbox", FinanceRoutes.Mailbox, "FinanceMailbox")
+    ];
+
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public string Active { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? MembershipRole { get; set; }
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? ReturnHref { get; set; }
+    [Parameter] public string? TitleId { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

@@ -28,7 +28,10 @@ public sealed record TriggerManualMailboxScanCommand(
     Guid CompanyId,
     Guid UserId,
     Guid? MailboxConnectionId = null,
-    MailboxPurpose Purpose = MailboxPurpose.Finance);
+    MailboxPurpose Purpose = MailboxPurpose.Finance)
+{
+    public bool RequireActiveConnection { get; init; }
+}
 
 public sealed record GetMailboxConnectionStatusQuery(
     Guid CompanyId,
@@ -136,7 +139,10 @@ public sealed record MailboxInboundMessage(
     MailboxAddress Sender,
     IReadOnlyCollection<MailboxAddress> Recipients,
     DateTime? ReceivedUtc,
-    IReadOnlyDictionary<string, string> Headers);
+    IReadOnlyDictionary<string, string> Headers)
+{
+    public IReadOnlyCollection<MailboxAttachmentSummary> Attachments { get; init; } = [];
+}
 
 public sealed record MailboxInboundThread(
     string ProviderThreadId,
@@ -171,7 +177,11 @@ public sealed record MailboxReplyExecutionRequest(
     string? ToDisplayName,
     string Subject,
     string BodyText,
-    string IdempotencyKey);
+    string IdempotencyKey)
+{
+    public string? SenderEmailAddress { get; init; }
+    public string? SubmissionMessageId { get; init; }
+}
 
 public sealed record MailboxReplyExecutionResult(
     string ProviderMessageId,
@@ -190,6 +200,7 @@ public sealed class MailboxProviderExecutionException : Exception
 
     public string Code { get; }
     public bool IsRetryable { get; }
+    public System.Net.HttpStatusCode? HttpStatusCode { get; init; }
 }
 
 public sealed record ManualInboxBillScanJob(
@@ -270,6 +281,17 @@ public interface IBillDetectionService
 
 public static class MailboxAttachmentHash
 {
+    public static bool HasRetainedContentSha256(EmailAttachmentSnapshot attachment)
+    {
+        if (attachment.ContentHash.Length != 64 || !attachment.ContentHash.All(Uri.IsHexDigit))
+            return false;
+        var metadata = new MailboxAttachmentSummary(attachment.ExternalAttachmentId, attachment.FileName, attachment.MimeType,
+            attachment.SizeBytes, StorageReference: attachment.StorageReference, UntrustedExtractedText: attachment.UntrustedExtractedText);
+        return !string.Equals(attachment.ContentHash, ComputeDeterministicHash(metadata), StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(attachment.ContentHash, ComputeDeterministicHash(metadata with { UntrustedExtractedText = null }),
+                StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string ComputeDeterministicHash(MailboxAttachmentSummary attachment)
     {
         if (!string.IsNullOrWhiteSpace(attachment.ContentHash))
@@ -311,6 +333,7 @@ public interface IMailboxProviderClient
     MailboxProvider Provider { get; }
     IReadOnlyCollection<string> DefaultScopes { get; }
     IReadOnlyCollection<string> ReplyRequiredScopes => [];
+    IReadOnlyCollection<string> SendRequiredScopes => ReplyRequiredScopes;
     IReadOnlyCollection<string> ReadRequiredScopes => [];
     MailboxReplyThreadingMode ReplyThreadingMode => MailboxReplyThreadingMode.Unknown;
     Uri BuildAuthorizationUrl(MailboxAuthorizationRequest request);

@@ -11,6 +11,7 @@ internal sealed record SupportSlaState(bool AtRisk, bool Breached, DateTime? Nex
             return new(false, false, null, false);
         var targets = new List<DateTime>();
         if (c.FirstResponseSentUtc is null && c.FirstResponseDueUtc is DateTime first) targets.Add(first);
+        if (c.NextResponseDueUtc is DateTime next) targets.Add(next);
         if (c.ResolutionDueUtc is DateTime resolution) targets.Add(resolution);
         var due = targets.Count == 0 ? (DateTime?)null : targets.Min();
         var breached = due < nowUtc;

@@ -149,6 +149,31 @@ public sealed class Company
         UpdatedUtc = DateTime.UtcNow;
     }
 
+    public bool FillMissingOnboardingField(string field, string value)
+    {
+        var settings = Settings.Onboarding ??= new();
+        bool Accepts(string? current) => string.IsNullOrWhiteSpace(current) ||
+            string.Equals(current, value, StringComparison.OrdinalIgnoreCase);
+        switch (field)
+        {
+            case "industry" when Accepts(Industry) && Accepts(settings.Industry):
+                Industry = settings.Industry = NormalizeRequired(value, nameof(Industry), 100); break;
+            case "business_type" when Accepts(BusinessType) && Accepts(settings.BusinessType):
+                BusinessType = settings.BusinessType = NormalizeRequired(value, nameof(BusinessType), 100); break;
+            case "timezone" when Accepts(Timezone) && Accepts(settings.Timezone):
+                Timezone = settings.Timezone = NormalizeRequired(value, nameof(Timezone), 100); break;
+            case "currency" when Accepts(Currency) && Accepts(settings.Currency):
+                Currency = settings.Currency = NormalizeRequired(value, nameof(Currency), 16); break;
+            case "language" when Accepts(Language) && Accepts(settings.Language):
+                Language = settings.Language = NormalizeRequired(value, nameof(Language), 16); break;
+            case "compliance_region" when Accepts(ComplianceRegion) && Accepts(settings.ComplianceRegion):
+                ComplianceRegion = settings.ComplianceRegion = NormalizeRequired(value, nameof(ComplianceRegion), 50); break;
+            default: return false;
+        }
+        UpdatedUtc = DateTime.UtcNow;
+        return true;
+    }
+
     public void UpdateBrandingAndSettings(CompanyBranding? branding, CompanySettings? settings)
     {
         Branding = branding ?? new CompanyBranding();

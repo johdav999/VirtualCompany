@@ -79,7 +79,7 @@
 
         @if(preparation.Invitation.Conferencing=="browser")
         {
-            <section class="meeting-preparation-state"><div><strong>Browser meeting</strong><p>The invitation link admits one guest to the lobby. The organizer controls admission and AI participation.</p><SalesBrowserInvitationLink CompanyId="preparation.CompanyId" InvitationId="InvitationId" RoomId="preparation.Invitation.BrowserRoomId" /></div></section>
+            <section class="meeting-preparation-state"><div><strong>@SalesText["LaunchBrowserGuest"]</strong><p>@SalesText["TheInvitationLinkAdmitsOneGuestToTheLobby"]</p><SalesBrowserInvitationLink CompanyId="preparation.CompanyId" InvitationId="InvitationId" RoomId="preparation.Invitation.BrowserRoomId" /></div></section>
         }
         <section class="meeting-readiness" aria-labelledby="meeting-readiness-title">
             <div class="meeting-readiness__heading">
@@ -135,7 +135,7 @@
                     else if (preparation.BlockingReasons.Any(x => x.Code == CustomerCompanyMissingCode))
                     {
                         <a class="sales-button sales-button--primary meeting-guidance__action" href="@LeadPath">
-                            Return to lead and identify company
+                            @SalesText["ReturnToLeadAndIdentifyCompany"]
                         </a>
                     }
                 </div>
@@ -150,39 +150,39 @@
         @if(preparation.Session is not null)
         {
             <details class="meeting-secondary-panel">
-                <summary>Meeting consent and retention</summary>
-                <p>These apply to this customer meeting only. A reusable preset never grants attendee consent.</p>
+                <summary>@SalesText["MeetingConsentAndRetention"]</summary>
+                <p>@SalesText["TheseApplyToThisCustomerMeetingOnlyAReusable"]</p>
                 <EditForm Model="form" OnValidSubmit="SaveAsync" class="meeting-policy-form">
                     <DataAnnotationsValidator />
                     <div class="meeting-form-grid">
-                        <div class="meeting-form-field"><label for="preset-meeting-consent">Attendee consent</label>
+                        <div class="meeting-form-field"><label for="preset-meeting-consent">@SalesText["AttendeeConsent"]</label>
                             <InputSelect id="preset-meeting-consent" class="sales-input" @bind-Value="form.ConsentStatus">
-                                <option value="not_requested">Not requested</option><option value="pending">Pending</option>
-                                <option value="granted">Granted</option><option value="denied">Denied</option><option value="revoked">Revoked</option>
+                                <option value="not_requested">@SalesText["ConsentNotRequested"]</option><option value="pending">@SalesText["ReportStatus_pending"]</option>
+                                <option value="granted">@SalesText["ConsentGranted"]</option><option value="denied">@SalesText["ConsentDenied"]</option><option value="revoked">@SalesText["ConsentRevoked"]</option>
                             </InputSelect>
                         </div>
-                        <div class="meeting-form-field"><label for="preset-meeting-retention">Retention policy</label>
+                        <div class="meeting-form-field"><label for="preset-meeting-retention">@SalesText["RetentionPolicy"]</label>
                             <InputSelect id="preset-meeting-retention" class="sales-input" @bind-Value="form.RetentionPolicy" @bind-Value:after="RetentionPolicyChanged">
-                                <option value="standard">Standard (365 days)</option><option value="custom">Custom</option>
+                                <option value="standard">@SalesText["Standard365Days"]</option><option value="custom">@SalesText["RetentionCustom"]</option>
                             </InputSelect>
-                            @if(form.RetentionPolicy=="custom"){<label for="preset-retention-days">Retention days</label><InputNumber id="preset-retention-days" class="sales-input" min="1" max="3650" @bind-Value="form.RetentionDays" />}
+                            @if(form.RetentionPolicy=="custom"){<label for="preset-retention-days">@SalesText["RetentionDays"]</label><InputNumber id="preset-retention-days" class="sales-input" min="1" max="3650" @bind-Value="form.RetentionDays" />}
                         </div>
                     </div>
                     <ValidationSummary />
                     @if(saveError is not null){<p role="alert">@saveError</p>}
                     @if(saveMessage is not null){<p role="status">@saveMessage</p>}
-                    <button type="submit" class="sales-button" disabled="@(!CanSave || isSaving)">@(isSaving?"Saving…":"Save meeting policy")</button>
+                    <button type="submit" class="sales-button" disabled="@(!CanSave || isSaving)">@(isSaving? SalesText["EditorSaving"].Value: SalesText["SaveMeetingPolicy"].Value)</button>
                 </EditForm>
             </details>
             <details class="meeting-secondary-panel">
-                <summary>Customer-specific narration and disclosure review</summary>
-                <p>Reusable slides and speaker notes come from the preset. Review any customer-specific script and approve disclosure here; this approval is not reusable.</p>
+                <summary>@SalesText["CustomerSpecificNarrationAndDisclosureReview"]</summary>
+                <p>@SalesText["ReusableSlidesAndSpeakerNotesComeFromThePreset"]</p>
                 <SalesNarrationPreparation CompanyId="@preparation.CompanyId" SessionId="@preparation.Session.Id" />
             </details>
         }
         <details class="meeting-secondary-panel meeting-legacy-panel">
-            <summary>Legacy preparation · direct upload</summary>
-            <p>For older meetings without a preset. Manage reusable presenter settings and slides in the presentation preset library above.</p>
+            <summary>@SalesText["LegacyPreparationDirectUpload"]</summary>
+            <p>@SalesText["ForOlderMeetingsWithoutAPresetManageReusablePresenter"]</p>
         <div class="meeting-preparation-layout">
             <section class="meeting-session-card" aria-labelledby="session-details-title">
                 <div class="meeting-session-card__heading">
@@ -608,11 +608,11 @@
         ? SalesText["ActiveDeckSlideCount", preparation!.ActiveDeckSlideCount]
         : SalesText["NoActiveProcessedDeck"];
 
-    private string EnvironmentHeading => preparation?.Invitation.Conferencing=="browser" ? "Browser meeting" : MeetingUiOptions.Value.BrowserDiagnosticsEnabled
+    private string EnvironmentHeading => preparation?.Invitation.Conferencing=="browser" ? SalesText["LaunchBrowserGuest"].Value : MeetingUiOptions.Value.BrowserDiagnosticsEnabled
         ? SalesText["BrowserDiagnosticsAvailable"]
         : SalesText["TeamsOrganizerSurfaceRequired"];
 
-    private string EnvironmentGuidance => preparation?.Invitation.Conferencing=="browser" ? "Use the browser invitation link. The organizer controls admission and consent before AI participation." : MeetingUiOptions.Value.BrowserDiagnosticsEnabled
+    private string EnvironmentGuidance => preparation?.Invitation.Conferencing=="browser" ? SalesText["BrowserMeetingConsent"].Value : MeetingUiOptions.Value.BrowserDiagnosticsEnabled
         ? SalesText["BrowserDiagnosticsLimitations"]
         : SalesText["TeamsOrganizerSurfaceGuidance"];
 

@@ -1,6 +1,6 @@
 # Finance operating mode
 
-Normal Finance reads use the `operational` source. They exclude simulation records and never silently combine simulations with internal or provider facts. `fortnox` and `simulation` are explicit source selections; `all` is intentionally rejected for operational reads.
+Normal Finance reads use the `operational` source and exclude simulation records. Select `fortnox` or `spiris` explicitly to restrict supported reads to that provider. Select `simulation` for simulated records. The API rejects `all` for operational reads. Spiris imports counterparties, issued customer invoices and posted supplier invoices. [Spiris scope and production setup](../integrations/spiris.md)
 
 `GET /api/companies/{companyId}/finance/operating-mode` is the operator-visible decision for a date. It is derived from accounting configuration, the active accounting authority period, provider connection status, and the company simulation state. It reports the permitted read and posting sources plus the next safe action.
 

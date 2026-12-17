@@ -6,6 +6,7 @@ public partial class SupportInbox
 {
     private readonly CancellationTokenSource queueLifetime = new();
     private SupportCaseListResponse? previousQueueProbe;
+    private int intakeRefreshVersion;
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -40,10 +41,16 @@ public partial class SupportInbox
         {
             // The newest case and counts are enough to detect changes without fetching the full queue each time.
             var probe = await SupportApiClient.ListCasesAsync(companyId, new(SortBy: "updated", Take: 1), cancellationToken);
-            if (!CanApply() || (previousQueueProbe is { } previous &&
+            if (!CanApply()) return;
+            // A mailbox failure can change without creating or updating a case.
+            intakeRefreshVersion++;
+            if (previousQueueProbe is { } previous &&
                 previous.TotalCount == probe.TotalCount && previous.Summary == probe.Summary &&
-                previous.Items.FirstOrDefault() == probe.Items.FirstOrDefault()))
+                previous.Items.FirstOrDefault() == probe.Items.FirstOrDefault())
+            {
+                StateHasChanged();
                 return;
+            }
 
             var updated = await ReadQueueAsync(companyId, cancellationToken);
             if (!CanApply()) return;

@@ -11,7 +11,10 @@ public interface ISalesOperationalReportService
 public sealed record SalesOpportunityReport(Guid CompanyId, DateTime AsOfUtc, bool IsForecast, int Days,
     string? Currency, Guid? StageId, string CalculationVersion, IReadOnlyList<SalesOpportunityEvidence> Rows,
     IReadOnlyList<SalesCurrencyTotal> Totals, IReadOnlyList<string> AvailableCurrencies,
-    IReadOnlyList<SalesForecastCurrencyWindow>? Windows = null);
+    IReadOnlyList<SalesForecastCurrencyWindow>? Windows = null)
+{
+    public IReadOnlyList<VirtualCompany.Application.Sales.SalesOfferingGroup> Offerings { get; init; } = [];
+}
 public sealed record SalesCurrencyTotal(string Currency, int DealCount, decimal GrossAmount, decimal ExpectedAmount);
 public sealed record SalesActivityReport(Guid CompanyId, DateTime AsOfUtc, string Status, Guid? DealId,
     IReadOnlyList<SalesCommitmentDto> Commitments, IReadOnlyList<SalesMeetingCommitmentDto> Meetings);

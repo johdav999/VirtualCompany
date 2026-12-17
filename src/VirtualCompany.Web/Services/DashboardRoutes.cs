@@ -13,6 +13,7 @@ public static class DashboardRoutes
         "/agents",
         "/queue",
         "/finance",
+        "/products",
         "/marketing",
         "/app/sales",
         "/support",
@@ -80,6 +81,9 @@ public static class DashboardRoutes
             ("companyId", companyId == Guid.Empty ? null : companyId.ToString("D")),
             (LensQueryKey, TodayWorkspaceLensValues.Normalize(lens)));
 
+    public static string BuildCompanySetupPath(Guid? companyId) =>
+        WithQuery("/onboarding", ("companyId", companyId?.ToString("D")));
+
     public static string BuildHealthPath(Guid companyId, string? department = null, string? returnUrl = null) =>
         WithQuery("/dashboard/company-health", ("companyId", companyId.ToString("D")),
             ("department", department), ("returnUrl", NormalizeOverviewPath(returnUrl, companyId) ?? BuildTodayPath(companyId, "company")));
@@ -107,9 +111,15 @@ public static class DashboardRoutes
             ("month", month?.ToString()),
             ("snapshot", snapshot?.ToString("D")));
 
-    public static string BuildQuarterlyPath(Guid companyId, int? year = null, int? quarter = null, Guid? review = null) =>
-        WithQuery("/dashboard", ("companyId", companyId.ToString("D")), ("lens", "company"), ("period", "quarter"),
+    public static string BuildQuarterlyPath(Guid companyId, int? year = null, int? quarter = null, Guid? review = null, string? lens = null) =>
+        WithQuery("/dashboard", ("companyId", companyId.ToString("D")), ("lens", PlanningLens(lens)), ("period", "quarter"),
             ("year", year?.ToString()), ("quarter", quarter?.ToString()), ("review", review?.ToString("D")));
+
+    public static string PlanningLens(string? lens)
+    {
+        var normalized = TodayWorkspaceLensValues.Normalize(lens);
+        return TodayWorkspaceLensValues.All.Contains(normalized) ? normalized : "company";
+    }
 
     public static string BuildResponsibilitySettingsPath(Guid? companyId) =>
         WithQuery("/settings/responsibilities", ("companyId", companyId?.ToString("D")));

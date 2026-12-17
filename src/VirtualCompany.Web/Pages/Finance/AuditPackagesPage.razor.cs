@@ -30,7 +30,7 @@ public partial class AuditPackagesPage : FinancePageBase
     private string ReadinessClass => Selected?.IsFinal == true ? "success" : Selected?.Status == "incomplete" ? "danger" : "warning";
     private string RequiredEvidenceSummary => Selected is null ? FinanceText["AuditPackagesUiChoosePeriod"].Value : FinanceText["AuditPackagesUiRequiredCount", Selected.Artifacts.Count(x => x.IsRequired && x.Status == "included"), Selected.Artifacts.Count(x => x.IsRequired)].Value;
     private string RetentionLabel => Selected is null ? "—" : Selected.RetainUntilUtc > DateTime.UtcNow ? "Active" : "Expired";
-    private string RetentionDetail => Selected is null ? "Seven-year default" : $"Until {Selected.RetainUntilUtc.ToLocalTime():d}";
+    private string RetentionDetail => Selected is null ? FinanceText["SevenYearDefault"].Value : FinanceText["Until0D", Selected.RetainUntilUtc.ToLocalTime()].Value;
     private string LastVerificationLabel => Selected?.Verifications.FirstOrDefault()?.IsValid == true ? FinanceText["AuditPackagesUiVerified"].Value : Selected?.Verifications.Count > 0 ? FinanceText["AuditPackagesUiFailed"].Value : FinanceText["AuditPackagesUiNotRun"].Value;
     private string LastVerificationDetail => Selected?.Verifications.FirstOrDefault() is { } result ? result.VerifiedUtc.ToLocalTime().ToString("g") : FinanceText["AuditPackagesUiHashPending"].Value;
     private string ActionHeading => HasBlockingEvidence ? FinanceText["AuditPackagesUiIncomplete"].Value : CurrentPackage is null ? FinanceText["AuditPackagesUiRequest"].Value : Selected?.Status == "pending_approval" ? FinanceText["AuditPackagesUiApprovalRequired"].Value : FinanceText["AuditPackagesUiBackground"].Value;
@@ -92,7 +92,7 @@ public partial class AuditPackagesPage : FinancePageBase
     {
         var authorization = await FinanceApi.AuthorizeAuditPackageDownloadAsync(company, package.Id);
         Navigation.NavigateTo(authorization.DownloadPath, forceLoad: true);
-        WorkspaceMessage = $"One-time download authorization issued until {authorization.ExpiresUtc.ToLocalTime():t}.";
+        WorkspaceMessage = FinanceText["OneTimeDownloadAuthorizationIssuedUntil0", authorization.ExpiresUtc.ToLocalTime()].Value;
     }, reload: false);
 
     private async Task Work(Func<Guid, Task> operation, bool reload = true)

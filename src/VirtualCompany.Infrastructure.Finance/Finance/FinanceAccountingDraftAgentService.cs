@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -47,8 +48,62 @@ public sealed class FinanceAccountingDraftAgentService(
                 await CreateReconciliationAsync(request, cancellationToken),
             FinanceAccountingDraftAgentToolIds.SubmitForApproval =>
                 await SubmitAsync(request, cancellationToken),
+            FinanceAccountingDraftAgentToolIds.ReadPostingEvidence =>
+                await ReadPostingEvidenceAsync(request, cancellationToken),
             _ => Failed("unsupported_accounting_draft_tool", "This accounting draft tool is not available.")
         };
+    }
+
+    private async Task<InternalToolExecutionResponse> ReadPostingEvidenceAsync(
+        InternalToolExecutionRequest request, CancellationToken cancellationToken)
+    {
+        if (!EnsureAction(request, ToolActionType.Read, out var actionFailure)) return actionFailure;
+        var swedish = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+        string Text(string en, string sv) => swedish ? sv : en;
+        var draftId = RequiredGuid(request, "draftId");
+        var draft = await manualJournals.GetAsync(new(request.CompanyId, draftId), cancellationToken);
+        var draftUrl = $"/finance/accounting/journals/drafts/{draft.Id:D}?companyId={request.CompanyId:D}";
+        var journal = draft.LedgerEntryId is Guid ledgerEntryId
+            ? await journals.GetAsync(new(request.CompanyId, ledgerEntryId), cancellationToken)
+            : null;
+        var approvalMatches = draft.Approval is { } approval && journal is not null &&
+            approval.Id == journal.ApprovalRequestId && approval.PayloadHash == draft.PayloadHash &&
+            approval.DraftVersion.ToString(CultureInfo.InvariantCulture) == journal.SourceVersion &&
+            approval.Status == ApprovalRequestStatus.Approved.ToStorageValue();
+        var sourceMatches = journal is not null && journal.SourceType == ManualJournalService.SourceType &&
+            Guid.TryParse(journal.SourceId, out var sourceId) && sourceId == draft.Id &&
+            journal.OriginalLedgerEntryId == draft.OriginalLedgerEntryId;
+        var amountsMatch = journal is not null && draft.Difference == 0 &&
+            journal.DebitTotal == draft.DebitTotal && journal.CreditTotal == draft.CreditTotal &&
+            string.Equals(journal.BaseCurrency, draft.Currency, StringComparison.OrdinalIgnoreCase);
+        var verified = approvalMatches && sourceMatches && amountsMatch &&
+            journal!.PostedAtUtc.HasValue && journal.VoucherSequenceNumber.HasValue;
+        var state = verified ? "verified" : journal is null ? "awaiting_posting" : "evidence_mismatch";
+        var journalUrl = journal is not null
+            ? $"/finance/accounting/journals?companyId={request.CompanyId:D}&journalId={journal.Id:D}"
+            : null;
+        var summary = verified
+            ? Text($"Voucher {journal!.EntryNumber} matches the approved journal.", $"Verifikation {journal!.EntryNumber} stämmer med det godkända bokföringsunderlaget.")
+            : journal is null
+                ? Text("This journal draft has no posted voucher.", "Bokföringsutkastet har ingen bokförd verifikation.")
+                : Text("Review the voucher and draft because their posting evidence does not fully match.", "Granska verifikationen och utkastet eftersom bokföringsunderlagen inte stämmer helt överens.");
+        return InternalToolExecutionResponse.Succeeded(summary, new()
+        {
+            ["journalPostingEvidence"] = Serialize(new
+            {
+                DraftId = draft.Id, draft.Status, draft.Version, draft.Approval, draft.SourceRecords,
+                Journal = journal, Verified = verified, ApprovalMatches = approvalMatches,
+                SourceMatches = sourceMatches, AmountsMatch = amountsMatch, DraftUrl = draftUrl, JournalUrl = journalUrl,
+                ApprovalUrl = draft.ApprovalRequestId is Guid approvalId
+                    ? $"/approvals?companyId={request.CompanyId:D}&approvalId={approvalId:D}"
+                    : null
+            })
+        }, new()
+        {
+            ["state"] = JsonValue.Create(state),
+            ["recordId"] = JsonValue.Create(draft.Id),
+            ["url"] = JsonValue.Create(journalUrl ?? draftUrl)
+        });
     }
 
     private async Task<InternalToolExecutionResponse> CreateJournalAsync(

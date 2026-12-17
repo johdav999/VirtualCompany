@@ -1,5 +1,9 @@
-﻿using Microsoft.Data.Sqlite;
+using System.Data.Common;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Auditing;
@@ -7,13 +11,15 @@ using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Support;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Infrastructure.Auditing;
 using VirtualCompany.Infrastructure.Persistence;
 using VirtualCompany.Infrastructure.Support;
+using VirtualCompany.Infrastructure.Tenancy;
 using Xunit;
 
 namespace VirtualCompany.Api.Tests;
 
-public sealed class SupportAgentServiceTests
+public sealed partial class SupportAgentServiceTests
 {
     [Fact]
     public async Task Support_case_lifecycle_creates_lists_resolves_and_reopens_case()
@@ -212,6 +218,110 @@ public sealed class SupportAgentServiceTests
         Assert.Equal(expected, draft!.DraftBody);
         Assert.DoesNotContain("implementation requirements", draft.DraftBody, StringComparison.OrdinalIgnoreCase);
         Assert.False(reasoningGateway.LastRequest!.IncludeClaims);
+        Assert.Contains("en-GB", reasoningGateway.LastRequest.Instruction);
+    }
+
+    [Theory]
+    [InlineData("sv-SE", "Tack för att du hör av dig.", "Supporten på Nordhamn")]
+    [InlineData("es-ES", "Gracias por escribirnos.", "Equipo de asistencia de Nordhamn")]
+    [InlineData("fr-FR", "Merci de nous avoir écrit.", "Assistance de Nordhamn")]
+    [InlineData("en-GB", "Thank you for getting in touch.", "Nordhamn Support")]
+    public async Task Reply_fallback_uses_conversation_language_and_configured_company_identity(
+        string language, string message, string team)
+    {
+        await using var connection = await OpenConnectionAsync();
+        var companyId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        await using var db = CreateContext(connection, companyId, userId);
+        await db.Database.EnsureCreatedAsync();
+        db.Companies.Add(new Company(companyId, "Nordhamn"));
+        db.Agents.Add(new Agent(Guid.NewGuid(), companyId, "support", "Sam", "Support", "Support",
+            null, AgentSeniority.Lead, AgentStatus.Active));
+        await db.SaveChangesAsync();
+        var audit = new CaptureAuditEventWriter();
+        var record = await new SupportCaseService(db, audit).CreateCaseAsync(companyId, userId,
+            new CreateSupportCaseRequest("Help", "Question", "Email", ConversationLanguage: language), default);
+        var empty = new SupportKnowledgeContext(record.Id, [], [], [], 0, "No approved source");
+        var service = new SupportReplyDraftService(db, audit, new StubSupportOutboundEmailSender(),
+            new StubSupportKnowledgeContextProvider(empty), new SupportKnowledgeGapService(db, audit));
+        var draft = await service.GenerateDraftAsync(companyId, userId, record.Id, new(), default);
+        Assert.Contains(message, draft!.DraftBody);
+        Assert.EndsWith($"Sam\n{team}", draft.DraftBody);
+        Assert.True(draft.Confidence < .8m);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Company_signature_retries_before_and_after_commit_and_rejects_an_outdated_editor(bool failAfterCommit)
+    {
+        await using var connection = await OpenConnectionAsync();
+        var companyId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var options = new DbContextOptionsBuilder<VirtualCompanyDbContext>()
+            .UseSqlite(connection, provider => provider.ExecutionStrategy(dependencies => new SignatureRetryStrategy(dependencies))).Options;
+        await using var db = new VirtualCompanyDbContext(options, new TestCompanyContextAccessor(companyId, userId));
+        await db.Database.EnsureCreatedAsync();
+        db.Companies.AddRange(new Company(companyId, "North"), new Company(secondId, "South"));
+        await db.SaveChangesAsync();
+        var fault = new SignatureCommitFault(failAfterCommit);
+        var attempts = 0;
+        var attemptOptions = new DbContextOptionsBuilder<VirtualCompanyDbContext>().UseSqlite(connection).AddInterceptors(fault).Options;
+        await using var services = new ServiceCollection()
+            .AddScoped<ICompanyContextAccessor>(_ => new TestCompanyContextAccessor(companyId, userId))
+            .AddScoped<ICompanyExecutionScopeFactory, CompanyExecutionScopeFactory>()
+            .AddScoped(sp =>
+            {
+                attempts++;
+                return new VirtualCompanyDbContext(attemptOptions, sp.GetRequiredService<ICompanyContextAccessor>());
+            })
+            .AddScoped<IAuditEventWriter, AuditEventWriter>()
+            .BuildServiceProvider();
+        var service = new SupportSignatureSettingsService(db, services.GetRequiredService<IServiceScopeFactory>());
+        await service.SaveAsync(companyId, userId, new("North Customer Care", null), default);
+        Assert.Equal(2, attempts);
+        Assert.Equal(1, await db.AuditEvents.CountAsync(x => x.CompanyId == companyId && x.Action == "support.signature.changed"));
+        Assert.Equal("North Customer Care", (await service.ReadAsync(companyId, default)).Signature);
+        Assert.Null((await service.ReadAsync(secondId, default)).Signature);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SaveAsync(companyId, userId, new("Old draft", null), default));
+        await service.SaveAsync(companyId, userId, new(null, "North Customer Care"), default);
+        Assert.Null((await service.ReadAsync(companyId, default)).Signature);
+        Assert.Equal(2, await db.AuditEvents.CountAsync(x => x.CompanyId == companyId && x.Action == "support.signature.changed"));
+    }
+
+    private sealed class SignatureRetryStrategy(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, 1, TimeSpan.Zero)
+    {
+        protected override bool ShouldRetryOn(Exception exception) => exception is TimeoutException;
+    }
+
+    private sealed class SignatureCommitFault(bool failAfterCommit) : DbTransactionInterceptor
+    {
+        private bool _injected;
+
+        public override ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction, TransactionEventData eventData,
+            InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            InjectFailure(afterCommit: false);
+            return ValueTask.FromResult(result);
+        }
+
+        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            InjectFailure(afterCommit: true);
+            return Task.CompletedTask;
+        }
+
+        private void InjectFailure(bool afterCommit)
+        {
+            if (afterCommit == failAfterCommit && !_injected)
+            {
+                _injected = true;
+                throw new TimeoutException("Simulated transient commit failure.");
+            }
+        }
     }
 
     [Fact]

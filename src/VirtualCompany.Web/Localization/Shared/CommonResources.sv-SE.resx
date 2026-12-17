@@ -566,7 +566,7 @@
   <data name="HealthObservationTime" xml:space="preserve"><value>Avdelning observerad</value></data>
   <data name="HealthRiskRank" xml:space="preserve"><value>Avdelningsrisk {0}</value></data>
   <data name="HealthOverdueReceivables" xml:space="preserve"><value>Förfallna kundfakturor</value></data>
-  <data name="HealthDuePayables" xml:space="preserve"><value>Leverantörsfakturor att betala</value></data>
+  <data name="HealthOverdueBookedPayables" xml:space="preserve"><value>Förfallna bokförda leverantörsfakturor</value></data>
   <data name="HealthReconciliationExceptions" xml:space="preserve"><value>Avstämningsavvikelser</value></data>
   <data name="HealthDueLaunches" xml:space="preserve"><value>Lanseringar med deadline</value></data>
   <data name="HealthSpendExceptions" xml:space="preserve"><value>Kostnadsavvikelser</value></data>
@@ -1025,4 +1025,58 @@
   <data name="DiscordPermissionManageChannels" xml:space="preserve"><value>Hantera kanaler</value></data>
   <data name="DiscordPermissionSendMessages" xml:space="preserve"><value>Skicka meddelanden</value></data>
   <data name="DiscordPermissionEmbedLinks" xml:space="preserve"><value>Bädda in länkar</value></data>
+  <data name="OnboardAction" xml:space="preserve"><value>Importera företagsdokument</value></data>
+  <data name="OnboardDocumentsTitle" xml:space="preserve"><value>Företagsdokument</value></data>
+  <data name="OnboardDescription" xml:space="preserve"><value>Importera indexerade, företagsgemensamma dokument som Eva kan läsa. Importerade strategier och segment sparas som utkast.</value></data>
+  <data name="OnboardMetricIndexed" xml:space="preserve"><value>Indexerade dokument</value></data>
+  <data name="OnboardMetricPending" xml:space="preserve"><value>Pågående deljobb</value></data>
+  <data name="OnboardMetricFailed" xml:space="preserve"><value>Misslyckade deljobb</value></data>
+  <data name="OnboardRecordSource" xml:space="preserve"><value>Källa: {0}</value></data>
+  <data name="OnboardNoIndexedDocuments" xml:space="preserve"><value>Inga indexerade dokument är tillgängliga än. Kontrollera dokumentkällorna och ge Eva läsbehörighet till de anslutna OneDrive- eller SharePoint-mappar du vill använda.</value></data>
+  <data name="OnboardSources" xml:space="preserve"><value>Dokumentkällor</value></data>
+  <data name="OnboardKnowledge" xml:space="preserve"><value>Importerade poster</value></data>
+  <data name="OnboardRefresh" xml:space="preserve"><value>Uppdatera resultat</value></data>
+  <data name="OnboardCounts" xml:space="preserve"><value>Indexerade dokument: {0}. Pågående deljobb: {1}. Misslyckade deljobb: {2}.</value></data>
+  <data name="OnboardConfigureAi" xml:space="preserve"><value>Konfigurera den gemensamma OpenAI-tjänsten för att analysera dokument.</value></data>
+  <data name="OnboardRetry" xml:space="preserve"><value>Kontrollera åtkomsten till källan och anslutningen till OpenAI. Välj sedan Introducera för att försöka igen.</value></data>
+  <data name="OnboardNoPassages" xml:space="preserve"><value>Inga poster har importerats ännu.</value></data>
+  <data name="OnboardError" xml:space="preserve"><value>Det gick inte att läsa dokumentintroduktionen. Kontrollera din behörighet till företaget och försök igen.</value></data>
+  <data name="OnboardSection_company" xml:space="preserve"><value>Företag och produkter</value></data>
+  <data name="OnboardSection_finance" xml:space="preserve"><value>Ekonomi</value></data>
+  <data name="OnboardSection_sales" xml:space="preserve"><value>Försäljning och presentationer</value></data>
+  <data name="OnboardSection_marketing" xml:space="preserve"><value>Marknadsföring</value></data>
+  <data name="OnboardSection_support" xml:space="preserve"><value>Kundsupport</value></data>
+  <data name="OnboardUnqueued" xml:space="preserve"><value>Dokument som väntar på import: {0}. Kontrollera att källan är företagsgemensam och att Eva har läsbehörighet.</value></data>
+  <data name="ProblemSupportSenderReview" xml:space="preserve"><value>Granska avsändaren innan du svarar i ärendet.</value></data>
+  <data name="ProblemSupportOriginalMailbox" xml:space="preserve"><value>Läs in ärendet igen och använd den ursprungliga supportpostlådan.</value></data>
+  <data name="ProblemSupportUnverifiedRecipient" xml:space="preserve"><value>Välj en deltagare i konversationen innan du skickar.</value></data>
+  <data name="Account.Menu" xml:space="preserve"><value>Kontomeny för {0}</value></data>
+  <data name="Account.Unavailable" xml:space="preserve"><value>Kontot kan inte visas</value></data>
+  <data name="Account.Switch" xml:space="preserve"><value>Byt konto</value></data>
+  <data name="Account.Logout" xml:space="preserve"><value>Logga ut</value></data>
+  <data name="Account.SignIn" xml:space="preserve"><value>Logga in</value></data>
+  <data name="Account.SignedOut" xml:space="preserve"><value>Du har loggat ut. Välj ett konto för att fortsätta.</value></data>
+  <data name="Account.Current" xml:space="preserve"><value>Aktuellt konto</value></data>
+  <data name="Account.NoAlternatives" xml:space="preserve"><value>Inga andra lokala konton är konfigurerade.</value></data>
+  <data name="Account.External" xml:space="preserve"><value>Kontoåtgärder hanteras av din inloggningsleverantör.</value></data>
+  <data name="Account.Back" xml:space="preserve"><value>Tillbaka till arbetsytan</value></data>
+  <data name="DashboardPriorityDetails" xml:space="preserve"><value>Visa detaljer</value></data>
+  <data name="MonthlyNoReliableResults" xml:space="preserve"><value>Resultatunderlag saknas för perioden</value></data>
+  <data name="DashboardRecordedPriorityCount" xml:space="preserve"><value>Prioriteringar att granska: {0}</value></data>
+  <data name="DashboardPriorityNextAction" xml:space="preserve"><value>Nästa åtgärd</value></data>
+  <data name="DashboardPriorityObserved" xml:space="preserve"><value>Källan uppdaterades</value></data>
+  <data name="DashboardPriorityMissingEvidence" xml:space="preserve"><value>Underlag saknas</value></data>
+  <data name="DashboardMorePriorities" xml:space="preserve"><value>Visa {0} till</value></data>
+  <data name="DashboardNoRecordedPriorities" xml:space="preserve"><value>Inga prioriteringar registrerade för perioden.</value></data>
+  <data name="DashboardPriorityArea" xml:space="preserve"><value>Filtrera prioriteringar per område</value></data>
+  <data name="DashboardPriorityAllAreas" xml:space="preserve"><value>Alla områden</value></data>
+  <data name="DashboardPrioritySource" xml:space="preserve"><value>Öppna underlag</value></data>
+  <data name="DashboardPriorityActualTarget" xml:space="preserve"><value>Utfall {0} · mål {1} {2}</value></data>
+  <data name="DashboardPriorityAnnualProgress" xml:space="preserve"><value>Framsteg mot målet {0}</value></data>
+  <data name="DashboardPriorityTarget" xml:space="preserve"><value>Mål {0} {1}</value></data>
+  <data name="DashboardPriorityCapacityHours" xml:space="preserve"><value>{0} timmar saknas</value></data>
+  <data name="DashboardPriorityFundingYear" xml:space="preserve"><value>Finansieringsgap räkenskapsår {0}</value></data>
+  <data name="DashboardPriorityCapacityYear" xml:space="preserve"><value>Kapacitetsbrist räkenskapsår {0}</value></data>
+  <data name="DashboardPriorityCheckpointYear" xml:space="preserve"><value>Kontrollpunkt räkenskapsår {0}</value></data>
+  <data name="DashboardPriorityPlanReviewBlock" xml:space="preserve"><value>Hinder för granskning</value></data>
 </root>

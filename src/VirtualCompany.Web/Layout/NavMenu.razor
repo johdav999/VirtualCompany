@@ -1,3 +1,4 @@
+@using VirtualCompany.Web.Localization.Operations
 @inject OnboardingApiClient ApiClient
 @inject FinanceAccessResolver FinanceAccessResolver
 @inject AgentApiClient AgentApiClient
@@ -6,6 +7,8 @@
 @inject OverviewNavigationContext OverviewContext
 @inject IJSRuntime JS
 @inject IStringLocalizer<NavigationResources> NavigationText
+@inject IStringLocalizer<SharedAgentChatResources> ChatText
+@inject IServiceProvider Services
 @implements IDisposable
 
 @using System.Globalization
@@ -14,7 +17,7 @@
 @using VirtualCompany.Web.Localization
 @using VirtualCompany.Shared
 
-<div class="top-row navbar">
+<div class="top-row navbar @(ChatOpen ? "nav-chat-open" : null)">
     <div class="container-fluid">
         <a class="navbar-brand" href="@dashboardHref">Virtual Company</a>
         <button @ref="menuButton"
@@ -27,6 +30,14 @@
                 @onclick="ToggleNavMenuAsync">
             <span class="nav-menu-icon" aria-hidden="true"></span>
         </button>
+        @if (ChatAvailable)
+        {
+            <button type="button" class="nav-chat-toggle nav-chat-toggle--mobile" aria-controls="vc-agent-chat"
+                    aria-label="@ChatText["Title"]" title="@ChatText["Title"]" aria-expanded="@ChatOpen" disabled="@(!interactive)"
+                    @onclick="OpenChatFromNavigationAsync">
+                <svg class="nav-chat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 7 0 0 1-8 7 9 9 0 0 1-2.8-.45L5 20l1.15-4.2A6.5 6.5 0 0 1 4 11a8 7 0 0 1 16 0Z" /></svg>
+            </button>
+        }
     </div>
 </div>
 
@@ -40,7 +51,7 @@
 
 <div id="vc-primary-navigation"
      @ref="menuPanel"
-     class="@NavMenuCssClass nav-scrollable"
+     class="@NavMenuCssClass nav-scrollable @(ChatOpen ? "nav-chat-open" : null)"
      role="dialog"
      aria-modal="@(!collapseNavMenu)"
      aria-label="@NavigationText["NavigationMenu"]">
@@ -48,20 +59,33 @@
         @if (ActiveMemberships.Count > 0)
         {
             <div class="nav-company-switcher" data-testid="workspace-company-switcher">
-                <label for="workspace-company">@NavigationText["Company"]</label>
+                <div class="nav-company-switcher-heading">
+                    <label for="workspace-company">@NavigationText["Company"]</label>
+                    @if (ActiveMemberships.FirstOrDefault(x => x.CompanyId == currentCompanyId)?.IsTestCompany == true)
+                    {
+                        <span class="test-company-badge" data-testid="test-company-badge">@CommonText["TestCompanyBadge"]</span>
+                    }
+                </div>
+                <span class="nav-company-switcher-icon" aria-hidden="true">
+                    <svg class="nav-chat-icon" viewBox="0 0 24 24" focusable="false"><path d="M3 21h18M5 21V8h7v13m0-16h7v16m-7-13V3h4v2M8 11v1m0 3v1m7-7v1m0 3v1m0 3v1" /></svg>
+                    <span class="nav-company-switcher-name">@SelectedCompany?.CompanyName</span>
+                </span>
                 <select id="workspace-company" value="@SelectedCompanyValue" @onchange="ChangeCompanyAsync"
-                        aria-label="@NavigationText["ChooseCompany"]">
+                        disabled="@(!interactive || pendingCompanyId.HasValue)"
+                        aria-label="@NavigationText["ChooseCompany"]" title="@(SelectedCompany?.CompanyName ?? NavigationText["ChooseCompany"].Value)">
                     @if (string.IsNullOrEmpty(SelectedCompanyValue))
                     {
                         <option value="">@NavigationText["ChooseCompany"]</option>
                     }
                     @foreach (var membership in ActiveMemberships)
                     {
-                        <option value="@membership.CompanyId.ToString("D")" selected="@(membership.CompanyId == currentCompanyId)">@membership.CompanyName@(membership.IsTestCompany ? " · " + CommonText["TestCompanyBadge"] : "")</option>
+                        <option value="@membership.CompanyId.ToString("D")" selected="@(membership.CompanyId == (pendingCompanyId ?? currentCompanyId))">@membership.CompanyName@(membership.IsTestCompany ? " · " + CommonText["TestCompanyBadge"] : "")</option>
                     }
                 </select>
-                @if (ActiveMemberships.FirstOrDefault(x => x.CompanyId == currentCompanyId)?.IsTestCompany == true)
-                { <span class="test-company-badge" data-testid="test-company-badge">@CommonText["TestCompanyBadge"]</span> }
+                @if (companySwitchFailed)
+                {
+                    <span role="alert">@NavigationText["CompanySwitchFailed"]</span>
+                }
             </div>
         }
         <div class="nav-drawer-heading">
@@ -76,7 +100,7 @@
 
         <nav class="nav flex-column nav-menu-primary" aria-label="@NavigationText["PrimaryNavigation"]">
             <div class="nav-item px-3">
-                <NavLink class="nav-link" href="@dashboardHref" @onclick="CloseNavMenuAsync">
+                <NavLink class="nav-link" href="@dashboardHref" title="@NavigationText["Overview"]" @onclick="CloseNavMenuAsync">
                     <span class="nav-icon nav-icon-overview" aria-hidden="true">
                         <svg viewBox="0 0 24 24" focusable="false">
                             <rect x="3" y="3" width="7" height="7" rx="1"></rect>
@@ -89,7 +113,7 @@
                 </NavLink>
             </div>
             <div class="nav-item px-3">
-                <NavLink class="nav-link" href="@agentStaffHref" @onclick="CloseNavMenuAsync">
+                <NavLink class="nav-link" href="@agentStaffHref" title="@NavigationText["AgentTeam"]" @onclick="CloseNavMenuAsync">
                     <span class="nav-icon nav-icon-agents" aria-hidden="true">
                         <svg viewBox="0 0 24 24" focusable="false">
                             <circle cx="12" cy="7" r="3"></circle>
@@ -106,7 +130,7 @@
             @if (!string.IsNullOrWhiteSpace(financeHref))
             {
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="@financeHref" @onclick="CloseNavMenuAsync">
+                    <NavLink class="nav-link" href="@financeHref" title="@NavigationText["Finance"]" @onclick="CloseNavMenuAsync">
                         <span class="nav-icon nav-icon-finance" aria-hidden="true"></span>
                         <span>@NavigationText["Finance"]</span>
                     </NavLink>
@@ -115,20 +139,27 @@
             @if (showAccountantPortfolio)
             {
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="/accountant/portfolio" @onclick="CloseNavMenuAsync">
+                    <NavLink class="nav-link" href="/accountant/portfolio" title="@NavigationText["AccountantPortfolio"]" @onclick="CloseNavMenuAsync">
                         <span class="nav-icon nav-icon-finance" aria-hidden="true"></span>
                             <span>@NavigationText["AccountantPortfolio"]</span>
                     </NavLink>
                 </div>
             }
             <div class="nav-item px-3">
-                <NavLink class="nav-link" href="@salesHref" @onclick="CloseNavMenuAsync">
+                <NavLink class="@(IsProductsPath ? "nav-link active" : "nav-link")" href="@productsHref" title="@NavigationText["Products"]"
+                         aria-current="@(IsProductsPath ? "page" : null)" @onclick="CloseNavMenuAsync">
+                    <span class="nav-icon nav-icon-products" aria-hidden="true"><ProductCatalogIcon /></span>
+                    <span>@NavigationText["Products"]</span>
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="@salesHref" title="@NavigationText["Sales"]" @onclick="CloseNavMenuAsync">
                     <span class="nav-icon nav-icon-sales" aria-hidden="true"></span>
                     <span>@NavigationText["Sales"]</span>
                 </NavLink>
             </div>
             <div class="nav-item px-3 nav-item--marketing">
-                <NavLink class="nav-link" href="@marketingHref" @onclick="CloseNavMenuAsync">
+                <NavLink class="nav-link" href="@marketingHref" title="@NavigationText["Marketing"]" @onclick="CloseNavMenuAsync">
                     <span class="nav-icon nav-icon-marketing" aria-hidden="true">
                         <svg viewBox="0 0 24 24" focusable="false">
                             <path d="M4 10v4a2 2 0 0 0 2 2h2l8 4V4L8 8H6a2 2 0 0 0-2 2Z"></path>
@@ -140,13 +171,24 @@
                 </NavLink>
             </div>
             <div class="nav-item px-3">
-                <NavLink class="nav-link" href="@supportHref" @onclick="CloseNavMenuAsync">
+                <NavLink class="nav-link" href="@supportHref" title="@NavigationText["Support"]" @onclick="CloseNavMenuAsync">
                     <span class="nav-icon nav-icon-support" aria-hidden="true"></span>
                     <span>@NavigationText["Support"]</span>
                 </NavLink>
             </div>
+            @if (ChatAvailable)
+            {
+                <div class="nav-item px-3">
+                    <button type="button" class="nav-chat-toggle nav-chat-toggle--menu @(ChatOpen ? "active" : null)"
+                            aria-controls="vc-agent-chat" aria-expanded="@ChatOpen" title="@ChatText["Title"]" disabled="@(!interactive)"
+                            @onclick="OpenChatFromNavigationAsync">
+                        <svg class="nav-chat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 7 0 0 1-8 7 9 9 0 0 1-2.8-.45L5 20l1.15-4.2A6.5 6.5 0 0 1 4 11a8 7 0 0 1 16 0Z" /></svg>
+                        <span>@ChatText["Title"]</span>
+                    </button>
+                </div>
+            }
             <div class="nav-item px-3">
-                <NavLink class="nav-link" href="@workHref" @onclick="CloseNavMenuAsync">
+                <NavLink class="nav-link" href="@workHref" title="@NavigationText["Work"]" @onclick="CloseNavMenuAsync">
                     <span class="nav-icon nav-icon-work" aria-hidden="true"></span>
                     <span>@NavigationText["Work"]</span>
                 </NavLink>
@@ -170,7 +212,7 @@
                     @if (!string.IsNullOrWhiteSpace(simulationLabHref))
                     {
                         <div class="nav-item px-3">
-                            <NavLink class="nav-link" href="@simulationLabHref" @onclick="CloseNavMenuAsync">
+                            <NavLink class="nav-link" href="@simulationLabHref" title="@NavigationText["SimulationLab"]" @onclick="CloseNavMenuAsync">
                                 <span class="nav-icon nav-icon-simulation" aria-hidden="true"></span>
                                 <span>@NavigationText["SimulationLab"]</span>
                             </NavLink>
@@ -179,7 +221,7 @@
                     @if (!string.IsNullOrWhiteSpace(systemAdminHref))
                     {
                         <div class="nav-item px-3">
-                            <NavLink class="nav-link" href="@systemAdminHref" @onclick="CloseNavMenuAsync">
+                            <NavLink class="nav-link" href="@systemAdminHref" title="@NavigationText["SystemAdmin"]" @onclick="CloseNavMenuAsync">
                                 <span class="nav-icon nav-icon-admin" aria-hidden="true"></span>
                                 <span>@NavigationText["SystemAdmin"]</span>
                             </NavLink>
@@ -190,13 +232,13 @@
 
             <nav class="nav flex-column nav-menu-settings" aria-label="@NavigationText["SettingsNavigation"]">
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="@historyHref" @onclick="CloseNavMenuAsync">
+                    <NavLink class="nav-link" href="@historyHref" title="@NavigationText["History"]" @onclick="CloseNavMenuAsync">
                         <span class="nav-icon nav-icon-history" aria-hidden="true"></span>
                         <span>@NavigationText["History"]</span>
                     </NavLink>
                 </div>
                 <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="@settingsHref" @onclick="CloseNavMenuAsync">
+                    <NavLink class="nav-link" href="@settingsHref" title="@NavigationText["Settings"]" @onclick="CloseNavMenuAsync">
                         <span class="nav-icon nav-icon-settings" aria-hidden="true"></span>
                         <span>@NavigationText["Settings"]</span>
                     </NavLink>
@@ -213,6 +255,11 @@
 </form>
 
 @code {
+    [Parameter] public bool ChatAvailable { get; set; }
+    [Parameter] public bool ChatOpen { get; set; }
+    [Parameter] public EventCallback ToggleChat { get; set; }
+    [Parameter] public EventCallback<Guid?> ChatCompanyChanged { get; set; }
+
     private bool collapseNavMenu = true;
     private string? financeHref;
     private string? simulationLabHref;
@@ -221,6 +268,8 @@
     private CurrentUserContextViewModel? currentUser;
     private string dashboardHref = "/dashboard";
     private string salesHref = "/app/sales";
+    private string productsHref = "/products";
+    private bool IsProductsPath => string.Equals(new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/'), "/products", StringComparison.OrdinalIgnoreCase);
     private string marketingHref = "/marketing";
     private string supportHref = "/support";
     private string agentStaffHref = "/agents/staff";
@@ -238,39 +287,77 @@
     private bool cultureSyncSubmitted;
     private bool showAccountantPortfolio;
     private bool disposed;
+    private bool interactive;
+    private bool companySwitchFailed;
+    private Guid? pendingCompanyId;
+    private CompanyContextDiagnostics? Diagnostics { get; set; }
     private IReadOnlyList<CompanyMembershipViewModel> ActiveMemberships => currentUser?.Memberships
         .Where(x => string.Equals(x.Status, "active", StringComparison.OrdinalIgnoreCase))
         .GroupBy(x => x.CompanyId).Select(x => x.First()).ToList() ?? [];
-    private string SelectedCompanyValue => ActiveMemberships.Any(x => x.CompanyId == currentCompanyId)
-        ? currentCompanyId?.ToString("D") ?? string.Empty : string.Empty;
+    private CompanyMembershipViewModel? SelectedCompany =>
+        ActiveMemberships.FirstOrDefault(membership => membership.CompanyId == (pendingCompanyId ?? currentCompanyId));
+    private string SelectedCompanyValue => SelectedCompany?.CompanyId.ToString("D") ?? string.Empty;
 
     private async Task ChangeCompanyAsync(ChangeEventArgs args)
     {
-        if (!Guid.TryParse(args.Value?.ToString(), out var companyId) ||
-            !ActiveMemberships.Any(x => x.CompanyId == companyId) || companyId == currentCompanyId) return;
-        ResetNavigation(companyId);
-        await CloseNavMenuAsync();
+        using var scope = Diagnostics?.BeginScope();
+        var parsed = Guid.TryParse(args.Value?.ToString(), out var companyId);
+        var member = parsed ? ActiveMemberships.FirstOrDefault(x => x.CompanyId == companyId) : null;
+        Diagnostics?.Logger.LogDebug("Company picker changed: requested={RequestedCompany} testCompany={IsTestCompany} selected={SelectedCompany} urlCompany={UrlCompany} accountCompany={AccountCompany} pending={PendingCompany} interactive={Interactive} activeMember={ActiveMember}",
+            parsed ? companyId : (Guid?)null, member?.IsTestCompany, currentCompanyId, TryGetCompanyIdFromUri(Navigation.Uri),
+            currentUser?.ActiveCompany?.CompanyId, pendingCompanyId, interactive, member is not null);
+        if (!interactive || pendingCompanyId.HasValue || member is null || companyId == currentCompanyId)
+        {
+            Diagnostics?.Logger.LogDebug("Company picker change ignored");
+            return;
+        }
+
+        pendingCompanyId = companyId;
+        companySwitchFailed = false;
+        navigationRefreshVersion++;
+        await ChatCompanyChanged.InvokeAsync(null);
+        try
+        {
+            await ApiClient.SelectCompanyAsync(companyId);
+        }
+        catch (Exception ex) when (ex is OnboardingApiException or OperationCanceledException)
+        {
+            Diagnostics?.Logger.LogDebug("Company picker save failed: requested={RequestedCompany} pending={PendingCompany} disposed={Disposed} errorType={ErrorType}",
+                companyId, pendingCompanyId, disposed, ex.GetType().Name);
+            if (disposed || pendingCompanyId != companyId) return;
+            pendingCompanyId = null;
+            companySwitchFailed = true;
+            await RefreshNavigationContextAsync();
+            return;
+        }
+
+        if (disposed || pendingCompanyId != companyId)
+        {
+            Diagnostics?.Logger.LogDebug("Saved picker navigation superseded: requested={RequestedCompany} pending={PendingCompany} disposed={Disposed}",
+                companyId, pendingCompanyId, disposed);
+            return;
+        }
+        Diagnostics?.Logger.LogDebug("Company picker navigating to dashboard: requested={RequestedCompany}", companyId);
         Navigation.NavigateTo(DashboardRoutes.BuildTodayPath(companyId));
+        await CloseNavMenuAsync();
     }
 
     private void ResetNavigation(Guid? companyId)
     {
         currentCompanyId = companyId;
-        financeHref = simulationLabHref = systemAdminHref = null;
         sidebarAgentRefreshVersion++;
         sidebarAgent = BuildDefaultSidebarAgent(null);
-        dashboardHref = OverviewContext.Resolve(Navigation.Uri, companyId);
-        salesHref = marketingHref = supportHref = agentStaffHref = agentsHref = workHref = historyHref = settingsHref = dashboardHref;
-        showAccountantPortfolio = false;
+        UpdateNavigationLinks(companyId);
     }
 
     private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
 
     protected override async Task OnInitializedAsync()
     {
+        Diagnostics = Services.GetService<CompanyContextDiagnostics>();
         sidebarAgent = BuildDefaultSidebarAgent("/agents");
         Navigation.LocationChanged += HandleLocationChanged;
-        await RefreshNavigationContextAsync(reloadCurrentUser: true);
+        await RefreshNavigationContextAsync();
     }
 
     private async Task ToggleNavMenuAsync()
@@ -290,29 +377,60 @@
         await JS.InvokeVoidAsync("virtualCompanyShell.setDrawerState", false, menuButton, menuPanel);
     }
 
-    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    private async Task OpenChatFromNavigationAsync()
     {
-        _ = InvokeAsync(() => RefreshNavigationContextAsync(reloadCurrentUser: true));
+        using var scope = Diagnostics?.BeginScope();
+        Diagnostics?.Logger.LogDebug("Agent Chat navigation clicked: selected={SelectedCompany} urlCompany={UrlCompany} accountCompany={AccountCompany} pending={PendingCompany} interactive={Interactive} available={ChatAvailable} open={ChatOpen}",
+            currentCompanyId, TryGetCompanyIdFromUri(Navigation.Uri), currentUser?.ActiveCompany?.CompanyId, pendingCompanyId,
+            interactive, ChatAvailable, ChatOpen);
+        if (!interactive || pendingCompanyId.HasValue) return;
+        await CloseNavMenuAsync();
+        await ToggleChat.InvokeAsync();
     }
 
-    private async Task RefreshNavigationContextAsync(bool reloadCurrentUser)
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
     {
+        using var scope = Diagnostics?.BeginScope();
+        Diagnostics?.Logger.LogDebug("Location changed: urlCompany={UrlCompany} selected={SelectedCompany} clearedPending={PendingCompany} intercepted={Intercepted}",
+            TryGetCompanyIdFromUri(e.Location), currentCompanyId, pendingCompanyId, e.IsNavigationIntercepted);
+        pendingCompanyId = null;
+        companySwitchFailed = false;
+        _ = InvokeAsync(RefreshNavigationContextAsync);
+    }
+
+    private async Task RefreshNavigationContextAsync()
+    {
+        using var scope = Diagnostics?.BeginScope();
         var refreshVersion = ++navigationRefreshVersion;
-        var uriCompanyId = TryGetCompanyIdFromUri(Navigation.Uri);
-        if (uriCompanyId != currentCompanyId) ResetNavigation(uriCompanyId);
+        var location = Navigation.Uri;
+        var uriCompanyId = TryGetCompanyIdFromUri(location);
+        bool IsCurrent() => !disposed && refreshVersion == navigationRefreshVersion && location == Navigation.Uri;
+
+        var selectedCompanyId = uriCompanyId ?? currentUser?.ActiveCompany?.CompanyId;
+        if (selectedCompanyId != currentCompanyId) ResetNavigation(selectedCompanyId);
+        var chatCompanyId = GetAccessibleCompany(selectedCompanyId);
+        Diagnostics?.Logger.LogDebug("Navigation refresh {RefreshVersion} started: urlCompany={UrlCompany} cachedAccountCompany={AccountCompany} selected={SelectedCompany} chatCompany={ChatCompany} interactive={Interactive}",
+            refreshVersion, uriCompanyId, currentUser?.ActiveCompany?.CompanyId, selectedCompanyId, chatCompanyId, interactive);
+        await ChatCompanyChanged.InvokeAsync(chatCompanyId);
+        if (!IsCurrent()) return;
 
         try
         {
-            if (reloadCurrentUser || currentUser is null)
+            var refreshedUser = await ApiClient.GetCurrentUserContextAsync();
+            if (!IsCurrent())
             {
-                var refreshedUser = await ApiClient.GetCurrentUserContextAsync();
-                if (disposed || refreshVersion != navigationRefreshVersion) return;
-                currentUser = refreshedUser;
-                QueuePersistedCultureSync();
+                Diagnostics?.Logger.LogDebug("Navigation refresh {RefreshVersion} discarded stale account response: latestRefresh={CurrentRefreshVersion} active={ActiveCompany}",
+                    refreshVersion, navigationRefreshVersion, refreshedUser?.ActiveCompany?.CompanyId);
+                return;
             }
+            currentUser = refreshedUser;
+            QueuePersistedCultureSync();
         }
         catch (OnboardingApiException)
         {
+            Diagnostics?.Logger.LogDebug("Navigation refresh {RefreshVersion} failed to read account context: cachedAccountCompany={AccountCompany}",
+                refreshVersion, currentUser?.ActiveCompany?.CompanyId);
+            if (!IsCurrent()) return;
             if (currentUser is null)
             {
                 financeHref = null;
@@ -324,35 +442,42 @@
             }
         }
 
-        if (disposed || refreshVersion != navigationRefreshVersion)
+        selectedCompanyId = uriCompanyId ?? currentUser?.ActiveCompany?.CompanyId;
+        if (selectedCompanyId != currentCompanyId) ResetNavigation(selectedCompanyId);
+        var refreshedChatCompanyId = GetAccessibleCompany(selectedCompanyId);
+        Diagnostics?.Logger.LogDebug("Navigation refresh {RefreshVersion} resolved: source={CompanySource} urlCompany={UrlCompany} accountCompany={AccountCompany} selected={SelectedCompany} chatCompany={ChatCompany}",
+            refreshVersion, uriCompanyId.HasValue ? "url" : "account", uriCompanyId, currentUser?.ActiveCompany?.CompanyId,
+            selectedCompanyId, refreshedChatCompanyId);
+        if (refreshedChatCompanyId != chatCompanyId)
         {
-            return;
+            await ChatCompanyChanged.InvokeAsync(refreshedChatCompanyId);
+            if (!IsCurrent()) return;
         }
 
-        await RefreshFinanceHrefAsync(refreshVersion);
-        if (disposed || refreshVersion != navigationRefreshVersion) return;
+        UpdateNavigationLinks(selectedCompanyId);
+        await InvokeAsync(StateHasChanged);
+        var adminPath = await ResolveSystemAdminHrefAsync(systemAdminHref);
+        if (!IsCurrent()) return;
+        systemAdminHref = adminPath;
         await RefreshContextualAgentAsync();
-        if (disposed || refreshVersion != navigationRefreshVersion) return;
+        if (!IsCurrent()) return;
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task RefreshFinanceHrefAsync(int refreshVersion)
-    {
-        var selectedCompanyId = TryGetCompanyIdFromUri(Navigation.Uri) ?? currentUser?.ActiveCompany?.CompanyId;
-        var financePath = FinanceAccessResolver.BuildNavigationHref(currentUser, selectedCompanyId);
-        var adminFallback = BuildRestrictedAreaHref(FinanceRoutes.EmailProviderSettings, selectedCompanyId, financePath);
-        var adminPath = await ResolveSystemAdminHrefAsync(adminFallback);
-        if (disposed || refreshVersion != navigationRefreshVersion) return;
+    private Guid? GetAccessibleCompany(Guid? companyId) =>
+        ActiveMemberships.Any(membership => membership.CompanyId == companyId) ? companyId : null;
 
-        currentCompanyId = selectedCompanyId;
-        dashboardHref = OverviewContext.Resolve(Navigation.Uri, currentCompanyId);
-        string Scoped(string path) => currentCompanyId is Guid id
+    private void UpdateNavigationLinks(Guid? selectedCompanyId)
+    {
+        var financePath = FinanceAccessResolver.BuildNavigationHref(currentUser, selectedCompanyId);
+        dashboardHref = OverviewContext.Resolve(Navigation.Uri, selectedCompanyId);
+        string Scoped(string path) => selectedCompanyId is Guid id
             ? DashboardRoutes.EnsureWorkspaceContext(path, id, dashboardHref) : path;
         financeHref = financePath is null ? null : Scoped(financePath);
         showAccountantPortfolio = ActiveMemberships.Any(x => string.Equals(x.MembershipRole, "accountant", StringComparison.OrdinalIgnoreCase));
         simulationLabHref = BuildRestrictedAreaHref(FinanceRoutes.SandboxAdmin, selectedCompanyId, financePath);
-        systemAdminHref = adminPath;
         salesHref = Scoped("/app/sales");
+        productsHref = Scoped("/products");
         marketingHref = Scoped("/marketing");
         supportHref = Scoped("/support");
         agentStaffHref = Scoped("/agents/staff");
@@ -360,6 +485,7 @@
         workHref = Scoped("/work");
         historyHref = Scoped("/history");
         settingsHref = Scoped("/settings");
+        systemAdminHref = BuildRestrictedAreaHref(FinanceRoutes.EmailProviderSettings, selectedCompanyId, financePath);
     }
 
     private async Task<string?> ResolveSystemAdminHrefAsync(string? fallbackHref)
@@ -369,7 +495,7 @@
             await FinanceProviderAdminApiClient.GetAllAsync();
             return FinanceRoutes.FinanceProviderManagement;
         }
-        catch (FinanceIntegrationApplicationApiException)
+        catch (Exception exception) when (exception is FinanceIntegrationApplicationApiException or System.Text.Json.JsonException)
         {
             return fallbackHref;
         }
@@ -377,12 +503,23 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        using var scope = Diagnostics?.BeginScope();
+        if (firstRender)
+        {
+            // Prerendered controls cannot deliver change events to the circuit.
+            interactive = true;
+            Diagnostics?.Logger.LogDebug("Company picker became interactive: selected={SelectedCompany}", currentCompanyId);
+            StateHasChanged();
+        }
+
         if (cultureSyncSubmitted || string.IsNullOrWhiteSpace(pendingCulture))
         {
             return;
         }
 
         cultureSyncSubmitted = true;
+        Diagnostics?.Logger.LogDebug("Navigation requested culture reload: selected={SelectedCompany} urlCompany={UrlCompany}",
+            currentCompanyId, TryGetCompanyIdFromUri(Navigation.Uri));
         await JS.InvokeVoidAsync("virtualCompanyLocalization.submit", "vc-culture-sync-nav");
     }
 
@@ -434,9 +571,7 @@
                 AgentRole = IsFixedDisplayName(moduleKey) || string.IsNullOrWhiteSpace(agent.RoleName) ? fallback.AgentRole : agent.RoleName,
                 AvatarUrl = ResolveSidebarAvatarUrl(agent.AvatarUrl, fallback.AvatarUrl),
                 ButtonRoute = IsDirectChatEligible(agent.Status)
-                    ? string.Equals(moduleKey, "finance", StringComparison.OrdinalIgnoreCase)
-                        ? FinanceRoutes.BuildAgentWorkbenchPath(companyId, agent.Id, Navigation.Uri)
-                        : BuildChatUri(companyId, agent.Id)
+                    ? VirtualCompany.Web.Features.Agents.AgentIdentityPresentation.BuildChatUri(companyId, agent.Id, Navigation.Uri)
                     : agentsHref
             };
 
@@ -513,7 +648,7 @@
             "sales" => "Sales",
             "marketing" => "Marketing",
             "support" => "Support",
-            _ => "Executive"
+            _ => OperationsResources.Text("Executive")
         };
 
         return roster
@@ -577,8 +712,6 @@
         };
     }
 
-    private static string BuildChatUri(Guid companyId, Guid agentId) =>
-        $"/agents/{agentId}/chat?companyId={companyId:D}";
 
     private string? BuildRestrictedAreaHref(string path, Guid? selectedCompanyId, string? financePath)
     {

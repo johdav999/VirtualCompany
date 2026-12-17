@@ -27,6 +27,7 @@ public static class FinanceModuleRegistration
         services.AddKeyedScoped<IApprovalTargetHandler, VatReturnApprovalTargetHandler>(ApprovalTargetEntityType.VatReturn);
         services.AddKeyedScoped<IApprovalTargetHandler, CustomerInvoiceDraftApprovalTargetHandler>(ApprovalTargetEntityType.CustomerInvoiceDraft);
         services.AddKeyedScoped<IApprovalTargetHandler, TreasurySourceApprovalTargetHandler>(ApprovalTargetEntityType.TreasurySource);
+        services.AddScoped<IInvoiceReviewApprovalOutcome, InvoiceReviewApprovalOutcome>();
         services.AddSingleton<IAccountingPolicyPack, CountryNeutralAccountingPolicyPack>();
         services.AddSingleton<IAccountingPolicyPack, CountryNeutralBankingAccountingPolicyPack>();
         services.AddSingleton<IAccountingPolicyPack, UnitedKingdomBookkeepingPolicyPack>();
@@ -444,6 +445,10 @@ public static class FinanceModuleRegistration
         services.AddScoped<ICustomerInvoiceAccountingPolicy>(provider => provider.GetRequiredService<CustomerInvoiceAccountingPolicy>());
         services.AddSingleton<IAccountingTaxDecisionPolicy, AccountingTaxDecisionPolicy>();
         services.AddScoped<ICustomerInvoiceAccountingService, CustomerInvoiceAccountingService>();
+        services.AddScoped<ICustomerInvoiceSourceDocumentService, CustomerInvoiceSourceDocumentService>();
+        services.AddScoped<CustomerInvoiceProviderPdf>();
+        services.AddHttpClient(CustomerInvoiceProviderPdf.SpirisPdfClient, client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ICustomerInvoiceCorrectionPolicy, CustomerInvoiceCorrectionPolicy>();
         services.AddSingleton<CustomerInvoiceCorrectionTelemetry>();
         services.AddScoped<ICustomerInvoiceCorrectionService, CustomerInvoiceCorrectionService>();
@@ -452,6 +457,7 @@ public static class FinanceModuleRegistration
         services.AddScoped<SupplierBillAccountingPolicy>();
         services.AddScoped<ISupplierBillAccountingPolicy>(provider => provider.GetRequiredService<SupplierBillAccountingPolicy>());
         services.AddScoped<ISupplierBillAccountingService, SupplierBillAccountingService>();
+        services.AddScoped<ISupplierBillSourceDocumentService, SupplierBillSourceDocumentService>();
         services.AddScoped<IGuidedArtifactDefinition, FinanceBudgetGuidedArtifactDefinition>();
         services.AddOptions<CompanySimulationOptions>()
             .Bind(configuration.GetSection(CompanySimulationOptions.SectionName))
@@ -543,7 +549,20 @@ public static class FinanceModuleRegistration
         services.AddScoped<ICustomerInvoiceElectronicDeliveryProvider>(provider => provider.GetRequiredService<B2BRouterCustomerInvoiceElectronicDeliveryProvider>());
         services.AddSingleton<B2BRouterTelemetry>();
         services.AddHealthChecks().AddCheck<B2BRouterHealthCheck>("b2brouter-peppol", tags: ["ready", "finance", "integration"]);
+        services.AddXeroFinanceIntegration();
         services.AddSingleton<IFinanceIntegrationApplicationDefinition, FortnoxFinanceIntegrationApplicationDefinition>();
+        services.AddSingleton<IFinanceIntegrationApplicationDefinition, SpirisFinanceIntegrationApplicationDefinition>();
+        services.AddHttpClient(SpirisOAuthService.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient(SpirisFinanceIntegrationSyncService.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<SpirisOAuthService>();
+        services.AddScoped<ISpirisRejectedTokenHandler>(provider => provider.GetRequiredService<SpirisOAuthService>());
+        services.AddKeyedScoped<IFinanceIntegrationOAuthService>(FinanceIntegrationProviderKeys.Spiris,
+            (provider, _) => provider.GetRequiredService<SpirisOAuthService>());
+        services.AddScoped<SpirisFinanceIntegrationSyncService>();
+        services.AddScoped<SpirisFinanceIntegrationMapper>();
+        services.AddScoped<IFinanceIntegrationProvider, SpirisFinanceIntegrationProvider>();
         services.AddScoped<FinanceIntegrationApplicationManagementService>();
         services.AddScoped<IFinanceIntegrationApplicationManagementService>(
             provider => provider.GetRequiredService<FinanceIntegrationApplicationManagementService>());
@@ -758,6 +777,9 @@ public static class FinanceModuleRegistration
         services.AddScoped<IReportDefinitionService, ReportDefinitionService>();
         services.AddScoped<IFinanceLedgerAgentReadService, FinanceLedgerAgentReadService>();
         services.AddScoped<IFinanceCloseComplianceAgentService, FinanceCloseComplianceAgentService>();
+        services.AddScoped<IFinanceSubscriptionAgentService, FinanceSubscriptionAgentService>();
+        services.AddScoped<IFinanceTransactionsAgentService, FinanceTransactionsAgentService>();
+        services.AddScoped<IFinancePaymentsAgentService, FinancePaymentsAgentService>();
         services.AddScoped<IFinanceAdvancedAccountingAgentService, FinanceAdvancedAccountingAgentService>();
         services.AddScoped<IFinanceAccountingDraftAgentService, FinanceAccountingDraftAgentService>();
         services.AddScoped<IFinanceOperationalProposalAgentService, FinanceOperationalProposalAgentService>();

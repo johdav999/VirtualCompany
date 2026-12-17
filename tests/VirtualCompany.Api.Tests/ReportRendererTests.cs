@@ -15,6 +15,32 @@ namespace VirtualCompany.Api.Tests;
 public sealed class ReportRendererTests
 {
     [Fact]
+    public void Swedish_downloads_translate_export_labels_and_preserve_evidence()
+    {
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("sv-SE");
+            var run = Run();
+            var csv = Encoding.UTF8.GetString(new ReportCsvRenderer().Render(run).Content);
+            Assert.Contains("\"Rapportnyckel\"", csv);
+            Assert.Contains("\"Källänk\"", csv);
+            Assert.Contains("1234.56 SEK", csv);
+            Assert.Contains("source-42", csv);
+
+            using var stream = new MemoryStream(new ReportXlsxRenderer().Render(run).Content);
+            using var book = SpreadsheetDocument.Open(stream, false);
+            var names = book.WorkbookPart!.Workbook.Descendants<Sheet>().Select(sheet => sheet.Name!.Value);
+            Assert.Contains("Rapportdetaljer", names);
+            Assert.Contains("Källor", names);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
     public void Csv_retains_scope_unicode_and_protects_formula_text()
     {
         var download = new ReportCsvRenderer().Render(Run());

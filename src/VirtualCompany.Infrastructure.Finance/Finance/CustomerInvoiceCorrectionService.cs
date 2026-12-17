@@ -188,7 +188,7 @@ public sealed class CustomerInvoiceCorrectionService : ICustomerInvoiceCorrectio
             correction.MarkExecuted(command.ActorUserId, _time.GetUtcNow().UtcDateTime);
             await CompleteAsync(correction, command.ActorUserId,
                 "The legally eligible unposted and undelivered invoice was cancelled without changing historical documents or journals.",
-                command.CorrelationId, cancellationToken);
+                command.CorrelationId, cancellationToken, command.ToolExecutionAttemptId);
             return await MapAsync(command.CompanyId, correction.Id, cancellationToken);
         }
         return await ExecuteJournalCorrectionAsync(correction, command, cancellationToken);
@@ -273,7 +273,7 @@ public sealed class CustomerInvoiceCorrectionService : ICustomerInvoiceCorrectio
             issued.InvoiceId, issued.LedgerEntryId);
         await CompleteAsync(correction, command.ActorUserId,
             "The approved linked credit note was issued, numbered, snapshotted, and posted through the native invoice boundary.",
-            command.CorrelationId, cancellationToken);
+            command.CorrelationId, cancellationToken, command.ToolExecutionAttemptId);
         return await MapAsync(command.CompanyId, correction.Id, cancellationToken);
     }
 
@@ -349,7 +349,7 @@ public sealed class CustomerInvoiceCorrectionService : ICustomerInvoiceCorrectio
             ledgerEntryId: posted.Journal.Id, expenseAccountId: expense.Id);
         await CompleteAsync(correction, command.ActorUserId,
             "The approved receivables correction was posted as a linked current-period journal without changing the original journal.",
-            command.CorrelationId, cancellationToken);
+            command.CorrelationId, cancellationToken, command.ToolExecutionAttemptId);
         return await MapAsync(command.CompanyId, correction.Id, cancellationToken);
     }
 
@@ -412,16 +412,16 @@ public sealed class CustomerInvoiceCorrectionService : ICustomerInvoiceCorrectio
     }
 
     private async Task CompleteAsync(CustomerInvoiceCorrection correction, Guid actorId, string summary,
-        string? correlationId, CancellationToken cancellationToken)
+        string? correlationId, CancellationToken cancellationToken, Guid? toolExecutionAttemptId)
     {
         await WriteAuditAsync(correction, actorId, AuditEventActions.AccountingCustomerInvoiceCorrectionExecuted,
-            summary, correlationId, _time.GetUtcNow().UtcDateTime, cancellationToken);
+            summary, correlationId, _time.GetUtcNow().UtcDateTime, cancellationToken, toolExecutionAttemptId);
         await _db.SaveChangesAsync(cancellationToken);
         _telemetry.Record("execute", correction.CorrectionType, correction.Status);
     }
 
     private Task WriteAuditAsync(CustomerInvoiceCorrection correction, Guid actorId, string action,
-        string summary, string? correlationId, DateTime now, CancellationToken cancellationToken) =>
+        string summary, string? correlationId, DateTime now, CancellationToken cancellationToken, Guid? toolExecutionAttemptId = null) =>
         _audit.WriteAsync(new AuditEventWriteRequest(correction.CompanyId, AuditActorTypes.User, actorId,
             action, AuditTargetTypes.CustomerInvoiceCorrection, correction.Id.ToString("N"),
             AuditEventOutcomes.Succeeded, summary,
@@ -429,7 +429,8 @@ public sealed class CustomerInvoiceCorrectionService : ICustomerInvoiceCorrectio
             new Dictionary<string, string?> { ["invoiceId"] = correction.InvoiceId.ToString("N"),
                 ["correctionType"] = correction.CorrectionType, ["sourceHash"] = correction.SourceHash,
                 ["approvalRequestId"] = correction.ApprovalRequestId?.ToString("N"),
-                ["ledgerEntryId"] = correction.LedgerEntryId?.ToString("N") }, correlationId, now), cancellationToken);
+                ["ledgerEntryId"] = correction.LedgerEntryId?.ToString("N"),
+                ["toolExecutionAttemptId"] = toolExecutionAttemptId?.ToString("D") }, correlationId, now), cancellationToken);
 
     private static void Validate(Guid companyId, Guid targetId, Guid actorId, string idempotencyKey)
     {

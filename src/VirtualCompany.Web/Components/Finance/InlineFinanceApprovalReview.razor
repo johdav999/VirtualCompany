@@ -1,0 +1,87 @@
+@inject ApprovalApiClient ApprovalApi
+@inject ILogger<InlineFinanceApprovalReview> Logger
+@implements IDisposable
+
+<section class="inline-finance-approval" aria-label="@FinanceText["Approval"]" aria-busy="@loading">
+    @if (loading)
+    {
+        <p role="status">@FinanceText["LoadingApproval"]</p>
+    }
+    else if (approval is null || !MatchesApproval(approval))
+    {
+        <p role="alert">@FinanceText["ApprovalUnavailable"]</p>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="LoadAsync">@CommonText["Retry"]</button>
+    }
+    else
+    {
+        <DecisionReview CompanyId="@CompanyId" Approval="@approval" Inline="true" ApproveText="@ApproveText"
+                        ReadOnly="@ReadOnly" DecisionAllowed="@CanDecide"
+                        ValidateApproval="@MatchesApproval" OnDecision="@OnDecision" />
+        @if (ShowFallback)
+        {
+            <a class="btn btn-sm btn-link" href="@ApprovalHref">@(FallbackText ?? FinanceText[InWork ? "OpenInWork" : "OpenApproval"].Value)</a>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public Guid ApprovalId { get; set; }
+    [Parameter, EditorRequired] public Func<ApprovalRequestViewModel, bool> VerifyApproval { get; set; } = _ => false;
+    [Parameter] public string? FallbackHref { get; set; }
+    [Parameter] public string? FallbackText { get; set; }
+    [Parameter] public string? ApproveText { get; set; }
+    [Parameter] public bool InWork { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public bool ShowFallback { get; set; } = true;
+    [Parameter] public Func<ApprovalRequestViewModel, bool>? CanDecide { get; set; }
+    [Parameter] public EventCallback<ApprovalRequestViewModel> OnDecision { get; set; }
+
+    private ApprovalRequestViewModel? approval;
+    private (Guid Company, Guid Approval)? selection;
+    private CancellationTokenSource? load;
+    private bool loading;
+    private string ApprovalHref => FallbackHref ?? (InWork
+        ? $"/work?companyId={CompanyId:D}&tab=approvals&itemId={ApprovalId:D}"
+        : $"/approvals?companyId={CompanyId:D}&approvalId={ApprovalId:D}");
+
+    private bool MatchesApproval(ApprovalRequestViewModel value) =>
+        value.Id == ApprovalId && value.CompanyId == CompanyId && VerifyApproval(value);
+
+    protected override Task OnParametersSetAsync() =>
+        selection == (CompanyId, ApprovalId) ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        load?.Cancel();
+        using var request = new CancellationTokenSource();
+        load = request;
+        var companyId = CompanyId;
+        var approvalId = ApprovalId;
+        selection = (companyId, approvalId);
+        loading = true;
+        approval = null;
+        try
+        {
+            if (companyId == Guid.Empty || approvalId == Guid.Empty) return;
+            var result = await ApprovalApi.GetAsync(companyId, approvalId, request.Token);
+            if (!request.IsCancellationRequested && MatchesApproval(result))
+                approval = ApprovalPresentationFormatter.Format(result);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is OnboardingApiException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(ex, "Unable to load finance approval {ApprovalId} for company {CompanyId}.", approvalId, companyId);
+        }
+        finally
+        {
+            if (load == request)
+            {
+                load = null;
+                loading = false;
+            }
+        }
+    }
+
+    public void Dispose() => load?.Cancel();
+}

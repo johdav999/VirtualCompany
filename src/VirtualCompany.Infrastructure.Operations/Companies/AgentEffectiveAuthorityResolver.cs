@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
+using VirtualCompany.Application.Mailbox;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Persistence;
@@ -15,6 +16,7 @@ namespace VirtualCompany.Infrastructure.Companies;
 public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityResolver
 {
     private const string LauraRolePolicyVersion = "laura-finance-role-policy-v1";
+    private const string SharedMailboxPolicyVersion = "shared-mailbox-policy-v1";
 
     private static readonly IReadOnlySet<string> LauraRolePolicyTools = FinanceAgentCoverageCatalogue.OwnedToolNames;
 
@@ -68,6 +70,9 @@ public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityRe
         var isLaura = IsLaura(agent);
         var relevantScope = DepartmentScope(agent.Department);
         var configuredSourceVersion = $"agent-profile-{agent.UpdatedUtc.ToUniversalTime():yyyyMMddHHmmssfffffff}";
+        var mailboxTools = toolRegistry.ListTools()
+            .Where(tool => tool.Scopes.Contains(AgentMailboxEmailTools.Scope))
+            .Select(tool => tool.ToolName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var definitions = toolRegistry.ListToolDefinitions()
             .Where(definition =>
@@ -81,6 +86,7 @@ public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityRe
         var candidateTools = definitions.Keys
             .Concat(configuredTools.Where(tool => IsRelevantConfiguredTool(tool, isLaura, toolRegistry)))
             .Concat(repositoryGrantedTools)
+            .Concat(mailboxTools)
             .Concat(isLaura ? LauraRolePolicyTools : [])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
@@ -105,12 +111,15 @@ public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityRe
             var configured = configuredTools.Contains(toolName);
             var compatibility = !configured && isLaura && LauraRolePolicyTools.Contains(toolName);
             var repositoryGrant = repositoryGrantedTools.Contains(toolName);
+            var mailboxGrant = mailboxTools.Contains(toolName);
             var grantSource = configured ? AgentAuthorityGrantSources.Configured
                 : compatibility ? AgentAuthorityGrantSources.CompatibilityRolePolicy
-                : repositoryGrant ? AgentAuthorityGrantSources.DocumentRepositoryGrant : null;
+                : repositoryGrant ? AgentAuthorityGrantSources.DocumentRepositoryGrant
+                : mailboxGrant ? AgentAuthorityGrantSources.SharedMailboxPolicy : null;
             var grantVersion = configured ? configuredSourceVersion
                 : compatibility ? LauraRolePolicyVersion
-                : repositoryGrant ? "document-repository-grant-v1" : null;
+                : repositoryGrant ? "document-repository-grant-v1"
+                : mailboxGrant ? SharedMailboxPolicyVersion : null;
             var toolVersion = definition?.Version ?? registration?.Version ?? "unregistered";
 
             if (configured)
@@ -136,11 +145,19 @@ public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityRe
                     "document-repository-grant-v1",
                     "An active repository connection explicitly grants this agent read access."));
             }
+            else if (mailboxGrant)
+            {
+                configuredGrants.Add(new AgentAuthorityGrantDto(toolName, toolVersion, actionName, scope,
+                    AgentAuthorityGrantSources.SharedMailboxPolicy, SharedMailboxPolicyVersion,
+                    System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv"
+                        ? "Postlådeverktyget används på begäran av den användare som äger anslutningen."
+                        : "The mailbox tool runs on behalf of the user who owns the connection."));
+            }
 
             var requirements = relevantScope == "finance"
                 ? FinanceAgentAuthorizationService.ResolveRequirements(toolName, action)
                 : null;
-            var state = ResolveState(agent, toolName, actionName, scope, registered, configured, compatibility, repositoryGrant,
+            var state = ResolveState(agent, toolName, actionName, scope, registered, configured, compatibility, repositoryGrant, mailboxGrant,
                 deniedTools, configuredActions, actionsConfigured, deniedActions, registration);
 
             var riskClassification = registration?.FinanceRiskClassification;
@@ -209,6 +226,7 @@ public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityRe
         bool configured,
         bool compatibility,
         bool repositoryGrant,
+        bool mailboxGrant,
         IReadOnlySet<string> deniedTools,
         IReadOnlySet<string> configuredActions,
         bool actionsConfigured,
@@ -224,7 +242,7 @@ public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityRe
         if (deniedTools.Contains(toolName) && !compatibility)
             return new(AgentCapabilityStates.PermissionDenied, AgentAuthorityReasonCodes.ExplicitlyDenied,
                 "The persisted agent profile explicitly denies this tool.");
-        if (!configured && !compatibility && !repositoryGrant)
+        if (!configured && !compatibility && !repositoryGrant && !mailboxGrant)
             return new(AgentCapabilityStates.ConfigurationRequired, AgentAuthorityReasonCodes.ConfigurationRequired,
                 "This registered tool is not granted by the agent profile or a versioned role policy.");
         if (deniedActions.Contains(action) || (configured && actionsConfigured && !configuredActions.Contains(action)))
@@ -232,7 +250,7 @@ public sealed class AgentEffectiveAuthorityResolver : IAgentEffectiveAuthorityRe
                 "The agent authority does not include this action class.");
 
         var scopes = ReadStrings(agent.Scopes, action);
-        if (!scopes.Contains(scope) && !compatibility && !repositoryGrant)
+        if (!scopes.Contains(scope) && !compatibility && !repositoryGrant && !mailboxGrant)
             return new(AgentCapabilityStates.PermissionDenied, AgentAuthorityReasonCodes.ScopeDenied,
                 "The agent authority does not include this data scope.");
         if (!IsIntegrationAvailable(agent.Tools, toolName))

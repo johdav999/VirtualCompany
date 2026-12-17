@@ -61,7 +61,7 @@
 .case-identity-divider { width: 1px; height: 1rem; background: var(--case-border); }
 
 .case-heading h1 {
-    font-size: clamp(1.65rem, 3.2vw, 2.45rem);
+    font-size: clamp(1.65rem, calc(3.2vw * var(--vc-text-scale)), 2.45rem);
     font-weight: 720;
     line-height: 1.13;
     letter-spacing: -.032em;
@@ -83,6 +83,9 @@
 .case-tags { flex-wrap: wrap; }
 .case-ask { align-self: end; white-space: normal; text-align: left; }
 .case-ask ::deep .case-line-icon { margin-right: .25rem; }
+.case-next-action { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.15rem; align-self: center; }
+.case-owner { display: inline-flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.case-next-action .case-ask { align-self: center; }
 
 .case-chip {
     display: inline-flex;

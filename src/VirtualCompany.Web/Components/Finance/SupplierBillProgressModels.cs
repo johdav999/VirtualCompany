@@ -1,3 +1,5 @@
+using VirtualCompany.Application.Finance;
+
 namespace VirtualCompany.Web.Components.Finance;
 
 public static class SupplierBillProgressStates
@@ -15,7 +17,8 @@ public sealed record SupplierBillProgressStep(
     string Description,
     string State,
     string StatusLabel,
-    string? SupportingText = null);
+    string? SupportingText = null,
+    SupplierBillCompletionActorDto? CompletionActor = null);
 
 public sealed record SupplierBillProgressViewModel(
     IReadOnlyList<SupplierBillProgressStep> Steps,

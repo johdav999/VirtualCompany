@@ -1,3 +1,4 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using VirtualCompany.Web.Services
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
@@ -6,33 +7,40 @@
 
 @if (Approvals.Count == 0)
 {
-    <p class="text-body-secondary mt-4 mb-0">No approvals are waiting for review.</p>
+    <p class="approval-queue__empty"><span class="bi bi-inbox" aria-hidden="true"></span> @WorkspaceText["ApprovalQueueEmpty"]</p>
 }
 else
 {
-    <div class="approvals-list-scroll mt-4" @ref="scrollContainer">
-        <div class="list-group">
+    <div class="approval-queue" aria-label="@OpsText["ApprovalsInbox"]" @ref="scrollContainer">
             @foreach (var approval in Approvals)
             {
+                var selected = SelectedApproval?.Id == approval.Id;
+                var item = selected ? SelectedApproval! : approval;
+                var isEmail = ApprovalPresentationFormatter.IsEmailSend(item);
                 <button type="button"
                         id="@GetApprovalElementId(approval.Id)"
-                        class="@GetApprovalListItemClass(approval)"
+                        class="approval-queue__item"
+                        aria-pressed="@selected.ToString().ToLowerInvariant()"
                         @onclick="() => OnSelectApproval.InvokeAsync(approval.Id)">
-                    <div class="d-flex w-100 justify-content-between gap-3">
-                        <div class="approvals-list-item__body">
-                            <strong>@approval.DisplayTitle</strong>
-                            <div class="approvals-list-item__meta mt-1">Entity: @approval.DisplayReference</div>
-                            @if (!string.IsNullOrWhiteSpace(approval.DisplayAmount))
+                    <span class="approval-queue__icon bi @(isEmail ? "bi-envelope" : "bi-file-earmark-check")" aria-hidden="true"></span>
+                    <span class="approval-queue__copy">
+                        <strong>@item.DisplayTitle</strong>
+                        @if (!string.IsNullOrWhiteSpace(item.DisplayReference))
+                        {
+                            <span class="approval-queue__summary">@item.DisplayReference</span>
+                        }
+                        else if (item.CreatedAt != default)
+                        {
+                            <span class="approval-queue__summary">@LocalDateTime.DateTime(item.CreatedAt)</span>
+                        }
+                        @if (!isEmail && !string.IsNullOrWhiteSpace(item.DisplayAmount))
                             {
-                                <div class="approvals-list-item__meta">Amount: @approval.DisplayAmount</div>
+                                <span class="approval-queue__summary">@item.DisplayAmount</span>
                             }
-                            <div class="approvals-list-item__meta">Reason: @approval.DisplayReason</div>
-                        </div>
-                        <span class="badge text-bg-light align-self-start">@approval.DisplayStatus</span>
-                    </div>
+                    </span>
+                    <span class="approval-queue__status" data-status="@item.Status">@item.DisplayStatus</span>
                 </button>
             }
-        </div>
     </div>
 }
 
@@ -41,7 +49,7 @@ else
     public IReadOnlyList<ApprovalRequestViewModel> Approvals { get; set; } = [];
 
     [Parameter]
-    public Guid? SelectedApprovalId { get; set; }
+    public ApprovalRequestViewModel? SelectedApproval { get; set; }
 
     [Parameter, EditorRequired]
     public EventCallback<Guid> OnSelectApproval { get; set; }
@@ -49,6 +57,7 @@ else
     private ElementReference scrollContainer;
     private IJSObjectReference? module;
     private Guid? lastScrolledApprovalId;
+    private Guid? SelectedApprovalId => SelectedApproval?.Id;
 
     protected override void OnParametersSet()
     {
@@ -58,39 +67,32 @@ else
             SelectedApprovalId);
     }
 
-    private string GetApprovalListItemClass(ApprovalRequestViewModel approval) =>
-        SelectedApprovalId == approval.Id
-            ? "list-group-item list-group-item-action active"
-            : "list-group-item list-group-item-action";
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (SelectedApprovalId is not Guid selectedApprovalId || lastScrolledApprovalId == selectedApprovalId)
+        if (SelectedApprovalId is not Guid selectedApprovalId ||
+            !Approvals.Any(approval => approval.Id == selectedApprovalId))
         {
-            if (SelectedApprovalId is Guid skippedApprovalId)
-            {
-                Logger.LogDebug(
-                    "Approval inbox skipped scroll attempt. SelectedApprovalId: {SelectedApprovalId}. LastScrolledApprovalId: {LastScrolledApprovalId}.",
-                    skippedApprovalId,
-                    lastScrolledApprovalId);
-            }
-
+            lastScrolledApprovalId = null;
             return;
         }
 
+        if (lastScrolledApprovalId == selectedApprovalId)
+        {
+            return;
+        }
+
+        lastScrolledApprovalId = selectedApprovalId;
         module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/approvalInbox.js");
-        var itemExists = Approvals.Any(approval => approval.Id == selectedApprovalId);
-        Logger.LogInformation(
-            "Attempting approval inbox selection scroll. SelectedApprovalId: {SelectedApprovalId}. ItemExistsInList: {ItemExists}.",
-            selectedApprovalId,
-            itemExists);
+        if (lastScrolledApprovalId != selectedApprovalId)
+        {
+            return;
+        }
 
         var result = await module.InvokeAsync<string>("scrollApprovalIntoView", scrollContainer, GetApprovalElementId(selectedApprovalId));
-        Logger.LogInformation(
+        Logger.LogDebug(
             "Approval inbox selection scroll completed. SelectedApprovalId: {SelectedApprovalId}. Result: {Result}.",
             selectedApprovalId,
             result);
-        lastScrolledApprovalId = selectedApprovalId;
     }
 
     private static string GetApprovalElementId(Guid approvalId) =>

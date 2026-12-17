@@ -6,7 +6,7 @@ using VirtualCompany.Domain.Enums;
 
 if (Environment.GetEnvironmentVariable("REPORT_ENGINE_UAT") == "1") { await ReportEngineUatHost.RunAsync(args); return; }
 
-if (Environment.GetEnvironmentVariable("SUPPORT_DISCORD_UAT") == "1") { await SupportDiscordUatHost.RunAsync(args); return; }
+if (Environment.GetEnvironmentVariable("SUPPORT_DISCORD_UAT") == "1" || Environment.GetEnvironmentVariable("SUPPORT_CUSTOMER_UAT") == "1") { await SupportDiscordUatHost.RunAsync(args); return; }
 
 if (Environment.GetEnvironmentVariable("VIDEO_PRODUCTION_UAT") == "1") { await VideoProductionUatHost.RunAsync(args); return; }
 
@@ -14,6 +14,7 @@ if (Environment.GetEnvironmentVariable("TESTCOMPANY_UAT") == "1") { await TestCo
 
 // Browser adapter for the real composed API test host. No production configuration is changed.
 using var factory = new BrowserApiFactory();
+var marketingSme = Environment.GetEnvironmentVariable("MARKETING_SME_UAT") == "1";
 var companyA = Guid.Parse("11111111-1111-1111-1111-111111111111");
 var companyB = Guid.Parse("22222222-2222-2222-2222-222222222222");
 var companyC = Guid.Parse("33333333-3333-3333-3333-333333333333");
@@ -99,6 +100,10 @@ await factory.SeedAsync(db =>
     launch.ConfigureInitiative(CampaignTypes.ProductLaunch, "Internal test campaign", owner.Id, null, "leads", 5, "count",
         observed.AddDays(5), observed.AddDays(-2), observed.AddMinutes(-1), observed.AddDays(7), "Europe/Stockholm", 100, "SEK");
     db.SalesCampaigns.Add(launch);
+    if (marketingSme) MarketingSmeUatFixture.Add(db, companyA, owner.Id, campaign);
+    if (marketingSme && Environment.GetEnvironmentVariable("MARKETING_CAPTURE_UAT") == "1")
+        db.Agents.Add(new Agent(CaptureUatBridge.AgentId, companyA, "capture-marketing", "Maya", "Marketing Manager",
+            "Marketing", null, AgentSeniority.Senior, AgentStatus.Active));
     var brief = new MarketingContentBrief(briefId, companyA, "P05 renewal content", "Help customers review renewal options", "Existing renewal customers",
         "email", "English", "Clear", "Review renewal options", campaign, null, observed.AddMinutes(-1), owner.Id, null);
     brief.Submit(); db.MarketingContentBriefs.Add(brief);
@@ -146,6 +151,18 @@ await factory.SeedAsync(db =>
     return Task.CompletedTask;
 });
 using var api = factory.CreateClient(new() { AllowAutoRedirect = false });
+if (marketingSme)
+{
+    var fixtureBuilder = WebApplication.CreateBuilder(args);
+    fixtureBuilder.Logging.ClearProviders();
+    var fixtureApp = fixtureBuilder.Build();
+    if (Environment.GetEnvironmentVariable("MARKETING_CAPTURE_UAT") == "1")
+        CaptureUatBridge.Map(fixtureApp, factory.Services);
+    fixtureApp.MapGet("/_uat/health", () => Results.Ok(new { fixture = "Marketing SME", companyA }));
+    fixtureApp.MapFallback("/{**path}", context => ForwardAsync(context, api));
+    await fixtureApp.RunAsync();
+    return;
+}
 await AccountingFixture.InitializeAsync(factory);
 await SupportFixture.SeedAsync(factory);
 await AgentWorkFixture.SeedAsync(factory);
@@ -237,20 +254,25 @@ app.Run(async context =>
     if (context.Request.Path == "/_uat/p16/profile") { await Results.Ok(p16).ExecuteAsync(context); return; }
     if (context.Request.Path == "/_uat/p16/dispatch" && context.Request.Method == "POST")
     { object? result=null;await factory.ExecuteScopeAsync(async scope=>result=await scope.ServiceProvider.GetRequiredService<VirtualCompany.Infrastructure.Companies.OperatingWorkDispatcher>().RunCompanyOnceAsync(p16.CompanyId,10,context.RequestAborted));await Results.Ok(result).ExecuteAsync(context);return; }
+    await ForwardAsync(context, api);
+});
+await app.RunAsync();
+
+static async Task ForwardAsync(HttpContext context, HttpClient api)
+{
     using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), context.Request.Path + context.Request.QueryString);
     if (context.Request.ContentLength > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding"))
         request.Content = new StreamContent(context.Request.Body);
     foreach (var header in context.Request.Headers.Where(x => !string.Equals(x.Key, "Host", StringComparison.OrdinalIgnoreCase)))
         if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()) && request.Content is not null)
             request.Content.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
-    using var response = await api.SendAsync(request, context.RequestAborted);
+    using var response = await api.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
     context.Response.StatusCode = (int)response.StatusCode;
     foreach (var header in response.Headers.Concat(response.Content.Headers))
         context.Response.Headers[header.Key] = header.Value.ToArray();
     context.Response.Headers.Remove("transfer-encoding");
     await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
-});
-await app.RunAsync();
+}
 
 sealed class BrowserApiFactory : ExecutionControlNativeFactory
 {
@@ -259,6 +281,8 @@ sealed class BrowserApiFactory : ExecutionControlNativeFactory
         base.ConfigureWebHost(builder);
         builder.UseContentRoot(Path.GetFullPath("src/VirtualCompany.Api"));
         Microsoft.AspNetCore.TestHost.WebHostBuilderExtensions.ConfigureTestServices(builder,services=>{
+            if (Environment.GetEnvironmentVariable("MARKETING_RECORD_PROCESSING_UAT") == "1")
+                VirtualCompany.Infrastructure.Sales.RecordingProcessingRegistration.AddMarketingRecordingProcessing(services);
             Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.RemoveAll<VirtualCompany.Application.Agents.IInternalCompanyToolContract>(services);
             services.AddScoped<VirtualCompany.Application.Agents.IInternalCompanyToolContract>(sp=>new P16UatToolAdapter(
                 ActivatorUtilities.CreateInstance<VirtualCompany.Infrastructure.Companies.TaskDraftToolAdapter>(sp),sp.GetRequiredService<TestWebApplicationFactory.TestCompanyToolExecutor>()));

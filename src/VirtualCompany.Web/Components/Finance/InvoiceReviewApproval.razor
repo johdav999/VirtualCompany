@@ -1,0 +1,19 @@
+@inject NavigationManager Navigation
+
+<InlineFinanceApprovalReview CompanyId="@CompanyId" ApprovalId="@ApprovalId" VerifyApproval="@MatchesInvoice"
+                             FallbackHref="@ApprovalHref" FallbackText="@FinanceText["OpenRelatedApproval"].Value"
+                             OnDecision="@OnDecision" />
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public Guid InvoiceId { get; set; }
+    [Parameter, EditorRequired] public Guid ApprovalId { get; set; }
+    [Parameter] public EventCallback<ApprovalRequestViewModel> OnDecision { get; set; }
+
+    private string ApprovalHref => FinanceJourneyRoutes.Build(
+        $"/work?companyId={CompanyId:D}&tab=approvals&itemId={ApprovalId:D}", CompanyId, Navigation.Uri);
+
+    private bool MatchesInvoice(ApprovalRequestViewModel approval) =>
+        approval.TargetEntityType == "task" && approval.ApprovalType == "invoice_review" &&
+        Guid.TryParse(approval.ThresholdContext.GetValueOrDefault("invoiceId")?.ToString(), out var id) && id == InvoiceId;
+}

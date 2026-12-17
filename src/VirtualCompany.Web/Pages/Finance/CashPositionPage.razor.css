@@ -19,7 +19,7 @@
 }
 
 .treasury-header h1 {
-    font-size: clamp(1.75rem, 3vw, 2.35rem);
+    font-size: clamp(1.75rem, calc(3vw * var(--vc-text-scale)), 2.35rem);
     letter-spacing: -.035em;
     margin: .2rem 0 .35rem;
 }
@@ -89,7 +89,7 @@
 
 .treasury-kpi { display: grid; gap: .35rem; }
 .treasury-kpi > span { color: var(--treasury-muted); font-size: .78rem; font-weight: 650; }
-.treasury-kpi > strong { font-size: clamp(1.25rem, 2vw, 1.65rem); letter-spacing: -.025em; }
+.treasury-kpi > strong { font-size: var(--vc-amount-size); letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .treasury-kpi small { color: var(--treasury-muted); }
 .treasury-kpi .is-positive { color: #087b50; }
 

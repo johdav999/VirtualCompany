@@ -1,3 +1,4 @@
+using VirtualCompany.Infrastructure.Finance.Reporting;
 using VirtualCompany.Shared.Charts;
 using VirtualCompany.Shared.Reporting;
 
@@ -16,18 +17,18 @@ public sealed partial class FinanceReportProvider
             or "finance.payables_aging" or "finance.liquidity_forecast";
         if (!supported) return report with { Charts = [] };
         if (report.Warnings.Any(x => x.Code == "statement_empty"))
-            return report with { Charts = [], Warnings = [.. warnings, new("chart_evidence_missing", "Charts require contributing account evidence; the statement table remains available.")] };
+            return report with { Charts = [], Warnings = [.. warnings, new("chart_evidence_missing", ReportText.Get("ChartsRequireContributingAccountEvidenceTheStatementTableRemains"))] };
 
         void Unavailable(string reason) => warnings.Add(new("chart_unavailable", reason));
         void Add(ChartDefinition chart)
         {
             if (charts.Count >= 12 || chart.Series.Count > 8 || chart.Series.Any(s => s.Points.Count > 200))
-            { Unavailable($"{chart.Title}: the complete chart exceeds the display limit. All source rows remain in the tables."); return; }
+            { Unavailable(string.Format(ReportText.Get("Text0TheCompleteChartExceedsTheDisplayLimitAll"), chart.Title)); return; }
             if (chart.Series.Count == 0 || !chart.Series.SelectMany(s => s.Points).Any(p => p.Value.HasValue)) return;
             if (chart.Series.SelectMany(s => s.Points).Any(p => p.Value is < -1000000000000000m or > 1000000000000000m || p.X is < -1000000000000000m or > 1000000000000000m))
-            { Unavailable($"{chart.Title}: amounts exceed the chart precision limit. Use the exact table values."); return; }
+            { Unavailable(string.Format(ReportText.Get("Text0AmountsExceedTheChartPrecisionLimitUseThe"), chart.Title)); return; }
             if (chart.Kind == ChartKinds.Scatter && chart.Series.SelectMany(s => s.Points).Any(p => p.X is null))
-            { Unavailable($"{chart.Title}: source days overdue are missing. No substitute coordinates were plotted."); return; }
+            { Unavailable(string.Format(ReportText.Get("Text0SourceDaysOverdueAreMissingNoSubstituteCoordinates"), chart.Title)); return; }
             if (chart.Kind == ChartKinds.Waterfall)
             {
                 decimal running = 0;
@@ -35,7 +36,7 @@ public sealed partial class FinanceReportProvider
                 {
                     running = point.IsTotal ? point.Value!.Value : running + point.Value!.Value;
                     if (running is < -1000000000000000m or > 1000000000000000m)
-                    { Unavailable($"{chart.Title}: cumulative amounts exceed the chart precision limit. Use the exact table values."); return; }
+                    { Unavailable(string.Format(ReportText.Get("Text0CumulativeAmountsExceedTheChartPrecisionLimitUse"), chart.Title)); return; }
                 }
             }
             charts.Add(chart);
@@ -48,10 +49,10 @@ public sealed partial class FinanceReportProvider
                 var currency = group.Key;
                 var points = group.ToArray();
                 if (points.Any(r => Cell(r, comparisonColumn).Number.HasValue && Cell(r, comparisonColumn).Currency != currency))
-                { Unavailable($"{title}: current and comparison currencies do not match."); continue; }
-                var series = new List<ChartSeries> { new(valueColumn, valueColumn == "actual" ? "Actual" : "Current", points.Select(r => Point(section, r, valueColumn)).ToArray()) };
+                { Unavailable(string.Format(ReportText.Get("Text0CurrentAndComparisonCurrenciesDoNotMatch"), title)); continue; }
+                var series = new List<ChartSeries> { new(valueColumn, valueColumn == "actual" ? ReportText.Get("Actual") : ReportText.Get("Current"), points.Select(r => Point(section, r, valueColumn)).ToArray()) };
                 if (points.Any(r => Cell(r, comparisonColumn).Number.HasValue))
-                    series.Add(new(comparisonColumn, comparisonColumn == "budget" ? "Budget" : "Comparison", points.Select(r => Point(section, r, comparisonColumn)).ToArray()));
+                    series.Add(new(comparisonColumn, comparisonColumn == "budget" ? ReportText.Get("Budget") : ReportText.Get("Comparison"), points.Select(r => Point(section, r, comparisonColumn)).ToArray()));
                 Add(new(key + CurrencyKey(currency), WithCurrency(title, currency), ChartKinds.Bar, series,
                     YAxisLabel: currency ?? unit, Unit: currency is null ? unit : "currency", Currency: currency));
             }
@@ -60,66 +61,66 @@ public sealed partial class FinanceReportProvider
         var statement = report.Sections.FirstOrDefault(x => x.Key == "statement");
         if (report.ReportKey == "finance.profit_loss" && statement is not null)
         {
-            Bars(statement, statement.Rows.Where(r => r.Key is "revenue" or "operating" or "net").ToArray(), "performance", "Income and profit");
+            Bars(statement, statement.Rows.Where(r => r.Key is "revenue" or "operating" or "net").ToArray(), "performance", ReportText.Get("IncomeAndProfit"));
             string[] keys = ["revenue", "cost_of_sales", "external", "staff", "depreciation", "financial_income", "financial_expense", "tax", "net"];
             var rows = keys.Select(k => statement.Rows.FirstOrDefault(r => r.Key == k)).ToArray();
             if (rows.Any(r => r is null || Cell(r, "amount").Number is null))
-                Unavailable("Profit bridge requires all statement groups and the period profit total.");
+                Unavailable(ReportText.Get("ProfitBridgeRequiresAllStatementGroupsAndThePeriod"));
             else
             {
                 var complete = rows.Select(r => r!).ToArray();
                 var currencies = complete.Select(r => Cell(r, "amount").Currency).Distinct().ToArray();
                 var amounts = complete.Select(r => Cell(r, "amount").Number!.Value).ToArray();
                 if (currencies.Length != 1 || amounts.Take(amounts.Length - 1).Sum() != amounts[^1])
-                    Unavailable("Profit bridge is unavailable because its signed groups do not reconcile to period profit in one currency.");
-                else Add(new("profit_bridge", WithCurrency("Operating income to period profit", currencies[0]), ChartKinds.Waterfall,
-                    [new("profit", "Signed statement amounts", complete.Select((r, i) => Point(statement, r, "amount") with { IsTotal = i == 0 || i == complete.Length - 1 }).ToArray())],
+                    Unavailable(ReportText.Get("ProfitBridgeIsUnavailableBecauseItsSignedGroupsDo"));
+                else Add(new("profit_bridge", WithCurrency(ReportText.Get("OperatingIncomeToPeriodProfit"), currencies[0]), ChartKinds.Waterfall,
+                    [new("profit", ReportText.Get("SignedStatementAmounts"), complete.Select((r, i) => Point(statement, r, "amount") with { IsTotal = i == 0 || i == complete.Length - 1 }).ToArray())],
                     YAxisLabel: currencies[0], Unit: "currency", Currency: currencies[0],
-                    Description: "Operating income is the opening total. Signed expense and financial groups bridge to the retained period profit total; intermediate statement subtotals are excluded."));
+                    Description: ReportText.Get("OperatingIncomeIsTheOpening")));
             }
         }
         else if (report.ReportKey == "finance.balance_sheet" && statement is not null)
-            Bars(statement, statement.Rows.Where(r => r.Key is "assets" or "equity" or "debt").ToArray(), "financial_position", "Assets, equity and liabilities");
+            Bars(statement, statement.Rows.Where(r => r.Key is "assets" or "equity" or "debt").ToArray(), "financial_position", ReportText.Get("AssetsEquityAndLiabilities"));
         else if (report.ReportKey == "finance.cost_analysis" && report.Sections.FirstOrDefault(x => x.Key == "costs") is { } costs)
         {
-            Bars(costs, costs.Rows, "cost_comparison", "Expenses by statement group");
+            Bars(costs, costs.Rows, "cost_comparison", ReportText.Get("ExpensesByStatementGroup"));
             foreach (var group in costs.Rows.GroupBy(r => Cell(r, "amount").Currency, StringComparer.Ordinal))
             {
                 if (group.Any(r => Cell(r, "amount").Number is null or < 0m))
-                { Unavailable("Expense share requires complete nonnegative costs. Signed reversals remain visible in the expense bar chart and table."); continue; }
+                { Unavailable(ReportText.Get("ExpenseShareRequiresCompleteNonnegativeCostsSignedReversalsRemain")); continue; }
                 if (!group.Any(r => Cell(r, "amount").Number > 0m)) continue;
-                Add(new("expense_share" + CurrencyKey(group.Key), WithCurrency("Expense share by statement group", group.Key), ChartKinds.Pie,
-                    [new("costs", "Expenses", group.Select(r => Point(costs, r, "amount")).ToArray())], Unit: "currency", Currency: group.Key));
+                Add(new("expense_share" + CurrencyKey(group.Key), WithCurrency(ReportText.Get("ExpenseShareByStatementGroup"), group.Key), ChartKinds.Pie,
+                    [new("costs", ReportText.Get("Expenses"), group.Select(r => Point(costs, r, "amount")).ToArray())], Unit: "currency", Currency: group.Key));
             }
         }
         else if (report.ReportKey is "finance.profitability" or "finance.kpis" && report.Sections.FirstOrDefault(x => x.Key == "metrics") is { } metrics)
         {
-            Bars(metrics, metrics.Rows.Where(r => Cell(r, "value").Currency is not null).ToArray(), "profitability", "Company financial measures", "value");
-            Bars(metrics, metrics.Rows.Where(r => Cell(r, "unit").Text == "percent").ToArray(), "margins", "Financial percentages", "value", unit: "percent");
-            Bars(metrics, metrics.Rows.Where(r => Cell(r, "unit").Text == "ratio").ToArray(), "ratios", "Financial ratios", "value", unit: "ratio");
+            Bars(metrics, metrics.Rows.Where(r => Cell(r, "value").Currency is not null).ToArray(), "profitability", ReportText.Get("CompanyFinancialMeasures"), "value");
+            Bars(metrics, metrics.Rows.Where(r => Cell(r, "unit").Text == "percent").ToArray(), "margins", ReportText.Get("FinancialPercentages"), "value", unit: "percent");
+            Bars(metrics, metrics.Rows.Where(r => Cell(r, "unit").Text == "ratio").ToArray(), "ratios", ReportText.Get("FinancialRatios"), "value", unit: "ratio");
         }
         else if (report.ReportKey == "finance.budget_variance" && report.Sections.FirstOrDefault(x => x.Key == "variance") is { } variance)
-            Bars(variance, variance.Rows, "budget_actual", "Budget versus actual by month, account and cost center", "actual", "budget");
+            Bars(variance, variance.Rows, "budget_actual", ReportText.Get("BudgetVersusActualByMonthAccountAndCostCenter"), "actual", "budget");
         else if (report.ReportKey is "finance.receivables_aging" or "finance.payables_aging")
         {
             if (report.Sections.FirstOrDefault(x => x.Key == "aging_summary") is { } aging)
             {
                 foreach (var group in aging.Rows.GroupBy(r => Cell(r, "amount").Currency, StringComparer.Ordinal))
                 {
-                    Add(new("aging_buckets" + CurrencyKey(group.Key), WithCurrency("Open obligations by aging bucket", group.Key), ChartKinds.Bar,
-                        group.Select(r => new ChartSeries(r.Key, Label(r), [Point(aging, r, "amount") with { Key = "open", Label = "Open obligations" }])).ToArray(),
+                    Add(new("aging_buckets" + CurrencyKey(group.Key), WithCurrency(ReportText.Get("OpenObligationsByAgingBucket"), group.Key), ChartKinds.Bar,
+                        group.Select(r => new ChartSeries(r.Key, Label(r), [Point(aging, r, "amount") with { Key = "open", Label = ReportText.Get("OpenObligations") }])).ToArray(),
                         YAxisLabel: group.Key, Unit: "currency", Currency: group.Key, Stacking: ChartStacking.Normal,
-                        Description: "Each stack is a recorded aging bucket. Currency totals are kept separate."));
+                        Description: ReportText.Get("EachStackIsARecordedAgingBucketCurrencyTotals")));
                 }
             }
             if (report.Sections.FirstOrDefault(x => x.Key == "obligations") is { } obligations)
             {
                 foreach (var group in obligations.Rows.GroupBy(r => Cell(r, "amount").Currency, StringComparer.Ordinal))
-                    Add(new("obligation_scatter" + CurrencyKey(group.Key), WithCurrency("Open amount and days overdue", group.Key), ChartKinds.Scatter,
-                        [new("obligations", "Source obligations", group.Select(r => Point(obligations, r, "amount") with
+                    Add(new("obligation_scatter" + CurrencyKey(group.Key), WithCurrency(ReportText.Get("OpenAmountAndDaysOverdue"), group.Key), ChartKinds.Scatter,
+                        [new("obligations", ReportText.Get("SourceObligations"), group.Select(r => Point(obligations, r, "amount") with
                         { X = Cell(r, "days").Number, XSource = new(obligations.Key, r.Key, "days") }).ToArray())],
-                        XAxisLabel: "Days overdue", YAxisLabel: group.Key, Unit: "currency", Currency: group.Key,
-                        Description: "One point per source obligation, using the recorded days overdue and remaining amount."));
+                        XAxisLabel: ReportText.Get("DaysOverdue"), YAxisLabel: group.Key, Unit: "currency", Currency: group.Key,
+                        Description: ReportText.Get("OnePointPerSourceObligationUsingTheRecordedDays")));
             }
         }
         else if (report.ReportKey == "finance.liquidity_forecast" && report.Sections.FirstOrDefault(x => x.Key == "forecast") is { } forecast)
@@ -130,17 +131,17 @@ public sealed partial class FinanceReportProvider
                 string[] columns = ["starting_cash", "inflows", "outflows", "projected_cash"];
                 var amounts = columns.Select(c => Cell(row, c).Number).ToArray();
                 if (amounts.Any(a => a is null) || columns.Any(c => Cell(row, c).Currency != currency) || amounts[0] + amounts[1] - amounts[2] != amounts[3])
-                { Unavailable($"Cash outlook for {currency}: complete reconciled cash and obligation evidence is required."); continue; }
-                var labels = new[] { "Starting cash", "Expected inflows", "Expected outflows", "Projected cash" };
+                { Unavailable(string.Format(ReportText.Get("CashOutlookFor0CompleteReconciledCashAndObligation"), currency)); continue; }
+                var labels = new[] { ReportText.Get("StartingCash"), ReportText.Get("ExpectedInflows"), ReportText.Get("ExpectedOutflows"), ReportText.Get("ProjectedCash") };
                 Add(new("cash_bridge" + CurrencyKey(currency), WithCurrency(forecast.Title, currency), ChartKinds.Waterfall,
-                    [new("cash", "Cash outlook", columns.Select((c, i) => Point(forecast, row, c, i == 2 ? -1 : 1) with
+                    [new("cash", ReportText.Get("CashOutlook"), columns.Select((c, i) => Point(forecast, row, c, i == 2 ? -1 : 1) with
                     { Key = c, Label = labels[i], IsTotal = i == 0 || i == 3 }).ToArray())],
                     YAxisLabel: currency, Unit: "currency", Currency: currency,
-                    Description: "Recorded starting cash plus expected inflows less expected outflows equals projected cash at the forecast horizon. This is not a daily minimum forecast."));
+                    Description: ReportText.Get("RecordedStartingCashPlusExpectedInflowsLessExpectedOutflows")));
             }
         }
         if (charts.Count == 0 && !warnings.Any(x => x.Code == "chart_unavailable"))
-            Unavailable("No supported chart values are available for this report scope. Source tables remain available.");
+            Unavailable(ReportText.Get("NoSupportedChartValuesAreAvailableForThisReport"));
         return report with { Charts = charts, Warnings = warnings };
     }
 
@@ -152,8 +153,8 @@ public sealed partial class FinanceReportProvider
     {
         var bucket = Cell(row, "bucket").Text switch
         {
-            "current" => "Not overdue", "past_due_1_30" => "1–30 days overdue", "past_due_31_60" => "31–60 days overdue",
-            "past_due_61_90" => "61–90 days overdue", "past_due_over_90" => "Over 90 days overdue", "overdue" => "Overdue",
+            "current" => ReportText.Get("NotOverdue"), "past_due_1_30" => ReportText.Get("Text130DaysOverdue"), "past_due_31_60" => ReportText.Get("Text3160DaysOverdue"),
+            "past_due_61_90" => ReportText.Get("Text6190DaysOverdue"), "past_due_over_90" => ReportText.Get("Over90DaysOverdue"), "overdue" => ReportText.Get("Overdue"),
             var value => value
         };
         var label = Cell(row, "label").Text ?? bucket ?? Cell(row, "number").Text;

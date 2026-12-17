@@ -54,10 +54,10 @@ public sealed record MarketingContentPreflightDto(Guid BriefId, bool ReadyForRev
 
 public sealed record MarketingSalesHandoffDto(Guid Id, Guid? CampaignId, Guid? ContactId, Guid? CustomerCompanyId,
     Guid? LinkedLeadId, Guid? LinkedDealId, string Reason, string SuggestedAction, string Urgency,
-    DateTime ExpiresUtc, string EvidenceReferences, string Status, string? DecisionReason, DateTime UpdatedUtc);
+    DateTime ExpiresUtc, string EvidenceReferences, string Status, string? DecisionReason, DateTime UpdatedUtc, Guid? SourceInquiryId = null);
 public sealed record CreateMarketingSalesHandoffRequest(Guid? CampaignId, Guid? ContactId, Guid? CustomerCompanyId,
     string Reason, string SuggestedAction, string Urgency, DateTime ExpiresUtc, string EvidenceReferences,
-    string IdempotencyKey);
+    string IdempotencyKey, Guid? SourceLeadId = null, Guid? SourceInquiryId = null);
 public sealed record DecideMarketingSalesHandoffRequest(bool Accepted, string Reason, Guid? LeadId, Guid? DealId);
 
 public sealed record MarketingObservationDto(Guid Id, Guid? CampaignId, Guid? ActivityId, string Provider,

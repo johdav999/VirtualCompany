@@ -155,7 +155,8 @@ public sealed class FinanceTodayWorkspaceContributor(IFinanceReadService finance
                 insightCount,
                 items,
                 route, plan, operational?.Receivables.Count(x => x.DaysOverdue > 0),
-                operational?.Payables.Count(x => DateOnly.FromDateTime(x.DueUtc) <= operational.ThroughDate), operational?.ReconciliationExceptions, gaps, context.Access.WorkingAgent));
+                operational?.Payables.Count(x => DateOnly.FromDateTime(x.DueUtc) <= operational.ThroughDate), operational?.ReconciliationExceptions, gaps, context.Access.WorkingAgent,
+                OverduePayables: operational?.Payables.Count(x => x.DaysOverdue > 0)));
     }
 
     private async Task<TodayWorkspacePlanComparisonDto> ReadPlanAsync(TodayWorkspaceContributorContext context, CancellationToken token)

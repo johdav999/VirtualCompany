@@ -22,6 +22,8 @@ public partial class AccountingReconciliationPage : FinancePageBase
     private IReadOnlyList<AccountingFiscalYearResponse> FiscalYears { get; set; } = [];
     [SupplyParameterFromQuery(Name = "state")] public string? RequestedState { get; set; }
     [SupplyParameterFromQuery(Name = "search")] public string? RequestedSearch { get; set; }
+    [SupplyParameterFromQuery(Name = "groupId")] public Guid? RequestedGroupId { get; set; }
+    private int GroupLoadVersion { get; set; }
     private string? StateFilter { get; set; }
     private string? Search { get; set; }
     private Guid SelectedPaymentId { get; set; }
@@ -53,10 +55,18 @@ public partial class AccountingReconciliationPage : FinancePageBase
 
     protected override async Task OnParametersSetAsync()
     {
+        var groupRequest = ++GroupLoadVersion;
         await base.OnParametersSetAsync();
         StateFilter = RequestedState; Search = RequestedSearch;
         if (!AccessState.IsAllowed || AccessState.CompanyId is not Guid companyId) return;
+        SelectedAdvanced = null;
         await LoadAdvancedWorkspaceAsync(companyId);
+        if (groupRequest != GroupLoadVersion || AccessState.CompanyId != companyId) return;
+        if (RequestedGroupId is Guid groupId && groupId != Guid.Empty)
+            await SelectAdvancedAsync(groupId);
+        else if (!RequestedGroupId.HasValue && AdvancedWorkspace.Groups.Count > 0)
+            await SelectAdvancedAsync(AdvancedWorkspace.Groups[0].Id);
+        if (AccessState.CompanyId != companyId) return;
         await LoadWorkspaceAsync(companyId);
         if (!TransactionId.HasValue && Workspace.Items.Count == 0) return;
 
@@ -75,7 +85,6 @@ public partial class AccountingReconciliationPage : FinancePageBase
 
         if (TransactionId.HasValue) await SelectAsync(TransactionId.Value, navigate: false);
         else if (Workspace.Items.Count > 0) await SelectAsync(Workspace.Items[0].BankTransactionId, navigate: false);
-        if (AdvancedWorkspace.Groups.Count > 0) await SelectAdvancedAsync(AdvancedWorkspace.Groups[0].Id);
     }
 
     private async Task LoadAdvancedWorkspaceAsync(Guid companyId)
@@ -113,17 +122,20 @@ public partial class AccountingReconciliationPage : FinancePageBase
     private async Task SelectAdvancedAsync(Guid groupId)
     {
         if (AccessState.CompanyId is not Guid companyId) return;
+        var version = ++GroupLoadVersion;
         IsDetailLoading = true;
         ActionError = null;
         try
         {
-            SelectedAdvanced = await FinanceApiClient.GetAdvancedReconciliationAsync(companyId, groupId);
+            var selected = await FinanceApiClient.GetAdvancedReconciliationAsync(companyId, groupId);
+            if (version != GroupLoadVersion || AccessState.CompanyId != companyId) return;
+            SelectedAdvanced = selected;
             AdvancedDecisionReason = SelectedAdvanced?.Summary.RequiresApproval == true
                 ? FinanceText["AdvancedMaterialReviewReason"]
                 : string.Empty;
         }
-        catch (FinanceApiException ex) { ActionError = ex.Message; }
-        finally { IsDetailLoading = false; }
+        catch (FinanceApiException ex) { if (version == GroupLoadVersion && AccessState.CompanyId == companyId) ActionError = ex.Message; }
+        finally { if (version == GroupLoadVersion) IsDetailLoading = false; }
     }
 
     private async Task AcceptAdvancedAsync()

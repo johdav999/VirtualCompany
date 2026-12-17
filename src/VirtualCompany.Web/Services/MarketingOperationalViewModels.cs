@@ -1,9 +1,11 @@
 namespace VirtualCompany.Web.Services;
 
-public sealed record MarketingOperationalFilterViewModel(DateTime FromUtc, DateTime ToUtc, Guid? CampaignId = null, string? Currency = null, string? State = null);
+public sealed record MarketingOperationalFilterViewModel(DateTime FromUtc, DateTime ToUtc, Guid? CampaignId = null, string? Currency = null, string? State = null, Guid? OfferingId = null);
 public sealed record MarketingCampaignEvidenceViewModel(Guid Id, string Name, string State, string Audience, DateTime? LaunchUtc,
     DateTime UpdatedUtc, decimal? Budget, string? Currency, decimal? KnownSpend, int UnknownCostTouches,
-    decimal? ObservedLeads, int AttributedSubjects, int OutcomeSubjects, IReadOnlyList<string> Gaps);
+    decimal? ObservedLeads, int AttributedSubjects, int OutcomeSubjects, IReadOnlyList<string> Gaps,
+    Guid? OfferingId = null, Guid? RevisionId = null, string? OfferingName = null, int? Revision = null,
+    int Inquiries = 0, int Qualified = 0, int Accepted = 0, int Demos = 0);
 public sealed record MarketingDeliveryEvidenceViewModel(Guid Id, Guid? CampaignId, Guid? BriefId, string State, DateTime? ScheduledUtc,
     DateTime UpdatedUtc, int Attempts, Guid? ApprovalId, string? ProviderReference, string? FailureCode);
 public sealed record MarketingSpendEvidenceViewModel(Guid Id, Guid CampaignId, DateTime OccurredUtc, decimal? Cost, string? Currency, string SourceReference);

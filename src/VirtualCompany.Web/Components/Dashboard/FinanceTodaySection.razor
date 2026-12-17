@@ -1,24 +1,24 @@
 <section class="finance-today" data-testid="finance-today-section">
-    <header><div><span class="vc-kicker">FINANCE</span><h2>@CommonText["TodayFinance"]</h2><p>@Section.StatusMessage</p></div><a class="btn btn-outline-primary" href="@Link(Section.DeepLink)">Open Finance</a></header>
+    <header><div><span class="vc-kicker">@FinanceText["FinanceKicker"]</span><h2>@CommonText["TodayFinance"]</h2><p>@PeriodEvidenceResources.Text(Section.StatusMessage)</p></div><a class="btn btn-outline-primary" href="@Link(Section.DeepLink)">@FinanceText["OpenFinance"]</a></header>
     <div class="finance-today-stats">
-        <article><span>@CommonText["TodayAvailableCash"]</span><strong>@(Section.CashBalance.HasValue && Section.Currency is not null ? LocalMoney.Format(Section.CashBalance.Value, Section.Currency) : CommonText["NotAvailable"])</strong><small>Separate currencies · check cash sources</small></article>
-        <article><span>Overdue receivables</span><strong>@Count(Section.OverdueReceivables)</strong><a href="@Link("/finance/receivables-aging?bucket=overdue")">Review invoices</a></article>
-        <article><span>Due supplier bills</span><strong>@Count(Section.DuePayables)</strong><a href="@Link("/finance/payables-aging")">Review obligations</a></article>
-        <article><span>Reconciliation exceptions</span><strong>@Count(Section.ReconciliationExceptions)</strong><a href="@Link(FinanceRoutes.AccountingReconciliation)">Review bank evidence</a></article>
+        <article><span>@CommonText["TodayAvailableCash"]</span><strong class="vc-amount">@(Section.CashBalance.HasValue && Section.Currency is not null ? LocalMoney.Format(Section.CashBalance.Value, Section.Currency) : CommonText["NotAvailable"])</strong><small>@FinanceText["SeparateCurrenciesCheckCashSources"]</small></article>
+        <article><span>@CommonText["HealthOverdueReceivables"]</span><strong>@Count(Section.OverdueReceivables)</strong><a href="@Link("/finance/receivables-aging?bucket=overdue")">@FinanceText["OverviewReviewInvoices"]</a></article>
+        <article><span>@CommonText["HealthOverdueBookedPayables"]</span><strong>@Count(Section.OverduePayables)</strong><a href="@Link("/finance/payables-aging?bucket=overdue")">@FinanceText["ReviewObligations"]</a></article>
+        <article><span>@FinanceText["ReconciliationExceptions"]</span><strong>@Count(Section.ReconciliationExceptions)</strong><a href="@Link(FinanceRoutes.AccountingReconciliation)">@FinanceText["ReviewBankEvidence"]</a></article>
     </div>
     <div class="finance-today-body">
-        <article><h3>Due obligations and next actions</h3>
-            @if (!Section.IsAvailable) { <p role="status">Finance evidence is unavailable. Open Finance to retry.</p> }
-            @if (Section.Items.Count == 0) { <p>No recorded items in this observation. Check source coverage before concluding that nothing is due.</p> }
-            @foreach (var item in Section.Items) { <div class="finance-today-row"><div><strong>@item.Title</strong><p>@item.Summary</p><small>@LocalDateTime.DateTime(item.ObservedAtUtc)</small></div><a href="@Link(item.DeepLink)">Review →</a></div> }
+        <article><h3>@FinanceText["DueObligationsAndNextActions"]</h3>
+            @if (!Section.IsAvailable) { <p role="status">@FinanceText["FinanceEvidenceIsUnavailableOpenFinanceTo"]</p> }
+            @if (Section.Items.Count == 0) { <p>@FinanceText["NoRecordedItemsInThisObservationCheck"]</p> }
+            @foreach (var item in Section.Items) { <div class="finance-today-row"><div><strong>@item.Title</strong><p>@item.Summary</p><small>@LocalDateTime.DateTime(item.ObservedAtUtc)</small></div><a href="@Link(item.DeepLink)">@FinanceText["OperationalReview"]</a></div> }
         </article>
-        <aside><div class="finance-today-agent"><span aria-hidden="true">F</span><div><h3>@(Section.WorkingAgent ?? "Finance review")</h3><p>Finance Manager</p></div></div><p>Inspect the recorded balance, due date and approval evidence before the next action.</p>
+        <aside><div class="finance-today-agent"><span aria-hidden="true">F</span><div><h3>@(Section.WorkingAgent ?? FinanceText["FinanceReview"].Value)</h3><p>@FinanceText["TreasuryFinanceManager"]</p></div></div><p>@FinanceText["InspectTheRecordedBalanceDueDateAnd"]</p>
             @foreach (var gap in Section.CoverageGaps ?? []) { <p class="finance-coverage-gap" role="status">@gap</p> }
-            <a class="btn btn-primary" href="@Link("/finance/cash-forecast")">Review cash forecast</a><p class="finance-coverage-gap">A requested payment remains pending until provider settlement is confirmed.</p>
+            <a class="btn btn-primary" href="@Link("/finance/cash-forecast")">@FinanceText["ReviewCashForecast"]</a><p class="finance-coverage-gap">@FinanceText["ARequestedPaymentRemainsPendingUntilProvider"]</p>
         </aside>
     </div>
-    <nav aria-label="Finance reports and close work">
-        @foreach (var route in Routes) { <a href="@Link(route.Path)">@route.Label</a> }
+    <nav aria-label="@FinanceText["FinanceReportsAndCloseWork"]">
+        @foreach (var route in Routes) { <a href="@Link(route.Path)">@FinanceText[route.LabelKey]</a> }
     </nav>
 </section>
 @code {
@@ -30,7 +30,7 @@
     private string Link(string path) => DashboardRoutes.EnsureWorkspaceContext(
         path.Contains("financeSource=") ? path : path + (path.Contains('?') ? "&" : "?") + "financeSource=operational",
         CompanyId, ReturnUrl ?? DashboardRoutes.BuildTodayPath(CompanyId, "finance"));
-    private static readonly (string Label, string Path)[] Routes = [ ("Receivables aging", "/finance/receivables-aging"), ("Payables aging", "/finance/payables-aging"),
-        ("Cash forecast", "/finance/cash-forecast"), ("Payment review", FinanceRoutes.Payments), ("Bank reconciliation", FinanceRoutes.AccountingReconciliation),
-        ("Accounting close", FinanceRoutes.AccountingCloseWorkspace), ("Income statement", FinanceRoutes.AccountingReports + "?view=profit-loss"), ("Balance sheet", FinanceRoutes.AccountingReports + "?view=balance-sheet") ];
+    private static readonly (string LabelKey, string Path)[] Routes = [ ("OperationalReceivablesTitle", "/finance/receivables-aging"), ("OperationalPayablesTitle", "/finance/payables-aging"),
+        ("FinanceJourneyCashForecast", "/finance/cash-forecast"), ("PaymentReview", FinanceRoutes.Payments), ("AccountingReconciliationNav", FinanceRoutes.AccountingReconciliation),
+        ("AccountingClose", FinanceRoutes.AccountingCloseWorkspace), ("IncomeStatement", FinanceRoutes.AccountingReports + "?view=profit-loss"), ("ReportingTitle_balance_sheet", FinanceRoutes.AccountingReports + "?view=balance-sheet") ];
 }

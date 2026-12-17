@@ -5,6 +5,7 @@
 @using Microsoft.AspNetCore.Components
 @using VirtualCompany.Shared
 @using VirtualCompany.Web.Services
+@using static VirtualCompany.Web.Features.Agents.AgentIdentityPresentation
 @inject OnboardingApiClient OnboardingApiClient
 @inject AgentApiClient AgentApiClient
 @inject ApprovalApiClient ApprovalApiClient
@@ -91,7 +92,7 @@ else
                 </a>
                 @if (currentProfile.Visibility.CanEditAgent)
                 {
-                    <a class="btn btn-outline-primary" href="@($"/agents/{currentProfile.Id}/chat?companyId={CompanyId}")">
+                    <a class="btn btn-outline-primary" href="@BuildChatUri(CompanyId, currentProfile.Id, Navigation.Uri)">
                         <span class="bi bi-chat-left-text" aria-hidden="true"></span>
                         <span>@AgentText["Chat"]</span>
                     </a>
@@ -126,7 +127,7 @@ else
             </article>
         </section>
 
-        <section class="agent-profile-operations" aria-label="Current agent operations">
+        <section class="agent-profile-operations" aria-label="@AgentText["CurrentAgentOperations"]">
             <article class="agent-profile-panel agent-profile-work-panel">
                 <header class="agent-profile-panel__header">
                     <div><span class="bi bi-list-task" aria-hidden="true"></span><h2>@AgentText["CurrentWork"]</h2></div>
@@ -151,7 +152,7 @@ else
                         {
                             <div class="agent-profile-work-item">
                                 <span class="agent-profile-work-item__icon bi bi-check2-square" aria-hidden="true"></span>
-                                <div><strong>@task.Title</strong><small>@Humanize(task.Type) · @Humanize(task.Priority) priority · @FormatRelativeDate(task.UpdatedUtc)</small></div>
+                                <div><strong>@task.Title</strong><small>@AgentText["PriorityFormat", Humanize(task.Type), Humanize(task.Priority), FormatRelativeDate(task.UpdatedUtc)]</small></div>
                                 <span class="agent-profile-tag">@Humanize(task.Status)</span>
                             </div>
                         }

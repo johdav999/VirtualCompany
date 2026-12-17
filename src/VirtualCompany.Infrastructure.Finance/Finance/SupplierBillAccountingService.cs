@@ -70,7 +70,7 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
             .Select(x => new SupplierBillAccountingTaxRuleOptionDto(x.Key, x.DisplayName, x.Rate,
                 x.AmountMethod, ResolveTaxTreatment(x), x.EffectiveFrom)).ToArray();
         var costAccounts = await _dbContext.FinanceAccounts.IgnoreQueryFilters().AsNoTracking()
-            .Where(x => x.CompanyId == query.CompanyId && x.IsPostingEnabled &&
+            .Where(x => x.CompanyId == query.CompanyId && x.IsPostingEnabled && !x.RestrictManualPosting &&
                 (x.AccountClass == FinanceAccountClassValues.Expense || x.AccountClass == FinanceAccountClassValues.Asset) &&
                 x.ControlAccountRole == null && (x.EffectiveFrom == null || x.EffectiveFrom <= billDate) &&
                 (x.EffectiveTo == null || x.EffectiveTo >= billDate))
@@ -82,15 +82,50 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
             .Where(x => x.CompanyId == query.CompanyId && x.BillId == query.BillId)
             .OrderByDescending(x => x.UpdatedUtc).FirstOrDefaultAsync(cancellationToken);
         var coding = enrichment?.SuggestionPayload?["coding"] as JsonObject;
-        var suggestedCode = ReadString(coding, "ledgerAccount") ?? bill.Counterparty.DefaultAccountMapping;
-        var suggested = costAccounts.FirstOrDefault(x => string.Equals(x.Code, suggestedCode?.Trim(), StringComparison.OrdinalIgnoreCase));
-        var suggestedEvidence = suggested is null ? null : ReadString(coding, "basis") ?? "Supplier account mapping";
+        var enrichmentCode = ReadString(coding, "ledgerAccount");
+        var suggested = costAccounts.FirstOrDefault(account =>
+            string.Equals(account.Code, enrichmentCode?.Trim(), StringComparison.OrdinalIgnoreCase));
+        var swedish = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+        var suggestedEvidence = suggested is null ? null : ReadString(coding, "basis") ??
+            (swedish ? "Tidigare konteringsförslag för fakturan" : "Existing account suggestion for this bill");
+        if (suggested is null)
+        {
+            suggested = costAccounts.FirstOrDefault(account =>
+                string.Equals(account.Code, bill.Counterparty.DefaultAccountMapping?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (suggested is not null)
+                suggestedEvidence = swedish ? "Leverantörens kontokoppling" : "Supplier account mapping";
+        }
+        if (suggested is null)
+        {
+            var defaultExpenseAccountId = await _dbContext.AccountingConfigurationAccountRoles.IgnoreQueryFilters().AsNoTracking()
+                .Where(role => role.CompanyId == query.CompanyId && role.AccountingConfigurationId == configuration.Id &&
+                    role.RoleKey == "operating_expense")
+                .Select(role => (Guid?)role.FinanceAccountId)
+                .SingleOrDefaultAsync(cancellationToken);
+            suggested = costAccounts.FirstOrDefault(account => account.Id == defaultExpenseAccountId &&
+                account.AccountClass == FinanceAccountClassValues.Expense);
+            if (suggested is not null)
+                suggestedEvidence = swedish ? "Företagets konfigurerade konto för rörelsekostnader" : "Company’s configured operating expense account";
+        }
         var defaultRule = taxRules.FirstOrDefault(x => x.TaxTreatment == SupplierBillTaxTreatmentValues.Exempt) ?? taxRules.FirstOrDefault();
         var defaultPeriod = periods.FirstOrDefault(x => billDate >= x.StartDate && billDate <= x.EndDate);
+        var reviewedTaxAmount = bill.SourceDetectedBillId is Guid detectedBillId
+            ? await _dbContext.DetectedBills.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.CompanyId == bill.CompanyId && x.Id == detectedBillId &&
+                    x.Currency == bill.Currency && x.TotalAmount == bill.Amount &&
+                    _dbContext.FinanceBillReviewStates.IgnoreQueryFilters().Any(review =>
+                        review.CompanyId == bill.CompanyId && review.DetectedBillId == detectedBillId &&
+                        review.Status == FinanceBillInboxStatuses.Approved && review.UpdatedUtc >= x.UpdatedUtc))
+                .Select(x => x.VatAmount).SingleOrDefaultAsync(cancellationToken)
+            : null;
         return new(bill.Id, bill.Currency, configuration.BaseCurrency, Math.Abs(bill.Amount), taxRules,
             periods, series, costAccounts, defaultRule?.Key, defaultPeriod?.Id,
             series.FirstOrDefault(x => x.Code == "G")?.Code ?? series.FirstOrDefault()?.Code,
-            suggested?.Id, suggestedEvidence);
+            suggested?.Id, suggestedEvidence)
+        {
+            BillNumber = bill.BillNumber,
+            ReviewedDocumentTaxAmount = reviewedTaxAmount.HasValue ? Math.Abs(reviewedTaxAmount.Value) : null
+        };
     }
 
     public async Task<SupplierBillAccountingSubmissionResult> SubmitAsync(
@@ -109,16 +144,23 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
                     command.CorrelationId, plan, first, cancellationToken);
             throw Error(first.ReasonCode, first.Explanation);
         }
+        if (command.ExpectedPreviewHash is { } previewHash && !string.Equals(previewHash, plan.PayloadHash, StringComparison.Ordinal))
+            throw Error(SupplierBillAccountingReasonCodes.VersionConflict, "The supplier bill accounting preview changed. Prepare it again before submitting.", true);
 
         var profile = await _dbContext.SupplierBillAccountingProfiles.IgnoreQueryFilters()
             .Include(x => x.Lines).Include(x => x.ApprovalRequest)
             .SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.BillId == command.BillId, cancellationToken);
         if (profile?.Status == SupplierBillAccountingStatuses.Posted)
             throw Error(SupplierBillAccountingReasonCodes.AlreadyPosted, "This bill is already posted in Virtual Company.", true);
-        if (profile is not null && command.ExpectedVersion.HasValue && profile.Version != command.ExpectedVersion.Value)
-            throw Error(SupplierBillAccountingReasonCodes.VersionConflict, "The bill accounting details changed. Reload them before continuing.", true);
         var factsUnchanged = profile is not null && string.Equals(profile.PayloadHash, plan.PayloadHash, StringComparison.OrdinalIgnoreCase);
-        if (factsUnchanged && profile!.ApprovalRequestId.HasValue)
+        var currentVersion = profile?.Version ?? 0;
+        var exactAgentReplay = command.ExpectedPreviewHash is not null && factsUnchanged &&
+            profile!.ApprovalRequestId.HasValue && command.ExpectedVersion == currentVersion - 1;
+        if (command.ExpectedVersion is long expectedVersion && expectedVersion != currentVersion && !exactAgentReplay &&
+            (profile is not null || command.ExpectedPreviewHash is not null))
+            throw Error(SupplierBillAccountingReasonCodes.VersionConflict, "The bill accounting details changed. Reload them before continuing.", true);
+        if (factsUnchanged && profile!.ApprovalRequestId.HasValue &&
+            (profile.ApprovalRequest?.Status != ApprovalRequestStatus.Approved || ApprovalMatches(profile)))
             return new(await MapStateAsync(profile, cancellationToken), profile.ApprovalRequestId.Value, true);
 
         var retainedCurrency = await RetainCurrencyFactsAsync(plan, command.ActorUserId,
@@ -156,7 +198,7 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
         {
             profile.SetPayloadHash(plan.PayloadHash);
             foreach (var line in plan.Lines)
-                profile.Lines.Add(new SupplierBillAccountingLine(Guid.NewGuid(), command.CompanyId, profile.Id,
+                _dbContext.SupplierBillAccountingLines.Add(new SupplierBillAccountingLine(Guid.NewGuid(), command.CompanyId, profile.Id,
                     line.Sequence, line.Description, line.CostAccountId, line.AccountClassification,
                     line.TaxRuleKey, line.TaxMethod, line.TaxTreatment, line.TaxRate, line.NetAmount,
                     line.TaxAmount, line.RecoverableTaxAmount, line.NonRecoverableTaxAmount, line.GrossAmount,
@@ -167,20 +209,24 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
             plan.ExchangeRatePurpose, plan.ExchangeRateIdentity, retainedCurrency.RoundingResidual,
             retainedCurrency.Provenance, command.ActorUserId, now);
 
+        var reviewFacts = new Dictionary<string, JsonNode?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["sourceVersion"] = JsonValue.Create(profile.Version.ToString(CultureInfo.InvariantCulture)),
+            ["payloadHash"] = JsonValue.Create(profile.PayloadHash),
+            ["sourceDocumentHash"] = JsonValue.Create(profile.SourceDocumentHash),
+            ["billId"] = JsonValue.Create(command.BillId.ToString("N")),
+            ["grossBaseAmount"] = JsonValue.Create(profile.GrossBaseAmount),
+            ["exchangeRateIdentity"] = JsonValue.Create(profile.ExchangeRateIdentity),
+            ["exchangeRateConversionId"] = JsonValue.Create(profile.ExchangeRateConversionId?.ToString("N")),
+            ["idempotencyKey"] = JsonValue.Create(command.IdempotencyKey.Trim())
+        };
+        if (command.OriginatingAgentApprovalId is Guid originatingApprovalId && originatingApprovalId != Guid.Empty)
+            reviewFacts[SupplierBillAccountingApprovalEvidence.OriginatingAgentApprovalId] = JsonValue.Create(originatingApprovalId.ToString("D"));
+
         var approval = ApprovalRequest.CreateForTarget(Guid.NewGuid(), command.CompanyId,
             ApprovalTargetEntityType.SupplierBillAccounting, profile.Id, AuditActorTypes.User,
-            command.ActorUserId, "supplier_bill_accounting_posting",
-            new Dictionary<string, JsonNode?>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["sourceVersion"] = JsonValue.Create(profile.Version.ToString(CultureInfo.InvariantCulture)),
-                ["payloadHash"] = JsonValue.Create(profile.PayloadHash),
-                ["sourceDocumentHash"] = JsonValue.Create(profile.SourceDocumentHash),
-                ["billId"] = JsonValue.Create(command.BillId.ToString("N")),
-                ["grossBaseAmount"] = JsonValue.Create(profile.GrossBaseAmount),
-                ["exchangeRateIdentity"] = JsonValue.Create(profile.ExchangeRateIdentity),
-                ["exchangeRateConversionId"] = JsonValue.Create(profile.ExchangeRateConversionId?.ToString("N")),
-                ["idempotencyKey"] = JsonValue.Create(command.IdempotencyKey.Trim())
-            }, null, null, [new ApprovalStepDefinition(1, ApprovalStepApproverType.Role, "finance_approver")]);
+            command.ActorUserId, "supplier_bill_accounting_posting", reviewFacts, null, null,
+            [new ApprovalStepDefinition(1, ApprovalStepApproverType.Role, "finance_approver")]);
         _dbContext.ApprovalRequests.Add(approval);
         profile.BindApproval(approval.Id, command.ActorUserId, now);
         await _audit.WriteAsync(new AuditEventWriteRequest(command.CompanyId, AuditActorTypes.User,
@@ -212,18 +258,13 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
             throw Error(SupplierBillAccountingReasonCodes.ApprovalRequired, "Submit the supplier bill accounting entry for approval first.");
         if (profile.ApprovalRequest.Status == ApprovalRequestStatus.Pending)
             throw Error(SupplierBillAccountingReasonCodes.ApprovalPending, "This supplier bill accounting entry is waiting for approval.");
-        if (profile.ApprovalRequest.Status != ApprovalRequestStatus.Approved || !ApprovalMatches(profile))
-            throw Error(SupplierBillAccountingReasonCodes.ApprovalStale, "The accounting approval is stale or no longer approved.", true);
-
-        var currentPlan = await _policy.BuildPlanAsync(new(command.CompanyId, command.BillId,
-            ToInput(profile), command.ActorUserId), cancellationToken);
-        var staleIssue = currentPlan.Issues.FirstOrDefault(x => x.ReasonCode != SupplierBillAccountingReasonCodes.AlreadyPosted);
-        if (staleIssue is not null || !string.Equals(currentPlan.PayloadHash, profile.PayloadHash, StringComparison.OrdinalIgnoreCase))
-            throw Error(SupplierBillAccountingReasonCodes.ApprovalStale,
-                staleIssue?.Explanation ?? "The supplier bill or its source document changed after approval.", true);
+        var staleReason = await GetStaleApprovalReasonAsync(profile, command.ActorUserId, cancellationToken);
+        if (staleReason is not null)
+            throw Error(SupplierBillAccountingReasonCodes.ApprovalStale, staleReason, true);
 
         var proposed = await BuildProposedAsync(profile, command.IdempotencyKey, command.ActorUserId, cancellationToken);
-        var posted = await _postingService.PostAsync(new(proposed, command.CorrelationId), cancellationToken);
+        var posted = await _postingService.PostAsync(
+            new(proposed with { ExecutingAgentId = command.ExecutingAgentId }, command.CorrelationId), cancellationToken);
         var refreshed = await LoadProfileAsync(command.CompanyId, command.BillId, cancellationToken);
         return new(await MapStateAsync(refreshed, cancellationToken), posted.Journal, posted.IsIdempotentReplay);
     }
@@ -237,7 +278,39 @@ public sealed class SupplierBillAccountingService : ISupplierBillAccountingServi
         var profile = await _dbContext.SupplierBillAccountingProfiles.IgnoreQueryFilters().AsNoTracking()
             .Include(x => x.Lines).Include(x => x.ApprovalRequest)
             .SingleOrDefaultAsync(x => x.CompanyId == query.CompanyId && x.BillId == query.BillId, cancellationToken);
-        return profile is null ? EmptyState(bill) : await MapStateAsync(profile, cancellationToken);
+        if (profile is null) return EmptyState(bill);
+
+        var state = await MapStateAsync(profile, cancellationToken);
+        if (!state.CanPost) return state;
+
+        var staleReason = await GetStaleApprovalReasonAsync(profile, Guid.Empty, cancellationToken);
+        return staleReason is null ? state : state with
+        {
+            Status = SupplierBillAccountingStatuses.Blocked,
+            StatusLabel = StatusLabel(SupplierBillAccountingStatuses.Blocked),
+            CanPost = false,
+            CanSubmit = true,
+            BlockingReasonCode = SupplierBillAccountingReasonCodes.ApprovalStale,
+            BlockingReason = staleReason,
+            Issues = [new(SupplierBillAccountingReasonCodes.ApprovalStale, staleReason)]
+        };
+    }
+
+    private async Task<string?> GetStaleApprovalReasonAsync(
+        SupplierBillAccountingProfile profile, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        if (profile.ApprovalRequest?.Status != ApprovalRequestStatus.Approved || !ApprovalMatches(profile))
+            return "The accounting approval is stale or no longer approved.";
+
+        var currentPlan = await _policy.BuildPlanAsync(new(profile.CompanyId, profile.BillId,
+            ToInput(profile), actorUserId), cancellationToken);
+        var staleIssue = currentPlan.Issues.FirstOrDefault(
+            issue => issue.ReasonCode != SupplierBillAccountingReasonCodes.AlreadyPosted);
+        if (staleIssue is not null) return staleIssue.Explanation;
+
+        return string.Equals(currentPlan.PayloadHash, profile.PayloadHash, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : "The supplier bill or its source document changed after approval.";
     }
 
     public async Task<SupplierBillAccountingStateDto> CreateCreditNoteAsync(

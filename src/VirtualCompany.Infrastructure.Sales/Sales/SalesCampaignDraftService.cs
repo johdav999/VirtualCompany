@@ -23,14 +23,14 @@ public sealed class SalesCampaignDraftService(VirtualCompanyDbContext db) : ISal
         }
 
         var sequence = new SalesSequence(Guid.NewGuid(), c.CompanyId, $"{c.Name} draft sequence", description: "Draft sequence. Add and review steps before launch.");
-        var campaign = new SalesCampaign(Guid.NewGuid(), c.CompanyId, sequence.Id, c.Name, c.AudienceType, communicationLanguage: c.CommunicationLanguage);
+        var campaign = new SalesCampaign(c.CampaignId ?? Guid.NewGuid(), c.CompanyId, sequence.Id, c.Name, c.AudienceType, communicationLanguage: c.CommunicationLanguage);
         campaign.ConfigureInitiative(c.CampaignType, c.Purpose, c.OwnerUserId, c.OwnerAgentId, c.ObjectiveType,
             c.ObjectiveTarget, c.ObjectiveUnit, c.ObjectiveTargetUtc, c.PlanningStartsUtc, c.ScheduledLaunchUtc,
             c.EndsUtc, c.TimeZoneId, c.PlannedBudget, c.BudgetCurrency, c.ReviewDueUtc);
         campaign.Objectives.Add(new SalesCampaignObjective(Guid.NewGuid(), c.CompanyId, campaign.Id, c.ObjectiveType,
             c.ObjectiveTarget, c.ObjectiveUnit, c.ObjectiveTargetUtc, true));
         campaign.Offers.Add(new SalesCampaignOffer(Guid.NewGuid(), c.CompanyId, campaign.Id, c.OfferName,
-            c.OfferSourceType, c.OfferSourceReference, c.OfferKnowledgeDocumentId, c.NoOfferRequired));
+            c.OfferSourceType, c.OfferSourceReference, c.OfferKnowledgeDocumentId, c.NoOfferRequired, c.OfferingRevisionId));
         db.SalesSequences.Add(sequence); db.SalesCampaigns.Add(campaign);
         foreach (var activity in c.Activities ?? [])
             db.SalesCampaignActivities.Add(new SalesCampaignActivity(Guid.NewGuid(), c.CompanyId, campaign.Id,

@@ -25,10 +25,18 @@ internal static class SupportDiscordUatHost
                 "Support", "Support", null, AgentSeniority.Senior));
             await db.SaveChangesAsync();
         });
+        var customerProfile = Environment.GetEnvironmentVariable("SUPPORT_CUSTOMER_UAT") == "1"
+            ? await SupportCustomerUatFixture.SeedAsync(factory) : null;
         using var api = factory.CreateClient(new() { AllowAutoRedirect = false });
         var builder = WebApplication.CreateBuilder(args); builder.Logging.ClearProviders(); var app = builder.Build();
         app.Run((RequestDelegate)(async context =>
         {
+            if (customerProfile is not null && context.Request.Path == "/_uat/customer-profile")
+            {
+                if (context.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address)) { context.Response.StatusCode = 403; return; }
+                context.Response.Headers.CacheControl = "no-store";
+                await Results.Json(customerProfile).ExecuteAsync(context); return;
+            }
             if (context.Request.Path.StartsWithSegments("/_uat/discord"))
             {
                 if (context.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip)) { context.Response.StatusCode = 403; return; }

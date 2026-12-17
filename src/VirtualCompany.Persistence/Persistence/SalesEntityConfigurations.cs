@@ -96,6 +96,7 @@ internal sealed class CustomerCompanyConfiguration : IEntityTypeConfiguration<Cu
     public void Configure(EntityTypeBuilder<CustomerCompany> builder)
     {
         builder.ToTable("customer_companies");
+        builder.Property(x => x.SupportTier).HasColumnName("support_tier").HasMaxLength(80);
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         ConfigureTenantColumns(builder);
@@ -225,11 +226,17 @@ internal sealed class DealConfiguration : IEntityTypeConfiguration<Deal>
     public void Configure(EntityTypeBuilder<Deal> builder)
     {
         builder.ToTable("deals");
+        builder.Property(x => x.TermsVersion).HasColumnName("terms_version").IsConcurrencyToken();
+        builder.Property(x => x.SourceInquiryId).HasColumnName("source_inquiry_id");
+        builder.HasOne<WebsiteLeadSubmission>().WithMany().HasForeignKey(x => new { x.CompanyId, x.SourceInquiryId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         builder.Property(x => x.Id).HasColumnName("id");
         builder.Property(x => x.CompanyId).HasColumnName("company_id").IsRequired();
         builder.Property(x => x.SourceLeadId).HasColumnName("source_lead_id");
+        builder.Property(x => x.Status).IsConcurrencyToken();
+        builder.Property(x => x.Amount).IsConcurrencyToken();
         builder.Property(x => x.CustomerCompanyId).HasColumnName("customer_company_id");
         builder.Property(x => x.PrimaryContactId).HasColumnName("primary_contact_id");
         builder.Property(x => x.PipelineStageId).HasColumnName("pipeline_stage_id").IsRequired();
@@ -287,6 +294,9 @@ internal sealed class SalesActivityConfiguration : IEntityTypeConfiguration<Sale
         builder.Property(x => x.ContactId).HasColumnName("contact_id");
         builder.Property(x => x.CustomerCompanyId).HasColumnName("customer_company_id");
         builder.Property(x => x.RecordedReason).HasMaxLength(500);
+        builder.Property(x => x.FeedbackProductId).HasColumnName("feedback_product_id").IsConcurrencyToken();
+        builder.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => new { x.CompanyId, x.FeedbackProductId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.ActivityType).HasColumnName("activity_type").HasMaxLength(64).IsRequired();
         builder.Property(x => x.Summary).HasColumnName("summary").HasMaxLength(500).IsRequired();
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(32).IsRequired();
@@ -862,6 +872,15 @@ internal sealed class WebsiteLeadSubmissionConfiguration : IEntityTypeConfigurat
     public void Configure(EntityTypeBuilder<WebsiteLeadSubmission> builder)
     {
         builder.ToTable("website_lead_submissions");
+        builder.Property(x => x.OfferingRevisionId).HasColumnName("offering_revision_id");
+        builder.HasOne<CatalogOfferingRevision>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.OfferingRevisionId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.MarketingVariantId).HasColumnName("marketing_variant_id");
+        builder.Property(x => x.SalesCampaignId).HasColumnName("sales_campaign_id");
+        builder.Property(x => x.BriefVersion).HasColumnName("brief_version");
+        builder.Property(x => x.OfferApprovalId).HasColumnName("offer_approval_id");
+        builder.HasIndex(x => new { x.CompanyId, x.SalesCampaignId, x.OfferingRevisionId });
         builder.HasKey(x => x.Id);
         builder.HasAlternateKey(x => new { x.CompanyId, x.Id });
         builder.Property(x => x.Id).HasColumnName("id");

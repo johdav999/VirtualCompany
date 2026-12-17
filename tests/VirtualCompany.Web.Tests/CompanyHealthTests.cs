@@ -23,7 +23,7 @@ public sealed class CompanyHealthTests
         var w = Workspace(); var now = w.GeneratedAtUtc;
         return w with {
             AvailableLenses=[..w.AvailableLenses,new("finance","Finance",false,"Assigned"),new("marketing","Marketing",false,"Assigned"),new("customers","Support",false,"Assigned")],
-            Finance=new(true,"Partial",now,12000,"SEK",null,"attention",0,[],"/finance",OverdueReceivables:3,DuePayables:2,ReconciliationExceptions:1,CoverageGaps:["Missing balance snapshot"]),
+            Finance=new(true,"Partial",now,12000,"SEK",null,"attention",0,[],"/finance",OverdueReceivables:3,DuePayables:4,ReconciliationExceptions:1,CoverageGaps:["Missing balance snapshot"],OverduePayables:2),
             Marketing=new(true,"Recorded",now,0,0,2,0,[],"/marketing",DueLaunches:1,SpendExceptions:3,AttributionGaps:4),
             Support=new(true,"Recorded",now,8,1,0,2,1,[],"/support",WaitingCases:3)
         };
@@ -52,17 +52,19 @@ public sealed class CompanyHealthTests
         using var ctx = new TestContext().AddVirtualCompanyWebPresentationServices();
         var workspace = AllDepartments();
         if (zeroCounts)
-            workspace = workspace with { Finance = workspace.Finance! with { OverdueReceivables = 0, DuePayables = 0, ReconciliationExceptions = 0 } };
+            workspace = workspace with { Finance = workspace.Finance! with { OverdueReceivables = 0, OverduePayables = 0, ReconciliationExceptions = 0 } };
         var origin = DashboardRoutes.BuildTodayPath(Company, "company") + "&filter=owned";
         var cut = ctx.RenderComponent<CompanyHealthSummary>(p => p.Add(x => x.Workspace, workspace).Add(x => x.ReturnUrl, origin));
         var links = cut.FindAll("[data-department='finance'] .company-summary__indicators a");
-        Assert.Equal(new[] { "Overdue invoices", "Supplier bills due", "Reconciliation exceptions" }, links.Select(x => x.TextContent));
-        var paths = new[] { "/finance/invoices", "/finance/supplier-bills", "/finance/accounting/reconciliation" };
+        Assert.Equal(new[] { "Overdue customer invoices", "Overdue booked supplier bills", "Reconciliation exceptions" }, links.Select(x => x.TextContent));
+        var paths = new[] { "/finance/receivables-aging", "/finance/payables-aging", "/finance/accounting/reconciliation" };
         for (var i = 0; i < paths.Length; i++)
         {
             var destination = new Uri("http://localhost" + links[i].GetAttribute("href"));
             var query = System.Web.HttpUtility.ParseQueryString(destination.Query);
             Assert.Equal(paths[i], destination.AbsolutePath);
+            if (i < 2)
+                Assert.Equal("overdue", query["bucket"]);
             Assert.Equal(Company.ToString("D"), query["companyId"]);
             Assert.Equal(origin, query["returnUrl"]);
         }
@@ -150,7 +152,7 @@ public sealed class CompanyHealthTests
     [Fact] public void Missing_counts_are_unavailable_and_revoked_or_unavailable_departments_hide_previous_indicators_and_actions()
     {
         using var ctx = new TestContext().AddVirtualCompanyWebPresentationServices(); var w=AllDepartments();
-        w=w with {Finance=w.Finance! with {OverdueReceivables=null,DuePayables=null,ReconciliationExceptions=null},CompanyRisks=[w.Priorities[0] with {Lens="finance",Key="invoice:secret",WhatHappened="Private invoice"}]};
+        w=w with {Finance=w.Finance! with {OverdueReceivables=null,OverduePayables=null,ReconciliationExceptions=null},CompanyRisks=[w.Priorities[0] with {Lens="finance",Key="invoice:secret",WhatHappened="Private invoice"}]};
         var cut=ctx.RenderComponent<CompanyHealthSummary>(p=>p.Add(x=>x.Workspace,w));
         Assert.All(cut.Find("[data-department='finance']").QuerySelectorAll("dd"),x=>Assert.Equal("Unavailable",x.TextContent));
         cut.SetParametersAndRender(p=>p.Add(x=>x.Workspace,w with {AvailableLenses=w.AvailableLenses.Where(x=>x.Value!="finance").ToArray()}));

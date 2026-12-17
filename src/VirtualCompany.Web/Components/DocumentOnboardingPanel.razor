@@ -1,0 +1,228 @@
+@using VirtualCompany.Shared.Contracts.Documents
+@implements IDisposable
+@inject CompanyDocumentApiClient Documents
+
+@if (CompanyId.HasValue || CreateWorkspace is not null)
+{
+    <section class="document-import @(Section is null ? "" : "document-import--compact")"
+             aria-label="@CommonText[Section is null ? "OnboardDocumentsTitle" : "OnboardKnowledge"]">
+        <header class="document-import__header">
+            <span class="document-import__heading-icon"><DocumentImportIcon Name="documents" /></span>
+            <div>
+                <h2>@CommonText[Section is null ? "OnboardDocumentsTitle" : "OnboardKnowledge"]</h2>
+                @if (Section is null)
+                {
+                    <p>@CommonText["OnboardDescription"]</p>
+                }
+            </div>
+        </header>
+        <div class="document-import__actions">
+            @if (Section is null)
+            {
+                <button type="button" class="btn btn-primary" @onclick="() => LoadAsync(true)" disabled="@busy">
+                    <DocumentImportIcon Name="import" /> <span>@CommonText["OnboardAction"]</span>
+                </button>
+            }
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => LoadAsync(false)" disabled="@(busy || !CompanyId.HasValue)">
+                <DocumentImportIcon Name="refresh" /> <span>@CommonText["OnboardRefresh"]</span>
+            </button>
+            @if (Section is null && CompanyId is Guid id)
+            {
+                <a class="btn document-import__sources" href="@($"/settings/document-repositories?companyId={id:D}")">
+                    <DocumentImportIcon Name="folder" /> <span>@CommonText["OnboardSources"]</span>
+                </a>
+            }
+        </div>
+        @if (busy && (Section is not null || report is not { PendingBatches: > 0 }))
+        {
+            <p class="document-import__notice" role="status">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span>@CommonText["Loading"]</span>
+            </p>
+        }
+        @if (error)
+        {
+            <p class="document-import__notice document-import__notice--danger" role="alert">
+                <DocumentImportIcon Name="warning" /> <span>@CommonText["OnboardError"]</span>
+            </p>
+        }
+        @if (report is not null)
+        {
+            @if (Section is null)
+            {
+                <p class="visually-hidden" role="status">@CommonText["OnboardCounts", report.ReadyDocuments, report.PendingBatches, report.FailedBatches]</p>
+                <dl class="document-import__metrics">
+                    <div class="document-import__metric">
+                        <dt><span class="document-import__metric-icon"><DocumentImportIcon Name="document" /></span><span>@CommonText["OnboardMetricIndexed"]</span></dt>
+                        <dd>@report.ReadyDocuments</dd>
+                    </div>
+                    <div class="document-import__metric">
+                        <dt><span class="document-import__metric-icon"><DocumentImportIcon Name="queue" /></span><span>@CommonText["OnboardMetricPending"]</span></dt>
+                        <dd>@report.PendingBatches</dd>
+                    </div>
+                    <div class="document-import__metric @(report.FailedBatches > 0 ? "document-import__metric--danger" : "document-import__metric--quiet")">
+                        <dt><span class="document-import__metric-icon"><DocumentImportIcon Name="warning" /></span><span>@CommonText["OnboardMetricFailed"]</span></dt>
+                        <dd>@report.FailedBatches</dd>
+                    </div>
+                </dl>
+                @if (report.UnqueuedDocuments > 0)
+                {
+                    <p class="document-import__notice document-import__notice--warning">
+                        <DocumentImportIcon Name="warning" /> <span>@CommonText["OnboardUnqueued", report.UnqueuedDocuments]</span>
+                    </p>
+                }
+                @if (!report.AiConfigured)
+                {
+                    <p class="document-import__notice document-import__notice--warning" role="alert">
+                        <DocumentImportIcon Name="warning" /> <span>@CommonText["OnboardConfigureAi"]</span>
+                    </p>
+                }
+                @if (report.FailedBatches > 0)
+                {
+                    <p class="document-import__notice document-import__notice--danger" role="alert">
+                        <DocumentImportIcon Name="warning" /> <span>@CommonText["OnboardRetry"]</span>
+                    </p>
+                }
+            }
+            @if (Section is null && report.ReadyDocuments == 0)
+            {
+                <p class="document-import__empty" role="status">
+                    <DocumentImportIcon Name="folder" /> <span>@CommonText["OnboardNoIndexedDocuments"]</span>
+                </p>
+            }
+            else if (report.Records is not { Count: > 0 } && report.PendingBatches == 0)
+            {
+                <p class="document-import__empty">
+                    <DocumentImportIcon Name="document" /> <span>@CommonText["OnboardNoPassages"]</span>
+                </p>
+            }
+            @if (report.Records is { Count: > 0 } records)
+            {
+                @if (Section is null)
+                {
+                    <h3 class="document-import__records-title">
+                        @CommonText["OnboardKnowledge"] <span>@records.Count</span>
+                    </h3>
+                }
+                <div class="document-import__groups">
+                    @foreach (var group in records.GroupBy(record => record.Section))
+                    {
+                        <div class="document-import__group">
+                            @if (Section is null)
+                            {
+                                <h4 class="document-import__group-title">
+                                    <DocumentImportIcon Name="@group.Key" /> @CommonText[$"OnboardSection_{group.Key}"]
+                                </h4>
+                            }
+                            else
+                            {
+                                <h3 class="document-import__group-title">
+                                    <DocumentImportIcon Name="@group.Key" /> @CommonText[$"OnboardSection_{group.Key}"]
+                                </h3>
+                            }
+                            <ul role="list">
+                                @foreach (var record in group)
+                                {
+                                    <li class="document-import__row">
+                                        <span class="document-import__record-icon"><DocumentImportIcon Name="document" /></span>
+                                        <div>
+                                            <a class="document-import__record" href="@Destination(record)"><span>@record.Name</span><DocumentImportIcon Name="next" /></a>
+                                            <a class="document-import__source" href="@($"/company-documents/{record.SourceId:D}?companyId={CompanyId:D}")">
+                                                <DocumentImportIcon Name="link" />
+                                                <span>@CommonText["OnboardRecordSource", record.SourceTitle]</span>
+                                            </a>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid? CompanyId { get; set; }
+    [Parameter] public Func<Task<Guid?>>? CreateWorkspace { get; set; }
+    [Parameter] public EventCallback<DocumentOnboardingReport> OnResults { get; set; }
+    [Parameter] public string? Section { get; set; }
+    [Parameter] public bool LoadOnOpen { get; set; }
+    private DocumentOnboardingReport? report;
+    private bool busy;
+    private bool error;
+    private (Guid?, string?) context;
+    private CancellationTokenSource? refresh;
+
+    public void Dispose()
+    {
+        refresh?.Cancel();
+        refresh?.Dispose();
+        refresh = null;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (context != (CompanyId, Section))
+        {
+            Dispose();
+            context = (CompanyId, Section);
+            report = null;
+            busy = error = false;
+        }
+        if (LoadOnOpen && CompanyId.HasValue && report is null && !error) await LoadAsync(false, followPending: false);
+    }
+
+    private string Destination(OnboardingDestination record) => record.Kind switch
+    {
+        "customer" or "supplier" => $"/finance/counterparties?companyId={CompanyId:D}&counterpartyId={record.RecordId:D}",
+        "presentation" => $"/app/sales/presentation-presets?companyId={CompanyId:D}&presetId={record.RecordId:D}",
+        "marketing_brief" => $"/marketing?companyId={CompanyId:D}&section=content&briefId={record.RecordId:D}",
+        "marketing_strategy" => $"/marketing?companyId={CompanyId:D}&section=Strategy&strategyId={record.RecordId:D}",
+        "marketing_segment" => $"/marketing?companyId={CompanyId:D}&section=Segments&segmentVersionId={record.RecordId:D}#segment-{record.RecordId:N}",
+        "marketing_objective" => $"/marketing?companyId={CompanyId:D}&section=Objectives",
+        "marketing_plan" => $"/marketing?companyId={CompanyId:D}&section=Plans&planId={record.RecordId:D}",
+        "marketing_campaign" => $"/marketing?companyId={CompanyId:D}&section=Overview&campaignId={record.RecordId:D}",
+        "industry" or "business_type" or "currency" or "language" or "timezone" or "compliance_region" => $"/onboarding?companyId={CompanyId:D}",
+        _ => $"/company-documents/{record.RecordId:D}?companyId={CompanyId:D}"
+    };
+
+    private async Task LoadAsync(bool start, bool followPending = true)
+    {
+        if (busy) return;
+        Dispose();
+        var requested = context;
+        busy = true;
+        error = false;
+        try
+        {
+            var id = CompanyId;
+            if (!id.HasValue && start && CreateWorkspace is not null)
+            {
+                id = await CreateWorkspace();
+                if (id.HasValue) requested = (id, Section);
+            }
+            if (id is not Guid companyId) return;
+            refresh = new CancellationTokenSource();
+            var token = refresh.Token;
+            var result = await Documents.OnboardingAsync(companyId, start, Section, token);
+            while (!token.IsCancellationRequested && context == requested)
+            {
+                report = result;
+                await OnResults.InvokeAsync(result);
+                if (!followPending || result.PendingBatches == 0) break;
+                StateHasChanged();
+                await Task.Delay(TimeSpan.FromSeconds(15), token);
+                result = await Documents.OnboardingAsync(companyId, false, Section, token);
+            }
+        }
+        catch (OperationCanceledException) when (context != requested || refresh?.IsCancellationRequested != false) { }
+        catch (Exception)
+        {
+            if (context == requested) error = true;
+        }
+        finally { if (context == requested) busy = false; }
+    }
+}
+

@@ -28,6 +28,8 @@ public sealed record SupplierBillAccountingIssueDto(string ReasonCode, string Ex
 
 public sealed record SupplierBillAccountingReferenceDataDto(Guid BillId, string DocumentCurrency, string BaseCurrency, decimal GrossAmount, IReadOnlyList<SupplierBillAccountingTaxRuleOptionDto> TaxRules, IReadOnlyList<SupplierBillAccountingPeriodOptionDto> OpenPeriods, IReadOnlyList<SupplierBillAccountingVoucherSeriesOptionDto> VoucherSeries, IReadOnlyList<SupplierBillAccountingAccountOptionDto> CostAccounts, string? DefaultTaxRuleKey, Guid? DefaultPeriodId, string? DefaultVoucherSeriesCode, Guid? SuggestedCostAccountId, string? SuggestedCostAccountEvidence)
 {
+    public string? BillNumber { get; set; }
+    public decimal? ReviewedDocumentTaxAmount { get; set; }
     public Guid BillId { get; set; } = BillId;
     public string DocumentCurrency { get; set; } = DocumentCurrency;
     public string BaseCurrency { get; set; } = BaseCurrency;

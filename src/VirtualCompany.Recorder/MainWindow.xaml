@@ -1,0 +1,110 @@
+<Window x:Class="VirtualCompany.Recorder.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="680" Height="805" MinWidth="480" MinHeight="470" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="14" Background="#F7F9FC" Foreground="#15213A"
+        Loaded="OnLoaded" SourceInitialized="OnSourceInitialized" Closing="OnClosing">
+    <Window.Resources>
+        <Style TargetType="Border" x:Key="Panel">
+            <Setter Property="Background" Value="White" /><Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="#D8E0EB" />
+            <Setter Property="Padding" Value="20" /><Setter Property="Margin" Value="0,0,0,14" />
+        </Style>
+        <Style TargetType="TextBlock" x:Key="PanelTitle">
+            <Setter Property="FontSize" Value="18" /><Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Padding" Value="0,5,10,5" /><Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="33" /><Setter Property="Margin" Value="0,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="MinHeight" Value="34" /><Setter Property="Margin" Value="0,0,8,6" />
+            <Setter Property="Padding" Value="12,4" /><Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="#B4C3D7" />
+        </Style>
+        <Style TargetType="Button" x:Key="Primary" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#2563EB" /><Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#2563EB" /><Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#1D4ED8" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderThickness" Value="2" /><Setter TargetName="Surface" Property="BorderBrush" Value="#102451" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Background" Value="#64748B" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="25">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <TextBlock x:Name="Heading" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="Intro" Foreground="#465975" Margin="0,3,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,9,0,0">
+            <WrapPanel>
+                <Button x:Name="StartButton" Style="{StaticResource Primary}" Click="ToggleCapture" />
+                <Button x:Name="TestButton" Click="RunTest" />
+                <Button x:Name="MarkButton" Click="AddMarker" />
+                <Button x:Name="OpenTakeButton" Click="OpenTake" />
+                <Button x:Name="ReviewTestButton" Click="ReviewTest" />
+                <Button x:Name="BrowserButton" Click="ChangeBrowserControl" />
+            </WrapPanel>
+            <TextBlock x:Name="BrowserControlHelp" TextWrapping="Wrap" Foreground="#465975" Margin="0,0,0,5" Visibility="Collapsed" />
+            <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" MinHeight="39" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock x:Name="SetupTitle" Style="{StaticResource PanelTitle}" />
+                        <Grid x:Name="SetupFields">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="142" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Label x:Name="TakeLabel" Target="{Binding ElementName=TakeTitle}" />
+                            <TextBox x:Name="TakeTitle" Grid.Column="1" MaxLength="120" MinHeight="33" VerticalContentAlignment="Center" Margin="0,4" />
+                            <Label x:Name="ModeLabel" Grid.Row="1" Target="{Binding ElementName=Mode}" />
+                            <ComboBox x:Name="Mode" Grid.Row="1" Grid.Column="1" SelectionChanged="ModeChanged" />
+                            <Label x:Name="PictureLabel" Grid.Row="2" Target="{Binding ElementName=Picture}" />
+                            <ComboBox x:Name="Picture" Grid.Row="2" Grid.Column="1" SelectionChanged="PictureChanged" />
+                            <Label x:Name="ObsLabel" Grid.Row="3" Target="{Binding ElementName=ObsPassword}" />
+                            <PasswordBox x:Name="ObsPassword" Grid.Row="3" Grid.Column="1" MinHeight="33" Margin="0,4" VerticalContentAlignment="Center" PasswordChanged="ObsPasswordChanged" />
+                            <Label x:Name="AppAudioLabel" Grid.Row="4" Target="{Binding ElementName=AppAudio}" />
+                            <ComboBox x:Name="AppAudio" Grid.Row="4" Grid.Column="1" />
+                            <Label x:Name="MicrophoneLabel" Grid.Row="5" Target="{Binding ElementName=Microphone}" />
+                            <ComboBox x:Name="Microphone" Grid.Row="5" Grid.Column="1" />
+                            <Label x:Name="WebcamLabel" Grid.Row="6" Target="{Binding ElementName=Webcam}" />
+                            <ComboBox x:Name="Webcam" Grid.Row="6" Grid.Column="1" />
+                            <Button x:Name="RefreshButton" Grid.Row="7" Grid.Column="1" HorizontalAlignment="Left" Margin="0,6,0,0" Click="Refresh" />
+                        </Grid>
+                        <TextBlock x:Name="ModeHelp" Foreground="#465975" TextWrapping="Wrap" Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock x:Name="LocalTitle" Style="{StaticResource PanelTitle}" />
+                        <TextBlock x:Name="FolderPath" TextWrapping="Wrap" Foreground="#465975" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button x:Name="OpenLibraryButton" Click="OpenLibrary" />
+                            <Button x:Name="ChangeFolderButton" Click="ChangeFolder" />
+                        </WrapPanel>
+                        <TextBlock x:Name="HotkeyHelp" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

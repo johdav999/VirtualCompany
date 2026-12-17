@@ -10,12 +10,11 @@
     ErrorMessage="@ErrorMessage"
     Title="@FinanceText["InvoiceReviewsTitle"]"
     Description="@FinanceText["InvoiceReviewsDescription"]"
-    LoadingMessage="@FinanceText["LoadingInvoiceReviewsWorkspace"]">
+    LoadingMessage="@FinanceText["LoadingInvoiceReviewsWorkspace"]"
+    ShowShellHeader="false" ShowShellNavigation="false" ShowShellJourney="false">
     <div class="invoice-review-page">
-        <div class="finance-subtab-nav" aria-label="@FinanceText["Invoices"]">
-            <a class="finance-subtab-nav__link" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Invoices, AccessState.CompanyId))">@FinanceText["Invoices"]</a>
-            <a class="finance-subtab-nav__link active" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Reviews, AccessState.CompanyId))">@FinanceText["Review"]</a>
-        </div>
+        <CustomerInvoiceWorkflowHeader CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole"
+                                       Title="@FinanceText["InvoiceReviewsTitle"].Value" ActiveView="review" />
         <InvoiceReviewSummaryBar
             PendingCount="@PendingReviewCount"
             HighRiskCount="@HighRiskReviewCount"
@@ -29,7 +28,7 @@
             OnRunReview="@RunSelectedReviewAsync"
             OnRefreshAnalysis="@RefreshAnalysisAsync" />
 
-        <div class="invoice-review-page__layout">
+        <div class="invoice-review-page__layout @(SelectedReview is null ? "invoice-review-page__layout--unselected" : null)">
             <div class="invoice-review-page__main">
                 <InvoiceReviewWorkbench
                     IsLoading="@IsListLoading"
@@ -57,10 +56,13 @@
                     OnSort="@HandleSortChangedAsync" />
             </div>
 
-            <aside class="invoice-review-page__side" aria-label="@FinanceText["InvoiceDetailPanel"]">
+            @if (SelectedReview is not null)
+            {
+                <aside class="invoice-review-page__side" aria-label="@FinanceText["InvoiceDetailPanel"]">
                 <InvoiceReviewDetailPanel
                     SelectedItem="@SelectedReview"
                     Detail="@SelectedReviewDetail"
+                    CompanyId="@AccessState.CompanyId"
                     IsLoading="@IsDetailLoading"
                     IsSubmitting="@IsSubmittingAction"
                     ErrorMessage="@DetailErrorMessage"
@@ -71,10 +73,12 @@
                     FullDetailHref="@SelectedDetailHref"
                     SourceInvoiceHref="@SourceInvoiceHref"
                     OnRetry="@ReloadSelectedDetailAsync"
+                    OnApprovalDecision="@(_ => ReloadAsync())"
                     OnApprove="@ApproveAsync"
                     OnReject="@RejectAsync"
                     OnSendForFollowUp="@SendForFollowUpAsync" />
-            </aside>
+                </aside>
+            }
         </div>
     </div>
 </FinancePageLayout>

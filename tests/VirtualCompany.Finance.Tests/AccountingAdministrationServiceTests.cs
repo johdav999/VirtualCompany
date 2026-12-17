@@ -40,6 +40,66 @@ public sealed partial class AccountingAdministrationServiceTests
     }
 
     [Fact]
+    public async Task Complete_existing_setup_validates_and_preserves_the_saved_ledger()
+    {
+        await using var fixture = await AdministrationFixture.CreateAsync();
+        await fixture.Service.CompleteSetupAsync(fixture.CreateSetupCommand(), CancellationToken.None);
+        var db = fixture.Context;
+        var configuration = await db.AccountingConfigurations.SingleAsync();
+        var accountIds = await db.FinanceAccounts.OrderBy(account => account.Code).Select(account => account.Id).ToArrayAsync();
+        var periods = await db.FiscalPeriods.ToListAsync();
+        db.FiscalPeriods.RemoveRange(periods);
+        var fiscalPeriod = new FiscalPeriod(Guid.NewGuid(), fixture.CompanyId, "Fixture 2026",
+            ToUtc(InitialFiscalYearStart), ToUtc(InitialFiscalYearStart.AddYears(1)));
+        db.FiscalPeriods.Add(fiscalPeriod);
+        db.VoucherSeries.RemoveRange(await db.VoucherSeries.ToListAsync());
+        db.AccountingPolicyPackSelections.RemoveRange(await db.AccountingPolicyPackSelections.ToListAsync());
+        configuration.SetSetupState(AccountingSetupStateValues.Incomplete, fixture.ActorId, NowUtc);
+        await db.SaveChangesAsync();
+
+        var command = new CompleteExistingAccountingSetupCommand(fixture.CompanyId, configuration.Version, fixture.ActorId);
+        var result = await fixture.Service.CompleteExistingSetupAsync(command, CancellationToken.None);
+        var replay = await fixture.Service.CompleteExistingSetupAsync(command, CancellationToken.None);
+
+        Assert.False(result.WasAlreadyApplied);
+        Assert.True(replay.WasAlreadyApplied);
+        Assert.Equal(AccountingSetupStateValues.Ready, result.SetupStatus.SetupState);
+        Assert.Equal(configuration.Id, result.SetupStatus.Configuration!.Id);
+        Assert.Equal(accountIds, await db.FinanceAccounts.OrderBy(account => account.Code).Select(account => account.Id).ToArrayAsync());
+        Assert.Equal(fiscalPeriod.Id, (await db.FiscalPeriods.SingleAsync()).Id);
+        Assert.Equal(6, await db.AccountingConfigurationAccountRoles.CountAsync());
+        Assert.Equal(5, await db.VoucherSeries.CountAsync());
+        Assert.Single(await db.AccountingPolicyPackSelections.ToListAsync());
+        Assert.Equal(2, await db.AuditEvents.CountAsync(audit => audit.Action == AuditEventActions.AccountingSetupCompleted));
+    }
+
+    [Fact]
+    public async Task Complete_existing_setup_rejects_stale_requests_and_missing_required_roles()
+    {
+        await using var fixture = await AdministrationFixture.CreateAsync();
+        await fixture.Service.CompleteSetupAsync(fixture.CreateSetupCommand(), CancellationToken.None);
+        var db = fixture.Context;
+        var configuration = await db.AccountingConfigurations.SingleAsync();
+        db.AccountingConfigurationAccountRoles.Remove(
+            await db.AccountingConfigurationAccountRoles.SingleAsync(role => role.RoleKey == "accounts_payable"));
+        configuration.SetSetupState(AccountingSetupStateValues.Incomplete, fixture.ActorId, NowUtc);
+        await db.SaveChangesAsync();
+
+        var command = new CompleteExistingAccountingSetupCommand(fixture.CompanyId, configuration.Version, fixture.ActorId);
+        var stale = await Assert.ThrowsAsync<AccountingConfigurationException>(() =>
+            fixture.Service.CompleteExistingSetupAsync(command with { ExpectedVersion = command.ExpectedVersion - 1 }, CancellationToken.None));
+        Assert.Equal(AccountingConfigurationReasonCodes.ConcurrencyConflict, stale.ReasonCode);
+        var missing = await Assert.ThrowsAsync<AccountingConfigurationException>(() =>
+            fixture.Service.CompleteExistingSetupAsync(command, CancellationToken.None));
+        Assert.Equal(AccountingConfigurationReasonCodes.MissingRequiredAccountRole, missing.ReasonCode);
+        await Assert.ThrowsAsync<AccountingConfigurationException>(() =>
+            fixture.Service.CompleteExistingSetupAsync(command with { CompanyId = Guid.NewGuid() }, CancellationToken.None));
+
+        Assert.Equal(AccountingSetupStateValues.Incomplete, (await db.AccountingConfigurations.SingleAsync()).SetupState);
+        Assert.Equal(1, await db.AuditEvents.CountAsync(audit => audit.Action == AuditEventActions.AccountingSetupCompleted));
+    }
+
+    [Fact]
     public async Task Complete_setup_preserves_imported_account_collisions_and_uses_safe_internal_codes()
     {
         await using var fixture = await AdministrationFixture.CreateAsync();

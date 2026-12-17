@@ -1,0 +1,134 @@
+@page "/help/case"
+@layout PublicLayout
+@rendermode InteractiveServer
+@using VirtualCompany.Application.Support
+@using VirtualCompany.Web.Components.Support
+@inject IStringLocalizer<SupportCustomerResources> Text
+@inject PublicSupportCustomerApiClient Api
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>@Text["CaseTitle"]</PageTitle>
+<HeadContent><meta name="robots" content="noindex,nofollow" /><meta name="referrer" content="no-referrer" /></HeadContent>
+<section class="customer-shell" aria-busy="@busy">
+    <header>
+        <span class="customer-mark"><SupportCaseIcon Name="conversation" /></span>
+        <strong>@(record?.Company ?? Text["Support"].Value)</strong>
+        @if (record is not null) { <a href="@($"/help/{record.CompanyId:D}")">@Text["Help"]</a> }
+    </header>
+    @if (error is not null)
+    {
+        <div class="alert alert-warning" role="alert">@Text[error]
+            @if (error == "Failed") { <button class="btn btn-link" @onclick="LoadAsync">@Text["Retry"]</button> }
+        </div>
+    }
+    @if (record is null && error is null) { <p role="status">@Text["Loading"]</p> }
+    @if (record is not null)
+    {
+        <section class="customer-card">
+            <div class="case-meta"><span>@record.Number</span><strong>@Text[record.Status]</strong></div>
+            <h1>@record.Subject</h1>
+            @if (record.Status == "AwaitingYou") { <p>@Text["WaitingHint"]</p> }
+            @if (record.Status == "Resolved") { <p>@Text["ResolvedHint"]</p> }
+            @if (record.Messages.LastOrDefault(m => !m.FromCustomer) is { } latest)
+            {
+                <div class="last-update"><small>@Text["LatestUpdate"] · @LocalDateTime.DateTime(latest.AtUtc)</small><p>@latest.Body</p></div>
+            }
+            <button type="button" class="btn btn-outline-primary" @onclick="FocusReply"><SupportCaseIcon Name="reply" /> @Text["AddUpdate"]</button>
+        </section>
+        @if (helpArticles.Count > 0)
+        {
+            <section class="customer-card"><h2><SupportCaseIcon Name="document" /> @Text["Help"]</h2>
+                @foreach (var article in helpArticles.Take(3))
+                {
+                    <details class="quick-answer"><summary>@article.Question</summary><p>@article.Answer</p></details>
+                }
+            </section>
+        }
+        @if (record.CanRate)
+        {
+            <section class="customer-card">
+                <h2><SupportCaseIcon Name="star" /> @Text["RateQuestion"]</h2>
+                <label for="customer-score">@Text["Rating"]</label>
+                <select id="customer-score" class="form-select" @bind="score">
+                    <option value="0">@Text["Choose"]</option>
+                    @for (int i = 1; i <= 5; i++) { <option value="@i">@i · @Text["Score" + i]</option> }
+                </select>
+                <button class="btn btn-outline-primary mt-2" disabled="@(busy || score == 0)" @onclick="RateAsync">@Text["SubmitRating"]</button>
+            </section>
+        }
+        else if (record.Score.HasValue) { <p class="customer-note">@Text["ThanksRating", record.Score]</p> }
+        <section class="customer-card">
+            <h2><SupportCaseIcon Name="conversation" /> @Text["Conversation"]</h2>
+            @foreach (var msg in record.Messages)
+            {
+                <article class="message">
+                    <div><strong>@(msg.FromCustomer ? Text["You"].Value : record.Company)</strong>
+                        <time datetime="@msg.AtUtc.ToString("O")">@LocalDateTime.DateTime(msg.AtUtc)</time></div>
+                    <p>@msg.Body</p>
+                </article>
+            }
+        </section>
+        <section id="reply" class="customer-card">
+            <h2><label for="customer-reply">@Text["AddUpdate"]</label></h2>
+            <textarea id="customer-reply" @ref="composer" class="form-control" rows="4" maxlength="8000" @bind="body" @bind:event="oninput" disabled="@busy"></textarea>
+            <button type="button" class="btn btn-primary mt-2" disabled="@(busy || string.IsNullOrWhiteSpace(body))" @onclick="ReplyAsync">@Text["SendUpdate"]</button>
+            @if (success is not null) { <p class="mt-2 mb-0" role="status">@Text[success]</p> }
+        </section>
+    }
+</section>
+@code {
+    private readonly CancellationTokenSource life = new();
+    private SupportCustomerCaseView? record;
+    private string? token, error, success;
+    private string body = "";
+    private int score;
+    private ElementReference composer;
+    private IReadOnlyList<SupportCustomerArticleView> helpArticles = [];
+    private async Task FocusReply() => await composer.FocusAsync();
+    private Guid operation = Guid.NewGuid();
+    private bool busy;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { token = await JS.InvokeAsync<string?>("supportCustomerAccess", life.Token); }
+        catch (JSException) { token = null; }
+        if (string.IsNullOrEmpty(token)) error = "InvalidLink";
+        else await LoadAsync();
+        if (!life.IsCancellationRequested) StateHasChanged();
+    }
+
+    private Task LoadAsync() => ExecuteAsync(async () =>
+    {
+        record = await Api.CaseAsync(token!, life.Token);
+        try { helpArticles = await Api.FindAsync(record.CompanyId, null, life.Token); }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException) { helpArticles = []; }
+    });
+    private Task ReplyAsync() => ExecuteAsync(async () =>
+    {
+        await Api.ReplyAsync(token!, new(operation, body), life.Token);
+        operation = Guid.NewGuid();
+        body = "";
+        success = "UpdateSent";
+        record = await Api.CaseAsync(token!, life.Token);
+    });
+    private Task RateAsync() => ExecuteAsync(async () =>
+    {
+        await Api.RateAsync(token!, score, life.Token);
+        record = await Api.CaseAsync(token!, life.Token);
+    });
+
+    private async Task ExecuteAsync(Func<Task> work)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try { await work(); }
+        catch (OperationCanceledException) when (life.IsCancellationRequested) { }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound) { record = null; error = "InvalidLink"; }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException) { error = "Failed"; }
+        finally { busy = false; }
+    }
+    public void Dispose() => life.Cancel();
+}

@@ -1,0 +1,67 @@
+@inject IHttpContextAccessor HttpContextAccessor
+@inject LocalAccountSessions LocalAccounts
+@inject OnboardingApiClient Onboarding
+@inject NavigationManager Navigation
+
+<details class="account-menu" data-account-menu>
+    <summary class="account-menu__trigger" aria-label="@CommonText["Account.Menu", name]">
+        <span class="account-menu__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3" /><path d="M5 19v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1" /></svg>
+        </span>
+        <span class="account-menu__name">@name</span>
+        <svg class="account-menu__chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
+    </summary>
+    <div class="account-menu__panel">
+        <div class="account-menu__identity">
+            <strong>@name</strong>
+            @if (!string.IsNullOrWhiteSpace(email) && !string.Equals(name, email, StringComparison.OrdinalIgnoreCase))
+            {
+                <span>@email</span>
+            }
+        </div>
+        @if (LocalAccounts.IsAvailable(HttpContextAccessor.HttpContext))
+        {
+            <a class="account-menu__action" data-enhance-nav="false"
+               href="@ReturnUrlNavigation.AppendReturnUrl(LocalAccountSessions.AccountPath, new Uri(Navigation.Uri).PathAndQuery)">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4" /></svg>
+                @CommonText["Account.Switch"]
+            </a>
+            <form method="post" action="@LocalAccountSessions.LogoutPath">
+                <AntiforgeryToken />
+                <input type="hidden" name="returnUrl" value="@(new Uri(Navigation.Uri).PathAndQuery)" />
+                <button class="account-menu__action" type="submit">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H5v16h5m5-12 4 4-4 4m4-4H9" /></svg>
+                    @CommonText["Account.Logout"]
+                </button>
+            </form>
+        }
+        else
+        {
+            <p class="account-menu__note">@CommonText["Account.External"]</p>
+        }
+    </div>
+</details>
+
+@code {
+    private string name = "";
+    private string? email;
+
+    protected override async Task OnInitializedAsync()
+    {
+        name = CommonText["Account.Unavailable"];
+        try
+        {
+            var user = (await Onboarding.GetCurrentUserContextAsync())?.User;
+            if (user is not null)
+            {
+                email = user.Email;
+                name = !string.IsNullOrWhiteSpace(user.DisplayName) ? user.DisplayName
+                    : !string.IsNullOrWhiteSpace(email) ? email : name;
+            }
+        }
+        catch (OnboardingApiException)
+        {
+            // The account indicator should not prevent the workspace from rendering.
+        }
+    }
+}

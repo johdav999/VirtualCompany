@@ -12,6 +12,7 @@ public sealed class WorkspaceNavigationTests
     [InlineData("/app/sales/deals/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa?view=proposal")]
     [InlineData("/support/cases/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
     [InlineData("/marketing?campaignId=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
+    [InlineData("/products?revisionId=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
     [InlineData("/finance/invoices/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
     [InlineData("/work?tab=approvals&itemId=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
     [InlineData("/history")]

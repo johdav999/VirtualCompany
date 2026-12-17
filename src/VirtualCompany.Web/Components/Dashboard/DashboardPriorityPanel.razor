@@ -1,0 +1,169 @@
+@using VirtualCompany.Web.Localization.Shared
+
+@{
+    var areas = FilterByArea ? Items.Select(item => Icon(item.Lens)).Distinct().Order().ToArray() : [];
+    var area = areas.Contains(selectedArea) ? selectedArea : null;
+    var visible = area is null ? Items : Items.Where(item => Icon(item.Lens) == area).ToArray();
+}
+<section class="dashboard-priorities" aria-label="@Title" data-testid="dashboard-priorities">
+    <header class="dashboard-priorities__heading">
+        <h2>@Title</h2>
+        @if (areas.Length > 1)
+        {
+            <label>
+                <span class="visually-hidden">@CommonText["DashboardPriorityArea"]</span>
+                <select class="form-select form-select-sm" value="@area" @onchange="SelectArea">
+                    <option value="">@CommonText["DashboardPriorityAllAreas"]</option>
+                    @foreach (var value in areas) { <option value="@value">@LensLabel(value)</option> }
+                </select>
+            </label>
+        }
+    </header>
+    @if (visible.Count == 0)
+    {
+        <p class="dashboard-priorities__empty" role="status" data-testid="@EmptyTestId">
+            <MonthlyWorkspaceIcon Kind="info" Size="19" /> @EmptyText
+        </p>
+    }
+    else
+    {
+        <div class="dashboard-priorities__list">
+            @foreach (var item in visible.Take(5))
+            {
+                @Card(item, ReferenceEquals(item, visible[0]))
+            }
+        </div>
+        @if (visible.Count > 5)
+        {
+            <details class="dashboard-priorities__more">
+                <summary>@CommonText["DashboardMorePriorities", visible.Count - 5]</summary>
+                <div class="dashboard-priorities__list">
+                    @foreach (var item in visible.Skip(5))
+                    {
+                        @Card(item, false)
+                    }
+                </div>
+            </details>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string EmptyText { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardPriorityItem> Items { get; set; } = [];
+    [Parameter] public string ItemTestId { get; set; } = "dashboard-priority";
+    [Parameter] public string? EmptyTestId { get; set; }
+    [Parameter] public bool FilterByArea { get; set; }
+    [Parameter] public string? InitialArea { get; set; }
+
+    private string? selectedArea;
+
+    protected override void OnInitialized() =>
+        selectedArea = InitialArea is "finance" or "sales" or "marketing" or "customers" ? Icon(InitialArea) : null;
+
+    private void SelectArea(ChangeEventArgs change) => selectedArea = change.Value as string;
+
+    private RenderFragment Card(DashboardPriorityItem item, bool first) => @<article @key="item.Key"
+        class="dashboard-priority @(first ? "dashboard-priority--first" : null)"
+        data-area="@Icon(item.Lens)" data-testid="@ItemTestId">
+        @{ var excerpt = Excerpt(item.Evidence); }
+        <div class="dashboard-priority__content">
+            <span class="dashboard-priority__icon"><MonthlyWorkspaceIcon Kind="@Icon(item.Lens)" Size="21" /></span>
+            <div class="dashboard-priority__copy">
+                <div class="dashboard-priority__meta">
+                    <span>@LensLabel(item.Lens)</span>
+                    @if (StatusLabel(item.Status) is { } status)
+                    {
+                        <span class="dashboard-priority__status" data-tone="@Tone(item.Status)">@status</span>
+                    }
+                </div>
+                <h3>@item.Title</h3>
+                @if (!string.IsNullOrWhiteSpace(excerpt)) { <p>@excerpt</p> }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(item.Href))
+            {
+                <a class="dashboard-priority__action" href="@item.Href"
+                   aria-label="@CommonText["TodayOpenPriorityAria", item.Title]"
+                   @onclick="() => item.OnOpen?.Invoke() ?? Task.CompletedTask">
+                    @(item.LinkLabel ?? CommonText["DashboardPrioritySource"].Value) <MonthlyWorkspaceIcon Kind="arrow-right" Size="16" />
+                </a>
+            }
+        </div>
+        @if (excerpt != item.Evidence || HasDetails(item))
+        {
+            <details class="dashboard-priority__details">
+                <summary><MonthlyWorkspaceIcon Kind="chevron-right" Size="15" /> @CommonText["DashboardPriorityDetails"]</summary>
+                <div class="dashboard-priority__detail-body">
+                    @if (excerpt != item.Evidence) { <p>@item.Evidence</p> }
+                    @if (!string.IsNullOrWhiteSpace(item.NextAction)) { <p><strong>@CommonText["DashboardPriorityNextAction"]</strong> @item.NextAction</p> }
+                    @if (!string.IsNullOrWhiteSpace(item.Detail)) { <p>@item.Detail</p> }
+                    <dl>
+                        @if (!string.IsNullOrWhiteSpace(item.Owner)) { <div><dt>@CommonText["TodayOwnerLabel"]</dt><dd>@item.Owner</dd></div> }
+                        @if (!string.IsNullOrWhiteSpace(item.Agent)) { <div><dt>@CommonText["TodayAgentLabel"]</dt><dd>@item.Agent</dd></div> }
+                        @if (item.DueUtc is { } due) { <div><dt>@CommonText["PriorityDeadline"]</dt><dd>@LocalDateTime.DateTime(due)</dd></div> }
+                        @if (item.ObservedAtUtc is { } observed && observed != DateTime.MinValue)
+                        {
+                            <div><dt>@CommonText["DashboardPriorityObserved"]</dt><dd><time datetime="@observed.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@LocalDateTime.DateTime(observed)</time></dd></div>
+                        }
+                        @if (item.Freshness is "stale" or "unknown")
+                        {
+                            <div><dt>@FinanceText["Source"]</dt><dd>@CommonText[item.Freshness == "stale" ? "TodayStaleTitle" : "PriorityUnknownTime"]</dd></div>
+                        }
+                    </dl>
+                </div>
+            </details>
+        }
+    </article>;
+
+    private static string Excerpt(string evidence)
+    {
+        const int limit = 190;
+        if (evidence.Length <= limit) return evidence;
+        var space = evidence.LastIndexOf(' ', limit);
+        return space >= limit / 2 ? evidence[..space].TrimEnd() + "…" : evidence;
+    }
+
+    private static bool HasDetails(DashboardPriorityItem item) =>
+        !string.IsNullOrWhiteSpace(item.NextAction) || !string.IsNullOrWhiteSpace(item.Detail) ||
+        !string.IsNullOrWhiteSpace(item.Owner) || !string.IsNullOrWhiteSpace(item.Agent) || item.DueUtc.HasValue ||
+        item.ObservedAtUtc.GetValueOrDefault() != DateTime.MinValue || item.Freshness is "stale" or "unknown";
+
+    private static string Icon(string lens) => lens switch
+    {
+        "finance" => "finance",
+        "sales" => "sales",
+        "marketing" => "marketing",
+        "customers" or "support" => "support",
+        _ => "company"
+    };
+
+    private string LensLabel(string lens) => Icon(lens) switch
+    {
+        "finance" => CommonText["TodayFinance"],
+        "sales" => CommonText["TodaySales"],
+        "marketing" => CommonText["TodayMarketing"],
+        "support" => CommonText["TodayCustomerSupport"],
+        _ => CommonText["TodayCompany"]
+    };
+
+    private string? StatusLabel(string? status) => status switch
+    {
+        "decision" => CommonText["TodayDecisionRequired"],
+        "overdue" => CommonText["TodayOverdue"],
+        "critical" => CommonText["TodayStatusCritical"],
+        "high" => CommonText["TodayPriorityHigh"],
+        "medium" or "warning" or "attention" => CommonText["TodayPriorityMedium"],
+        "low" => CommonText["TodayPriorityLow"],
+        "missing_evidence" => CommonText["DashboardPriorityMissingEvidence"],
+        "stale" => CommonText["TodayStatusStale"],
+        _ => null
+    };
+
+    private static string Tone(string? status) => status switch
+    {
+        "decision" or "overdue" or "critical" or "high" => "urgent",
+        "medium" or "warning" or "attention" or "stale" or "missing_evidence" => "attention",
+        _ => "neutral"
+    };
+}

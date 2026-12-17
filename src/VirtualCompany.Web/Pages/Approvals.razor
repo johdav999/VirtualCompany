@@ -35,7 +35,7 @@ else if (CompanyId is null)
                             <a class="template-card text-decoration-none text-reset" href="@BuildApprovalsUri(membership.CompanyId, null, null, null, Source)">
                                 <strong>@membership.CompanyName</strong>
                                 <CompanyIdentityHint Membership="membership" />
-                                <div class="text-body-secondary mt-2">Role: @membership.MembershipRole | Access: @membership.Status</div>
+                                <div class="text-body-secondary mt-2">@OpsText["FormatRoleAccess01", membership.MembershipRole, membership.Status]</div>
                             </a>
                         }
                     </div>
@@ -55,14 +55,16 @@ else if (CompanyId is null)
 }
 else
 {
-    <section class="py-4 dashboard-hero">
-        <div class="dashboard-shell approvals-layout">
-            <div class="wizard-card dashboard-summary approvals-workbench">
-                <span class="dashboard-kicker">@OpsText["ApprovalsInbox"]</span>
-                <h1>@(companyAccess?.CompanyName ?? "Approvals")</h1>
-                <p class="text-body-secondary mb-0">@OpsText["ApprovalsIntro"]</p>
-
-                <form class="agent-filter-bar mt-4" method="get">
+    <section class="approval-page @(IsSupplierBillReview ? "approval-page--supplier" : null)" aria-labelledby="approval-page-title">
+        <header class="approval-page__header">
+            <div>
+                <h1 id="approval-page-title">@OpsText["ApprovalsTitle"]</h1>
+                @if (companyAccess is not null)
+                {
+                    <p>@companyAccess.CompanyName</p>
+                }
+            </div>
+            <form class="approval-filters" method="get">
                     <input type="hidden" name="companyId" value="@CompanyId" />
                     @if (ApprovalId is Guid approvalId)
                     {
@@ -72,42 +74,45 @@ else
                     {
                         <input type="hidden" name="source" value="@Source" />
                     }
-                    <div>
+                    <div class="approval-filters__status">
                         <label class="form-label" for="approval-status-filter">@OpsText["ApprovalsStatus"]</label>
                         <select id="approval-status-filter" class="form-select" name="status">
-                            <option value="" selected="@false">@OpsText["ApprovalsAll"]</option>
+                            <option value="all" selected="@(StatusOrDefault is null)">@OpsText["ApprovalsAll"]</option>
                             <option value="pending" selected="@IsSelected(StatusOrDefault, "pending")">@OpsText["ApprovalsPending"]</option>
                             <option value="approved" selected="@IsSelected(StatusOrDefault, "approved")">@OpsText["ApprovalsApproved"]</option>
                             <option value="rejected" selected="@IsSelected(StatusOrDefault, "rejected")">@OpsText["ApprovalsRejected"]</option>
                         </select>
                     </div>
-                    <div class="dashboard-actions">
-                        <button class="btn btn-primary" type="submit">@OpsText["ApprovalsApply"]</button>
-                        <a class="btn btn-outline-secondary" href="@BuildApprovalsUri(CompanyId!.Value, null, null, null, Source)">@OpsText["ApprovalsClear"]</a>
-                    </div>
-                </form>
+                    <button class="btn btn-outline-primary" type="submit">@OpsText["ApprovalsApply"]</button>
+            </form>
+        </header>
 
-                @if (!string.IsNullOrWhiteSpace(errorMessage))
-                {
-                    <div class="alert alert-danger mt-4 mb-0">@errorMessage</div>
-                }
-
-                @if (approvals.Count == 0)
-                {
-                    <p class="text-body-secondary mt-4 mb-0">@OpsText["ApprovalsEmpty"]</p>
-                }
-                else
-                {
-                    <ApprovalInbox Approvals="approvals" SelectedApprovalId="selectedApproval?.Id" OnSelectApproval="SelectApprovalAsync" />
-                }
-            </div>
-
-            <div class="wizard-card wizard-card--compact approvals-detail-panel">
-                @if (selectedApproval is not null)
-                {
-                    <DecisionReview CompanyId="CompanyId.Value" Approval="selectedApproval" OnDecision="ReviewDecidedAsync" />
-                }
-            </div>
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <p class="alert alert-danger" role="alert">@errorMessage</p>
+        }
+        <div class="approval-page__grid">
+            @if (!IsSupplierBillReview || approvals.Count > 0)
+            {
+                <div class="approval-page__queue">
+                    <ApprovalInbox Approvals="approvals" SelectedApproval="selectedApproval" OnSelectApproval="SelectApprovalAsync" />
+                </div>
+            }
+            @if (selectedApproval is not null)
+            {
+                <div class="approval-page__review">
+                    @if (FinanceApprovalDestination.Resolve(selectedApproval, CompanyId.Value) is { } destination)
+                    {
+                        <DecisionReview CompanyId="CompanyId.Value" Approval="selectedApproval" ReadOnly="true" Inline="true" />
+                        <a class="btn btn-primary" href="@destination.BuildHref(CompanyId.Value, selectedApproval.Id)">@FinanceText[destination.OpenLabel]</a>
+                    }
+                    else
+                    {
+                        <DecisionReview CompanyId="CompanyId.Value" Approval="selectedApproval" OnDecision="ReviewDecidedAsync"
+                                        Inline="@IsSupplierBillReview" />
+                    }
+                </div>
+            }
         </div>
     </section>
 }
@@ -140,6 +145,10 @@ else
     private List<ApprovalRequestViewModel> approvals = [];
     private ApprovalRequestViewModel? selectedApproval;
     private string? errorMessage;
+    private bool IsSupplierBillReview => selectedApproval?.TargetEntityType == "supplier_bill_accounting" ||
+        selectedApproval?.ApprovalType == "supplier_invoice_payment_proposal" ||
+        (selectedApproval?.ActionToolName ?? selectedApproval?.ThresholdContext.GetValueOrDefault("toolName")?.ToString())
+            ?.StartsWith("finance.supplier_bills.", StringComparison.OrdinalIgnoreCase) == true;
     private IReadOnlyList<CompanyMembershipViewModel> ActiveMemberships =>
         currentUser?.Memberships
             .Where(x => string.Equals(x.Status, "active", StringComparison.OrdinalIgnoreCase))
@@ -173,6 +182,11 @@ else
 
             companyAccess = await OnboardingApiClient.GetCompanyAccessAsync(companyId);
             await LoadApprovalInboxAsync(companyId);
+            if (CompanyId == companyId && ApprovalId is Guid requestedId && selectedApproval?.Id == requestedId &&
+                FinanceApprovalDestination.Resolve(selectedApproval, companyId) is { } destination)
+            {
+                Navigation.NavigateTo(destination.BuildHref(companyId, requestedId), replace: true);
+            }
         }
         catch (OnboardingApiException ex)
         {
@@ -208,9 +222,7 @@ else
 
         try
         {
-            selectedApproval = IsPendingInboxFilter
-                ? await ApprovalApiClient.GetAsync(companyId, approvalId)
-                : await ApprovalApiClient.GetAsync(companyId, approvalId);
+            selectedApproval = await ApprovalApiClient.GetAsync(companyId, approvalId);
             selectedApproval = ApprovalPresentationFormatter.Format(selectedApproval);
             Logger.LogInformation(
                 "Approval detail loaded. CompanyId: {CompanyId}. ApprovalId: {ApprovalId}. TargetType: {TargetType}. TargetId: {TargetId}. AffectedEntities: {AffectedEntities}. Status: {Status}.",
@@ -255,10 +267,11 @@ else
                 {
                     Logger.LogInformation(
                         ex,
-                        "Pending approval detail could not be reloaded from inbox. CompanyId: {CompanyId}. ApprovalId: {ApprovalId}. Falling back to first available pending approval.",
+                        "Pending approval detail could not be reloaded from inbox. CompanyId: {CompanyId}. ApprovalId: {ApprovalId}.",
                         companyId,
                         approvalId);
                     selectedApproval = null;
+                    errorMessage = ex.Message;
                 }
             }
             else
@@ -291,6 +304,7 @@ else
             Id = item.Id,
             CompanyId = item.CompanyId,
             TargetEntityType = item.TargetEntityType,
+            ActionToolName = item.ActionToolName,
             TargetEntityId = item.TargetEntityId,
             ApprovalType = item.ApprovalType,
             Status = item.Status,
@@ -313,11 +327,11 @@ else
     private static bool IsSelected(string? currentValue, string expectedValue) =>
         string.Equals(currentValue?.Trim(), expectedValue, StringComparison.OrdinalIgnoreCase);
 
-    private static string NormalizeApprovalStatus(string? status, string? filter)
+    private static string? NormalizeApprovalStatus(string? status, string? filter)
     {
         if (!string.IsNullOrWhiteSpace(status))
         {
-            return status.Trim();
+            return IsSelected(status, "all") ? null : status.Trim();
         }
 
         return filter?.Trim().ToLowerInvariant() switch

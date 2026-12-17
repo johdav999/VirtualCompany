@@ -114,6 +114,26 @@ public sealed class FinanceIntegrationFoundationTests
     }
 
     [Fact]
+    public async Task Spiris_registry_supports_imports_and_rejects_outbound_requests()
+    {
+        using var services = BuildInfrastructureServiceProvider();
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider.GetRequiredService<IFinanceIntegrationProviderRegistry>().GetRequired("SPIRIS");
+        Assert.IsType<SpirisOAuthService>(provider.OAuth);
+        Assert.IsType<SpirisFinanceIntegrationSyncService>(provider.Sync);
+        Assert.IsType<SpirisFinanceIntegrationMapper>(provider.Mapper);
+        Assert.Null(provider.WriteCommands);
+        Assert.DoesNotContain("write", provider.Capabilities);
+
+        var company = Guid.NewGuid();
+        var controller = CreateFinanceIntegrationController(company, Guid.NewGuid(), provider);
+        var result = await controller.RequestWriteCommandApprovalAsync(company, provider.ProviderKey,
+            new(null, null, "invoice_export", "POST", "/customerinvoices", "company", "Invoice", "hash", "{}", Guid.NewGuid()),
+            CancellationToken.None);
+        Assert.IsType<ConflictObjectResult>(result.Result);
+    }
+
+    [Fact]
     public void Infrastructure_registration_exposes_fortnox_services_through_generic_provider_abstraction()
     {
         using var serviceProvider = BuildInfrastructureServiceProvider();

@@ -1,12 +1,12 @@
 <section class="wizard-card finance-state-card">
-    <h2 class="h5 mb-2">@Title</h2>
-    <p class="text-body-secondary mb-0">@Message</p>
+    <h2 class="h5 mb-2">@(Title ?? FinanceText["NothingToShow"].Value)</h2>
+    <p class="text-body-secondary mb-0">@(Message ?? FinanceText["NoFinanceDataIsAvailableForThe"].Value)</p>
 </section>
 
 @code {
     [Parameter]
-    public string Title { get; set; } = "Nothing to show";
+    public string? Title { get; set; }
 
     [Parameter]
-    public string Message { get; set; } = "No finance data is available for the active tenant.";
+    public string? Message { get; set; }
 }

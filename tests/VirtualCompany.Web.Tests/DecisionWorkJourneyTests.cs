@@ -22,6 +22,32 @@ public sealed class DecisionWorkJourneyTests
             AffectedEntities = [new() { EntityType = "task", EntityId = TaskId, Label = "Capacity follow-up" }] });
         Assert.Equal("Owned follow-up requires review", value.DisplayTitle); Assert.Equal("Capacity follow-up", value.DisplayReference); Assert.Null(value.DisplayAmount); Assert.Null(value.DisplayPaymentActivity);
     }
+
+    [Fact]
+    public void Spanish_approval_keeps_the_source_reference_and_explains_the_decision()
+    {
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+            var value = ApprovalPresentationFormatter.Format(new ApprovalRequestViewModel
+            {
+                ApprovalType = "planning_work_review",
+                TargetEntityType = "task",
+                Status = "pending",
+                AffectedEntities = [new() { EntityType = "task", EntityId = TaskId, Label = "Capacity follow-up" }]
+            });
+
+            Assert.Equal("El seguimiento asignado requiere revisión", value.DisplayTitle);
+            Assert.Equal("Pendiente", value.DisplayStatus);
+            Assert.Equal("Capacity follow-up", value.DisplayReference);
+            Assert.Contains("aprobaciones independientes", value.DisplayDecisionSummary);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> action) : HttpMessageHandler { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => action(r, ct); }
     private static HttpResponseMessage Json<T>(T value) => new(HttpStatusCode.OK) { Content = JsonContent.Create(value) };
     private static TestContext Context(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> action)

@@ -1,3 +1,4 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/onboarding"
 @rendermode InteractiveServer
 @using System.Globalization
@@ -104,6 +105,13 @@ else
             <div class="onboarding-notice onboarding-notice--error" role="alert">
                 <span aria-hidden="true">!</span>
                 <span>@errorMessage</span>
+            </div>
+        }
+
+        @if (showCompletedState && model.CompanyId is Guid documentCompanyId)
+        {
+            <div class="mb-3" id="company-document-import" data-testid="onboarding-completed-documents">
+                <DocumentOnboardingPanel CompanyId="documentCompanyId" OnResults="UpdateImportedProfile" LoadOnOpen="ShowDocumentationResults" />
             </div>
         }
 
@@ -263,7 +271,7 @@ else
                     else
                     {
                         @if (LogoValue?.StartsWith("data:image/png;base64,", StringComparison.Ordinal) == true)
-                        { <img src="@LogoValue" alt="Company logo" style="max-width:160px;max-height:100px;object-fit:contain" /> }
+                        { <img src="@LogoValue" alt="@OpsText["CompanyLogo"]" style="max-width:160px;max-height:100px;object-fit:contain" /> }
                         <dl class="onboarding-review-list">
                             <div><dt>@CommonText["OnboardingCompany"]</dt><dd>@model.Name</dd></div>
                             <div><dt>@CommonText["OnboardingIndustry"]</dt><dd>@DisplayOptionValue(model.Industry)</dd></div>
@@ -344,6 +352,10 @@ else
                     @CommonText[showCompletedState ? "OnboardingWorkshopResume" : "OnboardingWorkshopStart"]
                 </button>
 
+                @if (!showCompletedState)
+                {
+                    <DocumentOnboardingPanel CompanyId="model.CompanyId" CreateWorkspace="PrepareDocumentWorkspaceAsync" OnResults="UpdateImportedProfile" />
+                }
                 <div class="onboarding-eva-card__footer">
                     <span aria-hidden="true">✓</span>
                     <span>@CommonText["OnboardingAutosave"]</span>
@@ -355,6 +367,8 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "companyId")] public Guid? RequestedCompanyId { get; set; }
+    [SupplyParameterFromQuery(Name = "documentationResults")] public bool ShowDocumentationResults { get; set; }
     private const int StepCount = 3;
     private static readonly string[] FallbackIndustryOptions =
     [
@@ -506,7 +520,7 @@ else
     {
         try
         {
-            currentUser = await ApiClient.GetCurrentUserContextAsync();
+            currentUser = await ApiClient.GetCurrentUserContextAsync(RequestedCompanyId);
             templates = (await ApiClient.GetTemplatesAsync()).ToList();
             var progress = currentUser?.ActiveCompany is { } activeCompany
                 ? await ApiClient.GetProgressAsync(activeCompany.CompanyId)
@@ -582,6 +596,28 @@ else
         {
             isSubmitting = false;
         }
+    }
+
+    private void UpdateImportedProfile(VirtualCompany.Shared.Contracts.Documents.DocumentOnboardingReport result)
+    {
+        foreach (var record in result.Records ?? [])
+        {
+            if (record.RecordId != model.CompanyId) continue;
+            if (record.Kind == "currency" && string.IsNullOrWhiteSpace(model.Currency)) model.Currency = record.Name;
+            if (record.Kind == "language" && string.IsNullOrWhiteSpace(model.Language)) model.Language = record.Name;
+            if (record.Kind == "timezone" && string.IsNullOrWhiteSpace(model.Timezone)) model.Timezone = record.Name;
+            if (record.Kind == "compliance_region" && string.IsNullOrWhiteSpace(model.ComplianceRegion)) model.ComplianceRegion = record.Name;
+            if (record.Kind == "industry" && string.IsNullOrWhiteSpace(model.Industry)) model.Industry = record.Name;
+            if (record.Kind == "business_type" && string.IsNullOrWhiteSpace(model.BusinessType)) model.BusinessType = record.Name;
+        }
+    }
+
+    private async Task<Guid?> PrepareDocumentWorkspaceAsync()
+    {
+        if (!ValidateDraftForSave()) { StateHasChanged(); return null; }
+        ApplyProgress(await PersistProgressAsync(currentStep));
+        StateHasChanged();
+        return model.CompanyId;
     }
 
     private async Task CompleteAsync()

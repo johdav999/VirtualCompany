@@ -33,6 +33,12 @@ public sealed class DeterministicSupportReplySafetyPolicy : ISupportReplySafetyP
     {
         var supportCase = await _dbContext.SupportCases.AsNoTracking().FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == supportCaseId, cancellationToken)
             ?? throw new InvalidOperationException("Support case was not found for safety evaluation.");
+        if (sourceReferencesJson == SupportCustomerAcknowledgement.Source)
+        {
+            return SupportCustomerAcknowledgement.Matches(supportCase, draftBody)
+                ? new("allow", [], [], Version)
+                : new("block", ["receipt_changed"], ["The case acknowledgement was modified."], Version);
+        }
         var currentSources = _sources is null ? sourceReferencesJson : await _sources.FilterAsync(companyId, sourceReferencesJson, cancellationToken);
         return SupportReplySafetyRules.Evaluate(supportCase.Category, draftBody, currentSources);
     }

@@ -46,7 +46,7 @@ public sealed class SupportQualityApiClient(ICompanyApiTransport transport,bool 
     private static string DescribeFailure(HttpStatusCode status, string? detail)
     {
         var culture = CultureInfo.CurrentUICulture;
-        if (culture.TwoLetterISOLanguageName != "sv" && detail is not null)
+        if (culture.TwoLetterISOLanguageName is not ("sv" or "fr" or "es") && detail is not null)
             return detail;
 
         var key = status switch

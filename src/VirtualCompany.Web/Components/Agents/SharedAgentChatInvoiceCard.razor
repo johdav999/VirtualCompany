@@ -1,0 +1,97 @@
+@using VirtualCompany.Shared.Contracts.Chat
+@inject IStringLocalizer<SharedAgentChatResources> Text
+
+<section class="chat-invoice-card" aria-label="@Text["OverdueInvoiceTitle"]" data-testid="chat-overdue-invoices">
+    <header class="chat-invoice-card__header">
+        <span class="chat-invoice-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21V3zM8.5 9h7m-7 4h7m-7 4h4"/>
+            </svg>
+        </span>
+        <div>
+            <h3>@Text["OverdueInvoiceTitle"]</h3>
+            <p>@Text["InvoiceResultAsOf", LocalDateTime.Date(Result.AsOfDate)]</p>
+        </div>
+    </header>
+    @if (Result.InvoiceCount == 0)
+    {
+        <p class="chat-invoice-card__empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>
+            </svg>
+            @Text["NoOverdueCustomerInvoices"]
+        </p>
+    }
+    else
+    {
+        <div class="chat-invoice-card__summary">
+            <dl>
+                <dt>@Text["InvoiceResultOutstanding"]</dt>
+                @foreach (var total in Result.Totals)
+                {
+                    <dd>@LocalMoney.Format(total.Amount, total.Currency)</dd>
+                }
+            </dl>
+            <span class="chat-invoice-card__count">
+                @Text[Result.InvoiceCount == 1 ? "OneOverdueInvoice" : "OverdueInvoiceCount", LocalNumber.Integer(Result.InvoiceCount)]
+            </span>
+        </div>
+        @if (Result.SingleCustomer is { } customer)
+        {
+            <p class="chat-invoice-card__customer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M4 21h16M6 21V5l12-2v18M10 8h.1m3.9 0h.1M10 12h.1m3.9 0h.1M10 16h.1m3.9 0h.1"/>
+                </svg>
+                @customer
+            </p>
+        }
+        <ul class="chat-invoice-card__rows">
+            @foreach (var invoice in Result.Invoices)
+            {
+                <li @key="invoice.InvoiceId">
+                    <div class="chat-invoice-card__row-main">
+                        <a href="@FinanceRoutes.BuildInvoiceDetailPath(invoice.InvoiceId, CompanyId)">
+                            @Text["InvoiceResultReference", invoice.Reference]
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="m9 6 6 6-6 6"/>
+                            </svg>
+                        </a>
+                        <strong>@LocalMoney.Format(invoice.Outstanding, invoice.Currency)</strong>
+                    </div>
+                    @if (Result.SingleCustomer is null)
+                    {
+                        <div class="chat-invoice-card__row-customer">@invoice.Customer</div>
+                    }
+                    <div class="chat-invoice-card__row-detail">
+                        <span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v5m8-5v5M4 11h16"/>
+                            </svg>
+                            @Text["InvoiceResultDue", LocalDateTime.Date(invoice.DueDate)]
+                        </span>
+                        <span class="chat-invoice-card__late">
+                            @Text[invoice.DaysOverdue == 1 ? "InvoiceResultOneDayLate" : "InvoiceResultDaysLate", LocalNumber.Integer(invoice.DaysOverdue)]
+                        </span>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    <footer class="chat-invoice-card__footer">
+        @if (Result.InvoiceCount > Result.Invoices.Count)
+        {
+            <span>@Text["InvoiceResultShowing", LocalNumber.Integer(Result.Invoices.Count), LocalNumber.Integer(Result.InvoiceCount)]</span>
+        }
+        <a href="@FinanceRoutes.BuildOverdueReceivablesAgingPath(Result.AsOfDate, CompanyId)">
+            @Text["OpenOverdueInvoiceReport"]
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M5 12h14m-5-5 5 5-5 5"/>
+            </svg>
+        </a>
+    </footer>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SharedAgentChatOverdueInvoices Result { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+}

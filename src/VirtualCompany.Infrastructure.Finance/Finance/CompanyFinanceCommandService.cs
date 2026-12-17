@@ -162,6 +162,11 @@ public sealed partial class CompanyFinanceCommandService : IFinanceCommandServic
                 $"Unsupported invoice status '{command.Status}'. Allowed values: {string.Join(", ", FinanceInvoiceApprovalStatuses.EditableValues)}.");
         }
 
+        if (normalizedStatus is "pending_approval" or "approved" &&
+            _serviceProvider?.GetService<IInvoiceReviewApprovalOutcome>() is { } invoiceReview &&
+            await invoiceReview.ApplyRecordedAsync(command.CompanyId, command.InvoiceId, cancellationToken) is { } reviewedInvoice)
+            return MapInvoice(reviewedInvoice);
+
         var workflowService = _serviceProvider?.GetService<IInvoiceReviewWorkflowService>();
         var invoice = await _dbContext.FinanceInvoices
             .IgnoreQueryFilters()

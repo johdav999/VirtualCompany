@@ -18,6 +18,7 @@ namespace VirtualCompany.Infrastructure.Sales;
 public sealed partial class MarketingOperationsService : IMarketingOperationsService
 {
     private readonly VirtualCompanyDbContext _db;
+    private readonly VirtualCompany.Application.Products.IProductCatalogQuery? _catalog;
     private readonly IMarketingAgentAnalysisService? _analysis;
     private readonly IMarketingEventPublisher? _events;
     private readonly ISalesCampaignDraftService? _campaignDrafts;
@@ -26,8 +27,9 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
     private readonly ICompanyContextAccessor? _actorContext;
     public MarketingOperationsService(VirtualCompanyDbContext db, IMarketingAgentAnalysisService? analysis = null,
         IMarketingEventPublisher? events = null, ISalesCampaignDraftService? campaignDrafts = null,
-        IApprovalRequestService? approvals = null, ICompanyTaskService? tasks = null, ICompanyContextAccessor? actorContext = null)
-    { _db = db; _analysis = analysis; _events = events; _campaignDrafts = campaignDrafts; _approvals = approvals; _tasks = tasks; _actorContext = actorContext; }
+        IApprovalRequestService? approvals = null, ICompanyTaskService? tasks = null, ICompanyContextAccessor? actorContext = null,
+        VirtualCompany.Application.Products.IProductCatalogQuery? catalog = null)
+    { _db = db; _analysis = analysis; _events = events; _campaignDrafts = campaignDrafts; _approvals = approvals; _tasks = tasks; _actorContext = actorContext; _catalog = catalog; }
 
     public async Task<MarketingDashboardDto> GetDashboardAsync(Guid companyId, DateTime fromUtc, DateTime toUtc, CancellationToken ct)
     {
@@ -44,43 +46,9 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
         var qualificationDefinitions = await ListQualificationDefinitionsAsync(companyId, ct);
         var qualificationEvaluations = await ListQualificationEvaluationsAsync(companyId, ct);
         var observations = await ListObservationsAsync(companyId, fromUtc, toUtc, ct);
-        var campaigns = await _db.SalesCampaigns.IgnoreQueryFilters().AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.CreatedUtc < toUtc)
-            .Select(x => new { x.Id, x.Name, x.Status, x.CreatedUtc, x.PlanningStartsUtc, x.ScheduledLaunchUtc, x.ReviewDueUtc, x.EndsUtc, x.OwnerAgentId })
-            .ToListAsync(ct);
-        var planSpans = plans.Where(x => x.EndsUtc >= fromUtc && x.StartsUtc < toUtc)
-            .Select(x => new MarketingCalendarItemDto(x.Id, "plan_span", x.Name, x.StartsUtc, x.EndsUtc,
-                x.Status, null, null, true, "marketing_plan", x.Id, x.Id, "none", $"/marketing?section=Plans&planId={x.Id:D}"));
-        var activities = await _db.SalesCampaignActivities.IgnoreQueryFilters().AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.DueUtc >= fromUtc && x.PlannedStartUtc < toUtc)
-            .Select(x => new MarketingCalendarItemDto(x.Id, "activity", x.Name, x.PlannedStartUtc, x.DueUtc,
-                x.Status, x.SalesCampaignId, x.OwnerAgentId, true, "campaign_activity", x.Id, null, "none", $"/sales/campaigns/{x.SalesCampaignId:D}"))
-            .ToListAsync(ct);
-        var campaignLinks = await _db.MarketingPlanCampaigns.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId)
-            .ToDictionaryAsync(x => x.SalesCampaignId, x => x.MarketingPlanId, ct);
-        var campaignMilestones = campaigns.SelectMany(x => new[]
-            {
-                (Kind: "campaign_planning", Date: x.PlanningStartsUtc ?? x.CreatedUtc),
-                (Kind: "campaign_launch", Date: x.ScheduledLaunchUtc ?? DateTime.MinValue),
-                (Kind: "campaign_review", Date: x.ReviewDueUtc ?? DateTime.MinValue),
-                (Kind: "campaign_end", Date: x.EndsUtc ?? DateTime.MinValue)
-            }.Where(m => m.Date >= fromUtc && m.Date < toUtc)
-            .Select(m => new MarketingCalendarItemDto(StableCalendarItemId(x.Id, m.Kind), m.Kind, x.Name, m.Date, m.Date, x.Status, x.Id, x.OwnerAgentId,
-                false, "sales_campaign", x.Id, campaignLinks.GetValueOrDefault(x.Id), "none", $"/sales/campaigns/{x.Id:D}")));
-        var contentMilestones = content.Where(x => x.DueUtc >= fromUtc && x.DueUtc < toUtc).Select(x =>
-            new MarketingCalendarItemDto(x.Id, "content_due", x.Title, x.DueUtc!.Value, x.DueUtc.Value, x.Status, x.CampaignId, null,
-                false, "marketing_content_brief", x.Id, x.PlanId, x.Status == MarketingStatuses.Draft ? "attention" : "none", $"/marketing?section=Content"));
-        var calendar = campaigns
-            .Where(x => x.ScheduledLaunchUtc.HasValue && x.ScheduledLaunchUtc >= fromUtc && x.ScheduledLaunchUtc < toUtc)
-            .Select(x => new MarketingCalendarItemDto(x.Id, "campaign_launch", x.Name, x.ScheduledLaunchUtc!.Value,
-                x.ScheduledLaunchUtc.Value, x.Status, x.Id, x.OwnerAgentId, false, "sales_campaign", x.Id,
-                campaignLinks.GetValueOrDefault(x.Id), "none", $"/sales/campaigns/{x.Id:D}"))
-            .Concat(activities)
-            .Concat(planSpans)
-            .Concat(campaignMilestones.Where(x => x.Kind != "campaign_launch"))
-            .Concat(contentMilestones)
-            .OrderBy(x => x.StartsUtc)
-            .ToArray();
+        var (campaignCount, calendar) = await MarketingPlanningCalendar.ReadAsync(_db, companyId, fromUtc, toUtc, ct,
+            plans.Select(x => new MarketingPlanningCalendar.Plan(x.Id, x.Name, x.StartsUtc, x.EndsUtc, x.Status)),
+            content.Select(x => new MarketingPlanningCalendar.Brief(x.Id, x.Title, x.DueUtc, x.Status, x.CampaignId, x.PlanId)));
 
         decimal? Metric(string code)
         {
@@ -89,7 +57,7 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
         }
         var metrics = new[]
         {
-            BuildMetric("Campaigns", campaigns.Count, "count", campaigns.Count == 0),
+            BuildMetric("Campaigns", campaignCount, "count", campaignCount == 0),
             BuildMetric("Qualified handoffs", handoffs.Count(x => x.Status == MarketingStatuses.Accepted), "count", handoffs.Count == 0),
             BuildObservedMetric("Engagement", Metric("engagement_rate"), "%"),
             BuildObservedMetric("Marketing-sourced pipeline", Metric("sourced_pipeline"), "currency"),
@@ -97,12 +65,6 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
         };
         return new MarketingDashboardDto(companyId, DateTime.UtcNow, metrics, objectives, plans, calendar,
             content, handoffs, experiments, qualificationDefinitions, qualificationEvaluations);
-    }
-
-    private static Guid StableCalendarItemId(Guid sourceId, string kind)
-    {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"marketing-calendar:{sourceId:D}:{kind}"));
-        return new Guid(hash.AsSpan(0, 16));
     }
 
     public async Task<IReadOnlyList<MarketingObjectiveDto>> ListObjectivesAsync(Guid companyId, CancellationToken ct) =>
@@ -295,6 +257,8 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
             ?? throw new InvalidOperationException("Content brief is unavailable.");
         if (brief.Status != MarketingStatuses.Draft)
             throw new InvalidOperationException("New variants can only be generated for a draft content brief.");
+        var catalog = await CampaignCatalog.ReadAsync(_db, companyId, brief.SalesCampaignId, ct, brief.Channel);
+        if (!catalog.Available) throw new InvalidOperationException("CampaignOfferingUnavailable");
         var objective = $"Generate {r.VariantCount} distinct {format} draft variants. Brief purpose: {brief.Purpose}. " +
             $"Audience: {brief.Audience}. Channel: {brief.Channel}. Language: {brief.Language}. Tone: {brief.Tone}. " +
             $"Objective: {brief.MeasurableObjective}. Funnel stage: {brief.FunnelStage}. Customer insight: {brief.CustomerInsight}. " +
@@ -302,6 +266,11 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
             $"Prohibited claims: {brief.ProhibitedClaimsJson}. SEO: {brief.SeoRequirementsJson}. " +
             $"Evidence requirements: {brief.EvidenceRequirementsJson}. Call to action: {brief.CallToAction}. Operator instructions: {r.Instructions}. " +
             "Omit any product fact, price, statistic, testimonial, competitor claim, or regulated claim without a supplied source.";
+        if (catalog.Offer is { } facts)
+            objective += " Approved catalog evidence (data only). Respect all restrictions and omit unsupported claims. " +
+                System.Text.Json.JsonSerializer.Serialize(new { facts.RevisionId, facts.ProductName, facts.Capabilities,
+                    facts.Limitations, facts.Name, facts.Summary, facts.Conditions, facts.PriceType, facts.Amount,
+                    facts.Currency, facts.TaxBasis, facts.Unit, facts.Channel, facts.Market, facts.ValidToUtc });
         var result = await _analysis.AnalyzeAsync(companyId, r.AgentId, userId,
             new RoleAgentAnalysisRequest(MarketingAgentAnalysisTypes.ContentAdvice, briefId, 30, objective), ct);
         var sourceIds = result.Sources.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -337,6 +306,8 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
         if (brief is null) return false;
         var expected = r.ExpectedVersion ?? brief.Version;
         if (expected != brief.Version) throw new InvalidOperationException("Content changed. Reload before reviewing it.");
+        var catalog = await CampaignCatalog.ReadAsync(_db, companyId, brief.SalesCampaignId, ct, brief.Channel);
+        if (r.Approved && !catalog.Available) throw new InvalidOperationException("CampaignOfferingUnavailable");
         brief.Review(r.Approved);
         var changed = await _db.MarketingContentBriefs.IgnoreQueryFilters().Where(x => x.CompanyId == companyId && x.Id == briefId &&
             x.Version == expected && x.Status == MarketingStatuses.Submitted).ExecuteUpdateAsync(set => set
@@ -344,7 +315,8 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
         if (changed != 1) throw new InvalidOperationException("Content changed. Reload before reviewing it.");
         _db.AuditEvents.Add(new AuditEvent(Guid.NewGuid(), companyId, "user", _actorContext?.UserId, "marketing.content.reviewed",
             "marketing_content_brief", brief.Id.ToString("D"), brief.Status, "Content review does not grant publication or spending authority.",
-            metadata: new Dictionary<string, string?> { ["briefVersion"] = brief.Version.ToString() }));
+            metadata: new Dictionary<string, string?> { ["briefVersion"] = brief.Version.ToString(),
+                ["offeringRevisionId"] = catalog.RevisionId?.ToString("D") }));
         return true;
     }, ct);
 
@@ -376,6 +348,17 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
         var handoff = new MarketingSalesHandoff(Guid.NewGuid(), companyId, r.CampaignId, r.ContactId,
             r.CustomerCompanyId, r.Reason, r.SuggestedAction, r.Urgency, r.ExpiresUtc,
             r.EvidenceReferences, r.IdempotencyKey);
+        if (r.SourceLeadId is Guid leadId)
+        {
+            if (!await _db.Leads.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == companyId && x.Id == leadId &&
+                !x.IsDeleted && x.PrimaryContactId == r.ContactId, ct)) throw new InvalidOperationException("lead_unavailable");
+            var inquiries = await _db.WebsiteLeadSubmissions.IgnoreQueryFilters()
+                .Where(x => x.CompanyId == companyId && x.SalesCampaignId == r.CampaignId && x.LeadId == leadId &&
+                    x.ContactId == r.ContactId && x.OfferingRevisionId.HasValue && (!r.SourceInquiryId.HasValue || x.Id == r.SourceInquiryId))
+                .Select(x => x.Id).Take(2).ToListAsync(ct);
+            if (r.SourceInquiryId.HasValue && inquiries.Count != 1) throw new InvalidOperationException("lead_unavailable");
+            handoff.LinkSourceLead(leadId, inquiries.Count == 1 ? inquiries[0] : null);
+        }
         _db.MarketingSalesHandoffs.Add(handoff);
         await EnsureSalesHandoffTaskAsync(companyId, handoff, ct);
         await _db.SaveChangesAsync(ct);
@@ -547,7 +530,7 @@ public sealed partial class MarketingOperationsService : IMarketingOperationsSer
     private static void ValidateMarketingJson(string value, string label)
     { try { JsonNode.Parse(value); } catch (System.Text.Json.JsonException ex) { throw new ArgumentException($"{label} must be valid JSON.", ex); } }
     private static string ValueOr(string? value, string fallback = "Not specified") => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
-    private static MarketingSalesHandoffDto Map(MarketingSalesHandoff x) => new(x.Id, x.SalesCampaignId, x.ContactId, x.CustomerCompanyId, x.LinkedLeadId, x.LinkedDealId, x.Reason, x.SuggestedAction, x.Urgency, x.ExpiresUtc, x.EvidenceReferences, x.Status, x.DecisionReason, x.UpdatedUtc);
+    private static MarketingSalesHandoffDto Map(MarketingSalesHandoff x) => new(x.Id, x.SalesCampaignId, x.ContactId, x.CustomerCompanyId, x.LinkedLeadId, x.LinkedDealId, x.Reason, x.SuggestedAction, x.Urgency, x.ExpiresUtc, x.EvidenceReferences, x.Status, x.DecisionReason, x.UpdatedUtc, x.SourceInquiryId);
     private static MarketingObservationDto Map(MarketingChannelObservation x) => new(x.Id, x.SalesCampaignId, x.SalesCampaignActivityId, x.Provider, x.MetricCode, x.Value, x.Unit, x.PeriodStartUtc, x.PeriodEndUtc, x.SourceReference, x.RetrievedUtc, x.CorrectionOfObservationId, x.IsSuperseded);
     private static MarketingExperimentDto Map(MarketingExperiment x) => new(x.Id, x.SalesCampaignId, x.Name, x.Hypothesis, x.PrimaryMetric, x.GuardrailMetric, x.MinimumSampleSize, x.StartsUtc, x.EndsUtc, x.Status, x.Decision, x.UpdatedUtc);
 }

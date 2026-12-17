@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Approvals;
 using VirtualCompany.Application.Auth;
+using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Application.Mailbox;
 using VirtualCompany.Domain.Entities;
@@ -33,6 +34,9 @@ public sealed partial class CompanyFinanceBillInboxService : IFinanceBillInboxSe
     private readonly IApprovalAutomationService _approvalAutomationService;
     private readonly IAccountingAuthorityPolicy _accountingAuthorityPolicy;
     private readonly SupplierApprovalAutomationOptions _supplierApprovalAutomationOptions;
+    private readonly IMailboxOAuthAccessTokenLeaseService? _mailboxReadLease;
+    private readonly ICompanyDocumentStorage? _sourceDocumentStorage;
+    private readonly ITrustedCompanyDocumentIngestionService? _sourceDocumentIngestion;
 
     public CompanyFinanceBillInboxService(
         VirtualCompanyDbContext dbContext,
@@ -49,7 +53,10 @@ public sealed partial class CompanyFinanceBillInboxService : IFinanceBillInboxSe
         ICompanyContextAccessor? companyContextAccessor = null,
         IMailboxProviderRegistry? mailboxProviderRegistry = null,
         IFieldEncryptionService? fieldEncryption = null,
-        IEnumerable<IDocumentTextExtractor>? documentTextExtractors = null)
+        IEnumerable<IDocumentTextExtractor>? documentTextExtractors = null,
+        IMailboxOAuthAccessTokenLeaseService? mailboxReadLease = null,
+        ICompanyDocumentStorage? sourceDocumentStorage = null,
+        ITrustedCompanyDocumentIngestionService? sourceDocumentIngestion = null)
     {
         _dbContext = dbContext;
         _auditEventWriter = auditEventWriter;
@@ -66,5 +73,8 @@ public sealed partial class CompanyFinanceBillInboxService : IFinanceBillInboxSe
         _accountingAuthorityPolicy = accountingAuthorityPolicy;
         _supplierApprovalAutomationOptions = supplierApprovalAutomationOptions.Value;
         _companyContextAccessor = companyContextAccessor;
+        _mailboxReadLease = mailboxReadLease;
+        _sourceDocumentStorage = sourceDocumentStorage;
+        _sourceDocumentIngestion = sourceDocumentIngestion;
     }
 }

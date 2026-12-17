@@ -210,19 +210,23 @@ public sealed class FeatureWorkspaceComponentTests
             .Add(x => x.ReviewContentAsync, value => reviewed = value));
         Assert.Single(cut.FindAll(".marketing-content-list article"));
         Assert.Equal(MarketingJourneyRoutes.Review(company, campaign, selected, origin), cut.Find("article a").GetAttribute("href"));
+        Assert.Empty(videoTransport.Requests);
+        cut.FindAll(".studio-tabs button")[1].Click();
         var videoPanel = cut.FindComponent<MarketingVideoPanel>();
         Assert.Equal(company, videoPanel.Instance.CompanyId);
         Assert.Equal(selected, videoPanel.Instance.BriefId);
         Assert.Equal(1, videoPanel.Instance.BriefVersion);
         Assert.Contains("Create video", videoPanel.Markup);
+        cut.FindAll(".studio-tabs button")[2].Click();
         Assert.Equal(new[] { "api/marketing/video-production/config", "api/marketing/video-production/config", $"api/marketing/content/{selected:D}/videos", $"api/marketing/content/{selected:D}/video-packages" }.Order(), videoTransport.Requests.Order());
+        cut.FindAll(".studio-tabs button")[0].Click();
         cut.FindAll("article button").Single(button => button.TextContent == "Approve").Click();
         Assert.Equal((selected, true), reviewed);
     }
 
     public static TheoryData<Type> Workspaces => new()
     {
-        typeof(MarketingOverviewWorkspace), typeof(MarketingStrategyWorkspace), typeof(MarketingSegmentsWorkspace),
+        typeof(MarketingCampaignsWorkspace), typeof(MarketingStrategyWorkspace), typeof(MarketingSegmentsWorkspace),
         typeof(MarketingIntelligenceWorkspace), typeof(MarketingObjectivesWorkspace), typeof(MarketingPlansWorkspace),
         typeof(MarketingCalendarWorkspace), typeof(MarketingContentWorkspace), typeof(MarketingAudiencesWorkspace),
         typeof(MarketingHandoffsWorkspace), typeof(MarketingExperimentsWorkspace), typeof(MarketingChannelsWorkspace),
@@ -235,9 +239,11 @@ public sealed class FeatureWorkspaceComponentTests
     {
         using var context = Context();
         var company = Guid.NewGuid();
-        var section = component.Name["Marketing".Length..^"Workspace".Length];
+        var section = component == typeof(MarketingCampaignsWorkspace) ? "Overview" : component.Name["Marketing".Length..^"Workspace".Length];
         var http = new HttpClient(new MarketingReadHandler(company)) { BaseAddress = new("http://localhost/") };
         context.Services.AddSingleton(new MarketingApiClient(new CompanyApiTransport(http), offline: false));
+        context.Services.AddSingleton(new MarketingOperationalApiClient(new CompanyApiTransport(http), offline: false));
+        context.ComponentFactories.AddStub<VirtualCompany.Web.Components.DocumentOnboardingPanel>();
         context.Services.AddSingleton(new GuidedWorkApiClient(new CompanyApiTransport(http), offline: false));
         context.Services.AddSingleton(new OnboardingApiClient(http));
         context.Services.AddSingleton(new SalesApiClient(http));
@@ -248,8 +254,8 @@ public sealed class FeatureWorkspaceComponentTests
         var cut = context.RenderComponent<MarketingDashboard>();
         Assert.True(cut.FindAll(".marketing-state--error").Count == 0, cut.FindAll(".marketing-state--error").FirstOrDefault()?.TextContent);
         cut.WaitForAssertion(() => Assert.Contains(cut.FindComponents<ComponentBase>(), child => child.Instance.GetType() == component));
-        Assert.Equal(section, cut.Find("nav[aria-label='Marketing sections'] a.active").TextContent);
-        Assert.All(cut.FindAll("nav[aria-label='Marketing sections'] a"), link =>
+        Assert.Contains("section=" + section, cut.Find(".campaign-nav a[aria-current='page']").GetAttribute("href"));
+        Assert.All(cut.FindAll(".campaign-nav a"), link =>
             Assert.Contains($"companyId={company:D}", link.GetAttribute("href")));
         Assert.Empty(cut.FindAll(".marketing-state--error"));
     }
@@ -259,13 +265,17 @@ public sealed class FeatureWorkspaceComponentTests
     public void Empty_feature_workspaces_render_without_backend_services_or_state_names_in_copy(Type component)
     {
         using var context = Context();
+        var http = new HttpClient(new MarketingReadHandler(Guid.Empty)) { BaseAddress = new("http://localhost/") };
+        context.Services.AddSingleton(new MarketingApiClient(new CompanyApiTransport(http), false));
+        context.Services.AddSingleton(new MarketingOperationalApiClient(new CompanyApiTransport(http), false));
+        context.ComponentFactories.AddStub<MarketingNewCampaign>();
         var parameters = new Dictionary<string, object>();
         foreach (var property in component.GetProperties())
         {
             if (property.PropertyType.Namespace == typeof(MarketingPlansState).Namespace && property.Name.EndsWith("State"))
                 parameters[property.Name] = Activator.CreateInstance(property.PropertyType)!;
             else if (property.Name == "Dashboard") parameters[property.Name] = EmptyDashboard();
-            else if (property.Name == "WithCompany") parameters[property.Name] = (Func<string, string>)(path => path);
+            else if (property.Name is "WithCompany" or "SectionLink") parameters[property.Name] = (Func<string, string>)(path => path);
         }
         var cut = context.RenderComponent<DynamicComponent>(p => p.Add(x => x.Type, component).Add(x => x.Parameters, parameters));
         Assert.NotEmpty(cut.Markup);
@@ -334,6 +344,8 @@ public sealed class FeatureWorkspaceComponentTests
                         ActiveCompany = new() { CompanyId = company, MembershipRole = "owner", Status = "active" }
                     })
                 },
+                "/api/marketing/publishing-calendar" => new(HttpStatusCode.OK) { Content = JsonContent.Create(new VirtualCompany.Shared.Contracts.Marketing.PublishingCalendarWeek(
+                    new DateOnly(2026, 12, 7), "UTC", false, [], [], [], [])) },
                 "/api/marketing/dashboard" => new(HttpStatusCode.OK) { Content = JsonContent.Create(EmptyDashboard() with { CompanyId = company }) },
                 "/api/marketing/daily-review" => new(HttpStatusCode.NoContent),
                 _ when path == $"/api/companies/{company}/guided-work-sessions" => new(HttpStatusCode.OK)

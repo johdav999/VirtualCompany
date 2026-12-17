@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Marketing;
 using VirtualCompany.Web.Services;
 
 namespace VirtualCompany.Web.Features.Marketing;
@@ -15,8 +16,8 @@ public sealed class MarketingStrategyState
 
     public sealed class StrategyProposalFormModel
     {
-        public string Title { get; set; } = "Growth strategy";
-        public string Objective { get; set; } = "Create an evidence-grounded 4P and STP strategy aligned to company goals, product facts, customer needs, price sensitivity, channel presence, and competitive evidence.";
+        public string Title { get; set; } = MarketingResources.Get("GrowthStrategy");
+        public string Objective { get; set; } = MarketingResources.Get("CreateAnEvidenceGroundedPAndStpStrategyAligned");
         public Guid SegmentVersionId { get; set; }
     }
     public sealed class DecompositionFormModel
@@ -24,6 +25,6 @@ public sealed class MarketingStrategyState
         public Guid StrategyId { get; set; }
         public Guid CampaignId { get; set; }
         public Guid ObjectiveId { get; set; }
-        public string PlanName { get; set; } = "Strategy execution plan";
+        public string PlanName { get; set; } = MarketingResources.Get("StrategyExecutionPlan");
     }
 }

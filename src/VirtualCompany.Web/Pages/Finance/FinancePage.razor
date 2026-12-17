@@ -21,13 +21,13 @@
     }
     @if (OperatingMode is not null)
     {
-        <section class="alert @OperatingModeAlertClass mb-3" role="status" aria-label="Finance operating mode">
+        <section class="alert @OperatingModeAlertClass mb-3" role="status" aria-label="@FinanceText["FinanceOperatingMode"]">
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <strong>Accounting authority: @OperatingModeAuthorityLabel</strong>
-                <span class="badge text-bg-light">Data source: @OperatingModeSourceLabel</span>
+                <strong>@FinanceText["AccountingAuthority0", OperatingModeAuthorityLabel]</strong>
+                <span class="badge text-bg-light">@FinanceText["DataSource0", OperatingModeSourceLabel]</span>
                 @if (!OperatingMode.IsReadyForOperationalPosting)
                 {
-                    <span class="badge text-bg-warning">Posting is paused</span>
+                    <span class="badge text-bg-warning">@FinanceText["PostingIsPaused"]</span>
                 }
             </div>
             <div class="small mt-1">@OperatingMode.NextAction</div>

@@ -56,6 +56,14 @@ public sealed class FinanceIntegrationWriteApprovalService : IFinanceIntegration
         FinanceIntegrationWriteCommand request,
         CancellationToken cancellationToken)
     {
+        // A provider cannot create or replace a retained write belonging to another connection.
+        if (request.ConnectionId is Guid requestedConnection &&
+            !await _dbContext.FinanceIntegrationConnections.AnyAsync(x => x.CompanyId == request.CompanyId &&
+                x.Id == requestedConnection && x.ProviderKey == request.ProviderKey, cancellationToken) ||
+            await _dbContext.FinanceIntegrationWriteCommands.AnyAsync(x => x.CompanyId == request.CompanyId &&
+                x.Id == request.WriteRequestId && x.Connection != null &&
+                (x.Connection.CompanyId != request.CompanyId || x.Connection.ProviderKey != request.ProviderKey), cancellationToken))
+            throw new ArgumentException("The selected connection does not belong to this provider and company.");
         var commandType = FinanceIntegrationWriteCommandTypes.Normalize(request.CommandType);
         var authorityDecision = await EnsureAuthorityAllowsAsync(request, cancellationToken);
         var now = _timeProvider.GetUtcNow().UtcDateTime;

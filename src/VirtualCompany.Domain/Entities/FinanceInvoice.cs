@@ -117,6 +117,16 @@ public sealed class FinanceInvoice : ICompanyOwnedEntity
     public ICollection<PaymentAllocation> Allocations { get; } = new List<PaymentAllocation>();
     public CompanyKnowledgeDocument? Document { get; private set; }
 
+    public void LinkSourceDocument(CompanyKnowledgeDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.CompanyId != CompanyId)
+            throw new InvalidOperationException("The invoice and source document must belong to the same company.");
+
+        DocumentId = document.Id;
+        Document = document;
+    }
+
     public void ApplySyncedSnapshot(
         Guid counterpartyId,
         DateTime issuedUtc,
@@ -169,6 +179,25 @@ public sealed class FinanceInvoice : ICompanyOwnedEntity
         PostingStatus = ResolvePostingStatus(normalized);
         DueStatus = ResolveDueStatus(DueUtc, SettlementStatus);
         UpdatedUtc = DateTime.UtcNow;
+    }
+
+    public void ApproveForAccounting()
+    {
+        if (PostingStatus != FinanceDocumentPostingStatuses.Draft ||
+            !IsValidApprovalStatusTransition(Status, "approved"))
+            throw new InvalidOperationException("Only a draft invoice eligible for review can be approved for accounting.");
+
+        Status = "approved";
+        UpdatedUtc = DateTime.UtcNow;
+    }
+
+    public void RecordLedgerPosting(DateTime postedUtc)
+    {
+        if (PostingStatus != FinanceDocumentPostingStatuses.Draft)
+            return;
+
+        PostingStatus = FinanceDocumentPostingStatuses.Booked;
+        UpdatedUtc = EntityTimestampNormalizer.NormalizeUtc(postedUtc, nameof(postedUtc));
     }
 
     public void ApplySettlementStatus(string settlementStatus)

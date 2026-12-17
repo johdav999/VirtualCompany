@@ -1,0 +1,40 @@
+@using VirtualCompany.Application.Support
+@inject IStringLocalizer<SupportCustomerResources> Text
+@inject IServiceProvider Services
+
+<section class="vc-panel p-3">
+    <button class="btn btn-link p-0" aria-expanded="@open" @onclick="ToggleAsync"><SupportCaseIcon Name="star" /> @Text["Feedback"]</button>
+    @if (open)
+    {
+        @if (failed) { <p role="alert">@Text["Failed"] <button class="btn btn-link" @onclick="LoadAsync">@Text["Retry"]</button></p> }
+        else if (result is null) { <p role="status">@Text["Loading"]</p> }
+        else
+        {
+            <dl class="d-flex flex-wrap gap-4 my-3">
+                <div><dt>@Text["Satisfied"]</dt><dd class="h4">@Percent(result.Positive, result.Responses)</dd></div>
+                <div><dt>@Text["ResponseRate"]</dt><dd class="h4">@Percent(result.Responses, result.Eligible)</dd></div>
+            </dl>
+            <p>@Text["FeedbackCounts", result.Responses, result.Eligible]</p>
+            <small>@Text["FeedbackBasis"]</small>
+        }
+    }
+</section>
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    private Guid selected;
+    private SupportCustomerFeedback? result;
+    private bool open, failed;
+    protected override void OnParametersSet()
+    {
+        if (selected == CompanyId) return;
+        selected = CompanyId; open = false; failed = false; result = null;
+    }
+    private string Percent(int value, int total) => total == 0 ? Text["NoData"].Value : ((decimal)value / total).ToString("P0");
+    private async Task ToggleAsync() { open = !open; if (open) await LoadAsync(); }
+    private async Task LoadAsync()
+    {
+        var company = selected; failed = false;
+        try { var next = await Services.GetRequiredService<SupportCustomerApiClient>().FeedbackAsync(company, default); if (selected == company) result = next; }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException) { if (selected == company) failed = true; }
+    }
+}

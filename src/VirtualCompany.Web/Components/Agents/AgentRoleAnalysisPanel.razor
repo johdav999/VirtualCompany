@@ -88,7 +88,7 @@
         }
         @if (State.FinanceCashAnalysis is not null)
         {
-            <div class="finance-agent-scenarios mt-3" aria-label="Cash scenario comparison">
+            <div class="finance-agent-scenarios mt-3" aria-label="@AgentText["CashScenarioComparison"]">
                 @foreach (var scenario in new[] { State.FinanceCashAnalysis.Baseline, State.FinanceCashAnalysis.Upside, State.FinanceCashAnalysis.Downside })
                 {
                     <article>
@@ -214,11 +214,11 @@
         {
             @foreach (var currencyGroup in State.SalesForecast.Scenarios.GroupBy(x => x.Currency))
             {
-                <div class="sales-scenario-heading mt-3"><strong>@currencyGroup.Key forecast</strong><small>@currencyGroup.First().DealCount deals in horizon</small></div>
-                <div class="finance-agent-scenarios" aria-label="@currencyGroup.Key sales forecast scenarios">
+                <div class="sales-scenario-heading mt-3"><strong>@AgentText["ForecastFormat", currencyGroup.Key]</strong><small>@AgentText["DealsInHorizonFormat", currencyGroup.First().DealCount]</small></div>
+                <div class="finance-agent-scenarios" aria-label="@AgentText["SalesForecastScenarios", currencyGroup.Key]">
                     @foreach (var scenario in currencyGroup)
                     {
-                        <article><span>@FormatSalesScenario(scenario.Scenario)</span><strong>@scenario.ExpectedRevenue.ToString("N0") @scenario.Currency</strong><small>@FormatSignedMoney(scenario.ChangeFromBaseline, scenario.Currency) from commit</small><small>@scenario.HighRiskDeals high risk · @scenario.UnknownRiskDeals unknown risk</small></article>
+                        <article><span>@FormatSalesScenario(scenario.Scenario)</span><strong>@scenario.ExpectedRevenue.ToString("N0") @scenario.Currency</strong><small>@AgentText["FromCommitFormat", FormatSignedMoney(scenario.ChangeFromBaseline, scenario.Currency)]</small><small>@AgentText["HighRiskUnknownRiskFormat", scenario.HighRiskDeals, scenario.UnknownRiskDeals]</small></article>
                     }
                 </div>
             }
@@ -330,11 +330,11 @@
     [Parameter] public EventCallback CommitFinancePaymentRunAsync { get; set; }
     private IReadOnlyList<RoleAnalysisOption> RoleAnalysisOptions => AgentRoleAnalysisState.OptionsFor(Profile.Department);
     private static int PaymentGroupOrder(string group) => group switch { "pay" => 0, "defer" => 1, "dispute_or_review" => 2, _ => 3 };
-    private static string FormatPaymentGroup(string group) => group switch { "pay" => "Pay", "defer" => "Defer", "dispute_or_review" => "Review", _ => "Not eligible" };
+    private string FormatPaymentGroup(string group) => group switch { "pay" => AgentText["PaymentGroupPay"].Value, "defer" => AgentText["PaymentGroupDefer"].Value, "dispute_or_review" => AgentText["Review"].Value, _ => AgentText["PaymentGroupNotEligible"].Value };
     private static string PaymentGroupBadge(string group) => group switch { "pay" => "badge text-bg-success", "defer" => "badge text-bg-warning", "dispute_or_review" => "badge text-bg-primary", _ => "badge text-bg-light" };
     private static string FormatReasonCode(string value) => value.Replace('_', ' ');
-    private static string FormatFinanceScenario(string value) => value switch { "baseline" => "Baseline", "upside" => "Upside", "downside" => "Downside", _ => value };
-    private static string FormatSalesScenario(string value) => value switch { "commit" => "Commit", "best_case" => "Best case", "downside" => "Downside", _ => FormatReasonCode(value) };
+    private string FormatFinanceScenario(string value) => value switch { "baseline" => AgentText["ScenarioBaseline"].Value, "upside" => AgentText["ScenarioUpside"].Value, "downside" => AgentText["ScenarioDownside"].Value, _ => value };
+    private string FormatSalesScenario(string value) => value switch { "commit" => AgentText["ScenarioCommit"].Value, "best_case" => AgentText["ScenarioBestCase"].Value, "downside" => AgentText["ScenarioDownside"].Value, _ => FormatReasonCode(value) };
     private string FormatSupportDeadline(DateTime? dueUtc, decimal? minutes) =>
         !dueUtc.HasValue
             ? AgentText["NoTarget"]
@@ -343,6 +343,6 @@
                 : AgentText["DeadlineRemaining", LocalNumber.Decimal(minutes!.Value / 60m, 1)];
     private static string FormatSignedMoney(decimal value, string currency) => $"{(value >= 0 ? "+" : string.Empty)}{value:N0} {currency}";
 
-    private static string FormatClaimType(string type) => type switch { "confirmed_fact" => "Confirmed", "inference" => "Inference", _ => "Unknown" };
+    private string FormatClaimType(string type) => type switch { "confirmed_fact" => AgentText["ClaimConfirmed"].Value, "inference" => AgentText["ClaimInference"].Value, _ => AgentText["ApprovalStatusUnknown"].Value };
 
 }

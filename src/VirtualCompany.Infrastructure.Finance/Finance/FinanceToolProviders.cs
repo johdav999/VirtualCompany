@@ -1,7 +1,8 @@
-using VirtualCompany.Application.Agents;
-using VirtualCompany.Application.Finance;
+using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using VirtualCompany.Application.Agents;
+using VirtualCompany.Application.Finance;
 
 namespace VirtualCompany.Infrastructure.Finance;
 
@@ -380,6 +381,20 @@ public sealed class MockFinanceToolProvider : IFinanceToolProvider
             throw new ArgumentException(
                 $"Unsupported finance agent query '{query.QueryText}'. Supported queries: {string.Join(", ", FinanceAgentQueryRouting.SupportedPhrases)}.",
                 nameof(query));
+        }
+
+        if (intent is FinanceAgentQueryIntents.OverdueSupplierBills or FinanceAgentQueryIntents.OpenSupplierBills)
+        {
+            throw new InvalidOperationException(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv"
+                ? "Testleverantören saknar ett tillförlitligt underlag för leverantörsfakturor."
+                : "The mock provider has no authoritative supplier bill data.");
+        }
+
+        if (intent == FinanceAgentQueryIntents.GetInvoiceStatus)
+        {
+            throw new InvalidOperationException(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv"
+                ? "Testleverantören saknar tillförlitliga uppgifter om fakturastatus."
+                : "The mock provider has no authoritative invoice status data.");
         }
 
         return Task.FromResult(intent switch

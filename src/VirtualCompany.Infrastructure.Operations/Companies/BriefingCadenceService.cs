@@ -122,10 +122,14 @@ public sealed class BriefingCadenceService(VirtualCompanyDbContext db, ICompanyM
         var items = await Items(companyId, user, s, d.Cadence == "urgent", now, ct);
         return new(companyId, user, d.RecipientUserId, d.Routing, s.Timezone, d.ScheduledUtc,
             new DateTimeOffset(d.ScheduledUtc).ToOffset(BriefingCadenceCalendar.Zone(s.Timezone).GetUtcOffset(d.ScheduledUtc)).ToString("yyyy-MM-dd HH:mm zzz"),
-            items.Select(x => (DateTime?)x.UpdatedUtc).Max() ?? now, d.Cadence.Split(','), items, [ToAudit(d)]);
+            items.Select(x => (DateTime?)x.UpdatedUtc).Max() ?? now, d.Cadence.Split(','), items, [ToAudit(d, await WorkspaceNotificationPresentation.IsSwedishAsync(db, user, ct))]);
     }
-    private async Task<BriefingCadenceAudit[]> Audit(Guid c, Guid user, CancellationToken ct) => (await Deliveries(c).AsNoTracking().Where(x => x.OwnerUserId == user || x.RecipientUserId == user).OrderByDescending(x => x.ScheduledUtc).Take(30).ToArrayAsync(ct)).Select(ToAudit).ToArray();
-    private static BriefingCadenceAudit ToAudit(BriefingCadenceDelivery d) => new(d.Id, d.Cadence, d.ScheduledUtc, d.RecipientUserId, d.Routing, d.Status, d.Attempts, d.Reason, d.UpdatedUtc, Path(d.CompanyId, d.Id));
+    private async Task<BriefingCadenceAudit[]> Audit(Guid c, Guid user, CancellationToken ct)
+    {
+        var swedish = await WorkspaceNotificationPresentation.IsSwedishAsync(db, user, ct);
+        return (await Deliveries(c).AsNoTracking().Where(x => x.OwnerUserId == user || x.RecipientUserId == user).OrderByDescending(x => x.ScheduledUtc).Take(30).ToArrayAsync(ct)).Select(d => ToAudit(d, swedish)).ToArray();
+    }
+    private static BriefingCadenceAudit ToAudit(BriefingCadenceDelivery d, bool swedish) => new(d.Id, d.Cadence, d.ScheduledUtc, d.RecipientUserId, d.Routing, d.Status, d.Attempts, WorkspaceNotificationPresentation.CadenceReason(d.Reason, swedish), d.UpdatedUtc, Path(d.CompanyId, d.Id));
 
     public async Task<int> ScheduleDueAsync(Guid companyId, DateTime nowUtc, CancellationToken ct)
     {

@@ -64,6 +64,7 @@ public static class PlatformModuleRegistration
         services.AddScoped<ICompanyExecutionScopeFactory, CompanyExecutionScopeFactory>();
         services.AddScoped<VirtualCompany.Application.Agents.IAgentExecutionControlGate, AgentExecutionControlGate>();
         services.AddScoped<ClaimsPrincipalExternalUserIdentityFactory>();
+        services.AddScoped<PersistedCompanyActorScope>();
         services.AddScoped<ICurrentUserAccessor, HttpContextCurrentUserAccessor>();
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<IExternalUserIdentityAccessor, ClaimsExternalUserIdentityAccessor>();

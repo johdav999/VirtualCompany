@@ -27,7 +27,7 @@ public sealed class WeeklyWorkspaceJourneyTests
         Assert.Contains("Multi-year",cut.Find("[data-testid=workspace-period-picker]").TextContent);
         var detail = cut.Find(".weekly-metric").GetAttribute("href");
         Assert.Contains("week=2026-09-28", detail); Assert.Contains("lens=" + lens, detail);
-        var href = cut.Find(".weekly-commitments a").GetAttribute("href")!;
+        var href = cut.Find("[data-testid='weekly-priority'] .dashboard-priority__action").GetAttribute("href")!;
         var query = HttpUtility.ParseQueryString(new Uri("https://test.local" + href).Query);
         Assert.Equal(DashboardRoutes.BuildWeeklyPath(Company, lens, Week), query["returnUrl"]);
         Assert.Equal(Company.ToString("D"), query["companyId"]);
@@ -110,6 +110,32 @@ public sealed class WeeklyWorkspaceJourneyTests
         Assert.Null(await new WeeklyWorkspaceApiClient(new CompanyApiTransport(http), true).GetAsync(Company));
         handler.Status = HttpStatusCode.Forbidden; await Assert.ThrowsAsync<TodayWorkspaceAccessException>(() => client.GetAsync(Company));
     }
+
+    [Fact]
+    public async Task A_stalled_weekly_request_fails_before_the_shared_transport_timeout()
+    {
+        using var caller = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+        using var http = new HttpClient(new StalledWeeklyHandler()) { BaseAddress = new Uri("https://test.local") };
+        var client = new WeeklyWorkspaceApiClient(new CompanyApiTransport(http), false);
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync(Company, "company", Week, caller.Token));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(error.InnerException);
+        Assert.False(caller.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task Leaving_the_weekly_review_cancels_the_request_without_a_timeout_error()
+    {
+        using var caller = new CancellationTokenSource();
+        using var http = new HttpClient(new StalledWeeklyHandler()) { BaseAddress = new Uri("https://test.local") };
+        var client = new WeeklyWorkspaceApiClient(new CompanyApiTransport(http), false);
+        var request = client.GetAsync(Company, "company", Week, caller.Token);
+
+        caller.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+    }
     [Theory]
     [InlineData(false)][InlineData(true)]
     public void Campaign_source_opens_the_exact_scoped_record_or_explicitly_refuses_an_unknown_id(bool unknown)
@@ -154,6 +180,15 @@ public sealed class WeeklyWorkspaceJourneyTests
         public string? Uri; public string? CompanyHeader;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         { Uri = request.RequestUri!.ToString(); CompanyHeader = request.Headers.GetValues("X-Company-Id").Single(); return Task.FromResult(new HttpResponseMessage(Status) { Content = JsonContent.Create(Workspace) }); }
+    }
+
+    private sealed class StalledWeeklyHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            throw new InvalidOperationException("The weekly response was expected to be canceled.");
+        }
     }
     private sealed class CampaignHandler(Guid campaign) : HttpMessageHandler
     {

@@ -1,0 +1,172 @@
+@using Microsoft.AspNetCore.WebUtilities
+@using VirtualCompany.Web.Components.Agents
+@implements IAsyncDisposable
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedAgentChatResources> ChatText
+@inject IServiceProvider Services
+
+<div @ref="shell" class="workspace-chat-shell @(ChatOpen ? "is-open" : null)"
+     data-company-context-scope="@(Diagnostics?.Enabled == true ? Diagnostics.ScopeId : (Guid?)null)"
+     data-chat-company="@(Diagnostics?.Enabled == true ? companyId : null)">
+    <div class="workspace-chat-navigation">
+        <NavMenu ChatAvailable="@(companyId.HasValue)"
+                 ChatOpen="@ChatOpen"
+                 ToggleChat="ToggleChatAsync"
+                 ChatCompanyChanged="SetCompany" />
+    </div>
+    @if (companyId is Guid id)
+    {
+        @if (ChatOpen)
+        {
+            <button type="button" class="workspace-chat-backdrop" tabindex="-1"
+                    aria-label="@ChatText["Close"]" @onclick="CloseChatAsync"></button>
+        }
+        <div class="workspace-chat-host" hidden="@(!ChatOpen)">
+            <SharedAgentChatPanel @key="id" CompanyId="@id" InitialRecipient="@recipientHint"
+                                  Visible="@ChatOpen" Close="CloseChatAsync" />
+        </div>
+    }
+    <div class="workspace-chat-resizer" role="separator" aria-orientation="vertical" aria-controls="vc-agent-chat"
+         aria-label="@ChatText["ResizePanel"]" title="@ChatText["ResizePanelHint"]" tabindex="0"></div>
+</div>
+
+@code {
+    private ElementReference shell;
+    private IJSObjectReference? module;
+    private IJSObjectReference? resizeController;
+    private Guid? companyId;
+    private Guid? recipientHint;
+    private bool open;
+    private bool setByUser;
+    private bool updateFocus;
+    private bool disposed;
+    private bool ChatOpen => companyId.HasValue && open;
+    private CompanyContextDiagnostics? Diagnostics { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Diagnostics = Services.GetService<CompanyContextDiagnostics>();
+        ReadRecipientHint();
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        using var scope = Diagnostics?.BeginScope();
+        try
+        {
+            if (firstRender)
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/shared-agent-chat.js?v=20261206");
+                var previous = await module.InvokeAsync<bool>("initialOpen");
+                Diagnostics?.Logger.LogDebug("Agent Chat initialized: company={ChatCompany} initialOpen={InitialOpen} recipientHint={HasRecipientHint} changedByUser={ChangedByUser}",
+                    companyId, previous, recipientHint.HasValue, setByUser);
+                if (!disposed && !setByUser)
+                {
+                    open = previous || recipientHint.HasValue;
+                    StateHasChanged();
+                }
+
+                if (!disposed)
+                {
+                    await using var resizeModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/workspace-chat-resize.js");
+                    var controller = await resizeModule.InvokeAsync<IJSObjectReference>("initialize", shell);
+                    if (disposed)
+                    {
+                        await DisposeResizeAsync(controller);
+                    }
+                    else
+                    {
+                        resizeController = controller;
+                    }
+                }
+            }
+
+            if (updateFocus && companyId.HasValue && module is not null)
+            {
+                updateFocus = false;
+                await module.InvokeVoidAsync("focusToggle", shell, ChatOpen);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+    }
+
+    private void SetCompany(Guid? id)
+    {
+        if (companyId != id)
+        {
+            using var scope = Diagnostics?.BeginScope();
+            Diagnostics?.Logger.LogDebug("Agent Chat company changed: previous={PreviousCompany} next={ChatCompany} openPreference={OpenPreference}",
+                companyId, id, open);
+        }
+        companyId = id;
+    }
+
+    private Task ToggleChatAsync() => SetOpenAsync(!open);
+    private Task CloseChatAsync() => SetOpenAsync(false);
+
+    private async Task SetOpenAsync(bool value)
+    {
+        using var scope = Diagnostics?.BeginScope();
+        Diagnostics?.Logger.LogDebug("Agent Chat visibility requested: company={ChatCompany} open={Open}", companyId, value);
+        setByUser = true;
+        open = value;
+        updateFocus = true;
+        if (module is not null)
+        {
+            try { await module.InvokeVoidAsync("rememberOpen", value); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) =>
+        _ = InvokeAsync(() =>
+        {
+            ReadRecipientHint();
+            StateHasChanged();
+        });
+
+    private void ReadRecipientHint()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var query = QueryHelpers.ParseQuery(uri.Query);
+        var previousHint = recipientHint;
+        recipientHint = query.TryGetValue("chatAgent", out var value) && Guid.TryParse(value, out var agentId)
+            && agentId != Guid.Empty ? agentId : null;
+        if (recipientHint.HasValue && recipientHint != previousHint)
+        {
+            using var scope = Diagnostics?.BeginScope();
+            Diagnostics?.Logger.LogDebug("Agent Chat opened from a recipient link: currentChatCompany={ChatCompany}", companyId);
+            open = true;
+            updateFocus = true;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        using var scope = Diagnostics?.BeginScope();
+        Diagnostics?.Logger.LogDebug("Workspace sidebar disposed: chatCompany={ChatCompany} open={Open}", companyId, ChatOpen);
+        disposed = true;
+        Navigation.LocationChanged -= OnLocationChanged;
+        await DisposeResizeAsync(resizeController);
+        if (module is not null)
+        {
+            try { await module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private static async ValueTask DisposeResizeAsync(IJSObjectReference? controller)
+    {
+        if (controller is null) return;
+
+        try
+        {
+            await using var reference = controller;
+            await reference.InvokeVoidAsync("dispose");
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

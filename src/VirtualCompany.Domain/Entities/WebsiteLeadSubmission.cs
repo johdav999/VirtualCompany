@@ -14,7 +14,9 @@ public sealed class WebsiteLeadSubmission : ICompanyOwnedEntity
         string? formId,
         string? phone = null,
         string? externalSubmissionId = null,
-        string? sourceMetadataJson = null)
+        string? sourceMetadataJson = null,
+        Guid? salesCampaignId = null, Guid? marketingVariantId = null, int? briefVersion = null,
+        Guid? offerApprovalId = null, Guid? offeringRevisionId = null)
     {
         SalesEntityText.EnsureCompany(companyId);
         Id = id == Guid.Empty ? Guid.NewGuid() : id;
@@ -28,6 +30,11 @@ public sealed class WebsiteLeadSubmission : ICompanyOwnedEntity
         Phone = SalesEntityText.NormalizeOptional(phone, nameof(phone), 64);
         ExternalSubmissionId = SalesEntityText.NormalizeOptional(externalSubmissionId, nameof(externalSubmissionId), 256);
         SourceMetadataJson = SalesEntityText.NormalizeOptional(sourceMetadataJson, nameof(sourceMetadataJson), 8000);
+        SalesCampaignId = salesCampaignId;
+        MarketingVariantId = marketingVariantId;
+        BriefVersion = briefVersion;
+        OfferApprovalId = offerApprovalId;
+        OfferingRevisionId = offeringRevisionId;
         DeduplicationDecision = "new";
         SequenceEnrollmentStatus = SalesStatuses.Pending;
         Status = SalesStatuses.Open;
@@ -37,6 +44,11 @@ public sealed class WebsiteLeadSubmission : ICompanyOwnedEntity
     }
     public Guid Id { get; private set; }
     public Guid CompanyId { get; private set; }
+    public Guid? SalesCampaignId { get; private set; }
+    public Guid? MarketingVariantId { get; private set; }
+    public int? BriefVersion { get; private set; }
+    public Guid? OfferApprovalId { get; private set; }
+    public Guid? OfferingRevisionId { get; private set; }
     public Guid? LeadId { get; private set; }
     public Guid? ContactId { get; private set; }
     public Guid? MergedIntoSubmissionId { get; private set; }
@@ -76,6 +88,13 @@ public sealed class WebsiteLeadSubmission : ICompanyOwnedEntity
     }
 
     public void MarkExistingLeadUpdated() => DeduplicationDecision = "updated_existing_lead";
+
+    public void RecordWelcomeExclusion(string reason)
+    {
+        if (reason is not ("no_consent" or "suppressed" or "unavailable")) throw new ArgumentOutOfRangeException(nameof(reason));
+        SequenceEnrollmentStatus = reason;
+        UpdatedUtc = DateTime.UtcNow;
+    }
 
     public void MarkEnrollmentQueued(Guid outboxMessageId)
     {

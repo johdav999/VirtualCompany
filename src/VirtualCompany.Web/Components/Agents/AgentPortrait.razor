@@ -1,0 +1,16 @@
+@using static VirtualCompany.Web.Features.Agents.AgentIdentityPresentation
+
+<span class="agents-avatar agents-avatar--@GetDepartmentTone(Department) @(Compact ? "agents-avatar--compact" : null)" aria-hidden="true">
+    @GetInitials(DisplayName)
+    @if (!string.IsNullOrWhiteSpace(AvatarUrl))
+    {
+        <img @key="AvatarUrl" src="@AvatarUrl" alt="" onerror="this.hidden=true" />
+    }
+</span>
+
+@code {
+    [Parameter] public string? AvatarUrl { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter, EditorRequired] public string DisplayName { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Department { get; set; } = string.Empty;
+}

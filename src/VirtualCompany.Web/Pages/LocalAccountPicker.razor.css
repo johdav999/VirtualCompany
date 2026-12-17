@@ -1,0 +1,33 @@
+.local-account-picker {
+    width: min(26rem, calc(100% - 2rem));
+    margin: clamp(2rem, 12vh, 7rem) auto;
+    padding: 1.5rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+    background: #fff;
+    color: #17233c;
+}
+
+.local-account-picker h1 { font-size: 1.4rem; margin-bottom: .65rem; }
+.local-account-picker p { color: #52647e; font-size: .9rem; }
+.local-account-picker > a { display: inline-block; margin-top: 1rem; font-size: .875rem; }
+.local-account-picker__choices { display: grid; gap: .5rem; }
+
+.local-account-picker__choices button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .65rem .75rem;
+    border: 1px solid #d5deeb;
+    border-radius: .5rem;
+    background: #fff;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.local-account-picker__choices button:not(:disabled):hover,
+.local-account-picker__choices button:disabled { background: #f3f6fc; }
+.local-account-picker__choices small { display: block; color: #52647e; }
+.local-account-picker__current { flex: none; }

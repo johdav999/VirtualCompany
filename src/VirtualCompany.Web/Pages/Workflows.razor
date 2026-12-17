@@ -35,7 +35,7 @@ else if (CompanyId is null)
                         <a class="template-card text-decoration-none text-reset" href="@($"/workflows?companyId={membership.CompanyId}")">
                             <strong>@membership.CompanyName</strong>
                             <CompanyIdentityHint Membership="membership" />
-                            <div class="text-body-secondary mt-2">Role: @membership.MembershipRole</div>
+                            <div class="text-body-secondary mt-2">@OpsText["FormatRole0", membership.MembershipRole]</div>
                         </a>
                     }
                 </div>

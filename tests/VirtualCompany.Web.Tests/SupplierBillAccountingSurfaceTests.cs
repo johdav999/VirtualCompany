@@ -39,11 +39,11 @@ public sealed class SupplierBillAccountingSurfaceTests
         var logic = File.ReadAllText(Path.Combine(root, "src", "VirtualCompany.Web", "Pages", "Finance", "BillInboxDetailPage.razor.cs"));
 
         Assert.Contains("Detail.UsesInternalAccounting", markup, StringComparison.Ordinal);
-        Assert.Contains("Virtual Company accounting", markup, StringComparison.Ordinal);
-        Assert.Contains("Internal ledger", markup, StringComparison.Ordinal);
-        Assert.Contains("Open supplier bills", markup, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"VirtualCompanyAccounting\"", markup, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"FinanceScreenInternalLedger\"", markup, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"OpenSupplierBills\"", markup, StringComparison.Ordinal);
         Assert.Contains("if (Detail.UsesInternalAccounting)", logic, StringComparison.Ordinal);
-        Assert.Contains("Nothing will be sent to Fortnox", logic, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"ApproveThisSupplierInvoiceForAccountingIn\"", logic, StringComparison.Ordinal);
         Assert.Contains("Detail?.OperationalBillId is Guid operationalBillId", logic, StringComparison.Ordinal);
         Assert.Contains("FinanceRoutes.BuildBillDetailPath(operationalBillId", logic, StringComparison.Ordinal);
     }

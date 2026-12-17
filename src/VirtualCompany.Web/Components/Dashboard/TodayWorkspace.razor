@@ -1,4 +1,5 @@
 @inject ICompanyPresentationContext PriorityPresentation
+@inject IStringLocalizer<UiConsolidationResources> UiText
 @using System.Globalization
 
 @if (IsLoading)
@@ -58,10 +59,10 @@ else
         <div class="today-controls">
             <div class="workspace-periods" role="group" aria-label="@CommonText["WorkspacePeriodLabel"]" data-testid="workspace-period-picker">
                 <button type="button" class="workspace-periods__active" aria-pressed="true">@CommonText["WorkspacePeriodToday"]</button>
-                <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("week")'>Week</button>
+                <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("week")'>@WorkspaceText["MonthlyWorkspaceWeek"]</button>
                 <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("month")'>@CommonText["WorkspacePeriodMonthly"]</button>
-                <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("quarter")'>Quarter</button>
-                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("year")'>Year</button><button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("multiyear")'>Multi-year</button>
+                <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("quarter")'>@WorkspaceText["MonthlyWorkspaceQuarter"]</button>
+                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("year")'>@WorkspaceText["MonthlyWorkspaceYear"]</button><button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("multiyear")'>@WorkspaceText["MonthlyWorkspaceMultiYear"]</button>
             </div>
 
             @if (Workspace.AvailableLenses.Count > 1)
@@ -92,6 +93,17 @@ else
                 </div>
             }
         </div>
+
+        @if (ShowCompanySetup)
+        {
+            <section class="today-notice today-notice--setup" data-testid="today-company-setup" aria-labelledby="today-company-setup-title">
+                <div>
+                    <strong id="today-company-setup-title">@UiText["FinishCompanySetup"]</strong>
+                    <p>@UiText["FinishCompanySetupDescription"]</p>
+                </div>
+                <a href="@DashboardRoutes.BuildCompanySetupPath(CompanyId)">@UiText["OpenSetupGuide"]</a>
+            </section>
+        }
 
         @if (Workspace.ResponsibilitySetup is { IsConfigured: false } setup)
         {
@@ -144,8 +156,8 @@ else
                 {
                     <a class="today-metric" href="@ResolveRoute(metric.DeepLink)"
                        @onclick='() => RecordAsync("metric", "open-metric", metric.DeepLink, metric.Key, metric.EvidenceSourceType, metric.Label)'>
-                        <span class="today-metric__label"><span class="today-metric__icon today-metric__icon--@MetricTone(metric)"><MonthlyWorkspaceIcon Kind="@MetricIcon(metric)" Size="20" /></span>@metric.Label</span>
-                        <strong>@metric.DisplayValue</strong>
+                        <span class="today-metric__label"><span class="today-metric__icon today-metric__icon--@MetricTone(metric)"><MonthlyWorkspaceIcon Kind="@MetricIcon(metric)" Size="20" /></span>@PeriodEvidenceResources.Text(metric.Label)</span>
+                        <strong>@DashboardPriorityPresentation.MetricValue(metric, LocalMoney)</strong>
                         <span class="today-metric__status @StatusClass(metric.Status)"><MonthlyWorkspaceIcon Kind="arrow-up" Size="13" /> @PresentStatus(metric.Status)</span>
                     </a>
                 }
@@ -155,63 +167,10 @@ else
         @if (Workspace.ActiveLens == "company") { <CompanyHealthSummary Workspace="Workspace" /> }
         <div class="today-layout">
             <div class="today-main">
-                <section class="today-priorities" aria-labelledby="today-priorities-title">
-                    <div class="today-section-heading">
-                        <div>
-                            <p>@LensLabel(Workspace.ActiveLens)</p>
-                            <h2 id="today-priorities-title">@CommonText["TodayPrioritiesTitle"]</h2>
-                        </div>
-                        <span>@CommonText["TodayPriorityCount", Workspace.Priorities.Count]</span>
-                    </div>
+                <DashboardPriorityPanel Title="@CommonText["TodayPrioritiesTitle"]"
+                    EmptyText="@CommonText["TodayPrioritiesEmptyTitle"]" Items="@PriorityItems"
+                    ItemTestId="today-priority" EmptyTestId="today-priorities-empty" />
 
-                    @if (Workspace.Priorities.Count == 0)
-                    {
-                        <div class="today-inline-empty" data-testid="today-priorities-empty">
-                            <strong>@CommonText["TodayPrioritiesEmptyTitle"]</strong>
-                            <p>@CommonText["TodayPrioritiesEmptyDescription"]</p>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="today-priority-list">
-                            @foreach (var priority in Workspace.Priorities.Take(5))
-                            {
-                                <article class="today-priority @PriorityClass(priority)" data-testid="today-priority">
-                                    <div class="today-priority__body">
-                                        <div class="today-priority__topline">
-                                            <span>@CommonText["PriorityRank", priority.Rank] · <MonthlyWorkspaceIcon Kind="@PriorityIcon(priority)" Size="12" /> @PrioritySeverity(priority)</span>
-                                        </div>
-                                        <h3>@priority.WhatHappened</h3>
-                                        <p>@PrioritySummary(priority)</p>
-                                        <p class="today-priority__action-copy"><strong>@PriorityActionLabel(priority)</strong> @priority.RequiredHumanAction</p>
-                                        <p class="today-priority__ownership">@CommonText["PriorityHuman"]: @priority.ResponsiblePerson · @CommonText["PriorityDeadline"]: @LocalDateTime.Optional(priority.DueUtc, empty: CommonText["PriorityNoDeadline"])</p>
-                                        @if (string.IsNullOrWhiteSpace(priority.WorkingAgent))
-                                        { <p class="today-priority__ownership">@CommonText["PriorityAgent"]: @CommonText["PriorityAgentUnassigned"]</p> }
-                                        @if (!string.IsNullOrWhiteSpace(priority.VisibilityReason))
-                                        {
-                                            <p class="today-visibility-reason">@priority.VisibilityReason</p>
-                                        }
-                                        <div class="today-priority__context">
-                                            @if (!string.IsNullOrWhiteSpace(priority.WorkingAgent))
-                                            {
-                                                <img src="@AgentPortrait(priority.WorkingAgent, priority.Lens)" alt="" />
-                                                <span><strong>@priority.WorkingAgent</strong><small>@AgentRole(priority.Lens)</small></span>
-                                            }
-                                            @if (priority.ObservedAtUtc != DateTime.MinValue)
-                                            { <time datetime="@priority.ObservedAtUtc.ToString("O", CultureInfo.InvariantCulture)">@LocalDateTime.Relative(priority.ObservedAtUtc)</time> }
-                                            @if (priority.Freshness is "stale" or "unknown") { <small>@CommonText[priority.Freshness == "unknown" ? "PriorityUnknownTime" : "TodayStaleTitle"]</small> }
-                                        </div>
-                                    </div>
-                                    <a class="today-priority__button" href="@PriorityReviewRoute(priority)"
-                                       aria-label="@CommonText["TodayOpenPriorityAria", priority.WhatHappened]"
-                                       @onclick='() => RecordAsync("priority", "open-priority", PriorityReviewRoute(priority), priority.EvidenceSourceId ?? priority.Key, priority.EvidenceSourceType, priority.WhatHappened, priority.Rank)'>
-                                        <MonthlyWorkspaceIcon Kind="review" Size="16" /> @CommonText["TodayReviewAction"] <span class="today-priority__chevron" aria-hidden="true"><MonthlyWorkspaceIcon Kind="chevron-right" Size="17" /></span>
-                                    </a>
-                                </article>
-                            }
-                        </div>
-                    }
-                </section>
 
                 <section class="today-responsibilities" aria-labelledby="today-responsibilities-title">
                     <div class="today-section-heading">
@@ -374,6 +333,7 @@ else
 @code {
     [Parameter, EditorRequired] public Guid CompanyId { get; set; }
     [Parameter] public TodayWorkspaceViewModel? Workspace { get; set; }
+    [Parameter] public bool ShowCompanySetup { get; set; }
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public bool IsUnauthorized { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
@@ -391,19 +351,40 @@ else
     private bool showMobileAgents;
 
     private bool IsStale => string.Equals(Workspace?.SituationSummary.Freshness, "stale", StringComparison.OrdinalIgnoreCase);
-    private string SituationCopy => Workspace is null
-        ? string.Empty
-        : string.Equals(Workspace.SituationSummary.Headline.Trim(), Workspace.SituationSummary.Summary.Trim(), StringComparison.OrdinalIgnoreCase)
-            ? Workspace.SituationSummary.Summary
-            : $"{Workspace.SituationSummary.Headline.Trim().TrimEnd('.')}.  {Workspace.SituationSummary.Summary}";
+    private string SituationCopy
+    {
+        get
+        {
+            if (Workspace is not { SituationSummary: var situation }) return "";
+
+            if (situation.IsDeterministicFallback &&
+                (situation.Summary == "One priority currently needs your attention." ||
+                 situation.Summary == $"{Workspace.Priorities.Count} ranked priorities currently need your attention."))
+                return CommonText["DashboardRecordedPriorityCount", Workspace.Priorities.Count];
+
+            var headline = situation.IsDeterministicFallback ? PeriodEvidenceResources.Text(situation.Headline) : situation.Headline;
+            var summary = situation.IsDeterministicFallback ? PeriodEvidenceResources.Text(situation.Summary) : situation.Summary;
+            return string.Equals(headline.Trim(), summary.Trim(), StringComparison.OrdinalIgnoreCase)
+                ? summary
+                : $"{headline.Trim().TrimEnd('.')}.  {summary}";
+        }
+    }
     private IReadOnlyList<TodayWorkspaceAgentUpdateViewModel> AssignedAgentUpdates => Workspace?.AgentUpdates
         .Where(update => !string.IsNullOrWhiteSpace(update.WorkingAgent))
         .ToList() ?? [];
 
     private string PriorityReviewRoute(TodayWorkspacePriorityViewModel priority) =>
         !string.IsNullOrWhiteSpace(priority.DeepLink)
-            ? ResolveRoute(priority.DeepLink)
+            ? ResolveRoute(DashboardPriorityPresentation.ReviewSource(priority))
             : ResolveRoute(CompanyHealthPresentation.Route(CompanyId, priority.Lens));
+
+    private IReadOnlyList<DashboardPriorityItem> PriorityItems => Workspace!.Priorities.OrderBy(item => item.Rank).Select(item =>
+    {
+        var target = PriorityReviewRoute(item);
+        return DashboardPriorityPresentation.Recorded(item, Workspace.GeneratedAtUtc, target,
+            () => RecordAsync("priority", "open-priority", target, item.EvidenceSourceId ?? item.Key, item.EvidenceSourceType, item.WhatHappened, item.Rank),
+            string.IsNullOrWhiteSpace(item.DeepLink) ? CommonText["TodayOpenWorkspace"].Value : null);
+    }).ToArray();
 
     private string OverviewPath => DashboardRoutes.BuildTodayPath(CompanyId, Workspace?.ActiveLens);
     private string ResolveRoute(string? route) => DashboardRoutes.EnsureWorkspaceContext(
@@ -491,18 +472,6 @@ else
         _ => CommonText["TodayStatusCurrent"]
     };
 
-    private string PrioritySummary(TodayWorkspacePriorityViewModel priority) => IsCashRunwayPriority(priority)
-        ? CommonText["TodayLowCashRunwaySummary"]
-        : priority.WhyItMatters;
-
-    private string PriorityActionLabel(TodayWorkspacePriorityViewModel priority) => IsCashRunwayPriority(priority)
-        ? CommonText["TodayNextStep"]
-        : CommonText["TodayWhyItMatters"];
-
-    private static bool IsCashRunwayPriority(TodayWorkspacePriorityViewModel priority) =>
-        string.Equals(priority.Lens, "finance", StringComparison.OrdinalIgnoreCase) &&
-        priority.WhatHappened.Contains("cash runway", StringComparison.OrdinalIgnoreCase);
-
     private static string StatusClass(string? status) => status?.Trim().ToLowerInvariant() switch
     {
         "critical" or "error" or "breached" => "today-metric__status--critical",
@@ -513,6 +482,7 @@ else
 
     private static string MetricIcon(TodayWorkspaceMetricViewModel metric)
     {
+        if (metric.Key.StartsWith("marketing.", StringComparison.Ordinal)) return "marketing";
         var value = $"{metric.Key} {metric.Label}".ToLowerInvariant();
         if (value.Contains("cash") || value.Contains("revenue") || value.Contains("finance")) return "finance";
         if (value.Contains("pipeline") || value.Contains("deal") || value.Contains("forecast")) return "sales";
@@ -524,28 +494,9 @@ else
     private static string MetricTone(TodayWorkspaceMetricViewModel metric) => MetricIcon(metric) switch
     {
         "sales" => "blue",
-        "customers" => "purple",
+        "customers" or "marketing" => "purple",
         "support" => "green",
         _ => "green"
-    };
-
-    private string PrioritySeverity(TodayWorkspacePriorityViewModel priority) => priority.DecisionRequired ||
-        priority.DueUtc.HasValue && priority.DueUtc.Value <= DateTime.UtcNow
-            ? CommonText["TodayPriorityHigh"]
-            : priority.Rank == 2
-                ? CommonText["TodayPriorityMedium"]
-                : CommonText["TodayPriorityLow"];
-
-    private static string PriorityIcon(TodayWorkspacePriorityViewModel priority) => priority.DecisionRequired ||
-        priority.DueUtc.HasValue && priority.DueUtc.Value <= DateTime.UtcNow ? "warning" : "info";
-
-    private string AgentRole(string? lens) => TodayWorkspaceLensValues.Normalize(lens) switch
-    {
-        "finance" => CommonText["TodayFinanceAgent"],
-        "sales" => CommonText["TodaySalesAgent"],
-        "marketing" => CommonText["TodayMarketingAgent"],
-        "customers" => CommonText["TodaySupportAgent"],
-        _ => CommonText["TodayCompanyAgent"]
     };
 
     private static string AgentPortrait(string? agentName, string? agentRole = null, string? avatarUrl = null)
@@ -561,18 +512,6 @@ else
         if (value.Contains("riley") || value.Contains("ben") || value.Contains("support") || value.Contains("customer")) return "/images/agents/riley-support.png";
         return "/images/agents/alex-sales.png";
     }
-
-    private string PriorityLabel(TodayWorkspacePriorityViewModel priority) => priority.DecisionRequired
-        ? CommonText["TodayDecisionRequired"]
-        : priority.DueUtc.HasValue && priority.DueUtc.Value <= DateTime.UtcNow
-            ? CommonText["TodayOverdue"]
-            : LensLabel(priority.Lens);
-
-    private static string PriorityClass(TodayWorkspacePriorityViewModel priority) => priority.DecisionRequired
-        ? "today-priority--decision"
-        : priority.DueUtc.HasValue && priority.DueUtc.Value <= DateTime.UtcNow
-            ? "today-priority--urgent"
-            : string.Empty;
 
     private static string Initials(string name)
     {

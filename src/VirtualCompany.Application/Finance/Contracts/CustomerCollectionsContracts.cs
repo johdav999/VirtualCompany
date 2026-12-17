@@ -18,6 +18,7 @@ public static class CustomerCollectionReasonCodes
     public const string DeliveryAmbiguous = "customer_collection_delivery_ambiguous";
     public const string UnsupportedCurrency = "customer_collection_unsupported_currency";
     public const string UnsupportedCharges = "customer_collection_unsupported_charges";
+    public const string OwnerUnavailable = "customer_collection_owner_unavailable";
 }
 
 public sealed record CustomerAgingQuery(
@@ -108,7 +109,8 @@ public sealed record ResolveCustomerDisputeCommand(
     long ExpectedVersion,
     string Resolution,
     Guid ActorUserId,
-    string? CorrelationId = null);
+    string? CorrelationId = null,
+    string? IdempotencyKey = null);
 
 public sealed record RecordPromiseToPayCommand(
     Guid CompanyId,
@@ -129,7 +131,8 @@ public sealed record ResolvePromiseToPayCommand(
     bool Kept,
     string Resolution,
     Guid ActorUserId,
-    string? CorrelationId = null);
+    string? CorrelationId = null,
+    string? IdempotencyKey = null);
 
 public sealed record RecordCustomerCollectionResponseCommand(
     Guid CompanyId,
@@ -163,11 +166,29 @@ public sealed record SendCustomerReminderCommand(
 
 public sealed record CollectionMetricsQuery(Guid CompanyId, DateOnly AsOfDate, int LookbackDays = 90, string? Currency = null);
 
+public sealed record CustomerInvoiceFollowUpResult(DateTime ObservedAtUtc, IReadOnlyList<CustomerInvoiceFollowUpItem> Items, int UnavailableCount);
+public sealed record CustomerInvoiceFollowUpItem(Guid RecordId, string RecordType, string Reference, string Customer,
+    string Currency, DateTime DueUtc, decimal Outstanding, decimal RecordedPaid, string SettlementStatus,
+    string? Provider, string? DisputeStatus, bool OnHold, string? PromiseStatus, DateOnly? PromiseDueDate,
+    IReadOnlyList<CustomerInvoicePaymentEvidence> RecentPayments, IReadOnlyList<CustomerInvoiceCollectionEvent> RecentCollectionEvents,
+    IReadOnlyList<CustomerInvoiceReminderEvidence> RecentReminders, string NextStep, decimal? InvoiceAmount = null)
+{
+    public string? PostingStatus { get; init; }
+}
+public sealed record CustomerInvoicePaymentEvidence(DateTime DateUtc, decimal AllocatedAmount, string PaymentStatus, string AllocationStatus);
+public sealed record CustomerInvoiceCollectionEvent(DateTime DateUtc, string Action, string Outcome);
+public sealed record CustomerInvoiceReminderEvidence(int Stage, string DraftStatus, string? DeliveryStatus, DateTime? AcceptedUtc);
+public sealed record CustomerReminderStatusDto(Guid ReminderDraftId, Guid InvoiceId, int Stage, string DraftStatus,
+    long Version, string SourceHash, Guid? ApprovalRequestId, string? ApprovalStatus,
+    decimal PreparedOpenAmount, string Currency, DateTime PreparedUtc, CustomerReminderDeliveryDto? Delivery);
+
 public sealed record RunCustomerCollectionWorkerCommand(DateTime AsOfUtc, int BatchSize = 100, Guid? CompanyId = null, bool ResetBlockedLease = false);
 public sealed record CustomerCollectionWorkerResult(int Examined, int CasesCreated, int DraftsPrepared, int TasksCreated, int PromisesMarkedBroken);
 
 public interface ICustomerCollectionsService
 {
+    Task<CustomerInvoiceFollowUpResult> GetInvoiceFollowUpAsync(Guid companyId, IReadOnlyList<Guid> invoiceIds, CancellationToken cancellationToken);
+    Task<CustomerInvoiceFollowUpResult> GetInvoiceFollowUpByNumberAsync(Guid companyId, string invoiceNumber, CancellationToken cancellationToken);
     Task<decimal> GetOpenBalanceAsync(Guid companyId, Guid invoiceId, DateTime cutoffExclusiveUtc, CancellationToken cancellationToken);
     Task<CustomerAgingResultDto> GetAgingAsync(CustomerAgingQuery query, CancellationToken cancellationToken);
     Task<CustomerStatementDto> GenerateStatementAsync(GenerateCustomerStatementCommand command, CancellationToken cancellationToken);
@@ -183,6 +204,8 @@ public interface ICustomerCollectionsService
     Task<CustomerCollectionCaseDto> ResolvePromiseAsync(ResolvePromiseToPayCommand command, CancellationToken cancellationToken);
     Task<CustomerCollectionCaseDto> RecordResponseAsync(RecordCustomerCollectionResponseCommand command, CancellationToken cancellationToken);
     Task<CustomerReminderDraftDto> PrepareReminderAsync(PrepareCustomerReminderCommand command, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CustomerReminderStatusDto>> GetReminderStatusAsync(Guid companyId, Guid invoiceId,
+        Guid? reminderDraftId, CancellationToken cancellationToken);
     Task<CustomerReminderDeliveryDto> SendReminderAsync(SendCustomerReminderCommand command, CancellationToken cancellationToken);
     Task<CustomerCollectionMetricsDto> GetMetricsAsync(CollectionMetricsQuery query, CancellationToken cancellationToken);
 }

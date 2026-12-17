@@ -1,6 +1,7 @@
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Identity;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Microsoft.Extensions.Logging.Console;
 using OpenTelemetry.Metrics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -38,7 +39,12 @@ if (!string.IsNullOrWhiteSpace(keyVaultUriValue))
 }
 
 builder.Logging.ClearProviders();
-builder.Logging.AddConsole();
+builder.Logging.AddConsole(options =>
+{
+    // A disconnected development launcher can stop draining stdout while the API is still serving requests.
+    if (builder.Environment.IsDevelopment())
+        options.QueueFullMode = ConsoleLoggerQueueFullMode.DropWrite;
+});
 builder.Logging.AddDebug();
 
 var monitoringConnection = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"] ??
@@ -83,6 +89,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddScoped<VirtualCompany.Api.ProblemHandling.FinanceInitializationProblemHandler>();
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<VirtualCompany.Api.Controllers.CaptureBridgeRelay>();
 builder.Services.AddSingleton<IActivityEventPublisher, SignalRActivityEventPublisher>();
 builder.Services.AddVirtualCompanyInfrastructure(builder.Configuration);
 builder.Services.AddSingleton<ISalesPresentationEventPublisher, SignalRSalesPresentationEventPublisher>();
@@ -90,6 +97,7 @@ builder.Services.AddSingleton<ISalesRoomFloorEventPublisher, SignalRSalesRoomFlo
 builder.Services.AddCompanyAuthorization(builder.Environment);
 builder.Services.AddVirtualCompanyRateLimiting(builder.Configuration);
 builder.Services.AddSalesRoomApi();
+builder.Services.AddSupportCustomerApi();
 builder.Services.Configure<DatabaseInitializationOptions>(builder.Configuration.GetSection(DatabaseInitializationOptions.SectionName));
 builder.Services.AddScoped<DatabaseInitializationService>();
 
@@ -117,12 +125,24 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// Negotiate user-facing text while preserving the API's existing numeric and date parsing culture.
+var apiFormatCulture = System.Globalization.CultureInfo.CurrentCulture;
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(
+        apiFormatCulture, System.Globalization.CultureInfo.GetCultureInfo(VirtualCompany.Application.Auth.SupportedUserCultures.Default)),
+    SupportedCultures = [apiFormatCulture],
+    SupportedUICultures = VirtualCompany.Application.Auth.SupportedUserCultures.All
+        .Select(System.Globalization.CultureInfo.GetCultureInfo).ToArray(),
+    RequestCultureProviders = [new Microsoft.AspNetCore.Localization.AcceptLanguageHeaderRequestCultureProvider()]
+});
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseWhen(context => !(context.Connection.LocalPort == 8080 &&
     context.Connection.RemoteIpAddress is { } address && System.Net.IPAddress.IsLoopback(address)),
     branch => branch.UseHttpsRedirection());
 app.UseRouting();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20), KeepAliveTimeout = TimeSpan.FromSeconds(15) });
 app.UseCors(DevelopmentCorsPolicy);
 app.UseAuthentication();
 app.UseMiddleware<CompanyContextResolutionMiddleware>();

@@ -98,42 +98,73 @@ public sealed partial class ReportingService(VirtualCompanyDbContext db, IEnumer
         await RequireActorAsync(companyId, actorUserId, ct);
         var row = await Runs(companyId).AsNoTracking().SingleOrDefaultAsync(x => x.Id == runId, ct) ?? throw new KeyNotFoundException();
         await AuthorizeRunAsync(row, actorUserId, ct);
+        var suffix = ReportExportLabels.CacheSuffix;
         var artifacts = await db.ReportArtifacts.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.RunId == runId)
-            .Select(x => new ReportArtifactSummary(x.Id, x.Format, x.FileName, x.ContentType, x.Checksum, x.CreatedUtc)).ToListAsync(ct);
+            .Where(x => x.Format == "json" || (suffix == "" ? !x.Format.Contains(".") : x.Format.EndsWith(suffix)))
+            .Select(x => new ReportArtifactSummary(x.Id, x.Format == "json" || suffix == "" ? x.Format : x.Format.Substring(0, x.Format.Length - suffix.Length), x.FileName, x.ContentType, x.Checksum, x.CreatedUtc)).ToListAsync(ct);
         return Detail(row, artifacts);
     }
 
     public async Task<ReportDownload> ExportAsync(Guid companyId, Guid actorUserId, Guid runId, string format, CancellationToken ct)
+    {
+        var artifact = await PrepareExportCoreAsync(companyId, actorUserId, runId, format, ct);
+        await AuditAsync(companyId, actorUserId, "report.export.downloaded", runId, format, ct);
+        await db.SaveChangesAsync(ct);
+        return new(artifact.FileName, artifact.ContentType, artifact.Content, artifact.Checksum);
+    }
+
+    public async Task<ReportArtifactSummary> PrepareExportAsync(Guid companyId, Guid actorUserId, Guid runId, string format, CancellationToken ct)
+    {
+        var artifact = await PrepareExportCoreAsync(companyId, actorUserId, runId, format, ct);
+        await AuditAsync(companyId, actorUserId, "report.export.prepared", runId, format, ct);
+        await db.SaveChangesAsync(ct);
+        return new(artifact.Id, format, artifact.FileName, artifact.ContentType, artifact.Checksum, artifact.CreatedUtc);
+    }
+
+    private async Task<ReportArtifact> PrepareExportCoreAsync(Guid companyId, Guid actorUserId, Guid runId, string format, CancellationToken ct)
     {
         var detail = await GetRunAsync(companyId, actorUserId, runId, ct);
         if (detail.Summary.Status != "completed" || detail.Result == null)
             throw new ReportingException("report_not_complete", "Open a completed report before exporting.", true);
         var renderer = renderers.SingleOrDefault(x => x.Format == format)
             ?? throw new ArgumentException("Choose a supported export format.");
-        var artifact = await Artifacts(companyId, runId).SingleOrDefaultAsync(x => x.Format == format, ct);
+        // Existing artifacts use the bare format. JSON is the invariant evidence export.
+        var storageFormat = format == "json" ? format : format + ReportExportLabels.CacheSuffix;
+        var artifact = await Artifacts(companyId, runId).SingleOrDefaultAsync(x => x.Format == storageFormat, ct);
         if (artifact == null)
         {
-            var download = await renderer.RenderAsync(detail, ct);
+            var display = format == "json" ? detail : detail with { Result = LocalizeForExport(detail.Result) };
+            var download = await renderer.RenderAsync(display, ct);
             if (download.Content.Length > 32 * 1024 * 1024)
                 throw new ReportingException("report_export_limit", "The export exceeds the 32 MiB limit. Use a smaller report scope.");
-            artifact = new ReportArtifact(Guid.NewGuid(), companyId, runId, format, download.FileName,
+            artifact = new ReportArtifact(Guid.NewGuid(), companyId, runId, storageFormat, download.FileName,
                 download.ContentType, Convert.ToHexString(SHA256.HashData(download.Content)), download.Content, UtcNow);
             db.ReportArtifacts.Add(artifact);
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException)
             {
                 db.ChangeTracker.Clear();
-                artifact = await Artifacts(companyId, runId).SingleOrDefaultAsync(x => x.Format == format, ct);
+                artifact = await Artifacts(companyId, runId).SingleOrDefaultAsync(x => x.Format == storageFormat, ct);
                 if (artifact == null) throw;
             }
         }
         if (Convert.ToHexString(SHA256.HashData(artifact.Content)) != artifact.Checksum)
             throw new ReportingException("report_artifact_integrity", "The retained artifact failed its integrity check.");
         await GetRunAsync(companyId, actorUserId, runId, ct);
-        await AuditAsync(companyId, actorUserId, "report.export.downloaded", runId, format, ct);
-        await db.SaveChangesAsync(ct);
-        return new(artifact.FileName, artifact.ContentType, artifact.Content, artifact.Checksum);
+        return artifact;
+    }
+
+    private ReportResult LocalizeForExport(ReportResult retained)
+    {
+        if (retained.ReportKey == "reporting.pack" && retained.NativePayload is { ValueKind: JsonValueKind.Array } payload)
+        {
+            var children = payload.Deserialize<ReportResult[]>(Json);
+            if (children is { Length: > 0 })
+                return WithPackContents(retained, children.Select(LocalizeForExport).ToArray());
+        }
+        var owner = providers.FirstOrDefault(provider => provider.ReportKeys.Contains(retained.ReportKey));
+        return owner?.LocalizeForExport(retained) ?? retained;
     }
 
     internal async Task RequireActorAsync(Guid companyId, Guid actorUserId, CancellationToken ct)

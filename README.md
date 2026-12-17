@@ -40,6 +40,28 @@ VirtualCompany/
     VirtualCompany.Api.Tests/
 ```
 
+## Switching accounts in local development
+
+The workspace account menu shows the name and email returned by the API. On
+localhost in Development, use **Switch account** to choose a configured
+identity or **Log out** to end the browser session. The account picker uses
+the default development identity and any additional accounts configured on
+the Web host. Additional accounts require a local API.
+
+To add an existing test identity, set these values in the PowerShell terminal
+that starts the Web host. Replace the examples with the test account's details.
+
+```powershell
+$env:DevelopmentAuth__Accounts__reviewer__Subject = 'test-reviewer-subject'
+$env:DevelopmentAuth__Accounts__reviewer__Email = 'reviewer@example.invalid'
+$env:DevelopmentAuth__Accounts__reviewer__DisplayName = 'Test Reviewer'
+.\vcstart.ps1 -Restart
+```
+
+For approval testing, the reviewer must have a separate user identity and an
+active Finance Approver membership in the test company. The picker uses
+existing company permissions.
+
 ## Local Database Setup (Docker PostgreSQL + pgvector)
 
 This solution includes a Docker Compose setup for a local PostgreSQL instance for application development. Semantic retrieval stores document chunk embeddings in PostgreSQL `knowledge_chunks` using the `pgvector` extension.

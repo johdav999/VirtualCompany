@@ -108,6 +108,25 @@ public sealed class FinanceBill : ICompanyOwnedEntity
     public ICollection<PaymentAllocation> Allocations { get; } = new List<PaymentAllocation>();
     public CompanyKnowledgeDocument? Document { get; private set; }
 
+    public void LinkMailboxSourceDocument(Guid documentId, DateTime linkedUtc)
+    {
+        if (documentId == Guid.Empty || !SourceDetectedBillId.HasValue)
+            throw new InvalidOperationException("The bill and its mailbox document must have a retained source.");
+        LinkSourceDocument(documentId, linkedUtc);
+    }
+
+    public void LinkSourceDocument(Guid documentId, DateTime linkedUtc)
+    {
+        if (documentId == Guid.Empty)
+            throw new ArgumentException("A source document is required.", nameof(documentId));
+        if (DocumentId == documentId)
+            return;
+        if (DocumentId.HasValue)
+            throw new InvalidOperationException("This supplier bill already has a source document.");
+        DocumentId = documentId;
+        UpdatedUtc = EntityTimestampNormalizer.NormalizeUtc(linkedUtc, nameof(linkedUtc));
+    }
+
     public void LinkDetectedBill(Guid detectedBillId)
     {
         if (detectedBillId == Guid.Empty)

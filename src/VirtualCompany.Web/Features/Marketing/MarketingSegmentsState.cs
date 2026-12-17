@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Marketing;
 using VirtualCompany.Web.Services;
 
 namespace VirtualCompany.Web.Features.Marketing;
@@ -14,7 +15,7 @@ public sealed class MarketingSegmentsState
 
     public sealed class SegmentProposalFormModel
     {
-        public string Name { get; set; } = "Evidence-grounded target segment";
-        public string Objective { get; set; } = "Propose a lawful strategic segment using customer needs, behaviours, channel presence, price sensitivity, size and economics evidence. Classify every claim and identify missing evidence.";
+        public string Name { get; set; } = MarketingResources.Get("EvidenceGroundedTargetSegment");
+        public string Objective { get; set; } = MarketingResources.Get("ProposeALawfulStrategicSegmentUsingCustomerNeedsBehaviours");
     }
 }

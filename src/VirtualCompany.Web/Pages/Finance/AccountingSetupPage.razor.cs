@@ -45,6 +45,8 @@ public partial class AccountingSetupPage : FinancePageBase
         : SetupStatus?.MissingLegalFacts?.Count > 0);
     private bool IsUnitedKingdomExperience => string.Equals(SelectedPack?.CountryOrRegion, "GB", StringComparison.OrdinalIgnoreCase);
     private bool ShowSetupEditor => SetupStatus?.IsConfigured != true || IsEditingSwedishSetup;
+    private bool IsSavedSetupReady => SetupStatus is { IsReady: true, SetupState: "ready" };
+    private bool NeedsExistingSetupCompletion => SetupStatus is { CanUseInternalLedger: true, SetupState: "incomplete" };
     private int AccountingSettingsStep => RequiresLegalProfile ? 2 : 1;
     private int ChartStep => RequiresLegalProfile ? 3 : 2;
     private int PeriodsOrSeriesStep => RequiresLegalProfile ? 5 : 3;
@@ -236,6 +238,28 @@ public partial class AccountingSetupPage : FinancePageBase
             SuccessMessage = completion.WasAlreadyApplied ? FinanceText["AccountingSetupAlreadyCompleted"] : FinanceText["AccountingSetupCompleted"];
         }
         catch (FinanceApiException exception) { ActionError = exception.Message; }
+        finally { IsSaving = false; }
+    }
+
+    private async Task CompleteExistingSetupAsync()
+    {
+        if (IsSaving || !CanManageAccounting || !NeedsExistingSetupCompletion ||
+            AccessState.CompanyId is not Guid companyId || SetupStatus?.Configuration is not { } configuration) return;
+
+        IsSaving = true;
+        ActionError = null;
+        SuccessMessage = null;
+        try
+        {
+            var completion = await FinanceApiClient.CompleteExistingAccountingSetupAsync(companyId, configuration.Version);
+            SetupStatus = completion.SetupStatus;
+            SuccessMessage = FinanceText["AccountingSetupCompleted"];
+        }
+        catch (FinanceApiException exception)
+        {
+            var message = FinanceText[$"AccountingSetupIssue_{exception.ReasonCode}"];
+            ActionError = message.ResourceNotFound ? FinanceText["AccountingSetupResumeFailed"] : message;
+        }
         finally { IsSaving = false; }
     }
 

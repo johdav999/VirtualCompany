@@ -265,7 +265,7 @@ else
                                 @foreach (var handoff in selectedHandoffs.Take(5))
                                 {
                                     <article class="agent-governance-item">
-                                        <div><strong>@handoff.Objective</strong><small>@FormatHandoffStatus(handoff.Status) · Due @FormatDueDate(handoff.DueUtc)</small></div>
+                                        <div><strong>@handoff.Objective</strong><small>@AgentText["DueFormat", FormatHandoffStatus(handoff.Status), FormatDueDate(handoff.DueUtc)]</small></div>
                                         @if (handoff.ReceivingAgentId == selectedAgentId && handoff.Status == "proposed")
                                         {
                                             <button class="btn btn-sm btn-outline-primary" type="button" disabled="@isUpdatingGovernance" @onclick="@(() => TransitionHandoffAsync(handoff.Id, "accepted"))">@AgentText["Accept"]</button>
@@ -292,7 +292,7 @@ else
                                 @foreach (var candidate in selectedMemoryCandidates.Take(5))
                                 {
                                     <article class="agent-governance-item agent-governance-item--stacked">
-                                        <div><strong>@FormatMemoryType(candidate.MemoryType)</strong><p>@candidate.Content</p><small>@candidate.Scope · Confidence @candidate.Confidence.ToString("P0")</small></div>
+                                        <div><strong>@FormatMemoryType(candidate.MemoryType)</strong><p>@candidate.Content</p><small>@AgentText["ConfidenceFormat", candidate.Scope, candidate.Confidence.ToString("P0")]</small></div>
                                         <div class="agent-governance-actions">
                                             <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@isUpdatingGovernance" @onclick="@(() => ReviewMemoryAsync(candidate.Id, false))">@AgentText["Reject"]</button>
                                             <button class="btn btn-sm btn-primary" type="button" disabled="@isUpdatingGovernance" @onclick="@(() => ReviewMemoryAsync(candidate.Id, true))">@AgentText["Approve"]</button>
@@ -703,7 +703,7 @@ else
                                             }
                                             @if (IsDirectChatEligible(agent.Status))
                                             {
-                                                <div class="mt-2"><a class="btn btn-sm btn-primary" href="@BuildChatUri(agent.CompanyId, agent.Id)">@AgentText["Chat"]</a></div>
+                                                <div class="mt-2"><a class="btn btn-sm btn-primary" href="@BuildChatUri(agent.CompanyId, agent.Id, Navigation.Uri)">@AgentText["Chat"]</a></div>
                                             }
                                         </th>
                                         <td>@agent.RoleName</td>

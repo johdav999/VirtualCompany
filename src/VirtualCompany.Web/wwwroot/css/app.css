@@ -1,9 +1,33 @@
+:root {
+    --vc-text-scale: 0.875;
+    --vc-amount-size: 1.2rem;
+    --vc-amount-size-compact: 1.1rem;
+    --vc-amount-line-height: 1.25;
+    font-size: calc(100% * var(--vc-text-scale));
+}
+
+.vc-amount {
+    --vc-display-value-size: var(--vc-amount-size);
+    font-size: var(--vc-display-value-size);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--vc-amount-line-height);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 h1:focus {
     outline: none;
+}
+
+@media (max-width: 1199.98px) {
+    h1, .h1 {
+        font-size: calc(1.375rem + 1.5vw * var(--vc-text-scale));
+    }
 }
 
 a, .btn-link {
@@ -133,41 +157,6 @@ code {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
     gap: 1.25rem;
-}
-
-.approvals-layout {
-    align-items: start;
-}
-
-.approvals-workbench {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100vh - 14rem);
-}
-
-.approvals-list-scroll {
-    flex: 1 1 auto;
-    min-height: 16rem;
-    overflow-y: auto;
-    padding-right: 0.25rem;
-}
-
-.approvals-list-item__body {
-    display: grid;
-    gap: 0.2rem;
-    min-width: 0;
-    text-align: left;
-}
-
-.approvals-list-item__meta {
-    color: #475569;
-    font-size: 0.9rem;
-}
-
-.approvals-detail-panel {
-    align-self: start;
-    position: sticky;
-    top: 2rem;
 }
 
 .approvals-detail-section + .approvals-detail-section {
@@ -1506,9 +1495,11 @@ code {
 
 .dashboard-finance-strip__value {
     color: #0f172a;
-    font-size: clamp(1.25rem, 1.6vw, 2rem);
+    font-size: var(--vc-amount-size);
     font-weight: 500;
-    line-height: 1.1;
+    line-height: var(--vc-amount-line-height);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .dashboard-briefing-card {
@@ -1600,20 +1591,6 @@ code {
 
     .dashboard-snapshot-grid {
         grid-template-columns: 1fr;
-    }
-
-    .approvals-workbench {
-        min-height: auto;
-    }
-
-    .approvals-list-scroll {
-        max-height: none;
-        overflow: visible;
-        padding-right: 0;
-    }
-
-    .approvals-detail-panel {
-        position: static;
     }
 
     .approvals-summary-grid {
@@ -1743,8 +1720,10 @@ code {
 
 .finance-snapshot-card__value {
     color: #0f172a;
-    font-size: 1.35rem;
-    line-height: 1.15;
+    font-size: var(--vc-amount-size);
+    line-height: var(--vc-amount-line-height);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .finance-snapshot-card__metric {
@@ -2680,7 +2659,9 @@ code {
 }
 
 .finance-metric-card--priority .finance-kpi-card__value {
-    font-size: 30px;
+    font-size: var(--vc-amount-size);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .finance-metric-card--subdued {
@@ -2708,12 +2689,14 @@ code {
 
 .finance-kpi-card__value {
     color: #0f172a;
-    font-size: 24px;
+    font-size: var(--vc-amount-size);
     font-weight: 650;
     letter-spacing: 0;
-    line-height: 1.1;
+    line-height: var(--vc-amount-line-height);
     margin-top: auto;
     padding-top: 18px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .finance-kpi-card__trend {
@@ -2729,13 +2712,13 @@ code {
 
 .finance-metric-card__value {
     color: #0f172a;
-    font-size: 2.25rem;
+    font-size: var(--vc-display-value-size, 2.25rem);
     font-weight: 700;
     line-height: 1.1;
 }
 
 .finance-metric-card__value--compact {
-    font-size: 1.45rem;
+    font-size: var(--vc-display-value-size, 1.45rem);
 }
 
 .finance-manager-insight-panel {
@@ -3020,10 +3003,12 @@ code {
 
 .finance-supporting-card__value {
     color: #0f172a;
-    font-size: 24px;
+    font-size: var(--vc-amount-size);
     font-weight: 650;
-    line-height: 1.1;
+    line-height: var(--vc-amount-line-height);
     margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .finance-overview-sparkline {
@@ -3370,15 +3355,19 @@ code {
 
 .cash-position-card__value {
     color: #0f172a;
-    font-size: 30px;
+    font-size: var(--vc-amount-size);
     font-weight: 700;
     letter-spacing: 0;
-    line-height: 1.12;
+    line-height: var(--vc-amount-line-height);
     margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .cash-position-card__value--medium {
-    font-size: 24px;
+    font-size: var(--vc-amount-size);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .cash-position-card__muted {
@@ -3744,9 +3733,11 @@ code {
 
 .invoice-detail-panel__amount {
     color: #0f172a;
-    font-size: 28px;
+    font-size: var(--vc-amount-size);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: var(--vc-amount-line-height);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .invoice-detail-list {
@@ -4183,9 +4174,11 @@ code {
 
 .bill-detail-panel__amount {
     color: #0f172a;
-    font-size: 28px;
+    font-size: var(--vc-amount-size);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: var(--vc-amount-line-height);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .bill-detail-list {
@@ -5302,9 +5295,11 @@ code {
 
 .payment-detail-panel__amount {
     color: #0f172a;
-    font-size: 28px;
+    font-size: var(--vc-amount-size);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: var(--vc-amount-line-height);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .payment-detail-list {
@@ -5528,7 +5523,7 @@ code {
 
 .transactions-summary-card strong {
     color: #0f172a;
-    font-size: 25px;
+    font-size: var(--vc-display-value-size, 25px);
     font-weight: 750;
     line-height: 1.1;
 }
@@ -6147,10 +6142,6 @@ code {
     .cash-position-card__icon--end {
         display: none;
     }
-
-    .cash-position-card__value {
-        font-size: 26px;
-    }
 }
 
 .finance-state-card {
@@ -6274,7 +6265,7 @@ code {
 
 .invoice-review-summary-card__value {
     color: #0f172a;
-    font-size: clamp(1.35rem, 1.6vw, 1.9rem);
+    font-size: var(--vc-display-value-size, clamp(1.35rem, 1.6vw, 1.9rem));
     line-height: 1.1;
 }
 
@@ -7264,8 +7255,10 @@ code {
 
 .finance-snapshot-card__value {
     color: #0f172a;
-    font-size: 1.6rem;
-    line-height: 1.1;
+    font-size: var(--vc-amount-size);
+    line-height: var(--vc-amount-line-height);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 }
@@ -7316,8 +7309,10 @@ code {
 
 .cockpit-summary-kpi__value {
     color: #0f172a;
-    font-size: 2rem;
-    line-height: 1;
+    font-size: var(--vc-amount-size);
+    line-height: var(--vc-amount-line-height);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .cockpit-summary-kpi__trend {
@@ -7762,8 +7757,10 @@ code {
 .bill-review-document__headline-total strong {
     color: #0f172a;
     display: block;
-    font-size: 18px;
+    font-size: var(--vc-amount-size-compact);
     margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 .bill-review-document__columns {
@@ -8364,7 +8361,7 @@ code {
 .team-mailbox-page { margin: 0 auto; max-width: 1180px; }
 .team-mailbox-back { align-items: center; display: inline-flex; gap: 8px; margin-bottom: 24px; text-decoration: none; }
 .team-mailbox-header { margin-bottom: 32px; }
-.team-mailbox-header h1 { font-size: clamp(1.75rem, 3vw, 2.35rem); letter-spacing: 0; margin: 4px 0 8px; }
+.team-mailbox-header h1 { font-size: clamp(1.75rem, calc(3vw * var(--vc-text-scale)), 2.35rem); letter-spacing: 0; margin: 4px 0 8px; }
 .team-mailbox-header p { color: #607086; margin: 0; max-width: 760px; }
 .team-mailbox-loading { align-items: center; color: #607086; display: flex; gap: 10px; padding: 24px 0; }
 .team-mailbox-workflow { border-bottom: 1px solid #dfe5ec; }
@@ -9290,11 +9287,28 @@ code {
     align-items: center;
     border-radius: 50%;
     display: inline-flex;
+    flex-shrink: 0;
     font-size: 0.86rem;
     font-weight: 700;
     height: 48px;
     justify-content: center;
+    overflow: hidden;
+    position: relative;
     width: 48px;
+}
+
+.agents-avatar img {
+    height: 100%;
+    inset: 0;
+    object-fit: cover;
+    position: absolute;
+    width: 100%;
+}
+
+.agents-avatar--compact {
+    font-size: 0.72rem;
+    height: 24px;
+    width: 24px;
 }
 
 .agents-avatar--finance {
@@ -10061,7 +10075,7 @@ body.vc-nav-open {
 
 .sales-overview-kpis strong {
     color: #0f172a;
-    font-size: 1.65rem;
+    font-size: var(--vc-display-value-size, 1.65rem);
     line-height: 1.2;
     overflow-wrap: anywhere;
 }
@@ -12163,7 +12177,7 @@ body.vc-nav-open {
 @media print{body.printing-financial-statement .sidebar,body.printing-financial-statement .top-row{display:none!important}body.printing-financial-statement main{margin:0!important;padding:0!important}body.printing-financial-statement .page{display:block!important}}
 
 /* Financial statements keep the canonical navigation and remove the generic hero inset. */
-main:has(.statement-page)>.top-row{display:none}
+main:has(.statement-page)>.top-row:not(.workspace-account-row){display:none}
 main:has(.statement-page)>article.content{padding:0 16px!important}
 .finance-module-shell:has(.statement-page){padding:0!important;background:transparent;border:0;border-radius:0}
 .statement-breadcrumb{display:flex;align-items:center;gap:12px;height:60px;font-size:13px;color:#172544}

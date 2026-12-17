@@ -317,25 +317,7 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
                 }
             }
 
-            var existingSeries = await _dbContext.VoucherSeries
-                .Where(series => series.CompanyId == command.CompanyId)
-                .ToListAsync(cancellationToken);
-            foreach (var definition in DefaultVoucherSeries)
-            {
-                if (existingSeries.All(series => !string.Equals(series.Code, definition.Code, StringComparison.OrdinalIgnoreCase)))
-                {
-                    var series = new VoucherSeries(
-                        Guid.NewGuid(),
-                        command.CompanyId,
-                        definition.Code,
-                        definition.DisplayName,
-                        definition.NumberPrefix,
-                        isActive: true,
-                        nowUtc);
-                    existingSeries.Add(series);
-                    _dbContext.VoucherSeries.Add(series);
-                }
-            }
+            await AddMissingDefaultVoucherSeriesAsync(command.CompanyId, nowUtc, cancellationToken);
 
             var expectedPeriods = BuildMonthlyPeriods(command.FiscalYearStart);
             var existingPeriods = await LoadPeriodsInFiscalYearAsync(command.CompanyId, command.FiscalYearStart, cancellationToken);
@@ -433,6 +415,118 @@ public sealed class AccountingAdministrationService : IAccountingAdministrationS
                 throw SetupConflict("Accounting setup conflicted with another change. Reload the setup preview and try again.");
             }
         });
+    }
+
+    public async Task<AccountingSetupCompletionDto> CompleteExistingSetupAsync(
+        CompleteExistingAccountingSetupCommand command,
+        CancellationToken cancellationToken)
+    {
+        ValidateCompanyId(command.CompanyId);
+        ValidateActor(command.ActorUserId);
+        var executionStrategy = _dbContext.Database.CreateExecutionStrategy();
+        return await executionStrategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            try
+            {
+                var companyId = command.CompanyId;
+                var configuration = await _dbContext.AccountingConfigurations
+                    .SingleOrDefaultAsync(item => item.CompanyId == companyId, cancellationToken)
+                    ?? throw new AccountingConfigurationException(AccountingConfigurationReasonCodes.ConfigurationNotFound,
+                        "Save the accounting configuration first.", isConflict: true);
+                var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+                var today = DateOnly.FromDateTime(nowUtc);
+                var currentAuthority = await _dbContext.AccountingAuthorityPeriods
+                    .Where(period => period.CompanyId == companyId && period.EffectiveFrom <= today &&
+                        (period.EffectiveTo == null || period.EffectiveTo >= today))
+                    .OrderByDescending(period => period.EffectiveFrom)
+                    .Select(period => period.Authority)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (configuration.Authority != AccountingAuthorityValues.InternalLedger ||
+                    (currentAuthority ?? configuration.Authority) != AccountingAuthorityValues.InternalLedger)
+                    throw SetupConflict("This setup action requires the internal ledger to be the accounting authority.");
+
+                if (configuration.SetupState == AccountingSetupStateValues.Ready)
+                    return await BuildCompletionAsync(companyId, wasAlreadyApplied: true, cancellationToken);
+
+                if (configuration.Version != command.ExpectedVersion)
+                    throw new AccountingConfigurationException(AccountingConfigurationReasonCodes.ConcurrencyConflict,
+                        "Accounting setup changed. Refresh the setup page and try again.", isConflict: true);
+
+                var status = await _configurationService.GetSetupStatusAsync(new GetAccountingSetupStatusQuery(companyId), cancellationToken);
+                if (status.Issues.FirstOrDefault(issue => issue.IsBlocking) is { } issue)
+                    throw new AccountingConfigurationException(issue.ReasonCode, issue.Explanation, isConflict: true);
+
+                var requiredRoles = status.Configuration!.AccountRoles.Where(role => role.IsRequired)
+                    .Select(role => role.RoleKey).ToArray();
+                var usableRoleCount = await _dbContext.AccountingConfigurationAccountRoles.CountAsync(role =>
+                    role.CompanyId == companyId && role.AccountingConfigurationId == configuration.Id &&
+                    requiredRoles.Contains(role.RoleKey) && role.FinanceAccount.CompanyId == companyId &&
+                    role.FinanceAccount.Currency == configuration.BaseCurrency && role.FinanceAccount.IsPostingEnabled &&
+                    role.FinanceAccount.AccountClass != null &&
+                    (role.FinanceAccount.EffectiveFrom == null || role.FinanceAccount.EffectiveFrom <= today) &&
+                    (role.FinanceAccount.EffectiveTo == null || role.FinanceAccount.EffectiveTo >= today), cancellationToken);
+                if (usableRoleCount != requiredRoles.Length)
+                    throw new AccountingConfigurationException(AccountingConfigurationReasonCodes.InvalidAccountRole,
+                        "Every required account role must be assigned to an active posting account in the ledger currency.", isConflict: true);
+
+                if (!await _dbContext.FiscalPeriods.AnyAsync(period => period.CompanyId == companyId && !period.IsClosed && !period.IsReportingLocked, cancellationToken))
+                    throw new AccountingConfigurationException(AccountingConfigurationReasonCodes.PeriodNotFound,
+                        "An open accounting period is required to complete setup.", isConflict: true);
+
+                var existingSeries = await _dbContext.VoucherSeries.Where(series => series.CompanyId == companyId)
+                    .Select(series => series.IsActive).ToListAsync(cancellationToken);
+                if (existingSeries.Count == 0)
+                    await AddMissingDefaultVoucherSeriesAsync(companyId, nowUtc, cancellationToken);
+                else if (!existingSeries.Contains(true))
+                    throw new AccountingConfigurationException(AccountingConfigurationReasonCodes.IncompleteConfiguration,
+                        "An active voucher series is required to complete setup.", isConflict: true);
+
+                if (status.Configuration.PolicyPackHistory.Count == 0)
+                {
+                    var pack = _packResolver.Resolve(configuration.PolicyPackKey, configuration.PolicyPackVersion);
+                    _dbContext.AccountingPolicyPackSelections.Add(new AccountingPolicyPackSelection(
+                        Guid.NewGuid(), companyId, configuration.Id, configuration.PolicyPackKey, configuration.PolicyPackVersion,
+                        pack.DefinitionHash, pack.Definition.IsStatutoryComplianceValidated, configuration.PolicyPackEffectiveFrom,
+                        command.ActorUserId, nowUtc));
+                }
+
+                configuration.SetSetupState(AccountingSetupStateValues.Ready, command.ActorUserId, nowUtc);
+                await WriteAuditAsync(companyId, command.ActorUserId, AuditEventActions.AccountingSetupCompleted,
+                    AuditTargetTypes.AccountingConfiguration, configuration.Id.ToString("D"),
+                    "The saved accounting setup was validated and completed.", command.CorrelationId, nowUtc,
+                    new Dictionary<string, string?>
+                    {
+                        ["previousSetupState"] = AccountingSetupStateValues.Incomplete,
+                        ["setupState"] = AccountingSetupStateValues.Ready
+                    }, cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return await BuildCompletionAsync(companyId, wasAlreadyApplied: false, cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _dbContext.ChangeTracker.Clear();
+                throw new AccountingConfigurationException(AccountingConfigurationReasonCodes.ConcurrencyConflict,
+                    "Accounting setup changed. Refresh the setup page and try again.", isConflict: true);
+            }
+            catch
+            {
+                _dbContext.ChangeTracker.Clear();
+                throw;
+            }
+        });
+    }
+
+    private async Task AddMissingDefaultVoucherSeriesAsync(Guid companyId, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var codes = await _dbContext.VoucherSeries.Where(series => series.CompanyId == companyId)
+            .Select(series => series.Code).ToListAsync(cancellationToken);
+        foreach (var definition in DefaultVoucherSeries.Where(definition => !codes.Contains(definition.Code, StringComparer.OrdinalIgnoreCase)))
+        {
+            _dbContext.VoucherSeries.Add(new VoucherSeries(
+                Guid.NewGuid(), companyId, definition.Code, definition.DisplayName, definition.NumberPrefix, isActive: true, nowUtc));
+        }
     }
 
     public async Task<IReadOnlyList<AccountingAccountListItemDto>> GetAccountsAsync(

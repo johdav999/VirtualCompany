@@ -18,8 +18,10 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
         new("documentKind", @"\b(?<value>CREDIT NOTE)\b", BillFieldConfidence.High),
         new("originalInvoiceNumber", @"original\s*invoice\s*:\s*(?<value>[A-Z0-9][A-Z0-9\-/]{2,63})", BillFieldConfidence.High),
         new("supplierName", @"(?:supplier|vendor|from|leverant.r)\s*[:\-]\s*(?<value>[^\r\n]{2,200}?)(?=\s*(?:org\.?|org(?:anisation)?(?: number| no)?|organisationsnummer|vat no|tax id|address|email|phone|customer|invoice\s*(?:number|no|#)|inv\s*#|faktura(?:nummer|nr)?|bill\s*(?:number|no)?)\b|[\r\n]|$)", BillFieldConfidence.High),
+        new("supplierName", @"(?m)^[ \t]*(?:from|supplier|vendor|leverantör)[ \t]*\r?\n[ \t]*(?!bill[ \t]+to\b|customer\b|invoice[ \t]+(?:number|date)\b)(?<value>[^\r\n]{2,200})\r?$", BillFieldConfidence.Medium),
         new("supplierOrgNumber", @"(?:org(?:anisation)?(?:\.?\s*(?:number|no|nr))?|organisationsnummer|vat no|tax id)\s*[:\-]?\s*(?<value>(?:SE)?\d{6}[- ]?\d{4}|\d{10,12})", BillFieldConfidence.High),
         new("invoiceNumber", @"(?:invoice\s*(?:number|no|#)|inv\s*#|faktura(?:nummer|nr)|bill\s*(?:number|no))\s*[:#\-]?\s*(?<value>[A-Z0-9][A-Z0-9\-\/]{2,63})", BillFieldConfidence.High),
+        new("invoiceNumber", @"\A[ \t]*(?:[\p{L}]+[ \t]+){0,3}(?:invoice|bill|faktura)[ \t]*\r?\n[ \t]*(?<value>(?=[A-Z0-9/-]*[0-9])(?=[A-Z0-9/-]*[A-Z])[A-Z0-9]+(?:[-/][A-Z0-9]+)+)[ \t]*(?=\r?\n|\z)", BillFieldConfidence.Medium),
         new("invoiceDate", @"(?:invoice\s*date|issued|fakturadatum|datum)\s*[:\-]?\s*(?<value>\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4})", BillFieldConfidence.High),
         new("dueDate", @"(?:due\s*date|payment\s*due|pay\s*by|f.rfallodatum|forfallodatum|senast\s*betala)\s*[:\-]?\s*(?<value>\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4})", BillFieldConfidence.High),
         new("currency", @"\b(?<value>SEK|EUR|USD|GBP|NOK|DKK)\b|(?<value>kr)\b", BillFieldConfidence.Medium),
@@ -126,6 +128,11 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
 
         foreach (var pattern in FieldPatterns)
         {
+            if (values.ContainsKey(pattern.FieldName))
+            {
+                continue;
+            }
+
             if (string.Equals(pattern.FieldName, TotalAmountFieldName, StringComparison.OrdinalIgnoreCase))
             {
                 TryAddBestTotalAmount(document, command, values, evidence);
@@ -139,7 +146,7 @@ public sealed class BillInformationExtractor : IBillInformationExtractor
             }
 
             var value = NormalizeValue(match.Groups["value"].Value);
-            if (string.IsNullOrWhiteSpace(value))
+            if (string.IsNullOrWhiteSpace(value) || (pattern.FieldName == "invoiceNumber" && value.Length > 64))
             {
                 continue;
             }

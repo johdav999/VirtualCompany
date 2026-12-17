@@ -249,9 +249,60 @@ public sealed class FinanceSummaryCalculationTests
         Assert.Equal(10000m, positiveMonth.Revenue);
         Assert.Equal(3000m, positiveMonth.Expenses);
         Assert.Equal(7000m, positiveMonth.NetResult);
+        Assert.Equal("USD", positiveMonth.Currency);
+        Assert.Null(positiveMonth.RevenueCurrency);
         Assert.Equal(1000m, negativeMonth.Revenue);
         Assert.Equal(2200m, negativeMonth.Expenses);
         Assert.Equal(-1200m, negativeMonth.NetResult);
+    }
+
+    [Theory]
+    [InlineData("SEK", "EUR")]
+    [InlineData("EUR", "SEK")]
+    public async Task Monthly_profit_and_loss_uses_the_company_base_currency_for_empty_revenue(string baseCurrency, string otherCurrency)
+    {
+        var companyId = Guid.NewGuid();
+        var otherCompanyId = Guid.NewGuid();
+        var date = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var actorId = Guid.NewGuid();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var companyContext = new VirtualCompany.Infrastructure.Auth.RequestCompanyContextAccessor();
+        await using var dbContext = new VirtualCompanyDbContext(
+            new DbContextOptionsBuilder<VirtualCompanyDbContext>().UseSqlite(connection).Options, companyContext);
+        await dbContext.Database.EnsureCreatedAsync();
+        dbContext.Companies.AddRange(new Company(companyId, "Reporting company"), new Company(otherCompanyId, "Other company"));
+        dbContext.AccountingConfigurations.AddRange(
+            new AccountingConfiguration(Guid.NewGuid(), companyId, baseCurrency, 1, 1,
+                AccountingPolicyPackDefaults.CountryNeutralPackKey, AccountingPolicyPackDefaults.CountryNeutralVersion,
+                new DateOnly(2026, 1, 1), 2, AccountingRoundingModeValues.MidpointToEven, actorId, date),
+            new AccountingConfiguration(Guid.NewGuid(), otherCompanyId, otherCurrency, 1, 1,
+                AccountingPolicyPackDefaults.CountryNeutralPackKey, AccountingPolicyPackDefaults.CountryNeutralVersion,
+                new DateOnly(2026, 1, 1), 2, AccountingRoundingModeValues.MidpointToEven, actorId, date));
+        var accountId = Guid.NewGuid();
+        dbContext.FinanceAccounts.Add(new FinanceAccount(accountId, companyId, "1930", "Bank", "asset", otherCurrency, 0m, date.AddMonths(-1)));
+        dbContext.FinanceTransactions.Add(new FinanceTransaction(Guid.NewGuid(), companyId, accountId, null, null, null,
+            date, "software", -10m, otherCurrency, "Software expense", "BANK-001"));
+        await dbContext.SaveChangesAsync();
+
+        companyContext.SetCompanyId(companyId);
+        var service = new CompanyFinanceReadService(dbContext, companyContext);
+        var emptyMonth = await service.GetMonthlyProfitAndLossAsync(new(companyId, 2026, 11), default);
+        var expenseOnlyMonth = await service.GetMonthlyProfitAndLossAsync(new(companyId, 2026, 12), default);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => service.GetMonthlyProfitAndLossAsync(new(otherCompanyId, 2026, 12), default));
+        companyContext.SetCompanyId(otherCompanyId);
+        var otherCompanyMonth = await service.GetMonthlyProfitAndLossAsync(new(otherCompanyId, 2026, 12), default);
+
+        Assert.Equal(0m, emptyMonth.Revenue);
+        Assert.Equal(baseCurrency, emptyMonth.Currency);
+        Assert.Equal(baseCurrency, emptyMonth.RevenueCurrency);
+        Assert.Equal(0m, expenseOnlyMonth.Revenue);
+        Assert.Equal(baseCurrency, expenseOnlyMonth.RevenueCurrency);
+        Assert.Equal(10m, expenseOnlyMonth.Expenses);
+        Assert.Equal(otherCurrency, expenseOnlyMonth.Currency);
+        Assert.Equal(0m, otherCompanyMonth.Revenue);
+        Assert.Equal(otherCurrency, otherCompanyMonth.RevenueCurrency);
     }
 
     [Fact]

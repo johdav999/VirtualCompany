@@ -38,6 +38,7 @@ public sealed class FinanceCloseComplianceAgentService(
                 FinanceCloseComplianceAgentToolIds.ReadTemplates => await ReadTemplatesAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ReadInstance => await ReadInstanceAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ReadReadiness => await ReadReadinessAsync(request, cancellationToken),
+                FinanceCloseComplianceAgentToolIds.AssembleEvidence => await AssembleEvidenceAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ReadPeriodLockHistory => await ReadPeriodHistoryAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ReadComplianceObligations => await ReadComplianceAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ReadAuditPackages => await ReadAuditPackagesAsync(request, cancellationToken),
@@ -59,6 +60,41 @@ public sealed class FinanceCloseComplianceAgentService(
         catch (KeyNotFoundException) { return Reject("finance_close_object_not_found", "The requested object was not found in this company or is not accessible to this caller."); }
         catch (UnauthorizedAccessException) { return Reject("finance_close_object_access_denied", "The requested object is not accessible to this caller."); }
         catch (ArgumentException ex) { return Reject("finance_close_request_invalid", Safe(ex.Message)); }
+    }
+
+    private async Task<InternalToolExecutionResponse> AssembleEvidenceAsync(InternalToolExecutionRequest request, CancellationToken ct)
+    {
+        var closeId = OptionalGuid(request, "closeInstanceId");
+        var periodId = OptionalGuid(request, "fiscalPeriodId");
+        RequireCloseSelector(closeId, periodId);
+        var workspace = await closeWorkspace.GetAsync(new(request.CompanyId, periodId, closeId), ct);
+        var swedish = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+        if (workspace.CloseInstanceId is not Guid instanceId || workspace.SelectedPeriod is not { } period)
+            return Reject("accounting_close_not_found", swedish ? "Det finns inget bokslut för den valda perioden."
+                : "There is no close for the selected period.");
+
+        var governance = await closeGovernance.GetAsync(new(request.CompanyId, instanceId), ct);
+        var auditPreview = await auditPackages.PreviewAsync(new(request.CompanyId, period.FiscalPeriodId), ct);
+        var tasks = workspace.Tasks.OrderBy(task => task.Sequence).Take(FinanceCloseComplianceAgentContract.MaximumPageSize).ToArray();
+        var response = Success("closeEvidence", new
+        {
+            workspace.CloseInstanceId, workspace.CloseVersion,
+            Period = period, workspace.Readiness, Governance = governance, Tasks = tasks,
+            AuditPackage = auditPreview, workspace.Panels, workspace.SignOffs,
+            Authority = Authority("close_evidence")
+        }, CloseReadinessSources(workspace, governance)
+            .Concat(auditPreview.ExistingPackageId is { } packageId ? [Source("audit_package", packageId)] : Array.Empty<string>()),
+            ["review_close_evidence", "request_audit_package_review"], new()
+            {
+                ["url"] = JsonValue.Create($"/finance/accounting/close-workspace?companyId={request.CompanyId:D}&closeInstanceId={instanceId:D}"),
+                ["recordId"] = JsonValue.Create(instanceId)
+            }, truncated: tasks.Length < workspace.Tasks.Count,
+            freshness: workspace.Readiness?.IsStale == true ? "authoritative_stale" : "authoritative_live");
+
+        return response with
+        {
+            UserSafeSummary = swedish ? "Bokslutsunderlaget är samlat för granskning." : "Close and audit evidence is ready to review."
+        };
     }
 
     private async Task<InternalToolExecutionResponse> ReadTemplatesAsync(InternalToolExecutionRequest request, CancellationToken ct)
@@ -519,7 +555,10 @@ public sealed class FinanceCloseComplianceAgentService(
     {
         value = Guid.Empty;
         if (!request.Payload.TryGetValue(key, out var node) || node is null) return false;
-        if (!Guid.TryParse(node.GetValue<string>(), out value) || value == Guid.Empty)
+        if (node is not JsonValue json ||
+            !(json.TryGetValue<Guid>(out value) ||
+              json.TryGetValue<string>(out var text) && Guid.TryParse(text, out value)) ||
+            value == Guid.Empty)
             throw new ArgumentException($"{key} must be a non-empty UUID.");
         return true;
     }

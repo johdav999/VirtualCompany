@@ -254,7 +254,7 @@ public sealed class StandardMailboxProviderClient : IMailboxProviderClient
         if (context.CompanyId != request.CompanyId || context.ConnectionId != request.MailboxConnectionId)
             throw new MailboxProviderExecutionException("mailbox_context_mismatch", "The resolved mailbox session does not belong to this company and connection.", false);
         var transport = _transports.Resolve(MailKitMailboxTransport.Key);
-        var messageId = BuildMessageId(request.IdempotencyKey, context.EmailAddress);
+        var messageId = request.SubmissionMessageId ?? BuildMessageId(request.IdempotencyKey, context.EmailAddress);
         var message = new MailboxOutboundMessage(
             messageId,
             context.EmailAddress,

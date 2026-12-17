@@ -60,11 +60,11 @@ public partial class TransactionsPage : FinancePageBase
         SelectedTransaction is null ? null : ToDetailViewModel(SelectedTransaction);
     private bool IsDisplayedListEmpty => !IsListLoading && string.IsNullOrWhiteSpace(ListErrorMessage) && DisplayedTransactions.Count == 0;
     private string EmptyTitle => Transactions.Count == 0
-        ? "No transactions available"
-        : "No transactions matched the active filters";
+        ? FinanceText["NoTransactionsAvailable"].Value
+        : FinanceText["NoTransactionsMatchedTheActiveFilters"].Value;
     private string EmptyMessage => Transactions.Count == 0
-        ? "Account activity will appear here when bank or integration data is available."
-        : "Adjust the date range, account, or search filter and try again.";
+        ? FinanceText["AccountActivityWillAppearHereWhenBank"].Value
+        : FinanceText["AdjustTheDateRangeAccountOrSearch"].Value;
     private IReadOnlyList<string> CategoryOptions => Transactions
         .Select(x => x.TransactionType)
         .Append(CategoryFilterValue ?? string.Empty)
@@ -164,7 +164,7 @@ public partial class TransactionsPage : FinancePageBase
             SelectedTransaction = await FinanceApiClient.GetTransactionDetailAsync(companyId, transactionId, sourceFilter: OperationalSource);
             if (SelectedTransaction is null)
             {
-                DetailErrorMessage = "The selected transaction could not be found for this company.";
+                DetailErrorMessage = FinanceText["TheSelectedTransactionCouldNotBeFound"].Value;
                 EditableCategory = string.Empty;
             }
         }
@@ -193,7 +193,7 @@ public partial class TransactionsPage : FinancePageBase
         var normalizedCategory = FinanceTransactionCategories.Normalize(EditableCategory);
         if (!FinanceTransactionCategories.IsSupported(normalizedCategory))
         {
-            CategoryValidationMessage = $"Unsupported category '{EditableCategory}'. Choose one of the supported finance categories.";
+            CategoryValidationMessage = FinanceText["UnsupportedCategory0ChooseOneOfThe", EditableCategory].Value;
             return;
         }
 
@@ -204,7 +204,7 @@ public partial class TransactionsPage : FinancePageBase
             await FinanceApiClient.UpdateTransactionCategoryAsync(companyId, SelectedTransaction.Id, normalizedCategory);
             await LoadTransactionsAsync(companyId);
             await LoadDetailAsync(companyId, SelectedTransaction.Id);
-            CategorySaveMessage = $"Category saved as {FormatLabel(SelectedTransaction?.Category)}.";
+            CategorySaveMessage = FinanceText["CategorySavedAs0", FormatLabel(SelectedTransaction?.Category)].Value;
         }
         catch (FinanceApiValidationException ex)
         {
@@ -339,7 +339,7 @@ public partial class TransactionsPage : FinancePageBase
     private string FormatCurrency(decimal amount, string currency) => LocalMoney.Format(amount, currency);
 
     private string FormatDate(DateTime value) =>
-        value == default ? "Not available" : LocalDateTime.Date(DateOnly.FromDateTime(value));
+        value == default ? FinanceText["ReportingChartNotAvailable"].Value : LocalDateTime.Date(DateOnly.FromDateTime(value));
 
     private string FormatLabel(string? value) =>
         FinanceAnomalyPresentation.FormatLabel(value);
@@ -349,12 +349,12 @@ public partial class TransactionsPage : FinancePageBase
         var normalized = NormalizeOptionalText(value)?.Replace("-", "_", StringComparison.Ordinal).ToLowerInvariant();
         return normalized switch
         {
-            "payment_sync_blocked" => "Fortnox has not granted the Payment permission, so invoice payment rows cannot be imported. Reconnect Fortnox with Payment permission, then run sync again.",
+            "payment_sync_blocked" => FinanceText["FortnoxHasNotGrantedThePaymentPermission"].Value,
             "partially_paid" => BuildPartialPaymentReason(paymentContext),
-            "missing_receipt" or "missing_document" => "The transaction needs supporting evidence before the finance review can be closed.",
-            "category_mismatch" => "The current category does not match the transaction pattern or linked document.",
-            "unusually_high_amount" => "The amount is outside the normal range for this account or counterparty.",
-            _ => "Review the transaction details, source reference, and linked document before closing this item."
+            "missing_receipt" or "missing_document" => FinanceText["TheTransactionNeedsSupportingEvidenceBeforeThe"].Value,
+            "category_mismatch" => FinanceText["TheCurrentCategoryDoesNotMatchThe"].Value,
+            "unusually_high_amount" => FinanceText["TheAmountIsOutsideTheNormalRange"].Value,
+            _ => FinanceText["ReviewTheTransactionDetailsSourceReferenceAnd"].Value
         };
     }
 
@@ -362,17 +362,17 @@ public partial class TransactionsPage : FinancePageBase
     {
         if (paymentContext is null)
         {
-            return "The linked invoice or supplier bill has a recorded payment that does not cover the full amount yet.";
+            return FinanceText["TheLinkedInvoiceOrSupplierBillHas"].Value;
         }
 
-        return $"{FormatCurrency(paymentContext.PaidAmount, paymentContext.Currency)} has been paid against {FormatCurrency(paymentContext.TotalAmount, paymentContext.Currency)}. {FormatCurrency(paymentContext.RemainingAmount, paymentContext.Currency)} remains open.";
+        return FinanceText["0HasBeenPaidAgainst12", FormatCurrency(paymentContext.PaidAmount, paymentContext.Currency), FormatCurrency(paymentContext.TotalAmount, paymentContext.Currency), FormatCurrency(paymentContext.RemainingAmount, paymentContext.Currency)].Value;
     }
 
     private string FormatTableDate(DateTime value) =>
         value == default ? FinanceText["NotAvailable"] : LocalDateTime.Date(DateOnly.FromDateTime(value));
 
-    private string FormatPlainText(string? value, string fallback = "Not available") =>
-        string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+    private string FormatPlainText(string? value, string? fallback = null) =>
+        string.IsNullOrWhiteSpace(value) ? fallback ?? FinanceText["NotAvailable"].Value : value.Trim();
 
     private bool IsUncategorized(string? category)
     {
@@ -400,19 +400,19 @@ public partial class TransactionsPage : FinancePageBase
     {
         if (IsUncategorized(category))
         {
-            return new("Uncategorized", "warning");
+            return new(FinanceText["Uncategorized"].Value, "warning");
         }
 
         if (isFlagged)
         {
-            return new("Flagged", "danger");
+            return new(FinanceText["Flagged"].Value, "danger");
         }
 
         var normalized = NormalizeOptionalText(anomalyState)?.Replace("-", "_", StringComparison.Ordinal).ToLowerInvariant();
         return normalized switch
         {
-            null or "" or "clear" or "none" or "normal" or "resolved" => new("Normal", "success"),
-            "needs_review" or "review" or "open" or "active" => new("Needs review", "warning"),
+            null or "" or "clear" or "none" or "normal" or "resolved" => new(FinanceText["Normal"].Value, "success"),
+            "needs_review" or "review" or "open" or "active" => new(FinanceText["NeedsReview"].Value, "warning"),
             _ => new(FormatLabel(anomalyState), "warning")
         };
     }
@@ -423,7 +423,7 @@ public partial class TransactionsPage : FinancePageBase
         return new TransactionRowViewModel(
             transaction.Id,
             FormatTableDate(transaction.TransactionUtc),
-            FormatPlainText(transaction.Description, "Transaction"),
+            FormatPlainText(transaction.Description, FinanceText["Transaction"].Value),
             FormatPlainText(transaction.CounterpartyName),
             FormatPlainText(transaction.AccountName),
             FormatCurrency(transaction.Amount, transaction.Currency),
@@ -441,7 +441,7 @@ public partial class TransactionsPage : FinancePageBase
         var flags = transaction.Flags ?? [];
         return new TransactionDetailViewModel(
             FormatCurrency(transaction.Amount, transaction.Currency),
-            FormatPlainText(transaction.Description, "Transaction"),
+            FormatPlainText(transaction.Description, FinanceText["Transaction"].Value),
             FormatPlainText(transaction.CounterpartyName),
             FormatDate(transaction.TransactionUtc),
             FormatPlainText(transaction.AccountName),
@@ -462,59 +462,59 @@ public partial class TransactionsPage : FinancePageBase
         var category = NormalizeOptionalText(transaction.Category)?.Replace("-", "_", StringComparison.Ordinal).ToLowerInvariant();
         if (category is "customer_payment" or "supplier_payment" or "payment")
         {
-            return "Payment";
+            return FinanceText["AdvancedPayment"].Value;
         }
 
         if (transaction.InvoiceId is not null)
         {
-            return "Invoice";
+            return FinanceText["Invoice"].Value;
         }
 
         if (transaction.BillId is not null)
         {
-            return "Supplier bill";
+            return FinanceText["UkVatEvidenceBill"].Value;
         }
 
         if (transaction.LinkedDocument.CanOpen)
         {
-            return "Linked document";
+            return FinanceText["LinkedDocument"].Value;
         }
 
-        return "Bank or integration import";
+        return FinanceText["BankOrIntegrationImport"].Value;
     }
 
     private string BuildAgentInsight(FinanceTransactionDetailResponse transaction, string statusLabel)
     {
         if (IsUncategorized(transaction.Category))
         {
-            return "This transaction needs a category before reporting and reconciliation are reliable.";
+            return FinanceText["ThisTransactionNeedsACategoryBeforeReporting"].Value;
         }
 
         if (HasFlag(transaction, "payment_sync_blocked"))
         {
-            return "Fortnox payment sync is blocked because the connected token is missing the Payment permission. Reconnect Fortnox with Payment permission, then run sync again to import paid and partially paid invoice states.";
+            return FinanceText["FortnoxPaymentSyncIsBlockedBecauseThe"].Value;
         }
 
         if (HasFlag(transaction, "partially_paid"))
         {
             return transaction.PaymentContext is null
-                ? "The linked invoice or supplier bill is partially paid. Review the remaining balance and confirm whether another payment is expected."
-                : $"The linked invoice or supplier bill is partially paid. {FormatCurrency(transaction.PaymentContext.PaidAmount, transaction.PaymentContext.Currency)} has been collected, with {FormatCurrency(transaction.PaymentContext.RemainingAmount, transaction.PaymentContext.Currency)} still open.";
+                ? FinanceText["TheLinkedInvoiceOrSupplierBillIs"].Value
+                : FinanceText["TheLinkedInvoiceOrSupplierBillIsPartiallyPaid0HasBeenCollectedWith1StillOpen", FormatCurrency(transaction.PaymentContext.PaidAmount, transaction.PaymentContext.Currency), FormatCurrency(transaction.PaymentContext.RemainingAmount, transaction.PaymentContext.Currency)].Value;
         }
 
         if (transaction.IsFlagged || transaction.Flags.Count > 0)
         {
-            return "This transaction has review flags. Use the flag reasons below to decide what needs to be fixed before closing the review.";
+            return FinanceText["ThisTransactionHasReviewFlagsUseThe"].Value;
         }
 
         var normalized = NormalizeOptionalText(transaction.AnomalyState)?.Replace("-", "_", StringComparison.Ordinal).ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(normalized) &&
             normalized is not "clear" and not "none" and not "normal" and not "resolved")
         {
-            return $"This transaction is marked {statusLabel.ToLowerInvariant()}. Review the account, amount, and source reference.";
+            return FinanceText["ThisTransactionIsMarked0ReviewThe", statusLabel.ToLowerInvariant()].Value;
         }
 
-        return "No obvious issue detected.";
+        return FinanceText["NoObviousIssueDetected"].Value;
     }
 
     private string BuildReviewReason(FinanceTransactionDetailResponse transaction, string statusLabel)
@@ -526,15 +526,15 @@ public partial class TransactionsPage : FinancePageBase
 
         if (IsUncategorized(transaction.Category))
         {
-            return "The transaction category is missing or too broad for reliable reporting.";
+            return FinanceText["TheTransactionCategoryIsMissingOrToo"].Value;
         }
 
         if (transaction.IsFlagged)
         {
-            return $"This transaction is marked {statusLabel.ToLowerInvariant()}. Review the account, amount, source reference, and any linked invoice or bill before closing it.";
+            return FinanceText["ThisTransactionIsMarked0ReviewTheAccountAmountSourceReferenceAndAnyLinkedInvoiceOrBillBeforeClosingIt", statusLabel.ToLowerInvariant()].Value;
         }
 
-        return "No review reason is recorded for this transaction.";
+        return FinanceText["NoReviewReasonIsRecordedForThis"].Value;
     }
 
     private bool HasFlag(FinanceTransactionDetailResponse transaction, string flag) =>
@@ -547,7 +547,7 @@ public partial class TransactionsPage : FinancePageBase
     private string? FormatPaymentSummary(FinanceTransactionPaymentContextResponse? paymentContext) =>
         paymentContext is null
             ? null
-            : $"{FormatCurrency(paymentContext.PaidAmount, paymentContext.Currency)} paid; {FormatCurrency(paymentContext.RemainingAmount, paymentContext.Currency)} remaining";
+            : FinanceText["0Paid1Remaining", FormatCurrency(paymentContext.PaidAmount, paymentContext.Currency), FormatCurrency(paymentContext.RemainingAmount, paymentContext.Currency)].Value;
 
     private TransactionsSummaryViewModel BuildSummary(IReadOnlyList<FinanceTransactionResponse> transactions)
     {

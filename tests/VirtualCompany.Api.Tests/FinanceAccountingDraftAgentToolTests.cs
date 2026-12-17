@@ -52,7 +52,9 @@ public sealed class FinanceAccountingDraftAgentToolTests
         Assert.Equal(FinancePermissions.AccountingAdmin, risk.RequiredActorPermission);
         Assert.Contains(FinancePermissions.AccountingAdmin,
             FinanceAgentAuthorizationService.ResolveRequirements(submit.ToolName, ToolActionType.Execute).Permissions);
-        Assert.DoesNotContain(definitions, x => FinanceAccountingDraftAgentToolIds.Contains(x.ToolName) &&
+        var verify = Assert.Single(definitions, x => x.ToolName == FinanceAccountingDraftAgentToolIds.ReadPostingEvidence);
+        Assert.Equal(ToolActionType.Read, verify.ActionType);
+        Assert.DoesNotContain(definitions, x => FinanceAccountingDraftAgentToolIds.Contains(x.ToolName) && x.ActionType == ToolActionType.Execute &&
                                                 x.ToolName.Contains("post", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(definitions, x => FinanceAccountingDraftAgentToolIds.Contains(x.ToolName) &&
                                                 x.ToolName.Contains("apply", StringComparison.OrdinalIgnoreCase));

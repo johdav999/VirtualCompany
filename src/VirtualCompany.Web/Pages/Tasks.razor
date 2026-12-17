@@ -1,3 +1,4 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/tasks"
 @rendermode InteractiveServer
 @using System.Text.Json
@@ -7,25 +8,25 @@
 @inject NavigationManager Navigation
 @using VirtualCompany.Web.Services
 
-<PageTitle>Tasks</PageTitle>
+<PageTitle>@OpsText["Tasks"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Tasks</h1>
-        <p class="text-body-secondary mb-0">Loading tenant-scoped tasks...</p>
+        <h1>@OpsText["Tasks"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["LoadingTenantScopedTasks"]</p>
     </section>
 }
 else if (CompanyId is null)
 {
     <section class="py-4 dashboard-hero">
         <div class="wizard-card">
-            <h1>Select a company</h1>
-            <p class="text-body-secondary">Choose the company where you want to review tasks.</p>
+            <h1>@OpsText["WorkflowsSelect"]</h1>
+            <p class="text-body-secondary">@OpsText["ChooseTheCompanyWhereYouWantToReviewTasks"]</p>
 
             @if (activeMemberships.Count == 0)
             {
-                <p class="mb-0">No active company memberships are available yet.</p>
+                <p class="mb-0">@OpsText["WorkflowsNoMembership"]</p>
             }
             else
             {
@@ -35,7 +36,7 @@ else if (CompanyId is null)
                         <a class="template-card text-decoration-none text-reset" href="@BuildTasksUri(membership.CompanyId, EffectiveStatus, null, null, ReturnUrl, Filter, Source)">
                             <strong>@membership.CompanyName</strong>
                             <CompanyIdentityHint Membership="membership" />
-                            <div class="text-body-secondary mt-2">Role: @membership.MembershipRole</div>
+                            <div class="text-body-secondary mt-2">@OpsText["FormatRole0", membership.MembershipRole]</div>
                         </a>
                     }
                 </div>
@@ -48,14 +49,14 @@ else
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <span class="dashboard-kicker">Task review</span>
+                <span class="dashboard-kicker">@OpsText["TaskReview"]</span>
                 <h1>@(companyAccess?.CompanyName ?? "Tasks")</h1>
-                <p class="text-body-secondary mb-0">Open work, blocked execution, and dashboard-linked task details are scoped to this company.</p>
+                <p class="text-body-secondary mb-0">@OpsText["OpenWorkBlockedExecutionAndDashboardLinkedTaskDetails"]</p>
 
                 @if (NormalizedReturnUrl is not null)
                 {
                     <div class="dashboard-actions mt-3">
-                        <a class="btn btn-outline-secondary" href="@NormalizedReturnUrl">Back to workbench</a>
+                        <a class="btn btn-outline-secondary" href="@NormalizedReturnUrl">@OpsText["BackToWorkbench"]</a>
                     </div>
                 }
 
@@ -74,9 +75,9 @@ else
                         <input type="hidden" name="source" value="@Source" />
                     }
                     <div>
-                        <label class="form-label" for="task-status-filter">Status</label>
+                        <label class="form-label" for="task-status-filter">@OpsText["ApprovalsStatus"]</label>
                         <select id="task-status-filter" class="form-select" name="status">
-                            <option value="" selected="@false">All tasks</option>
+                            <option value="" selected="@false">@OpsText["AllTasks"]</option>
                             @foreach (var status in SupportedStatuses)
                             {
                                 <option value="@status" selected="@IsSelected(EffectiveStatus, status)">@ToDisplayText(status)</option>
@@ -84,12 +85,12 @@ else
                         </select>
                     </div>
                     <div>
-                        <label class="form-label" for="agent-filter">Assigned agent id</label>
+                        <label class="form-label" for="agent-filter">@OpsText["AssignedAgentId"]</label>
                         <input id="agent-filter" class="form-control" name="assignedAgentId" value="@AssignedAgentId" />
                     </div>
                     <div class="dashboard-actions">
-                        <button class="btn btn-primary" type="submit">Apply filters</button>
-                        <a class="btn btn-outline-secondary" href="@BuildTasksUri(CompanyId!.Value, null, null, null, ReturnUrl, null, Source)">Clear</a>
+                        <button class="btn btn-primary" type="submit">@OpsText["AuditApply"]</button>
+                        <a class="btn btn-outline-secondary" href="@BuildTasksUri(CompanyId!.Value, null, null, null, ReturnUrl, null, Source)">@OpsText["AuditClear"]</a>
                     </div>
 
                     @if (!string.IsNullOrWhiteSpace(Filter))
@@ -105,7 +106,7 @@ else
 
                 @if (tasks.Count == 0)
                 {
-                    <p class="text-body-secondary mt-4 mb-0">No tasks match the selected filters.</p>
+                    <p class="text-body-secondary mt-4 mb-0">@OpsText["NoTasksMatchTheSelectedFilters"]</p>
                 }
                 else
                 {
@@ -130,43 +131,43 @@ else
             <div class="wizard-card wizard-card--compact">
                 @if (selectedTask is null)
                 {
-                    <h2 class="h5">Task detail</h2>
-                    <p class="text-body-secondary mb-0">Select a task to review its status, assignment, rationale, and workflow context.</p>
+                    <h2 class="h5">@OpsText["TaskDetail"]</h2>
+                    <p class="text-body-secondary mb-0">@OpsText["SelectATaskToReviewItsStatusAssignmentRationale"]</p>
                 }
                 else
                 {
                     <h2 class="h5">@selectedTask.Title</h2>
                     <dl class="mb-4">
-                        <dt>Status</dt>
+                        <dt>@OpsText["ApprovalsStatus"]</dt>
                         <dd><span class="badge @GetStatusBadge(selectedTask.Status)">@ToDisplayText(selectedTask.Status)</span></dd>
-                        <dt>Priority</dt>
+                        <dt>@OpsText["CompanyOperationPriority"]</dt>
                         <dd>@ToDisplayText(selectedTask.Priority)</dd>
-                        <dt>Assigned agent</dt>
+                        <dt>@OpsText["AssignedAgent"]</dt>
                         <dd>@FormatAssignment(selectedTask.AssignedAgent)</dd>
-                        <dt>Updated</dt>
+                        <dt>@OpsText["WorkflowsUpdated"]</dt>
                         <dd>@selectedTask.UpdatedAt.ToLocalTime().ToString("g")</dd>
                     </dl>
 
                     @if (!string.IsNullOrWhiteSpace(selectedTask.Description))
                     {
-                        <h3 class="h6">Description</h3>
+                        <h3 class="h6">@FinanceText["Description"]</h3>
                         <p class="text-body-secondary">@selectedTask.Description</p>
                     }
 
                     @if (!string.IsNullOrWhiteSpace(selectedTask.RationaleSummary))
                     {
-                        <h3 class="h6">Rationale</h3>
+                        <h3 class="h6">@FinanceText["Rationale"]</h3>
                         <p class="text-body-secondary">@selectedTask.RationaleSummary</p>
                     }
 
                     @if (selectedTask.WorkflowInstanceId is Guid workflowInstanceId)
                     {
-                        <a class="btn btn-outline-secondary" href="@($"/workflows?companyId={selectedTask.CompanyId}&workflowInstanceId={workflowInstanceId}")">Open workflow</a>
+                        <a class="btn btn-outline-secondary" href="@($"/workflows?companyId={selectedTask.CompanyId}&workflowInstanceId={workflowInstanceId}")">@OpsText["OpenWorkflow"]</a>
                     }
 
                     @if (selectedTask.Subtasks.Count > 0)
                     {
-                        <h3 class="h6 mt-4">Subtasks</h3>
+                        <h3 class="h6 mt-4">@OpsText["Subtasks"]</h3>
                         <ul class="list-unstyled mb-0">
                             @foreach (var subtask in selectedTask.Subtasks)
                             {

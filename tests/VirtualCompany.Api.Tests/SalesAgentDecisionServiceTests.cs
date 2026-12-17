@@ -113,6 +113,13 @@ public sealed class SalesAgentDecisionServiceTests
 
     private sealed class EmptyCampaignPlanning : ICampaignPlanningService
     {
+        public Task<VirtualCompany.Application.Marketing.MarketingCampaignGoalEdit?> GetGoalAsync(
+            Guid companyId, Guid campaignId, CancellationToken ct) =>
+            Task.FromResult<VirtualCompany.Application.Marketing.MarketingCampaignGoalEdit?>(null);
+
+        public Task<bool> ConfigureInitiativeAsync(Guid companyId, Guid userId, Guid campaignId,
+            VirtualCompany.Application.Marketing.MarketingCampaignGoalEdit goal, CancellationToken ct) => Task.FromResult(false);
+
         public Task<CampaignInitiativeResponse?> GetInitiativeAsync(
             Guid companyId, Guid campaignId, CancellationToken cancellationToken) =>
             Task.FromResult<CampaignInitiativeResponse?>(null);

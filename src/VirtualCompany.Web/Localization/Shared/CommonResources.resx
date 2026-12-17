@@ -565,8 +565,8 @@
   <data name="HealthMyFollowUpsMeaning" xml:space="preserve"><value>Up to five of your active follow-ups with evidence still available in this scope. Open Work for the full task history.</value></data>
   <data name="HealthObservationTime" xml:space="preserve"><value>Department observed</value></data>
   <data name="HealthRiskRank" xml:space="preserve"><value>Department risk {0}</value></data>
-  <data name="HealthOverdueReceivables" xml:space="preserve"><value>Overdue invoices</value></data>
-  <data name="HealthDuePayables" xml:space="preserve"><value>Supplier bills due</value></data>
+  <data name="HealthOverdueReceivables" xml:space="preserve"><value>Overdue customer invoices</value></data>
+  <data name="HealthOverdueBookedPayables" xml:space="preserve"><value>Overdue booked supplier bills</value></data>
   <data name="HealthReconciliationExceptions" xml:space="preserve"><value>Reconciliation exceptions</value></data>
   <data name="HealthDueLaunches" xml:space="preserve"><value>Launches due</value></data>
   <data name="HealthSpendExceptions" xml:space="preserve"><value>Spend exceptions</value></data>
@@ -1025,4 +1025,58 @@
   <data name="DiscordPermissionManageChannels" xml:space="preserve"><value>Manage Channels</value></data>
   <data name="DiscordPermissionSendMessages" xml:space="preserve"><value>Send Messages</value></data>
   <data name="DiscordPermissionEmbedLinks" xml:space="preserve"><value>Embed Links</value></data>
+  <data name="OnboardAction" xml:space="preserve"><value>Onboard company documents</value></data>
+  <data name="OnboardDocumentsTitle" xml:space="preserve"><value>Company documents</value></data>
+  <data name="OnboardDescription" xml:space="preserve"><value>Import indexed, company-wide documents Eva can read. Imported strategies and segments are saved as drafts.</value></data>
+  <data name="OnboardMetricIndexed" xml:space="preserve"><value>Indexed documents</value></data>
+  <data name="OnboardMetricPending" xml:space="preserve"><value>Batches in progress</value></data>
+  <data name="OnboardMetricFailed" xml:space="preserve"><value>Failed batches</value></data>
+  <data name="OnboardRecordSource" xml:space="preserve"><value>Source: {0}</value></data>
+  <data name="OnboardNoIndexedDocuments" xml:space="preserve"><value>No indexed documents are available yet. Check your document sources and give Eva read access to any connected OneDrive or SharePoint folders you want to use.</value></data>
+  <data name="OnboardSources" xml:space="preserve"><value>Document sources</value></data>
+  <data name="OnboardKnowledge" xml:space="preserve"><value>Imported records</value></data>
+  <data name="OnboardRefresh" xml:space="preserve"><value>Refresh results</value></data>
+  <data name="OnboardCounts" xml:space="preserve"><value>Indexed documents: {0}. Batches in progress: {1}. Failed batches: {2}.</value></data>
+  <data name="OnboardConfigureAi" xml:space="preserve"><value>Configure the shared OpenAI reasoning provider to analyze documents.</value></data>
+  <data name="OnboardRetry" xml:space="preserve"><value>Check source access and the OpenAI connection, then select Onboard to retry.</value></data>
+  <data name="OnboardNoPassages" xml:space="preserve"><value>No records have been imported yet.</value></data>
+  <data name="OnboardError" xml:space="preserve"><value>Could not load document onboarding. Check your company access and try again.</value></data>
+  <data name="OnboardSection_company" xml:space="preserve"><value>Company and products</value></data>
+  <data name="OnboardSection_finance" xml:space="preserve"><value>Finance</value></data>
+  <data name="OnboardSection_sales" xml:space="preserve"><value>Sales and presentations</value></data>
+  <data name="OnboardSection_marketing" xml:space="preserve"><value>Marketing</value></data>
+  <data name="OnboardSection_support" xml:space="preserve"><value>Customer support</value></data>
+  <data name="OnboardUnqueued" xml:space="preserve"><value>Documents awaiting import: {0}. Check that the source is company-wide and Eva has read access.</value></data>
+  <data name="ProblemSupportSenderReview" xml:space="preserve"><value>Review the sender before replying to this case.</value></data>
+  <data name="ProblemSupportOriginalMailbox" xml:space="preserve"><value>Reload the case and use its original support mailbox.</value></data>
+  <data name="ProblemSupportUnverifiedRecipient" xml:space="preserve"><value>Choose a participant from this conversation before sending.</value></data>
+  <data name="Account.Menu" xml:space="preserve"><value>Account menu for {0}</value></data>
+  <data name="Account.Unavailable" xml:space="preserve"><value>Account unavailable</value></data>
+  <data name="Account.Switch" xml:space="preserve"><value>Switch account</value></data>
+  <data name="Account.Logout" xml:space="preserve"><value>Log out</value></data>
+  <data name="Account.SignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Account.SignedOut" xml:space="preserve"><value>You’re signed out. Choose an account to continue.</value></data>
+  <data name="Account.Current" xml:space="preserve"><value>Current account</value></data>
+  <data name="Account.NoAlternatives" xml:space="preserve"><value>No other local accounts are configured.</value></data>
+  <data name="Account.External" xml:space="preserve"><value>Account actions are managed by your sign-in provider.</value></data>
+  <data name="Account.Back" xml:space="preserve"><value>Back to workspace</value></data>
+  <data name="DashboardPriorityDetails" xml:space="preserve"><value>Show details</value></data>
+  <data name="MonthlyNoReliableResults" xml:space="preserve"><value>Results are unavailable for this period</value></data>
+  <data name="DashboardRecordedPriorityCount" xml:space="preserve"><value>Priorities to review: {0}</value></data>
+  <data name="DashboardPriorityNextAction" xml:space="preserve"><value>Next action</value></data>
+  <data name="DashboardPriorityObserved" xml:space="preserve"><value>Source updated</value></data>
+  <data name="DashboardPriorityMissingEvidence" xml:space="preserve"><value>Evidence unavailable</value></data>
+  <data name="DashboardMorePriorities" xml:space="preserve"><value>Show {0} more</value></data>
+  <data name="DashboardNoRecordedPriorities" xml:space="preserve"><value>No priorities recorded for this period.</value></data>
+  <data name="DashboardPriorityArea" xml:space="preserve"><value>Filter priorities by area</value></data>
+  <data name="DashboardPriorityAllAreas" xml:space="preserve"><value>All areas</value></data>
+  <data name="DashboardPrioritySource" xml:space="preserve"><value>Open evidence</value></data>
+  <data name="DashboardPriorityActualTarget" xml:space="preserve"><value>Actual {0} · target {1} {2}</value></data>
+  <data name="DashboardPriorityAnnualProgress" xml:space="preserve"><value>Progress toward target {0}</value></data>
+  <data name="DashboardPriorityTarget" xml:space="preserve"><value>Target {0} {1}</value></data>
+  <data name="DashboardPriorityCapacityHours" xml:space="preserve"><value>{0} hours short</value></data>
+  <data name="DashboardPriorityFundingYear" xml:space="preserve"><value>Funding gap in FY {0}</value></data>
+  <data name="DashboardPriorityCapacityYear" xml:space="preserve"><value>Capacity shortfall in FY {0}</value></data>
+  <data name="DashboardPriorityCheckpointYear" xml:space="preserve"><value>Checkpoint in FY {0}</value></data>
+  <data name="DashboardPriorityPlanReviewBlock" xml:space="preserve"><value>Review blocker</value></data>
 </root>

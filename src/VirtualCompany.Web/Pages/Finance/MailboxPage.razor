@@ -10,275 +10,189 @@
     ErrorMessage="@ErrorMessage"
     Title="@FinanceText["FinanceMailbox"]"
     Description="@FinanceText["FinanceMailboxDescription"]"
-    LoadingMessage="@FinanceText["LoadingMailboxIntegration"]">
-    <div class="wizard-card wizard-card--compact">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
-            <div>
-                <h2 class="h5 mb-1">@FinanceText["MailboxConnection"]</h2>
-                <p class="text-body-secondary mb-0">
-                    @FinanceText["MailboxConnectionDescription"]
-                </p>
-            </div>
-            <button class="btn btn-outline-secondary" type="button" @onclick="ReloadAsync" disabled="@IsStatusLoading">@FinanceText["Refresh"]</button>
-        </div>
-
-        <FinanceDataState
-            IsLoading="@IsStatusLoading"
-            IsEmpty="false"
-            ErrorMessage="@StatusErrorMessage"
-            LoadingTitle="@FinanceText["LoadingMailboxStatus"]"
-            LoadingMessage="@FinanceText["ReadingMailboxConnection"]"
-            ErrorTitle="@FinanceText["MailboxStatusUnavailable"]"
-            OnRetry="@ReloadAsync">
-            <div class="row g-3">
-                <div class="col-12 col-lg-4">
-                    <div class="border rounded-3 p-3 h-100">
-                        <div class="small text-uppercase text-body-secondary fw-semibold mb-1">@FinanceText["Connection"]</div>
-                        <div><span class="@ConnectionBadgeClass">@ConnectionStatusLabel</span></div>
-                        @if (!string.IsNullOrWhiteSpace(Status?.LastErrorSummary))
+    LoadingMessage="@FinanceText["LoadingMailboxIntegration"]"
+    ShowShellHeader="false"
+    ShowShellNavigation="false"
+    ShowShellJourney="false">
+    <div class="supplier-mailbox">
+        <SupplierWorkflowHeader CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole"
+                                Active="mailbox" Title="@FinanceText["FinanceMailbox"]" />
+        <section class="supplier-mailbox__connection" aria-label="@FinanceText["MailboxConnection"]">
+            <FinanceDataState IsLoading="@IsStatusLoading" IsEmpty="false" ErrorMessage="@StatusErrorMessage"
+                              LoadingTitle="@FinanceText["LoadingMailboxStatus"]" LoadingMessage="@FinanceText["ReadingMailboxConnection"]"
+                              ErrorTitle="@FinanceText["MailboxStatusUnavailable"]" OnRetry="@ReloadAsync">
+                <div class="supplier-mailbox__connection-strip">
+                    <div class="supplier-mailbox__connection-info">
+                        <span class="@ConnectionBadgeClass">@ConnectionStatusLabel</span>
+                        <strong>@ProviderLabel</strong>
+                        @if (!string.IsNullOrWhiteSpace(Status?.EmailAddress))
                         {
-                            <div class="small text-danger mt-2">@Status.LastErrorSummary</div>
+                            <span class="supplier-mailbox__address">@MailboxLabel</span>
                         }
+                        <span>@FinanceText["LastSuccessfulScan"] <strong>@FormatDateTime(Status?.LastSuccessfulScanAtUtc)</strong></span>
+                    </div>
+                    <div class="supplier-mailbox__actions">
+                        <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="ReloadAsync" disabled="@IsStatusLoading">@FinanceText["Refresh"]</button>
+                        @if (!CanScan)
+                        {
+                            <NavLink class="btn btn-sm btn-primary" href="@BuildAgentMailboxSettingsHref()">@FinanceText["ManageMailboxConnection"]</NavLink>
+                        }
+                        <button class="btn btn-sm @(CanScan ? "btn-primary" : "btn-outline-secondary")" type="button"
+                                @onclick="TriggerScanAsync" disabled="@IsScanDisabled">
+                            <DocumentImportIcon Name="refresh" />
+                            @(IsScanInFlight ? FinanceText["StartingScan"] : FinanceText["AskLauraScanAgain"])
+                        </button>
                     </div>
                 </div>
-                <div class="col-12 col-lg-4">
-                    <div class="border rounded-3 p-3 h-100">
-                        <div class="small text-uppercase text-body-secondary fw-semibold mb-1">@FinanceText["Provider"]</div>
-                        <div class="fw-semibold">@ProviderLabel</div>
-                        <div class="small text-body-secondary mt-1">@MailboxLabel</div>
-                    </div>
-                </div>
-                <div class="col-12 col-lg-4">
-                    <div class="border rounded-3 p-3 h-100">
-                        <div class="small text-uppercase text-body-secondary fw-semibold mb-1">@FinanceText["LastSuccessfulScan"]</div>
-                        <div class="fw-semibold">@FormatDateTime(Status?.LastSuccessfulScanAtUtc)</div>
-                    </div>
-                </div>
-            </div>
 
-            <div class="row g-3 mt-1">
-                <div class="col-12 col-lg-6">
-                    <div class="border rounded-3 p-3 h-100">
-                        <div class="d-flex justify-content-between align-items-start gap-3">
-                            <div>
-                                <div class="fw-semibold">Gmail</div>
-                                <div class="small text-body-secondary">@FinanceText["GmailAvailability"]</div>
-                            </div>
+                @if (!string.IsNullOrWhiteSpace(Status?.LastErrorSummary))
+                {
+                    <p class="supplier-mailbox__warning" role="status">@Status.LastErrorSummary</p>
+                }
+                @if (!CanScan || !string.IsNullOrWhiteSpace(ProviderSetupMessage))
+                {
+                    <p class="supplier-mailbox__warning" role="status">@(ProviderSetupMessage ?? FinanceText["ConnectMailboxBeforeScan"].Value)</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(ActionMessage))
+                {
+                    <p class="supplier-mailbox__notice" role="status">@ActionMessage</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(ActionErrorMessage))
+                {
+                    <p class="supplier-mailbox__warning" role="alert">@ActionErrorMessage</p>
+                }
+                <details class="supplier-mailbox__disclosure">
+                    <summary>@FinanceText["MailboxConnection"]</summary>
+                    <div class="supplier-mailbox__providers">
+                        <div>
+                            <strong>Gmail</strong>
                             <span class="@GetProviderAvailabilityBadgeClass(ProviderAvailability?.Gmail)">@GmailProviderStatus</span>
+                            <p>@FinanceText["GmailAvailability"]</p>
                         </div>
-                    </div>
-                </div>
-                <div class="col-12 col-lg-6">
-                    <div class="border rounded-3 p-3 h-100">
-                        <div class="d-flex justify-content-between align-items-start gap-3">
-                            <div>
-                                <div class="fw-semibold">Microsoft 365</div>
-                                <div class="small text-body-secondary">@FinanceText["Microsoft365Availability"]</div>
-                            </div>
+                        <div>
+                            <strong>Microsoft 365</strong>
                             <span class="@GetProviderAvailabilityBadgeClass(ProviderAvailability?.Microsoft365)">@Microsoft365ProviderStatus</span>
+                            <p>@FinanceText["Microsoft365Availability"]</p>
                         </div>
                     </div>
-                </div>
-            </div>
+                    @if (CanScan)
+                    {
+                        <NavLink href="@BuildAgentMailboxSettingsHref()">@FinanceText["ManageMailboxConnection"]</NavLink>
+                    }
+                </details>
+            </FinanceDataState>
+        </section>
 
-            <div class="d-flex flex-wrap gap-2 mt-4">
-                <NavLink class="btn btn-primary" href="@BuildAgentMailboxSettingsHref()">
-                    <span class="bi bi-gear" aria-hidden="true"></span>
-                    @FinanceText["ManageMailboxConnection"]
-                </NavLink>
-                <button class="btn btn-outline-secondary" type="button" @onclick="TriggerScanAsync" disabled="@IsScanDisabled">
-                    @(IsScanInFlight ? FinanceText["StartingScan"] : FinanceText["AskLauraScanAgain"])
-                </button>
-            </div>
-
-            @if (!CanScan)
-            {
-                <div class="alert alert-warning mt-3 mb-0" role="status">
-                    @FinanceText["ConnectMailboxBeforeScan"]
-                </div>
-            }
-            @if (!string.IsNullOrWhiteSpace(ProviderSetupMessage))
-            {
-                <div class="alert alert-warning mt-3 mb-0" role="status">
-                    @ProviderSetupMessage
-                    <NavLink href="@BuildAgentMailboxSettingsHref()" class="alert-link">@FinanceText["ManageMailboxSettings"]</NavLink>
-                </div>
-            }
-
-            @if (!string.IsNullOrWhiteSpace(ActionMessage))
-            {
-                <div class="alert alert-success mt-3 mb-0" role="status">@ActionMessage</div>
-            }
-            @if (!string.IsNullOrWhiteSpace(ActionErrorMessage))
-            {
-                <div class="alert alert-danger mt-3 mb-0" role="alert">@ActionErrorMessage</div>
-            }
-        </FinanceDataState>
-    </div>
-
-    <div class="wizard-card wizard-card--compact mt-4">
-        <div class="d-flex justify-content-between gap-3 align-items-start mb-3">
-            <div>
-                <h2 class="h5 mb-1">@FinanceText["ScannedInbox"]</h2>
-                <p class="text-body-secondary mb-0">@FinanceText["ScannedInboxDescription"]</p>
-            </div>
-        </div>
-
-        <FinanceDataState
-            IsLoading="@IsMessagesLoading"
-            IsEmpty="@(ScannedMessages.Count == 0)"
-            ErrorMessage="@MessagesErrorMessage"
-            LoadingTitle="@FinanceText["LoadingScannedMessages"]"
-            LoadingMessage="@FinanceText["ReadingMessageSnapshots"]"
-            EmptyTitle="@FinanceText["NoReviewedMessages"]"
-            EmptyMessage="@FinanceText["NoReviewedMessagesDescription"]"
-            ErrorTitle="@FinanceText["ScannedMessagesUnavailable"]"
-            OnRetry="@ReloadAsync">
-            <div class="row g-3">
-                <div class="col-12 col-xl-5">
-                    <div class="list-group mailbox-message-list">
+        <section class="supplier-mailbox__inbox" aria-labelledby="supplier-mailbox-messages">
+            <h2 id="supplier-mailbox-messages">@FinanceText["ScannedInbox"] <span>@ScannedMessages.Count</span></h2>
+            <FinanceDataState IsLoading="@IsMessagesLoading" IsEmpty="@(ScannedMessages.Count == 0)" ErrorMessage="@MessagesErrorMessage"
+                              LoadingTitle="@FinanceText["LoadingScannedMessages"]" LoadingMessage="@FinanceText["ReadingMessageSnapshots"]"
+                              EmptyTitle="@FinanceText["NoReviewedMessages"]" EmptyMessage="@FinanceText["NoReviewedMessagesDescription"]"
+                              ErrorTitle="@FinanceText["ScannedMessagesUnavailable"]" OnRetry="@ReloadAsync">
+                <div class="supplier-mailbox__split">
+                    <div class="supplier-mailbox__messages">
                         @foreach (var message in ScannedMessages)
                         {
                             var isSelected = SelectedMessage?.Id == message.Id;
-                            <button type="button"
-                                    class="list-group-item list-group-item-action @(isSelected ? "active" : null)"
+                            <button type="button" class="supplier-mailbox__message" aria-pressed="@isSelected.ToString().ToLowerInvariant()"
                                     @onclick="@(() => SelectMessage(message))">
-                                <div class="d-flex justify-content-between gap-3">
-                                    <span class="fw-semibold text-truncate">@(!string.IsNullOrWhiteSpace(message.Subject) ? message.Subject : FinanceText["NoSubject"])</span>
-                                    <span class="@GetDecisionBadgeClass(message) flex-shrink-0">@FormatDecisionLabel(message)</span>
-                                </div>
-                                <div class="small flex-shrink-0 @(isSelected ? "text-white-50" : "text-body-secondary")">@FormatDateTime(message.ReceivedUtc)</div>
-                                <div class="small text-truncate @(isSelected ? "text-white-50" : "text-body-secondary")">@FormatSender(message)</div>
-                                <div class="small text-truncate @(isSelected ? "text-white-50" : "text-body-secondary")">@message.ReasonSummary</div>
+                                <span class="supplier-mailbox__message-row">
+                                    <strong>@(!string.IsNullOrWhiteSpace(message.Subject) ? message.Subject : FinanceText["NoSubject"])</strong>
+                                    <span class="@GetDecisionBadgeClass(message)">@FormatDecisionLabel(message)</span>
+                                </span>
+                                <span class="supplier-mailbox__message-row supplier-mailbox__message-meta">
+                                    <span>@FormatSender(message)</span>
+                                    <span>@FormatDateTime(message.ReceivedUtc)</span>
+                                </span>
                             </button>
                         }
                     </div>
-                </div>
-                <div class="col-12 col-xl-7">
-                    @if (SelectedMessage is null)
+                    @if (SelectedMessage is { } selected)
                     {
-                        <FinanceEmptyState Title="@FinanceText["NoMessageSelected"]" Message="@FinanceText["SelectFetchedEmail"]" />
+                        <article class="supplier-mailbox__detail" @key="selected.Id">
+                            <header>
+                                <span class="@GetDecisionBadgeClass(selected)">@FormatDecisionLabel(selected)</span>
+                                <h3>@(!string.IsNullOrWhiteSpace(selected.Subject) ? selected.Subject : FinanceText["NoSubject"])</h3>
+                                <p>@FormatSender(selected) · @FormatDateTime(selected.ReceivedUtc)</p>
+                            </header>
+                            <div class="supplier-mailbox__attachment">
+                                <DocumentImportIcon Name="document" />
+                                <div><strong>@FinanceText["Attachments"]</strong><span>@FormatAttachments(selected.Attachments)</span></div>
+                                @if (selected.DetectedBillId is Guid detectedBillId)
+                                {
+                                    <NavLink class="btn btn-sm btn-primary" href="@BuildBillReviewHref(detectedBillId)">@FinanceText["ReviewBill"]</NavLink>
+                                }
+                            </div>
+                            @if (selected.DetectedBillId is null)
+                            {
+                                <p class="supplier-mailbox__message-meta">@(IsCandidate(selected) ? FinanceText["CandidateWithoutReview"] : FinanceText["NotSupplierBill"])</p>
+                            }
+                            @if (selected.DetectedSubscriptionProposalId is Guid proposalId)
+                            {
+                                <p><NavLink href="@BuildSubscriptionProposalHref(proposalId)">@FinanceText["ReviewAgreement"]</NavLink>
+                                   @if (!string.IsNullOrWhiteSpace(selected.DetectedSubscriptionProposalStatus))
+                                   {
+                                       <span> · @FormatMailboxCode(selected.DetectedSubscriptionProposalStatus)</span>
+                                   }
+                                </p>
+                            }
+                            <details class="supplier-mailbox__disclosure">
+                                <summary>@FinanceText["EmailDetails"]</summary>
+                                <dl>
+                                    <dt>@FinanceText["Folder"]</dt>
+                                    <dd>@(!string.IsNullOrWhiteSpace(selected.FolderDisplayName) ? selected.FolderDisplayName : FormatMailboxCode(selected.FolderId))</dd>
+                                    <dt>@FinanceText["Source"]</dt>
+                                    <dd>@FormatMailboxCode(selected.SourceType)</dd>
+                                    <dt>@FinanceText["Rules"]</dt>
+                                    <dd>@FormatRules(selected.MatchedRules)</dd>
+                                </dl>
+                                @if (!string.IsNullOrWhiteSpace(selected.ReasonSummary))
+                                {
+                                    <p>@selected.ReasonSummary</p>
+                                }
+                            </details>
+                            <details class="supplier-mailbox__disclosure">
+                                <summary>@FinanceText["ExtractedEmailText"]</summary>
+                                @if (string.IsNullOrWhiteSpace(selected.BodyPreview))
+                                {
+                                    <p>@FinanceText["NoBodyText"]</p>
+                                }
+                                else
+                                {
+                                    <pre class="mailbox-message-body">@selected.BodyPreview</pre>
+                                }
+                            </details>
+                        </article>
                     }
                     else
                     {
-                        <div class="border rounded-3 p-3 h-100">
-                            <div class="d-flex flex-wrap justify-content-between gap-3 mb-3">
-                                <div>
-                                    <div class="small text-uppercase text-body-secondary fw-semibold mb-1">@FinanceText["Subject"]</div>
-                                    <h3 class="h6 mb-0">@(!string.IsNullOrWhiteSpace(SelectedMessage.Subject) ? SelectedMessage.Subject : FinanceText["NoSubject"])</h3>
-                                </div>
-                                <span class="@GetDecisionBadgeClass(SelectedMessage) align-self-start">@FormatDecisionLabel(SelectedMessage)</span>
-                            </div>
-                            <dl class="row small mb-3">
-                                <dt class="col-sm-4">@FinanceText["From"]</dt>
-                                <dd class="col-sm-8">@FormatSender(SelectedMessage)</dd>
-                                <dt class="col-sm-4">@FinanceText["Received"]</dt>
-                                <dd class="col-sm-8">@FormatDateTime(SelectedMessage.ReceivedUtc)</dd>
-                                <dt class="col-sm-4">@FinanceText["Folder"]</dt>
-                                <dd class="col-sm-8">@(!string.IsNullOrWhiteSpace(SelectedMessage.FolderDisplayName) ? SelectedMessage.FolderDisplayName : FormatMailboxCode(SelectedMessage.FolderId))</dd>
-                                <dt class="col-sm-4">@FinanceText["Source"]</dt>
-                                <dd class="col-sm-8">@FormatMailboxCode(SelectedMessage.SourceType)</dd>
-                                <dt class="col-sm-4">@FinanceText["Rules"]</dt>
-                                <dd class="col-sm-8">@FormatRules(SelectedMessage.MatchedRules)</dd>
-                                <dt class="col-sm-4">@FinanceText["Attachments"]</dt>
-                                <dd class="col-sm-8">@FormatAttachments(SelectedMessage.Attachments)</dd>
-                            </dl>
-                            <div class="border rounded-3 p-3 mb-3">
-                                <div class="d-flex flex-wrap justify-content-between gap-3 align-items-start">
-                                    <div>
-                                        <div class="fw-semibold">@FinanceText["BillReview"]</div>
-                                        @if (SelectedMessage.DetectedBillId is Guid)
-                                        {
-                                            <div class="small text-body-secondary">@FinanceText["ReviewExtractedBill"]</div>
-                                        }
-                                        else if (IsCandidate(SelectedMessage))
-                                        {
-                                            <div class="small text-body-secondary">@FinanceText["CandidateWithoutReview"]</div>
-                                        }
-                                        else
-                                        {
-                                            <div class="small text-body-secondary">@FinanceText["NotSupplierBill"]</div>
-                                        }
-                                    </div>
-                                    @if (SelectedMessage.DetectedBillId is Guid detectedBillId)
-                                    {
-                                        <NavLink class="btn btn-primary" href="@BuildBillReviewHref(detectedBillId)">@FinanceText["ReviewBill"]</NavLink>
-                                    }
-                                </div>
-                            </div>
-                            <div class="border rounded-3 p-3 mb-3">
-                                <div class="d-flex flex-wrap justify-content-between gap-3 align-items-start">
-                                    <div>
-                                        <div class="fw-semibold">Subscription discovery</div>
-                                        @if (SelectedMessage.DetectedSubscriptionProposalId is Guid)
-                                        {
-                                            <div class="small text-body-secondary">Agreement evidence was found and needs finance review.</div>
-                                        }
-                                        else
-                                        {
-                                            <div class="small text-body-secondary">No subscription agreement proposal was created from this message.</div>
-                                        }
-                                    </div>
-                                    @if (SelectedMessage.DetectedSubscriptionProposalId is Guid proposalId)
-                                    {
-                                        <NavLink class="btn btn-outline-primary" href="@BuildSubscriptionProposalHref(proposalId)">Review agreement</NavLink>
-                                    }
-                                </div>
-                                @if (!string.IsNullOrWhiteSpace(SelectedMessage.DetectedSubscriptionProposalStatus))
-                                {
-                                    <div class="small text-body-secondary mt-2">Status: @FormatMailboxCode(SelectedMessage.DetectedSubscriptionProposalStatus)</div>
-                                }
-                            </div>
-                            <div class="small text-uppercase text-body-secondary fw-semibold mb-1">@FinanceText["ExtractedEmailText"]</div>
-                            @if (string.IsNullOrWhiteSpace(SelectedMessage.BodyPreview))
-                            {
-                                <p class="text-body-secondary mb-0">@FinanceText["NoBodyText"]</p>
-                            }
-                            else
-                            {
-                                <pre class="mailbox-message-body mb-0">@SelectedMessage.BodyPreview</pre>
-                            }
-                        </div>
+                        <FinanceEmptyState Title="@FinanceText["NoMessageSelected"]" Message="@FinanceText["SelectFetchedEmail"]" />
                     }
                 </div>
-            </div>
-        </FinanceDataState>
-    </div>
+            </FinanceDataState>
+        </section>
 
-    <div class="wizard-card wizard-card--compact mt-4">
-        <div class="d-flex justify-content-between gap-3 align-items-start mb-3">
-            <div>
-                <h2 class="h5 mb-1">@FinanceText["RecentScan"]</h2>
-                <p class="text-body-secondary mb-0">@FinanceText["RecentScanDescription"]</p>
-            </div>
-        </div>
-
-        @if (Status?.LastRun is null)
-        {
-            <FinanceEmptyState Title="@FinanceText["NoMailboxScans"]" Message="@FinanceText["NoMailboxScansDescription"]" />
-        }
-        else
-        {
-            var run = Status.LastRun;
-            <dl class="mb-0">
-                <dt>@FinanceText["Provider"]</dt>
-                <dd>@FormatProvider(run.Provider)</dd>
-                <dt>@FinanceText["Started"]</dt>
-                <dd>@FormatDateTime(run.StartedUtc)</dd>
-                <dt>@FinanceText["Completed"]</dt>
-                <dd>@FormatDateTime(run.CompletedUtc)</dd>
-                <dt>@FinanceText["ScanWindow"]</dt>
-                <dd>@FinanceText["RangeTo", FormatDateTime(run.ScanFromUtc), FormatDateTime(run.ScanToUtc)]</dd>
-                <dt>@FinanceText["MessagesScanned"]</dt>
-                <dd>@run.ScannedMessageCount</dd>
-                <dt>@FinanceText["DetectedCandidates"]</dt>
-                <dd>@run.DetectedCandidateCount</dd>
-                @if (!string.IsNullOrWhiteSpace(run.FailureDetails))
-                {
-                    <dt>@FinanceText["Failure"]</dt>
-                    <dd class="text-danger">@run.FailureDetails</dd>
-                }
-            </dl>
-        }
+        <details class="supplier-mailbox__disclosure supplier-mailbox__scan">
+            <summary>@FinanceText["RecentScan"]</summary>
+            @if (Status?.LastRun is { } run)
+            {
+                <dl>
+                    <dt>@FinanceText["Provider"]</dt><dd>@FormatProvider(run.Provider)</dd>
+                    <dt>@FinanceText["Started"]</dt><dd>@FormatDateTime(run.StartedUtc)</dd>
+                    <dt>@FinanceText["Completed"]</dt><dd>@FormatDateTime(run.CompletedUtc)</dd>
+                    <dt>@FinanceText["ScanWindow"]</dt><dd>@FinanceText["RangeTo", FormatDateTime(run.ScanFromUtc), FormatDateTime(run.ScanToUtc)]</dd>
+                    <dt>@FinanceText["MessagesScanned"]</dt><dd>@run.ScannedMessageCount</dd>
+                    <dt>@FinanceText["DetectedCandidates"]</dt><dd>@run.DetectedCandidateCount</dd>
+                    @if (!string.IsNullOrWhiteSpace(run.FailureDetails))
+                    {
+                        <dt>@FinanceText["Failure"]</dt><dd class="text-danger">@run.FailureDetails</dd>
+                    }
+                </dl>
+            }
+            else
+            {
+                <p>@FinanceText["NoMailboxScansDescription"]</p>
+            }
+        </details>
     </div>
 </FinancePageLayout>

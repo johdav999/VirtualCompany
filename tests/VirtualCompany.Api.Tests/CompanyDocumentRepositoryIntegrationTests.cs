@@ -17,6 +17,7 @@ using VirtualCompany.Infrastructure.Auth;
 using VirtualCompany.Infrastructure.Companies;
 using VirtualCompany.Infrastructure.Documents;
 using VirtualCompany.Infrastructure.Persistence;
+using DocumentRepositorySetupAdvisor = VirtualCompany.Shared.Contracts.CompanyDocumentRepositories.DocumentRepositorySetupAdvisor;
 using Xunit;
 
 namespace VirtualCompany.Api.Tests;
@@ -25,6 +26,26 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
 {
     private readonly RepositoryFactory _factory = new();
     public void Dispose() => _factory.Dispose();
+
+    [Fact]
+    public async Task Preparing_repository_setup_reuses_Eva_and_resolves_each_company_separately()
+    {
+        var seed = await SeedAsync(twoCompanies: true);
+        using var client = CreateClient(seed.Subject, seed.Email);
+
+        async Task<DocumentRepositorySetupAdvisor> Prepare(Guid companyId)
+        {
+            using var response = await client.PostAsync($"/api/companies/{companyId:D}/document-repositories/setup-advisor", null);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<DocumentRepositorySetupAdvisor>())!;
+        }
+
+        var advisor = await Prepare(seed.CompanyId);
+        Assert.NotNull(advisor.AgentId);
+        Assert.Equal("Eva", advisor.DisplayName);
+        Assert.Equal(advisor.AgentId, (await Prepare(seed.CompanyId)).AgentId);
+        Assert.NotEqual(advisor.AgentId, (await Prepare(seed.OtherCompanyId)).AgentId);
+    }
 
     [Fact]
     public async Task Company_owner_can_register_validate_browse_and_disconnect_without_exposing_secret_reference()
@@ -97,6 +118,8 @@ public sealed class CompanyDocumentRepositoryIntegrationTests : IDisposable
         var response = await client.GetAsync($"/api/companies/{companyId}/document-repositories");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        using var prepare = await client.PostAsync($"/api/companies/{companyId:D}/document-repositories/setup-advisor", null);
+        Assert.Equal(HttpStatusCode.Forbidden, prepare.StatusCode);
     }
 
     [Fact]

@@ -82,6 +82,7 @@ public sealed class MarketingChannelDispatchService(
             var hasCurrentEvidence = !action.MarketingContentBriefId.HasValue || await db.MarketingContentBriefs.IgnoreQueryFilters().AsNoTracking()
                 .AnyAsync(x => x.CompanyId == action.CompanyId && x.Id == action.MarketingContentBriefId &&
                     x.Status == MarketingStatuses.Approved && x.Version == action.ContentBriefVersion, ct);
+            hasCurrentEvidence = hasCurrentEvidence && await MarketingCalendarCopyEvidence.IsCurrentAsync(db, action, ct);
             var policy = policies.Evaluate(new MarketingPolicyRequest(MarketingPolicyActions.ContentPublication,
                 "marketing_channel_action", action.Id, action.Version, hasCurrentEvidence, ApprovalCompleted: true));
             if (!policy.Allowed)
@@ -135,6 +136,14 @@ public sealed class MarketingChannelDispatchService(
             if (!destinationValidation.Allowed)
             {
                 action.RecordFailure(destinationValidation.ReasonCode, false); await db.SaveChangesAsync(ct); processed++; continue;
+            }
+            var catalog = await CampaignCatalog.ForDeliveryAsync(db, action, ct);
+            if (!catalog.Available || approval.ThresholdContext.GetValueOrDefault("offeringRevisionId")?.ToString() != catalog.RevisionId?.ToString("D"))
+            {
+                action.RecordFailure("policy_or_target_version_changed", false);
+                await db.SaveChangesAsync(ct);
+                processed++;
+                continue;
             }
             MarketingChannelDispatchResult outcome;
             try

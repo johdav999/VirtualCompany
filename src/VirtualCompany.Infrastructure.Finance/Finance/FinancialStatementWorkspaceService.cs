@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using VirtualCompany.Shared.Reporting;
 using Microsoft.EntityFrameworkCore;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
@@ -55,14 +56,21 @@ public sealed class FinancialStatementWorkspaceService(
         {
             var validation = await mappings.ValidateAsync(new(query.CompanyId), cancellationToken);
             warnings.AddRange(validation.Issues.Where(x => x.StatementType is null || x.StatementType == type.ToStorageValue())
-                .Select(x => $"{x.AccountCode} · {x.Message}"));
+                .Select(x => x.Code switch
+                {
+                    FinancialStatementMappingValidationErrorCodes.UnmappedActiveReportableAccount =>
+                        StatementWarningResources.Format("AccountMappingMissing", x.AccountCode),
+                    FinancialStatementMappingValidationErrorCodes.ConflictDuplicateActive =>
+                        StatementWarningResources.Format("DuplicateAccountMapping", x.AccountCode, x.StatementType),
+                    _ => $"{x.AccountCode} · {x.Message}"
+                }));
         }
-        if (current.IsClosed && current.Snapshot is null) warnings.Add("Legacy closed-period data has no retained statement version; exact version drill-down is unavailable.");
+        if (current.IsClosed && current.Snapshot is null) warnings.Add(StatementWarningResources.Format("LegacySnapshotUnavailable"));
         if (configuration?.PolicyPackKey is UnitedKingdomBookkeepingPolicyPack.PackKey or UnitedKingdomDomesticVatPolicyPack.PackKey)
-            warnings.Add("UK management report based on retained account classifications. This is not a statutory FRS 102/105 report or tax return.");
-        else if (bas is null) warnings.Add("BAS subdivisions require a Swedish accounting policy. Accounts use their retained statement classifications.");
+            warnings.Add(StatementWarningResources.Format("UnitedKingdomManagementReport"));
+        else if (bas is null) warnings.Add(StatementWarningResources.Format("SwedishPolicyRequired"));
         var rows = FinancialStatementWorkspaceLayout.Build(query.ReportKind, current.Lines, comparison?.Lines, bas);
-        if (rows.Any(x => x.Key == "unclassified")) warnings.Add("Unclassified statement lines require review.");
+        if (rows.Any(x => x.Key == "unclassified")) warnings.Add(StatementWarningResources.Format("UnclassifiedLines"));
         var keys = type == FinancialStatementType.ProfitAndLoss ? new[] { "sales", "operating", "net" } : ["assets", "equity", "debt"];
         decimal? difference = type == FinancialStatementType.BalanceSheet
             ? rows.Single(x => x.Key == "assets").Amount - rows.Single(x => x.Key == "equity_debt").Amount : null;
@@ -73,7 +81,7 @@ public sealed class FinancialStatementWorkspaceService(
             FinancialStatementWorkspaceLayout.Version, rows, keys.Select(k => rows.Single(x => x.Key == k)).ToArray(),
             difference, warnings, saved.Select(s => new StatementWorkspaceSnapshot(s.SnapshotId, s.FiscalPeriodId,
                 s.VersionNumber, s.BalancesChecksum, s.GeneratedAtUtc, s.StatementType)).ToArray(), "");
-        return report with { CsvContent = ToCsv(report) };
+        return report with { CsvContent = ToCsv(report, CultureInfo.CurrentUICulture) };
     }
 
     private async Task<Source> LoadAsync(Guid company, Guid period, FinancialStatementType type, Guid? snapshotId, CancellationToken ct)
@@ -103,7 +111,7 @@ public sealed class FinancialStatementWorkspaceService(
     private sealed record Source(string Name, DateTime StartUtc, DateTime EndUtc, string Currency, bool IsClosed,
         IReadOnlyList<FinanceStatementLineDto> Lines, StatementWorkspaceSnapshot? Snapshot);
 
-    public static string ToCsv(StatementWorkspaceReport r)
+    public static string ToCsv(StatementWorkspaceReport r, CultureInfo? labelCulture = null)
     {
         // Exact read payload, including both retained identities. Small statement export; no object-storage job required.
         var csv = new StringBuilder();
@@ -121,7 +129,7 @@ public sealed class FinancialStatementWorkspaceService(
         csv.AppendLine("Post,Amount,Comparison,ChangePercent,AccountId");
         foreach (var row in r.Rows.Where(x => x.Kind != "heading"))
         {
-            csv.AppendLine($"{Text(row.LabelSv)},{Number(row.Amount)},{Number(row.ComparisonAmount)},{Number(row.ChangePercent)},");
+            csv.AppendLine($"{Text(labelCulture is null ? row.LabelSv : StatementRowLabels.Get(row, labelCulture))},{Number(row.Amount)},{Number(row.ComparisonAmount)},{Number(row.ChangePercent)},");
             if (row.Kind == "detail") foreach (var a in row.Accounts)
                 csv.AppendLine($"{Text(a.Code + " " + a.Name)},{Number(a.Amount)},{Number(a.ComparisonAmount)},,{a.AccountId}");
         }

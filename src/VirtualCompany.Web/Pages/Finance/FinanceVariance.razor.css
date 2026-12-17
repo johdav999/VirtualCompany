@@ -2,7 +2,7 @@
 .variance-back{display:inline-block;margin-bottom:14px;color:#2563eb;text-decoration:none;font-weight:500}
 .variance-header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px}
 .variance-kicker{font-size:11px;font-weight:600;color:#2563eb;letter-spacing:.04em}
-h1{font-size:30px;font-weight:600;line-height:1.2;margin:4px 0 8px;letter-spacing:-.02em}
+h1{font-size:1.875rem;font-weight:600;line-height:1.2;margin:4px 0 8px;letter-spacing:-.02em}
 h2{font-size:16px;font-weight:600;margin:0;line-height:1.4}
 p{margin:0;color:#64748b}.variance-actions{display:flex;gap:10px;flex-shrink:0}
 .variance-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #dbe3ee;margin-bottom:20px}
@@ -14,7 +14,7 @@ p{margin:0;color:#64748b}.variance-actions{display:flex;gap:10px;flex-shrink:0}
 .variance-summary-icon{position:absolute;top:18px;left:20px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#eff6ff;color:#2563eb}
 .variance-icon{display:block;width:22px;height:22px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.variance-summary-icon .variance-icon{width:24px;height:24px}
 .variance-panel-heading{display:flex;align-items:center;gap:10px}.variance-panel-heading .variance-icon{color:#2563eb}
-.variance-summary dd{font-size:19px;font-weight:600;margin:7px 0 4px;overflow-wrap:anywhere}
+.variance-summary dd{font-size:var(--vc-amount-size);font-weight:600;margin:7px 0 4px;overflow-wrap:anywhere; font-variant-numeric: tabular-nums;}
 small{color:#64748b;font-size:12px}.variance-updated{font-size:12px;margin:10px 0 20px}
 .variance-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}
 .variance-main,.variance-rail{min-width:0}.variance-rail{display:grid;gap:16px}.variance-rail>section{padding:20px}
@@ -45,4 +45,4 @@ a:hover{text-decoration:underline}a:focus-visible,button:focus-visible,input:foc
 @media(max-width:1550px){.variance-filter-groups{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1250px){.variance-layout{grid-template-columns:minmax(0,1fr)}.variance-rail{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.variance-report{padding:20px 0}.variance-header{align-items:flex-start;flex-direction:column;gap:16px}.variance-filter-groups{grid-template-columns:minmax(0,1fr)}.variance-version-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.variance-rail{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){h1{font-size:26px}.variance-summary{grid-template-columns:minmax(0,1fr);gap:10px}.variance-summary>div{padding:16px 16px 16px 72px}.variance-summary-icon{top:16px;left:16px;width:40px;height:40px}.variance-report{padding:16px 0}.variance-filters{padding:16px}.variance-scope-fields,.variance-version-fields{grid-template-columns:minmax(0,1fr)}.variance-period-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.variance-fiscal{grid-column:1/-1}.variance-section-heading{align-items:flex-start;flex-direction:column;gap:5px}.variance-filter-footer{align-items:flex-start;flex-direction:column}.variance-filter-footer button{width:100%}.variance-tabs a{padding:10px 8px}.variance-actions{width:100%}.variance-actions button{flex:1}.variance-rail>section{padding:16px}}
+@media(max-width:600px){h1{font-size:1.625rem}.variance-summary{grid-template-columns:minmax(0,1fr);gap:10px}.variance-summary>div{padding:16px 16px 16px 72px}.variance-summary-icon{top:16px;left:16px;width:40px;height:40px}.variance-report{padding:16px 0}.variance-filters{padding:16px}.variance-scope-fields,.variance-version-fields{grid-template-columns:minmax(0,1fr)}.variance-period-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.variance-fiscal{grid-column:1/-1}.variance-section-heading{align-items:flex-start;flex-direction:column;gap:5px}.variance-filter-footer{align-items:flex-start;flex-direction:column}.variance-filter-footer button{width:100%}.variance-tabs a{padding:10px 8px}.variance-actions{width:100%}.variance-actions button{flex:1}.variance-rail>section{padding:16px}}

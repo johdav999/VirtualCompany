@@ -1,5 +1,9 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
+using VirtualCompany.Web.Localization.Shared;
 using VirtualCompany.Web.Services;
 using VirtualCompany.Shared;
 
@@ -7,10 +11,35 @@ namespace VirtualCompany.Web.Pages.Finance;
 
 public partial class InvoicesPage : FinancePageBase
 {
+    private const int MaximumInvoicePdfBytes = 10 * 1024 * 1024;
+    private const string OriginalInvoiceEvidenceRequired = "customer_invoice_original_evidence_required";
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+    private bool IsLinkingInvoiceSource { get; set; }
+    private bool UploadSourceAsTestCopy { get; set; }
+    private string? InvoiceSourceError { get; set; }
+    private bool CanUploadTestCopy => SelectedInvoice?.LinkedDocument.AccessState == "missing" &&
+        Services.GetService(typeof(IWebHostEnvironment)) is IWebHostEnvironment host && host.IsDevelopment();
+    private bool CanLinkInvoiceSource => FinanceAccess.CanEdit(AccessState.MembershipRole) &&
+        SelectedInvoice is { IsHistoricalTestSample: false, LinkedDocument.AccessState: "missing" or "test_copy" };
+    private string InvoiceSourceHref => new Uri(Navigation.Uri).PathAndQuery + "#invoice-linked-document";
+    private string? InvoiceSourceDocumentOpenHref => SelectedInvoice?.LinkedDocument.Document is { } document
+        ? document.ContentType == "application/pdf" && AccessState.CompanyId is Guid companyId
+            ? CustomerInvoiceSourcePdfEndpoint.Path(companyId, SelectedInvoice.Id)
+            : BuildDocumentHref(document.Id)
+        : null;
+    private string InvoiceSourceDocumentMessage => SelectedInvoice?.LinkedDocument.AccessState switch
+    {
+        "missing" => FinanceText["InvoiceSourceMissing"].Value,
+        "test_copy" => FinanceText["InvoiceSourceTestCopyMessage"].Value,
+        _ => SelectedInvoice?.LinkedDocument.Message ?? string.Empty
+    };
     [Inject] private FinanceApiClient FinanceApiClient { get; set; } = default!;
 
     [Parameter]
     public Guid? InvoiceId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "approvalId")]
+    public Guid? RequestedApprovalId { get; set; }
 
     private IReadOnlyList<FinanceInvoiceResponse> Invoices { get; set; } = [];
     private FinanceInvoiceDetailResponse? SelectedInvoice { get; set; }
@@ -30,7 +59,13 @@ public partial class InvoicesPage : FinancePageBase
     private decimal? AccountingExchangeRate { get; set; }
     private bool IsAccountingBusy { get; set; }
     private string? AccountingMessage { get; set; }
-    private string? AccountingError { get; set; }
+    private (string? Code, string Message)? AccountingFailure { get; set; }
+    private bool HasInvoiceTestCopy => SelectedInvoice?.LinkedDocument.AccessState == "test_copy" &&
+        SelectedInvoice.Accounting?.LedgerEntryId is null;
+    private bool IsAccountingTestCopyFailure => AccountingFailure?.Code == OriginalInvoiceEvidenceRequired ||
+        (HasInvoiceTestCopy && AccountingFailure?.Code == "customer_invoice_evidence_required");
+    private bool AccountingNeedsOriginal => HasInvoiceTestCopy || IsAccountingTestCopyFailure;
+    private string? AccountingError => IsAccountingTestCopyFailure ? null : AccountingFailure?.Message;
     private bool ShowCreditNoteForm { get; set; }
     private string CreditNoteNumber { get; set; } = string.Empty;
     private string CreditNoteReason { get; set; } = string.Empty;
@@ -38,15 +73,21 @@ public partial class InvoicesPage : FinancePageBase
     private DateTime CreditNoteDueDate { get; set; } = DateTime.Today;
 
     private bool IsListEmpty => !IsListLoading && string.IsNullOrWhiteSpace(ListErrorMessage) && Invoices.Count == 0;
-    private IReadOnlyList<InvoiceListItemViewModel> InvoiceItems =>
-        Invoices.Select(invoice => ToListItem(invoice, InvoiceId == invoice.Id)).ToList();
+    private string Search { get; set; } = string.Empty;
+    private string StatusFilter { get; set; } = string.Empty;
+    private IReadOnlyList<InvoiceListItemViewModel> ListRows { get; set; } = [];
+    private IEnumerable<string> StatusOptions => ListRows.Select(row => row.FriendlyStatusLabel).Distinct().Order();
+    private IReadOnlyList<InvoiceListItemViewModel> InvoiceItems => ListRows
+        .Where(row => StatusFilter.Length == 0 || row.FriendlyStatusLabel == StatusFilter)
+        .Where(row => row.DisplayInvoiceNumber.Contains(Search.Trim(), StringComparison.CurrentCultureIgnoreCase)
+            || row.DisplayCustomerName.Contains(Search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .ToList();
     private InvoiceDetailViewModel? SelectedInvoiceDisplay =>
         SelectedInvoice is null
             ? null
             : ToDetailViewModel(
                 SelectedInvoice,
                 Invoices.FirstOrDefault(invoice => invoice.Id == SelectedInvoice.Id)?.PaymentContext);
-    private string DashboardHref => AccessState.CompanyId is Guid companyId ? DashboardRoutes.OverviewPathFromLocation(Navigation.Uri, companyId) ?? DashboardRoutes.BuildTodayPath(companyId, "finance") : "/dashboard";
     private bool IsTestCompany => CurrentUserContext?.Memberships.Any(x => x.CompanyId == AccessState.CompanyId && x.IsTestCompany) == true;
     private string CreateTestInvoiceHref => FinanceRoutes.WithCompanyContext("/settings/test-company", AccessState.CompanyId) + "#test-customer-invoices";
     private bool CanChangeInvoiceApprovalStatus =>
@@ -54,17 +95,65 @@ public partial class InvoicesPage : FinancePageBase
     private IReadOnlyList<string> EditableStatusOptions =>
         FinanceInvoiceApprovalStatuses.GetEditableValues(SelectedInvoice?.Status);
 
+    private int selectionVersion;
+    private (Guid Company, string? Source)? listScope;
+
+    private bool IsCurrent(Guid companyId, Guid invoiceId, int version) =>
+        selectionVersion == version && AccessState.CompanyId == companyId && InvoiceId == invoiceId;
+
+    private bool MatchesInvoice(ApprovalRequestViewModel approval) =>
+        SelectedInvoice is { } invoice && invoice.Id == InvoiceId && AccessState.CompanyId == approval.CompanyId &&
+        Guid.TryParse(approval.ThresholdContext.GetValueOrDefault("invoiceId")?.ToString(), out var id) && id == invoice.Id;
+
+    private bool VerifyInvoiceReview(ApprovalRequestViewModel approval) =>
+        MatchesInvoice(approval) && approval is { TargetEntityType: "task", ApprovalType: "invoice_review" } &&
+        SelectedInvoice?.WorkflowContext is { CanNavigateToApproval: true } context &&
+        context.ApprovalRequestId == approval.Id && context.TaskId != Guid.Empty && context.TaskId == approval.TargetEntityId;
+
+    private bool VerifyJournalReview(ApprovalRequestViewModel approval) =>
+        MatchesInvoice(approval) && approval is { TargetEntityType: "customer_invoice_accounting", ApprovalType: "customer_invoice_accounting_posting" } &&
+        SelectedInvoice?.Accounting is { Approval: { } journal, ProfileId: Guid profile, SourceVersion: long version } accounting &&
+        accounting.InvoiceId == InvoiceId && profile != Guid.Empty && approval.TargetEntityId == profile && journal.Id == approval.Id &&
+        journal.SourceVersion == version && approval.ThresholdContext.GetValueOrDefault("sourceVersion")?.ToString() == version.ToString(CultureInfo.InvariantCulture) &&
+        !string.IsNullOrWhiteSpace(journal.PayloadHash) && string.Equals(approval.ThresholdContext.GetValueOrDefault("payloadHash")?.ToString(), journal.PayloadHash, StringComparison.OrdinalIgnoreCase);
+
+    private bool MatchesRequestedInvoiceApproval(ApprovalRequestViewModel approval) =>
+        MatchesInvoice(approval) && AccessState.CompanyId is Guid companyId &&
+        FinanceApprovalDestination.Resolve(approval, companyId) is
+            { Kind: FinanceApprovalKind.CustomerInvoiceReview or FinanceApprovalKind.CustomerInvoiceAccounting };
+
+    private bool CanDecideRequestedInvoiceApproval(ApprovalRequestViewModel approval) =>
+        CanChangeInvoiceApprovalStatus && SelectedInvoice is { IsHistoricalTestSample: false } invoice &&
+        ((invoice.Source != "spiris" && invoice.WorkflowContext?.ApprovalStatus == "pending" && VerifyInvoiceReview(approval)) ||
+         (!AccountingNeedsOriginal && invoice.Accounting?.Approval?.Status == "pending" && VerifyJournalReview(approval)));
+
+    private async Task RefreshAfterDecisionAsync(ApprovalRequestViewModel approval)
+    {
+        if (InvoiceId is not Guid invoiceId || !(VerifyInvoiceReview(approval) || VerifyJournalReview(approval))) return;
+
+        var version = selectionVersion;
+        await ReloadAsync();
+        if (IsCurrent(approval.CompanyId, invoiceId, version) && SelectedInvoice?.Id == invoiceId)
+            StatusSaveMessage = FinanceText["ApprovalDecisionComplete"].Value;
+    }
+
     protected override async Task OnParametersSetAsync()
     {
+        var version = ++selectionVersion;
         await base.OnParametersSetAsync();
+        if (version != selectionVersion) return;
 
+        ListRows = [];
         Invoices = [];
+        IsSavingStatus = IsLinkingInvoiceSource = IsAccountingBusy = IsDetailLoading = false;
         SelectedInvoice = null;
         ListErrorMessage = null;
         DetailErrorMessage = null;
         EditableStatus = string.Empty;
         StatusValidationMessage = null;
         StatusSaveMessage = null;
+        InvoiceSourceError = null;
+        UploadSourceAsTestCopy = false;
         ResetAccountingEditor();
 
         if (!AccessState.IsAllowed || AccessState.CompanyId is not Guid companyId)
@@ -72,11 +161,12 @@ public partial class InvoicesPage : FinancePageBase
             return;
         }
 
-        await LoadInvoicesAsync(companyId);
-        if (InvoiceId is Guid invoiceId)
+        if (listScope != (companyId, OperationalSource))
         {
-            await LoadDetailAsync(companyId, invoiceId);
+            Search = StatusFilter = string.Empty;
+            listScope = (companyId, OperationalSource);
         }
+        await ReloadAsync();
     }
 
     private async Task ReloadAsync()
@@ -86,80 +176,93 @@ public partial class InvoicesPage : FinancePageBase
             return;
         }
 
-        await LoadInvoicesAsync(companyId);
-        if (InvoiceId is Guid invoiceId)
-        {
-            await LoadDetailAsync(companyId, invoiceId);
-        }
+        var list = LoadInvoicesAsync(companyId);
+        var detail = InvoiceId is Guid invoiceId ? LoadDetailAsync(companyId, invoiceId) : Task.CompletedTask;
+        await Task.WhenAll(list, detail);
     }
 
     private async Task LoadInvoicesAsync(Guid companyId)
     {
+        var version = selectionVersion;
         IsListLoading = true;
         ListErrorMessage = null;
 
         try
         {
-            Invoices = await FinanceApiClient.GetInvoicesAsync(companyId, limit: 200, sourceFilter: OperationalSource);
+            var invoices = await FinanceApiClient.GetInvoicesAsync(companyId, limit: 200, sourceFilter: OperationalSource);
+            if (version != selectionVersion) return;
+            Invoices = invoices;
+            ListRows = invoices.Select(invoice => ToListItem(invoice, InvoiceId == invoice.Id)).ToList();
+            if (!StatusOptions.Contains(StatusFilter)) StatusFilter = string.Empty;
         }
         catch (FinanceApiException ex)
         {
+            if (version != selectionVersion) return;
             Invoices = [];
+            ListRows = [];
             ListErrorMessage = ex.Message;
         }
         finally
         {
-            IsListLoading = false;
+            if (version == selectionVersion) IsListLoading = false;
         }
     }
 
     private async Task LoadDetailAsync(Guid companyId, Guid invoiceId)
     {
+        var version = selectionVersion;
         IsDetailLoading = true;
         DetailErrorMessage = null;
 
         try
         {
-            SelectedInvoice = await FinanceApiClient.GetInvoiceDetailAsync(companyId, invoiceId, sourceFilter: OperationalSource);
+            var detail = await FinanceApiClient.GetInvoiceDetailAsync(companyId, invoiceId, sourceFilter: OperationalSource);
+            if (!IsCurrent(companyId, invoiceId, version)) return;
+            SelectedInvoice = detail?.Id == invoiceId ? detail : null;
             if (SelectedInvoice is null)
             {
-                DetailErrorMessage = "The selected invoice could not be found for this company.";
+                DetailErrorMessage = FinanceText["TheSelectedInvoiceCouldNotBeFound"].Value;
                 EditableStatus = string.Empty;
             }
             else
             {
-                if (!SelectedInvoice.IsHistoricalTestSample) await LoadAccountingReferenceDataAsync(companyId, SelectedInvoice);
+                ResetAccountingEditor();
+                if (!SelectedInvoice.IsHistoricalTestSample && SelectedInvoice.Source != "spiris" &&
+                    SelectedInvoice.Accounting is not { CanPost: true } and not { Approval.Status: "pending" })
+                    await LoadAccountingReferenceDataAsync(companyId, SelectedInvoice);
             }
         }
         catch (FinanceApiException ex)
         {
+            if (!IsCurrent(companyId, invoiceId, version)) return;
             SelectedInvoice = null;
             DetailErrorMessage = ex.Message;
         }
         finally
         {
-            EditableStatus = SelectedInvoice?.Status ?? string.Empty;
-            IsDetailLoading = false;
+            if (IsCurrent(companyId, invoiceId, version))
+            {
+                EditableStatus = SelectedInvoice is { Status: "pending_approval", WorkflowContext.ApprovalStatus: "approved" or "rejected" }
+                    ? SelectedInvoice.WorkflowContext.ApprovalStatus
+                    : SelectedInvoice?.Status ?? string.Empty;
+                IsDetailLoading = false;
+            }
         }
     }
 
     private async Task LoadAccountingReferenceDataAsync(Guid companyId, FinanceInvoiceDetailResponse invoice)
     {
-        AccountingReferenceData = null;
-        AccountingPreview = null;
-        AccountingLines = [];
-        AccountingError = null;
-        AccountingMessage = null;
-        ShowCreditNoteForm = false;
         try
         {
-            AccountingReferenceData = await FinanceApiClient.GetCustomerInvoiceAccountingReferenceDataAsync(companyId, invoice.Id);
+            var data = await FinanceApiClient.GetCustomerInvoiceAccountingReferenceDataAsync(companyId, invoice.Id);
+            if (!ReferenceEquals(invoice, SelectedInvoice) || AccessState.CompanyId != companyId) return;
+            AccountingReferenceData = data;
             AccountingPeriodId = AccountingReferenceData.DefaultPeriodId ?? AccountingReferenceData.OpenPeriods.FirstOrDefault()?.Id ?? Guid.Empty;
             AccountingVoucherSeriesCode = AccountingReferenceData.DefaultVoucherSeriesCode ?? AccountingReferenceData.VoucherSeries.FirstOrDefault()?.Code ?? "G";
             AccountingExchangeRate = string.Equals(AccountingReferenceData.DocumentCurrency, AccountingReferenceData.BaseCurrency, StringComparison.OrdinalIgnoreCase) ? 1m : null;
             AccountingLines = [new AccountingLineModel
             {
-                Description = $"Invoice {invoice.InvoiceNumber}",
+                Description = FinanceText["Invoice0", invoice.InvoiceNumber].Value,
                 Amount = Math.Abs(invoice.Accounting?.NetAmount ?? AccountingReferenceData.GrossAmount),
                 TaxRuleKey = AccountingReferenceData.DefaultTaxRuleKey ?? AccountingReferenceData.TaxRules.FirstOrDefault()?.Key ?? string.Empty
             }];
@@ -170,7 +273,8 @@ public partial class InvoicesPage : FinancePageBase
         }
         catch (FinanceApiException ex)
         {
-            AccountingError = ex.Message;
+            if (ReferenceEquals(invoice, SelectedInvoice) && AccessState.CompanyId == companyId)
+                AccountingFailure = (ex.ReasonCode, ex.Message);
         }
     }
 
@@ -183,7 +287,7 @@ public partial class InvoicesPage : FinancePageBase
         AccountingVoucherSeriesCode = "G";
         AccountingExchangeRate = null;
         AccountingMessage = null;
-        AccountingError = null;
+        AccountingFailure = null;
         ShowCreditNoteForm = false;
     }
 
@@ -203,21 +307,87 @@ public partial class InvoicesPage : FinancePageBase
     private async Task PreviewAccountingAsync()
     {
         if (AccessState.CompanyId is not Guid companyId || SelectedInvoice is null) return;
-        IsAccountingBusy = true; AccountingError = AccountingMessage = null;
+        var versionAtStart = selectionVersion;
+        IsAccountingBusy = true; AccountingFailure = null; AccountingMessage = null;
         try
         {
-            AccountingPreview = await FinanceApiClient.PreviewCustomerInvoiceAccountingAsync(companyId, SelectedInvoice.Id, BuildAccountingRequest());
+            var preview = await FinanceApiClient.PreviewCustomerInvoiceAccountingAsync(companyId, SelectedInvoice.Id, BuildAccountingRequest());
+            if (versionAtStart != selectionVersion || preview.InvoiceId != SelectedInvoice.Id) return;
+            AccountingPreview = preview;
             if (!AccountingPreview.IsReady)
-                AccountingError = AccountingPreview.Issues.FirstOrDefault(issue => issue.IsBlocking)?.Explanation ?? "Resolve the accounting issues before continuing.";
+            {
+                var issue = AccountingPreview.Issues.FirstOrDefault(issue => issue.IsBlocking);
+                AccountingFailure = (issue?.ReasonCode,
+                    issue?.Explanation ?? FinanceText["ResolveTheAccountingIssuesBeforeContinuing"].Value);
+            }
         }
-        catch (FinanceApiException ex) { AccountingError = ex.Message; }
-        finally { IsAccountingBusy = false; }
+        catch (FinanceApiException ex) { if (versionAtStart == selectionVersion) AccountingFailure = (ex.ReasonCode, ex.Message); }
+        finally { if (versionAtStart == selectionVersion) IsAccountingBusy = false; }
+    }
+
+    private Task ImportInvoiceSourceAsync() => LinkInvoiceSourceAsync(
+        (companyId, invoiceId) => FinanceApiClient.ImportCustomerInvoicePdfAsync(companyId, invoiceId));
+
+    private async Task UploadInvoiceSourceAsync(InputFileChangeEventArgs selection)
+    {
+        if (selection.File.Size > MaximumInvoicePdfBytes)
+        {
+            InvoiceSourceError = FinanceText["InvoiceSourceTooLarge"].Value;
+            return;
+        }
+
+        var testCopy = CanUploadTestCopy && UploadSourceAsTestCopy;
+        await using var content = selection.File.OpenReadStream(MaximumInvoicePdfBytes);
+        await LinkInvoiceSourceAsync((companyId, invoiceId) =>
+            FinanceApiClient.UploadCustomerInvoicePdfAsync(companyId, invoiceId, content, testCopy));
+    }
+
+    private async Task LinkInvoiceSourceAsync(Func<Guid, Guid, Task> link)
+    {
+        if (!CanLinkInvoiceSource || IsLinkingInvoiceSource || AccessState.CompanyId is not Guid companyId || SelectedInvoice is null)
+            return;
+
+        var invoiceId = SelectedInvoice.Id;
+        var version = selectionVersion;
+        IsLinkingInvoiceSource = true;
+        InvoiceSourceError = null;
+        try
+        {
+            await link(companyId, invoiceId);
+            var detail = await FinanceApiClient.GetInvoiceDetailAsync(companyId, invoiceId, sourceFilter: OperationalSource);
+            if (detail?.Id == invoiceId && IsCurrent(companyId, invoiceId, version))
+            {
+                SelectedInvoice = detail;
+                AccountingPreview = null;
+                AccountingFailure = null;
+                UploadSourceAsTestCopy = false;
+            }
+        }
+        catch (FinanceApiException ex)
+        {
+            if (IsCurrent(companyId, invoiceId, version))
+                InvoiceSourceError = FinanceText[ex.ReasonCode switch
+                {
+                    "customer_invoice_pdf_no_reference" => "InvoiceSourceNoReference",
+                    "customer_invoice_pdf_provider_access" => "InvoiceSourceProviderAccess",
+                    "customer_invoice_pdf_too_large" => "InvoiceSourceTooLarge",
+                    "customer_invoice_pdf_invalid" => "InvoiceSourceInvalid",
+                    "customer_invoice_pdf_is_test_copy" => "InvoiceSourceTestCopyMessage",
+                    "customer_invoice_pdf_busy" => "InvoiceSourceBusy",
+                    _ => "InvoiceSourceFailed"
+                }].Value;
+        }
+        finally
+        {
+            if (version == selectionVersion) IsLinkingInvoiceSource = false;
+        }
     }
 
     private async Task SubmitAccountingAsync()
     {
-        if (AccessState.CompanyId is not Guid companyId || SelectedInvoice is null) return;
-        IsAccountingBusy = true; AccountingError = AccountingMessage = null;
+        if (AccountingNeedsOriginal || AccessState.CompanyId is not Guid companyId || SelectedInvoice is null) return;
+        var versionAtStart = selectionVersion;
+        IsAccountingBusy = true; AccountingFailure = null; AccountingMessage = null;
         try
         {
             var input = BuildAccountingRequest();
@@ -228,21 +398,23 @@ public partial class InvoicesPage : FinancePageBase
                 ExpectedVersion = SelectedInvoice.Accounting?.SourceVersion,
                 IdempotencyKey = $"customer-invoice-submit:{SelectedInvoice.Id:N}:{Guid.NewGuid():N}"
             });
+            if (versionAtStart != selectionVersion || result.State.InvoiceId != SelectedInvoice.Id) return;
             SelectedInvoice.Accounting = result.State;
             AccountingPreview = null;
             AccountingMessage = result.IsIdempotentReplay
-                ? "This exact accounting version is already waiting for approval."
-                : "Accounting entry submitted for approval.";
+                ? FinanceText["ThisExactAccountingVersionIsAlreadyWaiting"].Value
+                : FinanceText["AccountingEntrySubmittedForApproval"].Value;
             await LoadInvoicesAsync(companyId);
         }
-        catch (FinanceApiException ex) { AccountingError = ex.Message; }
-        finally { IsAccountingBusy = false; }
+        catch (FinanceApiException ex) { if (versionAtStart == selectionVersion) AccountingFailure = (ex.ReasonCode, ex.Message); }
+        finally { if (versionAtStart == selectionVersion) IsAccountingBusy = false; }
     }
 
     private async Task PostAccountingAsync()
     {
-        if (AccessState.CompanyId is not Guid companyId || SelectedInvoice?.Accounting?.SourceVersion is not long version) return;
-        IsAccountingBusy = true; AccountingError = AccountingMessage = null;
+        if (AccountingNeedsOriginal || AccessState.CompanyId is not Guid companyId || SelectedInvoice?.Accounting?.SourceVersion is not long version) return;
+        var versionAtStart = selectionVersion;
+        IsAccountingBusy = true; AccountingFailure = null; AccountingMessage = null;
         try
         {
             var result = await FinanceApiClient.PostCustomerInvoiceAccountingAsync(companyId, SelectedInvoice.Id, new()
@@ -250,12 +422,18 @@ public partial class InvoicesPage : FinancePageBase
                 ExpectedVersion = version,
                 IdempotencyKey = $"customer-invoice-post:{SelectedInvoice.Id:N}:v{version}"
             });
+            if (versionAtStart != selectionVersion || result.State.InvoiceId != SelectedInvoice.Id) return;
             SelectedInvoice.Accounting = result.State;
-            AccountingMessage = result.IsIdempotentReplay ? "This invoice was already posted." : $"Posted as {result.Journal.EntryNumber}.";
+            if (result.State.CanCreateCreditNote && AccountingReferenceData is null)
+            {
+                await LoadAccountingReferenceDataAsync(companyId, SelectedInvoice);
+                if (versionAtStart != selectionVersion) return;
+            }
+            AccountingMessage = result.IsIdempotentReplay ? FinanceText["ThisInvoiceWasAlreadyPosted"].Value : FinanceText["PostedAs0", result.Journal.EntryNumber].Value;
             await LoadInvoicesAsync(companyId);
         }
-        catch (FinanceApiException ex) { AccountingError = ex.Message; }
-        finally { IsAccountingBusy = false; }
+        catch (FinanceApiException ex) { if (versionAtStart == selectionVersion) AccountingFailure = (ex.ReasonCode, ex.Message); }
+        finally { if (versionAtStart == selectionVersion) IsAccountingBusy = false; }
     }
 
     private async Task CreateCreditNoteAsync()
@@ -263,10 +441,11 @@ public partial class InvoicesPage : FinancePageBase
         if (AccessState.CompanyId is not Guid companyId || SelectedInvoice is null) return;
         if (string.IsNullOrWhiteSpace(CreditNoteNumber) || string.IsNullOrWhiteSpace(CreditNoteReason))
         {
-            AccountingError = "Enter a credit-note number and correction reason.";
+            AccountingFailure = (null, FinanceText["EnterACreditNoteNumberAndCorrection"].Value);
             return;
         }
-        IsAccountingBusy = true; AccountingError = AccountingMessage = null;
+        var versionAtStart = selectionVersion;
+        IsAccountingBusy = true; AccountingFailure = null; AccountingMessage = null;
         try
         {
             var state = await FinanceApiClient.CreateCustomerCreditNoteAsync(companyId, SelectedInvoice.Id, new()
@@ -277,18 +456,19 @@ public partial class InvoicesPage : FinancePageBase
                 IdempotencyKey = $"customer-credit:{SelectedInvoice.Id:N}:{CreditNoteNumber.Trim().ToLowerInvariant()}",
                 Accounting = BuildAccountingRequest()
             });
-            AccountingMessage = "Credit note created and submitted for approval.";
+            if (versionAtStart != selectionVersion) return;
+            AccountingMessage = FinanceText["CreditNoteCreatedAndSubmittedForApproval"].Value;
             ShowCreditNoteForm = false;
             await LoadInvoicesAsync(companyId);
-            Navigation.NavigateTo(BuildInvoiceHref(state.InvoiceId));
+            if (versionAtStart == selectionVersion) Navigation.NavigateTo(BuildInvoiceHref(state.InvoiceId));
         }
-        catch (FinanceApiException ex) { AccountingError = ex.Message; }
-        finally { IsAccountingBusy = false; }
+        catch (FinanceApiException ex) { if (versionAtStart == selectionVersion) AccountingFailure = (ex.ReasonCode, ex.Message); }
+        finally { if (versionAtStart == selectionVersion) IsAccountingBusy = false; }
     }
 
     private void AddAccountingLine() => AccountingLines.Add(new AccountingLineModel
     {
-        Description = "Invoice line",
+        Description = FinanceText["InvoiceLine"].Value,
         TaxRuleKey = AccountingReferenceData?.DefaultTaxRuleKey ?? AccountingReferenceData?.TaxRules.FirstOrDefault()?.Key ?? string.Empty
     });
 
@@ -304,6 +484,17 @@ public partial class InvoicesPage : FinancePageBase
         "awaiting_approval" => "warning",
         "blocked" or "reversed" => "danger",
         _ => "neutral"
+    };
+
+    private string AccountingStatusLabel(string? status, string? fallback) => NormalizeStatusToken(status) switch
+    {
+        "posted" => FinanceText["Posted"].Value,
+        "awaiting_approval" => FinanceText["AwaitingApproval"].Value,
+        "ready_to_post" => FinanceText["ReadyToPost"].Value,
+        "blocked" => FinanceText["Blocked"].Value,
+        "reversed" => FinanceText["Reversed"].Value,
+        "not_ready" or "" => FinanceText["NotReady"].Value,
+        _ => fallback ?? FinanceText["Unavailable"].Value
     };
 
     private string BuildJournalHref() => SelectedInvoice?.Accounting?.LedgerEntryId is Guid journalId
@@ -323,30 +514,32 @@ public partial class InvoicesPage : FinancePageBase
         var normalizedStatus = FinanceInvoiceApprovalStatuses.Normalize(EditableStatus);
         if (!FinanceInvoiceApprovalStatuses.IsSupported(normalizedStatus))
         {
-            StatusValidationMessage = "Choose a supported invoice status.";
+            StatusValidationMessage = FinanceText["ChooseASupportedInvoiceStatus"].Value;
             return;
         }
 
+        var version = selectionVersion;
         IsSavingStatus = true;
         try
         {
             EditableStatus = normalizedStatus;
             await FinanceApiClient.UpdateInvoiceApprovalStatusAsync(companyId, SelectedInvoice.Id, normalizedStatus);
-            await LoadInvoicesAsync(companyId);
-            await LoadDetailAsync(companyId, SelectedInvoice.Id);
-            StatusSaveMessage = $"Invoice status saved as {FormatInvoiceStatusLabel(SelectedInvoice?.Status)}.";
+            if (version != selectionVersion) return;
+            await ReloadAsync();
+            if (version != selectionVersion || SelectedInvoice is null) return;
+            StatusSaveMessage = FinanceText["InvoiceStatusSavedAs0", FormatInvoiceStatusLabel(SelectedInvoice?.Status)].Value;
         }
         catch (FinanceApiValidationException ex)
         {
-            StatusValidationMessage = ResolveValidationMessage(ex, "Status");
+            if (version == selectionVersion) StatusValidationMessage = ResolveValidationMessage(ex, "Status");
         }
         catch (FinanceApiException ex)
         {
-            StatusValidationMessage = ex.Message;
+            if (version == selectionVersion) StatusValidationMessage = ex.Message;
         }
         finally
         {
-            IsSavingStatus = false;
+            if (version == selectionVersion) IsSavingStatus = false;
         }
     }
 
@@ -370,9 +563,9 @@ public partial class InvoicesPage : FinancePageBase
     private string BuildWorkflowHref(Guid workflowInstanceId) =>
         $"/workflows?companyId={AccessState.CompanyId}&workflowInstanceId={workflowInstanceId:D}";
 
-    private string? BuildApprovalHref(Guid? approvalRequestId) =>
-        approvalRequestId is Guid resolvedApprovalRequestId
-            ? BuildFinancePath($"/work?companyId={AccessState.CompanyId}&tab=approvals&itemId={resolvedApprovalRequestId:D}")
+    private string? BuildApprovalHref(Guid approvalRequestId, FinanceApprovalKind kind) =>
+        InvoiceId is Guid invoiceId && AccessState.CompanyId is Guid companyId
+            ? BuildFinancePath(new FinanceApprovalDestination(kind, invoiceId).BuildHref(companyId, approvalRequestId))
             : null;
 
     private string? BuildAuditHref(Guid? auditEventId) =>
@@ -393,28 +586,24 @@ public partial class InvoicesPage : FinancePageBase
             paymentSummary?.IsFullyPaid == true);
         return new InvoiceListItemViewModel(
             invoice.Id,
-            string.IsNullOrWhiteSpace(invoice.InvoiceNumber) ? "Invoice" : invoice.InvoiceNumber,
-            string.IsNullOrWhiteSpace(invoice.CounterpartyName) ? "Customer not available" : invoice.CounterpartyName,
+            string.IsNullOrWhiteSpace(invoice.InvoiceNumber) ? FinanceText["Invoice"].Value : invoice.InvoiceNumber,
+            string.IsNullOrWhiteSpace(invoice.CounterpartyName) ? FinanceText["CustomerNotAvailable"].Value : invoice.CounterpartyName,
             FormatCurrency(invoice.Amount, invoice.Currency),
-            FormatFriendlyDate(invoice.IssuedUtc),
             FormatFriendlyDate(invoice.DueUtc),
-            $"Issued {FormatFriendlyDate(invoice.IssuedUtc)} - Due {FormatFriendlyDate(invoice.DueUtc)}",
             status.Label,
             status.Tone,
-            status.Tone,
-            invoice.AccountingStatusLabel,
+            AccountingStatusLabel(invoice.AccountingStatus, invoice.AccountingStatusLabel),
             AccountingStatusTone(invoice.AccountingStatus),
-            paymentSummary?.IsPartiallyPaid == true ? "Needs review" : null,
+            paymentSummary?.IsPartiallyPaid == true ? FinanceText["NeedsReview"].Value : null,
             paymentSummary?.IsPartiallyPaid == true ? "danger" : "neutral",
-            isSelected, invoice.IsHistoricalTestSample);
+            isSelected, invoice.IsHistoricalTestSample, invoice.Source);
     }
 
     private InvoiceDetailViewModel ToDetailViewModel(
         FinanceInvoiceDetailResponse invoice,
         FinanceTransactionPaymentContextResponse? listPaymentContext)
     {
-        // The detail endpoint supplies workflow information; payment evidence comes from the invoice list.
-        var paymentContext = listPaymentContext;
+        var paymentContext = invoice.PaymentContext ?? listPaymentContext;
         var paymentSummary = BuildPaymentSummary(paymentContext, invoice.ProviderStatus, invoice.Amount, invoice.Currency);
         var status = ResolveStatusPresentation(
             invoice.PostingStatus,
@@ -425,13 +614,13 @@ public partial class InvoicesPage : FinancePageBase
             paymentSummary?.IsPartiallyPaid == true,
             paymentSummary?.IsFullyPaid == true);
         var approvalStatus = string.IsNullOrWhiteSpace(invoice.WorkflowContext?.ApprovalStatus)
-            ? "Not required"
-            : FormatStatusLabel(invoice.WorkflowContext.ApprovalStatus);
+            ? FinanceText["NotRequired"].Value
+            : FormatInvoiceStatusLabel(invoice.WorkflowContext.ApprovalStatus);
         var needsPaymentReview = paymentSummary?.IsPartiallyPaid == true;
 
         return new InvoiceDetailViewModel(
-            string.IsNullOrWhiteSpace(invoice.InvoiceNumber) ? "Invoice" : invoice.InvoiceNumber,
-            string.IsNullOrWhiteSpace(invoice.CounterpartyName) ? "Customer not available" : invoice.CounterpartyName,
+            string.IsNullOrWhiteSpace(invoice.InvoiceNumber) ? FinanceText["Invoice"].Value : invoice.InvoiceNumber,
+            string.IsNullOrWhiteSpace(invoice.CounterpartyName) ? FinanceText["CustomerNotAvailable"].Value : invoice.CounterpartyName,
             FormatCurrency(invoice.Amount, invoice.Currency),
             FormatFriendlyDate(invoice.IssuedUtc),
             FormatFriendlyDate(invoice.DueUtc),
@@ -443,12 +632,12 @@ public partial class InvoicesPage : FinancePageBase
             invoice.WorkflowContext?.CanNavigateToWorkflow == true,
             invoice.WorkflowContext?.WorkflowInstanceId,
             string.IsNullOrWhiteSpace(invoice.WorkflowContext?.Rationale)
-                ? "No review notes are available yet."
+                ? FinanceText["NoReviewNotesAreAvailableYet"].Value
                 : invoice.WorkflowContext.Rationale,
             FormatDocumentKind(invoice.DocumentKind),
-            BuildSourceDetails(invoice.ProviderStatus, invoice.Currency),
+            invoice.Source == "spiris" ? [] : BuildSourceDetails(invoice.ProviderStatus, invoice.Currency),
             paymentSummary,
-            needsPaymentReview ? "Needs review" : null,
+            needsPaymentReview ? FinanceText["NeedsReview"].Value : null,
             needsPaymentReview ? "danger" : "neutral",
             []);
     }
@@ -482,9 +671,9 @@ public partial class InvoicesPage : FinancePageBase
             FormatFriendlyDate(transaction.TransactionUtc),
             string.IsNullOrWhiteSpace(transaction.Description) ? FormatStatusLabel(transaction.TransactionType) : transaction.Description,
             FormatStatusLabel(transaction.TransactionType),
-            string.IsNullOrWhiteSpace(transaction.ExternalReference) ? "No reference" : transaction.ExternalReference,
+            string.IsNullOrWhiteSpace(transaction.ExternalReference) ? FinanceText["NoReference"].Value : transaction.ExternalReference,
             FormatCurrency(transaction.Amount, transaction.Currency),
-            isPayment ? "Payment" : "Invoice entry",
+            isPayment ? FinanceText["AdvancedPayment"].Value : FinanceText["InvoiceEntry"].Value,
             isPayment ? "success" : "info");
     }
 
@@ -553,9 +742,9 @@ public partial class InvoicesPage : FinancePageBase
         var normalizedPaid = decimal.Round(Math.Abs(paidAmount), 2, MidpointRounding.AwayFromZero);
         var normalizedTotal = decimal.Round(Math.Abs(totalAmount), 2, MidpointRounding.AwayFromZero);
         var normalizedRemaining = Math.Max(0m, decimal.Round(Math.Abs(remainingAmount), 2, MidpointRounding.AwayFromZero));
-        var summary = $"{FormatCurrency(normalizedPaid, normalizedCurrency)} paid; {FormatCurrency(normalizedRemaining, normalizedCurrency)} remaining";
+        var summary = FinanceText["0Paid1Remaining", FormatCurrency(normalizedPaid, normalizedCurrency), FormatCurrency(normalizedRemaining, normalizedCurrency)].Value;
         var reason = isPartiallyPaid
-            ? $"This invoice is partially paid. {FormatCurrency(normalizedPaid, normalizedCurrency)} has been paid and {FormatCurrency(normalizedRemaining, normalizedCurrency)} remains to collect."
+            ? FinanceText["ThisInvoiceIsPartiallyPaid0Has", FormatCurrency(normalizedPaid, normalizedCurrency), FormatCurrency(normalizedRemaining, normalizedCurrency)].Value
             : summary;
 
         return new InvoicePaymentSummaryViewModel(
@@ -579,39 +768,39 @@ public partial class InvoicesPage : FinancePageBase
         var values = ParseProviderStatus(providerStatus);
         if (values.Count == 0)
         {
-            return [new SourceDetailViewModel("Provider status", FormatStatusLabel(providerStatus))];
+            return [new SourceDetailViewModel(FinanceText["ProviderStatus"].Value, FormatStatusLabel(providerStatus))];
         }
 
         var details = new List<SourceDetailViewModel>();
         if (TryGetBool(values, "booked", out var booked))
         {
-            details.Add(new SourceDetailViewModel("Fortnox posting", booked ? "Booked" : "Not booked"));
+            details.Add(new SourceDetailViewModel(FinanceText["FortnoxPosting"].Value, booked ? FinanceText["OverviewBooked"].Value : FinanceText["NotBooked"].Value));
         }
 
         if (TryGetBool(values, "cancelled", out var cancelled) && cancelled)
         {
-            details.Add(new SourceDetailViewModel("Fortnox state", "Cancelled"));
+            details.Add(new SourceDetailViewModel(FinanceText["FortnoxState"].Value, FinanceText["ReportingStatus_cancelled"].Value));
         }
 
         if (TryGetBool(values, "credit", out var credit) && credit)
         {
-            details.Add(new SourceDetailViewModel("Fortnox type", "Credit invoice"));
+            details.Add(new SourceDetailViewModel(FinanceText["FortnoxType"].Value, FinanceText["CreditInvoice"].Value));
         }
 
         if (TryGetBool(values, "fullyPaid", out var fullyPaid))
         {
-            details.Add(new SourceDetailViewModel("Payment in Fortnox", fullyPaid ? "Fully paid" : "Not fully paid"));
+            details.Add(new SourceDetailViewModel(FinanceText["PaymentInFortnox"].Value, fullyPaid ? FinanceText["FullyPaid"].Value : FinanceText["NotFullyPaid"].Value));
         }
 
         if (values.TryGetValue("balance", out var balanceValue) &&
             decimal.TryParse(balanceValue, NumberStyles.Number, CultureInfo.InvariantCulture, out var balance))
         {
-            details.Add(new SourceDetailViewModel("Balance in Fortnox", FormatCurrency(balance, currency)));
+            details.Add(new SourceDetailViewModel(FinanceText["BalanceInFortnox"].Value, FormatCurrency(balance, currency)));
         }
 
         if (TryGetBool(values, "sent", out var sent))
         {
-            details.Add(new SourceDetailViewModel("Sent status", sent ? "Sent to customer" : "Not sent to customer"));
+            details.Add(new SourceDetailViewModel(FinanceText["SentStatus"].Value, sent ? FinanceText["SentToCustomer"].Value : FinanceText["NotSentToCustomer"].Value));
         }
 
         return details;
@@ -652,11 +841,11 @@ public partial class InvoicesPage : FinancePageBase
     private string FormatDate(DateTime value) => LocalDateTime.Date(DateOnly.FromDateTime(value));
 
     private string FormatFriendlyDate(DateTime value) =>
-        value == default ? "Not available" : LocalDateTime.Date(DateOnly.FromDateTime(value));
+        value == default ? FinanceText["ReportingChartNotAvailable"].Value : LocalDateTime.Date(DateOnly.FromDateTime(value));
 
     private string FormatDateTime(DateTime value) =>
         value == default
-            ? "Unknown time"
+            ? FinanceText["UnknownTime"].Value
             : LocalDateTime.DateTime(value);
 
     private string FormatConfidence(decimal confidence)
@@ -666,20 +855,23 @@ public partial class InvoicesPage : FinancePageBase
     }
 
     private string FormatActorOrSource(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? "System" : value.Trim();
+        string.IsNullOrWhiteSpace(value) ? FinanceText["SystemActor"].Value : value.Trim();
 
     private string FormatStatusLabel(string? value) =>
         string.IsNullOrWhiteSpace(value)
-            ? "Unknown"
+            ? FinanceText["Unknown"].Value
             : string.Join(" ", value.Trim().Replace("-", "_", StringComparison.Ordinal).Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 .ToLowerInvariant() is { } normalized
                 ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(normalized)
-                : "Unknown";
+                : FinanceText["Unknown"].Value;
 
     private string FormatInvoiceStatusLabel(string? value)
     {
         var normalized = value?.Trim().ToLowerInvariant().Replace("-", "_", StringComparison.Ordinal) ?? string.Empty;
-        return normalized == "approved" ? "Booked" : FormatStatusLabel(value);
+        if (normalized == "pending_approval") return FinanceText["PendingApproval"].Value;
+        return SharedStatusPresenter.Resolve(normalized).IsKnown
+            ? SharedStatusPresenter.Format(normalized, CommonText)
+            : FormatStatusLabel(value);
     }
 
     private InvoiceStatusPresentation ResolveStatusPresentation(
@@ -699,59 +891,59 @@ public partial class InvoicesPage : FinancePageBase
 
         if (kind == "credit_note")
         {
-            return new("Credit note", "info");
+            return new(FinanceText["OverviewCreditNote"].Value, "info");
         }
 
         if (posting == "cancelled" || fallback is "void" or "cancelled" or "canceled")
         {
-            return new("Cancelled", "neutral");
+            return new(FinanceText["ReportingStatus_cancelled"].Value, "neutral");
         }
 
         if (forcePartiallyPaid)
         {
-            return new("Partially paid", "warning");
+            return new(FinanceText["OverviewPartiallyPaid"].Value, "warning");
         }
 
         if (forcePaid)
         {
-            return new("Paid", "success");
+            return new(FinanceText["OverviewPaid"].Value, "success");
         }
 
         if (settlement == "paid" || fallback == "paid")
         {
-            return new("Paid", "success");
+            return new(FinanceText["OverviewPaid"].Value, "success");
         }
 
         if (settlement == "partially_paid")
         {
-            return new("Partially paid", "warning");
+            return new(FinanceText["OverviewPartiallyPaid"].Value, "warning");
         }
 
         if (settlement == "credited")
         {
-            return new("Credited", "info");
+            return new(FinanceText["OverviewCredited"].Value, "info");
         }
 
         if (due == "overdue" || fallback == "overdue")
         {
-            return new("Overdue", "danger");
+            return new(FinanceText["ComplianceUiOverdue"].Value, "danger");
         }
 
         if (posting == "draft" || fallback is "draft" or "open")
         {
-            return new("Draft", "neutral");
+            return new(FinanceText["Value_draft"].Value, "neutral");
         }
 
         if (posting == "booked" || fallback == "approved")
         {
-            return new("Booked", "success");
+            return new(FinanceText["OverviewBooked"].Value, "success");
         }
 
         return fallback switch
         {
-            "pending_approval" or "pending" or "review" or "needs_review" => new("Pending approval", "warning"),
-            "problem" or "rejected" => new("Overdue", "danger"),
-            _ => new(string.IsNullOrWhiteSpace(fallbackStatus) ? "Unknown" : FormatStatusLabel(fallbackStatus), "neutral")
+            "pending_approval" or "pending" or "review" or "needs_review" => new(FinanceText["PendingApproval"].Value, "warning"),
+            "problem" or "rejected" => new(FinanceText["ComplianceUiOverdue"].Value, "danger"),
+            _ => new(string.IsNullOrWhiteSpace(fallbackStatus) ? FinanceText["Unknown"].Value : FormatStatusLabel(fallbackStatus), "neutral")
         };
     }
 
@@ -761,8 +953,8 @@ public partial class InvoicesPage : FinancePageBase
     private string FormatDocumentKind(string? value) =>
         NormalizeStatusToken(value) switch
         {
-            "credit_note" => "Credit note",
-            "invoice" => "Invoice",
+            "credit_note" => FinanceText["OverviewCreditNote"].Value,
+            "invoice" => FinanceText["Invoice"].Value,
             _ => FormatStatusLabel(value)
         };
 
@@ -773,17 +965,14 @@ public partial class InvoicesPage : FinancePageBase
         string DisplayInvoiceNumber,
         string DisplayCustomerName,
         string DisplayAmount,
-        string DisplayIssuedDate,
         string DisplayDueDate,
-        string DateSummary,
         string FriendlyStatusLabel,
         string StatusTone,
-        string IconTone,
         string AccountingStatusLabel,
         string AccountingStatusTone,
         string? ReviewBadgeLabel,
         string ReviewBadgeTone,
-        bool IsSelected, bool IsHistoricalTestSample);
+        bool IsSelected, bool IsHistoricalTestSample, string Source);
 
     private sealed record InvoiceDetailViewModel(
         string DisplayInvoiceNumber,

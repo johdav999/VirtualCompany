@@ -22,7 +22,7 @@
             <div class="marketing-review-main">
                 <section class="vc-panel"><h2>@MarketingText["ContentVersion"]</h2>
                     @if (review.Content.Count == 0) { <p>@MarketingText["NoLinkedContent"]</p><a href="@Workspace("Content")">@MarketingText["OpenContent"]</a> }
-                    <nav aria-label="Campaign content">@foreach (var item in review.Content) { <a class="btn btn-outline-primary" href="@Select(item.Id, null, null)">@item.Title</a> }</nav>
+                    <nav aria-label="@MarketingText["CampaignContentLabel"]">@foreach (var item in review.Content) { <a class="btn btn-outline-primary" href="@Select(item.Id, null, null)">@item.Title</a> }</nav>
                     @if (brief is not null)
                     {
                         <h3>@MarketingText["BriefVersion", brief.Title, brief.Version]</h3><p>@MarketingJourneyRoutes.State(brief.Status, MarketingText) · @brief.Channel · @brief.Language</p><dl><dt>@MarketingText["Purpose"]</dt><dd>@brief.Purpose</dd><dt>@MarketingText["KeyMessage"]</dt><dd>@brief.KeyMessage</dd><dt>@MarketingText["CallToAction"]</dt><dd>@brief.CallToAction</dd><dt>@MarketingText["Due"]</dt><dd>@(brief.DueUtc?.ToString("yyyy-MM-dd HH:mm") ?? MarketingText["NotScheduled"].Value) UTC</dd></dl>

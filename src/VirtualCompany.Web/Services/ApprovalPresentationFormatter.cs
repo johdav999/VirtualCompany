@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Resources;
+using VirtualCompany.Web.Localization.Shared;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -6,47 +8,80 @@ namespace VirtualCompany.Web.Services;
 
 public static partial class ApprovalPresentationFormatter
 {
+    private static readonly ResourceManager WorkspaceText = new(typeof(WorkspaceResources));
+    private static readonly ResourceManager CommonText = new(typeof(CommonResources));
+
+    private static string Text(string key) => WorkspaceText.GetString(key) ?? throw new MissingManifestResourceException(key);
+
+    private static string Text(string key, params object[] arguments) => string.Format(CultureInfo.CurrentCulture, Text(key), arguments);
+
     public static ApprovalRequestViewModel Format(ApprovalRequestViewModel approval)
     {
         ArgumentNullException.ThrowIfNull(approval);
+        if (IsCatalogPublication(approval))
+        {
+            approval.DisplayType = approval.DisplayTitle = Text("ApprovalCatalogPublication");
+            approval.DisplayStatus = HumanizeStatus(approval.Status);
+            approval.DisplayReference = approval.AffectedEntities
+                .FirstOrDefault(entity => entity.EntityType == approval.TargetEntityType && entity.Label != entity.EntityType)?.Label
+                ?? approval.Review?.Evidence.FirstOrDefault()?.Label ?? string.Empty;
+            approval.DisplayReason = Text("ApprovalCatalogPublicationReason");
+            approval.DisplayDecisionSummary = approval.Status == "approved"
+                ? Text("ApprovalCatalogPublicationApproved") : approval.DisplayReason;
+            approval.DisplayTrigger = Text("ApprovalCatalogPublication");
+            approval.DisplayAmount = null;
+            approval.DisplayPaymentActivity = null;
+            return approval;
+        }
+        if (IsEmailSend(approval))
+        {
+            approval.DisplayType = Text("ApprovalEmailSend");
+            approval.DisplayTitle = Text("ApprovalEmailSend");
+            approval.DisplayStatus = HumanizeStatus(approval.Status);
+            approval.DisplayReference = ReadEmailPreview(approval)?.Subject ?? string.Empty;
+            approval.DisplayReason = Text("ApprovalEmailReviewPrompt");
+            approval.DisplayDecisionSummary = Text("ApprovalEmailDeliveryNotice");
+            approval.DisplayTrigger = ResolveTrigger(approval);
+            return approval;
+        }
         if (approval.TargetEntityType is "marketing_channel_action" or "marketing_video_review")
         {
             var publishing = approval.TargetEntityType == "marketing_channel_action";
-            approval.DisplayType = publishing ? "Marketing publication" : "Video creative review";
-            approval.DisplayTitle = publishing ? "Marketing publication requires approval" : "Video version requires creative approval";
+            approval.DisplayType = publishing ? Text("ApprovalMarketingPublication") : Text("ApprovalVideoCreativeReview");
+            approval.DisplayTitle = publishing ? Text("ApprovalMarketingPublicationPending") : Text("ApprovalVideoVersionPending");
             approval.DisplayStatus = HumanizeStatus(approval.Status);
             approval.DisplayReference = approval.AffectedDataSummary;
-            approval.DisplayReason = publishing ? "Review caption, destination, time and exact video" : "Review picture and sound for the exact video version";
-            approval.DisplayDecisionSummary = publishing ? "Approve the recorded Marketing publication. Provider delivery is verified separately." : "Approve this video version only. Publishing requires a separate approval.";
-            approval.DisplayTrigger = "Created from Marketing review";
+            approval.DisplayReason = publishing ? Text("ApprovalMarketingPublicationReason") : Text("ApprovalVideoVersionReason");
+            approval.DisplayDecisionSummary = publishing ? Text("ApprovalMarketingPublicationDecision") : Text("ApprovalVideoVersionDecision");
+            approval.DisplayTrigger = Text("ApprovalMarketingReviewTrigger");
             approval.DisplayAmount = null;
             approval.DisplayPaymentActivity = null;
             return approval;
         }
         if (approval.TargetEntityType == "customer_invoice_draft")
         {
-            approval.DisplayType = "Customer invoice";
-            approval.DisplayTitle = approval.Status == "pending" ? "Customer invoice requires approval" : "Customer invoice review";
+            approval.DisplayType = Text("ApprovalCustomerInvoice");
+            approval.DisplayTitle = approval.Status == "pending" ? Text("ApprovalCustomerInvoicePending") : Text("ApprovalCustomerInvoiceReview");
             approval.DisplayStatus = HumanizeStatus(approval.Status);
-            approval.DisplayReference = $"Draft {approval.TargetEntityId:D}";
+            approval.DisplayReference = Text("ApprovalInvoiceDraftReference", approval.TargetEntityId);
             approval.DisplayAmount = TryGetDecimal(approval.ThresholdContext, "grossTotal") is decimal total
                 ? $"{total:0.##} {TryReadString(approval.ThresholdContext, "currency")}" : null;
-            approval.DisplayReason = "Review the saved invoice version and calculation";
-            approval.DisplayDecisionSummary = "Approve customer invoice issuance for the saved version. Payment and recipient delivery are separate actions.";
+            approval.DisplayReason = Text("ApprovalCustomerInvoiceReason");
+            approval.DisplayDecisionSummary = Text("ApprovalCustomerInvoiceDecision");
             approval.DisplayPaymentActivity = null;
-            approval.DisplayTrigger = "Created from native customer invoice submission";
+            approval.DisplayTrigger = Text("ApprovalCustomerInvoiceTrigger");
             return approval;
         }
 
         if (approval.ApprovalType == "planning_work_review")
         {
-            approval.DisplayType = "Owned follow-up";
-            approval.DisplayTitle = approval.Status == "pending" ? "Owned follow-up requires review" : "Owned follow-up review";
+            approval.DisplayType = Text("ApprovalOwnedFollowUp");
+            approval.DisplayTitle = approval.Status == "pending" ? Text("ApprovalOwnedFollowUpPending") : Text("ApprovalOwnedFollowUpReview");
             approval.DisplayStatus = HumanizeStatus(approval.Status);
-            approval.DisplayReference = approval.AffectedEntities.FirstOrDefault(x => x.EntityType == "task")?.Label ?? "Recorded follow-up task";
-            approval.DisplayReason = "Review the accountable human work and acceptance outcome";
-            approval.DisplayDecisionSummary = "Approve internal human follow-up work. Sending, publication and payment require separate action approval.";
-            approval.DisplayTrigger = "Created from a retained management decision";
+            approval.DisplayReference = approval.AffectedEntities.FirstOrDefault(x => x.EntityType == "task")?.Label ?? Text("ApprovalRecordedFollowUp");
+            approval.DisplayReason = Text("ApprovalOwnedFollowUpReason");
+            approval.DisplayDecisionSummary = Text("ApprovalOwnedFollowUpDecision");
+            approval.DisplayTrigger = Text("ApprovalOwnedFollowUpTrigger");
             approval.DisplayAmount = null;
             approval.DisplayPaymentActivity = null;
             return approval;
@@ -54,14 +89,32 @@ public static partial class ApprovalPresentationFormatter
 
         if (approval.TargetEntityType == "annual_plan_version")
         {
-            approval.DisplayType = "Annual plan";
-            approval.DisplayTitle = approval.Status == "pending" ? "Annual plan requires approval" : "Annual plan review";
+            approval.DisplayType = Text("ApprovalAnnualPlan");
+            approval.DisplayTitle = approval.Status == "pending" ? Text("ApprovalAnnualPlanPending") : Text("ApprovalAnnualPlanReview");
             approval.DisplayStatus = HumanizeStatus(approval.Status);
-            approval.DisplayReference = approval.Review?.Comparison.FirstOrDefault(x => x.Field == "Annual version")?.Proposed ?? "Recorded annual version";
-            approval.DisplayReason = "Review annual targets and budget governance";
-            approval.DisplayDecisionSummary = "Approve the recorded annual plan as planning intent. No execution or payment is authorized.";
-            approval.DisplayTrigger = "Created from annual plan review";
+            approval.DisplayReference = approval.Review?.Comparison.FirstOrDefault(x => x.Field == "Annual version")?.Proposed ?? Text("ApprovalRecordedAnnualVersion");
+            approval.DisplayReason = Text("ApprovalAnnualPlanReason");
+            approval.DisplayDecisionSummary = Text("ApprovalAnnualPlanDecision");
+            approval.DisplayTrigger = Text("ApprovalAnnualPlanTrigger");
             approval.DisplayAmount = null;
+            approval.DisplayPaymentActivity = null;
+            return approval;
+        }
+
+        var financeActionTitle = approval.TargetEntityType == "action"
+            ? FinanceActionTitle(approval.ActionToolName ?? TryReadString(approval.ThresholdContext, "toolName"))
+            : null;
+        if (financeActionTitle is not null)
+        {
+            var posting = financeActionTitle == "ApprovalSupplierBillPosting";
+            approval.DisplayType = Text(financeActionTitle);
+            approval.DisplayTitle = approval.DisplayType;
+            approval.DisplayStatus = HumanizeStatus(approval.Status);
+            approval.DisplayReference = posting ? ResolveReference(approval, "Bill") : approval.AffectedDataSummary;
+            approval.DisplayAmount = ResolveAmount(approval);
+            approval.DisplayReason = Text(posting ? "ApprovalSupplierBillPostingReason" : "ApprovalFinanceActionReviewReason");
+            approval.DisplayDecisionSummary = Text(posting ? "ApprovalSupplierBillPostingDecision" : "ApprovalFinanceActionReviewDecision");
+            approval.DisplayTrigger = ResolveTrigger(approval);
             approval.DisplayPaymentActivity = null;
             return approval;
         }
@@ -75,8 +128,8 @@ public static partial class ApprovalPresentationFormatter
         var paymentActivity = ResolvePaymentActivity(approval);
         var statusNote = ResolveStatusNote(approval);
 
-        approval.DisplayType = displayType;
-        approval.DisplayTitle = $"{displayType} requires approval";
+        approval.DisplayType = Text("Approval" + displayType);
+        approval.DisplayTitle = Text("ApprovalTypeRequiresApproval", approval.DisplayType);
         approval.DisplayStatus = HumanizeStatus(approval.Status);
         approval.DisplayReference = reference;
         approval.DisplayAmount = amount;
@@ -94,16 +147,57 @@ public static partial class ApprovalPresentationFormatter
     public static List<ApprovalRequestViewModel> Format(IEnumerable<ApprovalRequestViewModel> approvals) =>
         approvals.Select(Format).ToList();
 
+    private static string? FinanceActionTitle(string? tool) => tool?.ToLowerInvariant() switch
+    {
+        "finance.supplier_bills.post_approved_accounting" => "ApprovalSupplierBillPosting",
+        "finance.subscriptions.confirm_bill_match" or "finance.subscriptions.link_receipt" => "ApprovalSubscriptionEvidence",
+        "finance.transactions.decide_import_conflict" or "finance.transactions.propose_reconciliation" or
+            "finance.transactions.apply_reconciliation" => "ApprovalTransactionReview",
+        "finance.issues.track_follow_up" or "finance.issues.update_follow_up" => "ApprovalFinanceIssueFollowUp",
+        "finance.payments.prepare_batch" or "finance.payments.submit_batch_review" => "ApprovalPaymentBatchPreparation",
+        "finance.payments.match_confirmed_settlement" => "ApprovalPaymentSettlementMatching",
+        _ => null
+    };
+
+    internal static bool IsCatalogPublication(ApprovalRequestViewModel approval) =>
+        string.Equals(approval.TargetEntityType, "catalog_offering_revision", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsEmailSend(ApprovalRequestViewModel approval) => approval.TargetEntityType == "action" &&
+        (approval.ActionToolName ?? TryReadString(approval.ThresholdContext, "toolName")) == "mailbox.send_draft";
+
+    internal static bool IsSupplierBillPosting(ApprovalRequestViewModel approval) => approval.TargetEntityType == "action" &&
+        FinanceActionTitle(approval.ActionToolName ?? TryReadString(approval.ThresholdContext, "toolName")) == "ApprovalSupplierBillPosting";
+
+    internal static ApprovedEmailPreview? ReadEmailPreview(ApprovalRequestViewModel approval)
+    {
+        if (!IsEmailSend(approval) || approval.Review?.Comparison is not { } fields)
+            return null;
+
+        var sender = Read("sender");
+        var recipient = Read("recipient");
+        var subject = Read("subject");
+        var body = Read("body");
+        return sender is not null && recipient is not null && subject is not null && body is not null
+            ? new(sender, recipient, subject, body) : null;
+
+        string? Read(string key) => fields.FirstOrDefault(field => field.Key == key)?.Proposed;
+    }
+
+    internal sealed record ApprovedEmailPreview(string Sender, string Recipient, string Subject, string Body);
+
     private static string ResolveDisplayType(ApprovalRequestViewModel approval)
     {
-        if (TryReadString(approval.ThresholdContext, "billNumber") is not null ||
+        if (approval.TargetEntityType == "supplier_bill_accounting" ||
+            TryReadString(approval.ThresholdContext, "billNumber") is not null ||
             approval.AffectedEntities.Any(x => string.Equals(x.EntityType, "bill", StringComparison.OrdinalIgnoreCase)) ||
             approval.AffectedDataSummary.Contains("SIM-BILL-", StringComparison.OrdinalIgnoreCase))
         {
             return "Bill";
         }
 
-        if (TryReadString(approval.ThresholdContext, "invoiceNumber") is not null ||
+        if (approval.TargetEntityType is "customer_invoice_accounting" or "customer_invoice_draft" ||
+            approval.ApprovalType == "invoice_review" ||
+            TryReadString(approval.ThresholdContext, "invoiceNumber") is not null ||
             approval.AffectedEntities.Any(x => string.Equals(x.EntityType, "invoice", StringComparison.OrdinalIgnoreCase)) ||
             approval.AffectedDataSummary.Contains("SIM-INV-", StringComparison.OrdinalIgnoreCase))
         {
@@ -129,9 +223,9 @@ public static partial class ApprovalPresentationFormatter
 
         return displayType switch
         {
-            "Bill" => "Bill reference unavailable",
-            "Invoice" => "Invoice reference unavailable",
-            _ => "Reference unavailable"
+            "Bill" => Text("ApprovalBillReferenceMissing"),
+            "Invoice" => Text("ApprovalInvoiceReferenceMissing"),
+            _ => Text("ApprovalReferenceMissing")
         };
     }
 
@@ -167,20 +261,20 @@ public static partial class ApprovalPresentationFormatter
             combinedText.Contains("exceed", StringComparison.OrdinalIgnoreCase) ||
             approval.ThresholdContext.Count > 0)
         {
-            return "Exceeds approval limit";
+            return Text("ApprovalExceedsLimit");
         }
 
-        return "Requires approval";
+        return Text("ApprovalApprovalRequired");
     }
 
     private static string BuildDecisionSummary(string reference, string? amount, string reason)
     {
         if (!string.IsNullOrWhiteSpace(amount))
         {
-            return $"Approve payment of {amount} for {reference} ({reason.ToLowerInvariant()}).";
+            return Text("ApprovalPaymentAmountDecision", amount, reference, reason.ToLower(CultureInfo.CurrentUICulture));
         }
 
-        return $"Approve payment for {reference} ({reason.ToLowerInvariant()}).";
+        return Text("ApprovalPaymentReferenceDecision", reference, reason.ToLower(CultureInfo.CurrentUICulture));
     }
 
     private static string ResolveTrigger(ApprovalRequestViewModel approval)
@@ -188,10 +282,10 @@ public static partial class ApprovalPresentationFormatter
         if (string.Equals(approval.RequestedByActorType, "system", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(approval.RequestedByActorType, "agent", StringComparison.OrdinalIgnoreCase))
         {
-            return "Automatically generated";
+            return Text("ApprovalAutomaticTrigger");
         }
 
-        return "Created from a manual workflow";
+        return Text("ApprovalManualTrigger");
     }
 
     private static string? ResolveScenario(ApprovalRequestViewModel approval)
@@ -234,8 +328,8 @@ public static partial class ApprovalPresentationFormatter
             TryReadString(approval.ThresholdContext, "currency", "invoiceCurrency"));
 
         return totalPaidAmount.HasValue && !string.IsNullOrWhiteSpace(currency)
-            ? $"{transactionCount.Value} transaction(s) totaling {totalPaidAmount.Value:0.##} {currency}"
-            : $"{transactionCount.Value} related transaction(s)";
+            ? Text("ApprovalTransactionTotal", transactionCount.Value, totalPaidAmount.Value, currency!)
+            : Text("ApprovalRelatedTransactions", transactionCount.Value);
     }
 
     private static string? ResolveStatusNote(ApprovalRequestViewModel approval)
@@ -252,7 +346,11 @@ public static partial class ApprovalPresentationFormatter
         return HumanizeToken(status!);
     }
 
-    private static string HumanizeStatus(string status) => HumanizeToken(status);
+    private static string HumanizeStatus(string status)
+    {
+        var known = SharedStatusPresenter.Resolve(status);
+        return known.IsKnown ? CommonText.GetString(known.ResourceKey) ?? HumanizeToken(status) : HumanizeToken(status);
+    }
 
     private static string HumanizeToken(string value)
     {

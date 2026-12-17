@@ -13,7 +13,8 @@ public sealed class SupportReplyDeliveryDispatcher(
     VirtualCompanyDbContext dbContext,
     ISupportOutboundEmailSender outboundEmailSender,
     IAuditEventWriter audit,
-    TimeProvider timeProvider, ISupportReplySafetyPolicy? safety = null, ISupportDiscordReplySender? discord = null) : ISupportReplyDeliveryDispatcher
+    TimeProvider timeProvider, ISupportReplySafetyPolicy? safety = null, ISupportDiscordReplySender? discord = null,
+    ISupportCustomerPortal? customerPortal = null) : ISupportReplyDeliveryDispatcher
 {
     public async Task DispatchAsync(
         SupportReplyDeliveryRequestedMessage message,
@@ -46,6 +47,8 @@ public sealed class SupportReplyDeliveryDispatcher(
             ?? throw new InvalidOperationException("The queued support case no longer exists.");
 
         if (draft.SupportCaseId != supportCase.Id) throw new InvalidOperationException("The queued reply does not belong to this case.");
+        if (supportCase.Messages.Any(m => m.ClaimedCaseId.HasValue && !m.SenderReviewedUtc.HasValue))
+            throw new InvalidOperationException("Review the sender before replying to this case.");
         if (string.Equals(supportCase.Source, "Discord", StringComparison.OrdinalIgnoreCase))
         {
             try
@@ -72,6 +75,13 @@ public sealed class SupportReplyDeliveryDispatcher(
         }
         try
         {
+            var receipt = !message.Autonomous && customerPortal is not null
+                ? await customerPortal.ReceiptAsync(message.CompanyId, supportCase.Id, message.ToEmail, supportCase.ConversationLanguage, cancellationToken)
+                : null;
+            var acknowledgement = draft.SourceReferencesJson == SupportCustomerAcknowledgement.Source;
+            if (acknowledgement && (receipt is null || message.Autonomous ||
+                draft.Id != SupportCustomerAcknowledgement.DraftId(message.CompanyId, supportCase.Id) || !SupportCustomerAcknowledgement.Matches(supportCase, draft.DraftBody)))
+                throw new InvalidOperationException("The private case receipt is no longer available for this recipient.");
             var sendResult = await outboundEmailSender.SendReplyAsync(
                 new SupportOutboundEmailSendRequest(
                     message.CompanyId,
@@ -81,7 +91,7 @@ public sealed class SupportReplyDeliveryDispatcher(
                     message.ToEmail,
                     message.ToDisplayName,
                     message.Subject,
-                    draft.DraftBody,
+                    receipt is null ? draft.DraftBody : draft.DraftBody + "\n\n" + receipt,
                     message.OriginalMessageId,
                     message.ProviderThreadId,
                     message.InternetMessageId,
@@ -90,6 +100,7 @@ public sealed class SupportReplyDeliveryDispatcher(
 
             var now = timeProvider.GetUtcNow().UtcDateTime;
             draft.MarkSent(now);
+            if (receipt is not null) await customerPortal!.RecordDeliveryAsync(message.CompanyId, supportCase.Id, cancellationToken);
             dbContext.SupportMessages.Add(new SupportMessage(
                 Guid.NewGuid(),
                 message.CompanyId,
@@ -104,8 +115,11 @@ public sealed class SupportReplyDeliveryDispatcher(
                 providerThreadId: sendResult.ProviderThreadId,
                 replyDraftId: draft.Id));
             supportCase.LinkProviderMessage(sendResult.ProviderThreadId, sendResult.ProviderMessageId);
-            supportCase.MarkFirstResponseSent(now);
-            supportCase.SetStatus(message.ResolveAfterSend ? SupportCaseStatuses.Resolved : SupportCaseStatuses.WaitingForCustomer);
+            if (!acknowledgement)
+            {
+                supportCase.MarkFirstResponseSent(now);
+                supportCase.SetStatus(message.ResolveAfterSend ? SupportCaseStatuses.Resolved : SupportCaseStatuses.WaitingForCustomer);
+            }
             dbContext.SupportCaseEvents.Add(new SupportCaseEvent(
                 Guid.NewGuid(),
                 message.CompanyId,

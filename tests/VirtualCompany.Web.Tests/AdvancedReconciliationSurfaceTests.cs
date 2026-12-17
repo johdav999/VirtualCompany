@@ -23,6 +23,9 @@ public sealed class AdvancedReconciliationSurfaceTests
         Assert.Contains("ExpectedRuleVersion = SelectedAdvanced.Summary.RuleVersion", code, StringComparison.Ordinal);
         Assert.Contains("ExpectedVersion = SelectedAdvanced.Summary.Version", code, StringComparison.Ordinal);
         Assert.Contains("CanApproveAdvancedReconciliation => FinanceAccess.CanApproveInvoices", code, StringComparison.Ordinal);
+        Assert.Contains("SupplyParameterFromQuery(Name = \"groupId\")", code, StringComparison.Ordinal);
+        Assert.Contains("if (RequestedGroupId is Guid groupId && groupId != Guid.Empty)", code, StringComparison.Ordinal);
+        Assert.Contains("GetAdvancedReconciliationAsync(companyId, groupId)", code, StringComparison.Ordinal);
         Assert.Contains("@media", css, StringComparison.Ordinal);
     }
 
@@ -39,6 +42,9 @@ public sealed class AdvancedReconciliationSurfaceTests
     private static string Read(params string[] segments) => File.ReadAllText(Path.Combine([Root(), .. segments]));
     private static string Root()
     {
+        var workspace = Environment.GetEnvironmentVariable("VC_TEST_REPOSITORY_ROOT");
+        if (!string.IsNullOrEmpty(workspace) && Directory.Exists(Path.Combine(workspace, "src")))
+            return workspace;
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "src"))) directory = directory.Parent;
         return directory?.FullName ?? throw new DirectoryNotFoundException();

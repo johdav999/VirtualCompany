@@ -1,0 +1,119 @@
+@{
+    var steps = BuildSteps();
+    var next = GetNextAction();
+}
+
+<section class="invoice-progress" aria-labelledby="invoice-progress-title">
+    @if (next is not null)
+    {
+        <div class="invoice-progress__next" data-attention="@next.RequiresAttention.ToString().ToLowerInvariant()">
+            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+            <div>
+                <small>@FinanceText["NextAction"]</small>
+                <strong>@FinanceText[next.StepKey]</strong>
+                <p>@next.Message</p>
+            </div>
+            <a href="@next.Href">@FinanceText[next.LinkKey]</a>
+        </div>
+    }
+    <details>
+    <summary id="invoice-progress-title">@FinanceText["InvoiceWorkspaceProgress"]</summary>
+    <ol class="invoice-progress__steps">
+        @foreach (var step in steps)
+        {
+            <li class="invoice-progress__step" data-state="@step.State" aria-current="@(next?.StepKey == step.TitleKey ? "step" : null)">
+                <span class="invoice-progress__marker" aria-hidden="true"></span>
+                <span class="invoice-progress__name">@FinanceText[step.TitleKey]</span>
+                <span class="invoice-progress__state">@FinanceText[step.LabelKey]</span>
+            </li>
+        }
+    </ol>
+    </details>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public FinanceInvoiceDetailResponse Invoice { get; set; } = default!;
+    [Parameter] public CustomerInvoiceAccountingPreviewResponse? Preview { get; set; }
+    [Parameter] public string? ReviewHref { get; set; }
+    [Parameter] public string? AccountingApprovalHref { get; set; }
+    [Parameter] public string DocumentHref { get; set; } = "#invoice-linked-document";
+
+    private const string ReviewStep = "InvoiceWorkspaceReviewStep";
+    private const string DocumentStep = "SourceDocument";
+    private const string JournalStep = "InvoiceWorkspaceJournalStep";
+    private const string PostingStep = "InvoiceWorkspacePostingStep";
+    private const string AccountingAnchor = "#invoice-accounting";
+    private const string ReviewAnchor = "#invoice-review-details";
+
+    private bool Posted => Invoice.Accounting?.LedgerEntryId is not null || Invoice.Accounting?.Status == "posted";
+    private bool Reviewed => Invoice.WorkflowContext?.ApprovalStatus == "approved" || Invoice.Status is "approved" or "paid";
+    private bool DocumentAvailable => Invoice.LinkedDocument is { AccessState: "available", Document: not null };
+    private bool JournalApproved => Invoice.Accounting?.Approval?.Status == "approved";
+    private bool JournalPending => Invoice.Accounting?.Approval?.Status == "pending";
+    private bool CanPost => Invoice.Accounting?.CanPost == true;
+
+    private ProgressStep[] BuildSteps()
+    {
+        var review = Reviewed ? new ProgressStep(ReviewStep, "Approved", "complete")
+            : Invoice.WorkflowContext?.ApprovalStatus is "rejected" or "changes_requested" or "stale"
+                ? new(ReviewStep, "InvoiceWorkspaceNeedsReview", "attention")
+                : Invoice.WorkflowContext?.ApprovalStatus == "pending"
+                    ? new(ReviewStep, "PendingApproval", "active")
+                    : new(ReviewStep, Posted ? "NotRequired" : "NotStarted", "waiting");
+        var document = DocumentAvailable ? new ProgressStep(DocumentStep, "Attached", "complete")
+            : Invoice.LinkedDocument.AccessState == "test_copy" ? new(DocumentStep, "InvoiceSourceTestCopyLabel", "attention")
+            : new(DocumentStep, Invoice.LinkedDocument.AccessState is "missing" or "none" ? "Missing" : "Unavailable", Posted ? "waiting" : "attention");
+        var journal = JournalApproved || Posted ? new ProgressStep(JournalStep, "Approved", "complete")
+            : JournalPending ? new(JournalStep, "PendingApproval", "active")
+            : Invoice.Accounting?.Approval is not null ? new(JournalStep, "InvoiceWorkspaceNeedsReview", "attention")
+            : new(JournalStep, "NotStarted", "waiting");
+        var posting = Posted ? new ProgressStep(PostingStep, "InvoiceWorkspacePosted", "complete")
+            : CanPost ? new(PostingStep, "ReadyToPost", "active")
+            : new(PostingStep, "InvoiceWorkspaceWaiting", "waiting");
+        return [review, document, journal, posting];
+    }
+
+    private NextAction? GetNextAction()
+    {
+        if (Posted)
+            return null;
+
+        if (Invoice.Status == "pending_approval" && Invoice.WorkflowContext?.ApprovalStatus is "approved" or "rejected")
+            return new(ReviewStep, FinanceText["InvoiceWorkspaceApplyReview"], "InvoiceDetails", ReviewAnchor, true);
+
+        if (!Reviewed && !JournalPending && !CanPost && Invoice.Accounting?.CanSubmit != true)
+            return new(ReviewStep, FinanceText["InvoiceWorkspaceReviewNext"], ReviewHref is null ? "InvoiceDetails" : "OpenApproval",
+                ReviewHref ?? ReviewAnchor, false);
+
+        if (Invoice.LinkedDocument.AccessState == "test_copy")
+            return new(DocumentStep, FinanceText["InvoiceSourceTestCopyMessage"], "InvoiceSourceReplaceTestCopy", DocumentHref, true);
+
+        if (Preview?.Issues.FirstOrDefault(issue => issue.IsBlocking) is { } issue)
+            return issue.ReasonCode switch
+            {
+                "customer_invoice_original_evidence_required" =>
+                    new(DocumentStep, FinanceText["InvoiceSourceTestCopyMessage"], "InvoiceSourceReplaceTestCopy", DocumentHref, true),
+                "customer_invoice_evidence_required" =>
+                    new(DocumentStep, FinanceText["InvoiceWorkspaceEvidenceRequired"], "InvoiceWorkspaceViewDocument", DocumentHref, true),
+                _ => new(JournalStep, issue.Explanation, "Accounting", AccountingAnchor, true)
+            };
+
+        if (CanPost)
+            return new(PostingStep, FinanceText["InvoiceWorkspacePostNext"], "Accounting", AccountingAnchor, false);
+
+        if (JournalPending)
+            return new(JournalStep, FinanceText["InvoiceWorkspaceJournalPending"], AccountingApprovalHref is null ? "Accounting" : "OpenApproval",
+                AccountingApprovalHref ?? AccountingAnchor, false);
+
+        if (Invoice.Accounting is { CanSubmit: false, Approval.Status: "rejected" or "changes_requested" or "stale" or "cancelled" })
+            return new(JournalStep, FinanceText["InvoiceWorkspaceNeedsReview"], "Accounting", AccountingAnchor, true);
+
+        if (!DocumentAvailable)
+            return new(DocumentStep, FinanceText["InvoiceWorkspaceSourceUnavailable"], "InvoiceWorkspaceViewDocument", DocumentHref, true);
+
+        return new(JournalStep, FinanceText["InvoiceWorkspacePrepareNext"], "Accounting", AccountingAnchor, false);
+    }
+
+    private sealed record ProgressStep(string TitleKey, string LabelKey, string State);
+    private sealed record NextAction(string StepKey, string Message, string LinkKey, string Href, bool RequiresAttention);
+}

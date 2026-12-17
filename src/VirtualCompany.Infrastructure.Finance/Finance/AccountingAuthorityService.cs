@@ -65,6 +65,7 @@ public sealed class AccountingAuthorityService : IAccountingAuthorityService
             .ToListAsync(cancellationToken);
 
         var providerDtos = _providerRegistry.Providers
+            .Where(provider => provider.CanOwnAccountingPeriods)
             .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
             .Select(provider =>
             {
@@ -154,7 +155,10 @@ public sealed class AccountingAuthorityService : IAccountingAuthorityService
             }
             else
             {
-                _ = _providerRegistry.GetRequired(providerKey);
+                var provider = _providerRegistry.GetRequired(providerKey);
+                if (!provider.CanOwnAccountingPeriods)
+                    issues.Add(new(AccountingAuthorityReasonCodes.ProviderRequired,
+                        "Select a provider that supports accounting transfers."));
                 var connected = await _dbContext.FinanceIntegrationConnections
                     .IgnoreQueryFilters()
                     .AsNoTracking()
@@ -222,6 +226,27 @@ public sealed class AccountingAuthorityService : IAccountingAuthorityService
         CancellationToken cancellationToken)
     {
         ValidateActor(command.ActorUserId);
+        var periodId = Guid.NewGuid();
+        var retry = false;
+        await _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            if (retry)
+            {
+                _dbContext.ChangeTracker.Clear();
+                if (await _dbContext.AccountingAuthorityPeriods.IgnoreQueryFilters().AnyAsync(
+                        x => x.CompanyId == command.CompanyId && x.Id == periodId, cancellationToken))
+                    return;
+            }
+            retry = true;
+            await StartReviewedChangeAsync(command, periodId, cancellationToken);
+        });
+        return await GetAsync(new(command.CompanyId), cancellationToken);
+    }
+
+    private async Task StartReviewedChangeAsync(StartAccountingAuthorityChangeCommand command, Guid periodId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var preview = await PreviewChangeAsync(new(
             command.CompanyId, command.EffectiveFiscalPeriodId, command.TargetAuthority, command.ProviderKey), cancellationToken);
         if (!preview.IsAllowed)
@@ -233,7 +258,6 @@ public sealed class AccountingAuthorityService : IAccountingAuthorityService
             throw new AccountingAuthorityException(AccountingAuthorityReasonCodes.PreviewStale,
                 "The authority impact changed after preview. Review the latest impact before continuing.", true);
 
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var current = await FindPeriodAsync(command.CompanyId, preview.EffectiveFrom, tracking: true, cancellationToken)
             ?? throw new AccountingAuthorityException(AccountingAuthorityReasonCodes.AuthorityPeriodNotFound,
                 "The current authority period could not be found.", true);
@@ -244,7 +268,7 @@ public sealed class AccountingAuthorityService : IAccountingAuthorityService
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         current.EndBefore(preview.EffectiveFrom, command.ActorUserId, now);
         var migration = new AccountingAuthorityPeriod(
-            Guid.NewGuid(), command.CompanyId, preview.EffectiveFrom, effectiveTo: null,
+            periodId, command.CompanyId, preview.EffectiveFrom, effectiveTo: null,
             AccountingAuthorityValues.Migration, preview.ProviderKey, command.ActorUserId,
             command.Reason, now, preview.TargetAuthority);
         _dbContext.AccountingAuthorityPeriods.Add(migration);
@@ -272,7 +296,6 @@ public sealed class AccountingAuthorityService : IAccountingAuthorityService
                 "The accounting authority changed while this request was being applied.", true);
         }
 
-        return await GetAsync(new(command.CompanyId), cancellationToken);
     }
 
     public async Task<AccountingAuthorityReadModel> RecordCutoverValidationAsync(

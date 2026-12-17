@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Authorization;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Infrastructure.Tenancy;
@@ -280,7 +281,9 @@ public sealed class FinanceBillInboxController : ControllerBase
 
     private Guid? ResolveActorId()
     {
-        var value = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        var value = User.FindFirstValue(CurrentUserClaimTypes.UserId) ??
+            User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+            User.FindFirstValue("sub");
         return Guid.TryParse(value, out var userId) ? userId : null;
     }
 

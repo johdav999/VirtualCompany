@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Marketing;
 using VirtualCompany.Web.Services;
 
 namespace VirtualCompany.Web.Features.Marketing;
@@ -9,7 +10,7 @@ public sealed class MarketingIntelligenceState
     public MarketingIntelligenceViewModel? SelectedIntelligence { get; set; }
     public string IntelligenceSearch { get; set; } = string.Empty;
     public string IntelligenceFreshness { get; set; } = "all";
-    public string IntelligenceReviewRationale { get; set; } = "Reviewed against the currently accessible source evidence.";
+    public string IntelligenceReviewRationale { get; set; } = MarketingResources.Get("ReviewedAgainstTheCurrentlyAccessibleSourceEvidence");
 
     public IReadOnlyList<MarketingIntelligenceViewModel> FilteredIntelligence => Intelligence
         .Where(x => string.IsNullOrWhiteSpace(IntelligenceSearch) || x.Subject.Contains(IntelligenceSearch, StringComparison.OrdinalIgnoreCase) || x.Summary.Contains(IntelligenceSearch, StringComparison.OrdinalIgnoreCase))

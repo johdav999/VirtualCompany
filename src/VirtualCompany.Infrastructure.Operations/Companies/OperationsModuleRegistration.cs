@@ -399,6 +399,8 @@ public static class OperationsModuleRegistration
             services.AddSingleton<ITestCompanyScenarioDescriptor>(new TestCompanySupplierScenarioDescriptor(key));
         services.AddScoped<ITestCompanySupplierBillDispatcher, TestCompanySupplierBillDispatcher>();
         services.AddScoped<ICompanyOnboardingWorkshopService, CompanyOnboardingWorkshopService>();
+        services.AddScoped<IDocumentOnboardingService, DocumentOnboardingService>();
+        services.AddScoped<DocumentOnboardingWriter>();
         services.AddScoped<ICompanyOnboardingDocumentGenerationService, CompanyOnboardingDocumentGenerationService>();
         services.AddScoped<ICompanyDocumentService, CompanyDocumentService>();
         services.AddSingleton<IMicrosoftGraphApplicationTokenProvider, MicrosoftGraphApplicationTokenProvider>();
@@ -542,6 +544,13 @@ public static class OperationsModuleRegistration
         // Direct chat uses this facade for compatibility, but execution routes through ISingleAgentOrchestrationService.
         services.AddScoped<IDirectAgentChatOrchestrator, DirectAgentChatOrchestrator>();
         services.AddScoped<ICompanyDirectChatService, CompanyDirectChatService>();
+        services.AddScoped<ISharedAgentChatService, CompanySharedAgentChatService>();
+        services.AddSingleton<SharedAgentChatAnswerStream>();
+        services.AddScoped<ISharedAgentChatReplyDispatcher, SharedAgentChatReplyDispatcher>();
+        services.AddScoped<IAgentEmailDraftService, AgentEmailDraftService>();
+        services.AddScoped<IAgentEmailDeliveryDispatcher, AgentEmailDeliveryDispatcher>();
+        services.AddScoped<AgentChatActivityQuery>();
+        services.AddScoped<IAgentChatActivityQuery>(provider => provider.GetRequiredService<AgentChatActivityQuery>());
         services.AddScoped<IGuidedCheckpointProvider, OpenAiGuidedCheckpointProvider>();
         services.AddScoped<IGuidedArtifactDefinition, AgentOperatingBriefGuidedArtifactDefinition>();
         services.AddScoped<IGuidedArtifactDefinition, CompanyOnboardingGuidedArtifactDefinition>();
@@ -599,6 +608,7 @@ public static class OperationsModuleRegistration
         services.AddScoped<IAuthorityExplanationQueryService, AuthorityExplanationQueryService>();
         services.AddScoped<IAgentWorkQueryService, CompanyAgentWorkQueryService>();
         services.AddScoped<IBusinessWorkEvidenceQueryService, BusinessWorkEvidenceQueryService>();
+        services.AddScoped<ISupplierBillPostingApprovalQuery, SupplierBillPostingApprovalQuery>();
         services.AddScoped<ICollaborationEvidenceQueryService, CollaborationEvidenceQueryService>();
 
         services.AddScoped<IDepartmentDashboardConfigurationService, CompanyDepartmentDashboardConfigurationService>();
@@ -620,6 +630,7 @@ public static class OperationsModuleRegistration
         services.AddScoped<IAgentAssignmentGuard, CompanyAgentAssignmentGuard>();
         services.AddScoped<CompanyAgentToolExecutionService>();
         services.AddScoped<IAgentToolExecutionService>(provider => provider.GetRequiredService<CompanyAgentToolExecutionService>());
+        services.AddScoped<SharedAgentChatTools>();
         services.AddScoped<IAgentToolPolicyPreviewService>(provider => provider.GetRequiredService<CompanyAgentToolExecutionService>());
         services.AddScoped<IFinanceDurableToolExecutionService>(provider => provider.GetRequiredService<CompanyAgentToolExecutionService>());
         services.AddScoped<IFinanceAgentAuthorizationService, FinanceAgentAuthorizationService>();

@@ -1,0 +1,89 @@
+@using VirtualCompany.Application.Marketing
+@inject MarketingApiClient Api
+@inject Microsoft.Extensions.Localization.IStringLocalizer<VirtualCompany.Web.Localization.Marketing.MarketingOutcomeResources> Text
+
+<button type="button" class="btn btn-outline-primary" @onclick="ReadAsync" disabled="@(busy || open)"><MarketingStudioIcon Name="edit" /> @Text["EditCampaignGoal"]</button>
+@if (open)
+{
+    <section class="vc-panel marketing-section" aria-label="@Text["EditCampaignGoal"]">
+        <header class="marketing-section__header"><h3>@Text["EditCampaignGoal"]</h3><button class="btn btn-link" disabled="@busy" @onclick="Close">@MarketingText["Cancel"]</button></header>
+        @if (error != null) { <p role="alert" class="text-danger">@error</p> }
+        @if (!busy && (current == null || stale)) { <button class="btn btn-outline-primary" @onclick="ReadAsync">@Text["ReloadGoal"]</button> }
+        @if (current is { Editable: false }) { <p role="status">@Text["CampaignGoalLocked"]</p> }
+        @if (current is { Editable: true })
+        {
+            <form class="marketing-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                <fieldset disabled="@(stale || busy)">
+                    <label>@Text["GoalDescription"]<input maxlength="1000" required @bind="description" /></label>
+                    <label>@Text["SuccessMetric"]<select @bind="metric">
+                        @if (current.Metric is { } original && original is not ("sales_accepted_demo" or "qualified_lead" or "inquiry"))
+                        { <option value="@original">@original.Replace('_', ' ') (@current.Unit)</option> }
+                        <option value="sales_accepted_demo">@Text["sales_accepted_demo"]</option><option value="qualified_lead">@Text["qualified_lead"]</option><option value="inquiry">@Text["inquiry"]</option>
+                    </select></label>
+                    <label>@Text["TargetValue"]<input type="number" step="any" min="0.0001" max="1000000000" required @bind="target" /></label>
+                    <label>@Text["GoalDeadline"]<input type="date" required @bind="date" /></label>
+                    <label>@Text["BudgetOptional"]<input type="number" min="0" step=".01" @bind="budget" /></label>
+                    <label>@Text["Currency"]<input maxlength="3" required="@budget.HasValue" @bind="currency" /></label>
+                    <button class="btn btn-primary" type="submit">@Text["SaveGoal"]</button>
+                </fieldset>
+            </form>
+        }
+        else if (busy) { <p role="status">@MarketingText["Loading"]</p> }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public Guid CampaignId { get; set; }
+    [Parameter] public EventCallback<Guid> OnSaved { get; set; }
+    private (Guid, Guid) context;
+    private MarketingCampaignGoalEdit? current;
+    private bool open, busy, stale;
+    private string? error;
+    private string description = "", metric = "", currency = "";
+    private decimal? target, budget;
+    private DateOnly? date;
+    protected override void OnParametersSet()
+    {
+        if (context == (CompanyId, CampaignId)) return;
+        context = (CompanyId, CampaignId); Close();
+    }
+    private void Close() { open = busy = stale = false; error = null; current = null; }
+    private async Task ReadAsync()
+    {
+        if (busy) return;
+        var key = context;
+        open = busy = true; error = null; stale = false;
+        try
+        {
+            var value = await Api.GetCampaignGoalAsync(CompanyId, CampaignId);
+            if (context != key) return;
+            current = value; description = value.Goal ?? ""; metric = value.Metric ?? "sales_accepted_demo";
+            target = value.Target; budget = value.Budget; currency = value.Currency ?? ""; date = value.TargetOn;
+        }
+        catch (Exception ex) when (ex is MarketingApiException or HttpRequestException)
+        { if (context == key) { current = null; error = Text["CampaignSetupUnavailable"]; } }
+        finally { if (context == key) busy = false; }
+    }
+    private async Task SaveAsync()
+    {
+        if (busy || stale || current == null) return;
+        var key = context;
+        busy = true; error = null;
+        try
+        {
+            await Api.SaveCampaignGoalAsync(CompanyId, CampaignId, current with { Goal = description, Metric = metric,
+                Target = target, Budget = budget, Currency = currency, TargetOn = date });
+            if (context != key) return;
+            Close(); await OnSaved.InvokeAsync(CampaignId);
+        }
+        catch (MarketingApiException ex)
+        {
+            if (context != key) return;
+            stale = ex.Message == "CampaignGoalChanged";
+            error = Text[ex.Message is "CampaignGoalChanged" or "CampaignGoalLocked" or "CampaignAllocationExceeded" or "CampaignInvalidDates" or "CampaignInvalidInput" or "CampaignInvalidLocale" ? ex.Message : "CampaignSaveFailed"];
+        }
+        catch (HttpRequestException) { if (context == key) error = Text["CampaignSaveFailed"]; }
+        finally { if (context == key) busy = false; }
+    }
+}

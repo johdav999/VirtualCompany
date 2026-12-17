@@ -51,7 +51,8 @@ public sealed class FortnoxOutboundActionsController : ControllerBase
 
         try
         {
-            var result = await provider.WriteCommands.RequestApprovalAsync(
+            var writes = provider.WriteCommands ?? throw new InvalidOperationException("Fortnox write service is unavailable.");
+            var result = await writes.RequestApprovalAsync(
                 new FinanceIntegrationWriteCommand(
                     provider.ProviderKey,
                     companyId,

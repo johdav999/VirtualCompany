@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -361,14 +362,19 @@ public sealed partial class CompanyFinanceReadService
         IReadOnlyList<InsightInvoiceRow> invoiceRows,
         IReadOnlyDictionary<Guid, decimal> completedIncomingByInvoice,
         DateTime asOfUtc,
-        string currency)
+        string currency, IReadOnlyDictionary<Guid, XeroReceivableObservation> observations)
     {
+        if (invoiceRows.Any(x => x.IsXero && !observations.ContainsKey(x.Id)))
+            return new(0, 0, 0m, 0, 0m, "insufficient_data",
+                CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv" ? "Det saknas fakturasaldon från Xero vid den valda tidpunkten."
+                    : "Xero invoice balances are unavailable for the selected time.", []);
         var overdueInvoices = invoiceRows
-            .Where(x => IsOpenReceivable(x.Status, x.SettlementStatus))
+            .Where(x => x.IsXero ? observations[x.Id].Open > 0m : IsOpenReceivable(x.Status, x.SettlementStatus))
             .Select(x => new
             {
                 Invoice = x,
-                RemainingAmount = Math.Round(Math.Max(x.Amount - completedIncomingByInvoice.GetValueOrDefault(x.Id), 0m), 2, MidpointRounding.AwayFromZero),
+                RemainingAmount = x.IsXero ? observations[x.Id].Open :
+                    Math.Round(Math.Max(x.Amount - completedIncomingByInvoice.GetValueOrDefault(x.Id), 0m), 2, MidpointRounding.AwayFromZero),
                 DaysOverdue = Math.Max(0, (int)Math.Floor((asOfUtc.Date - x.DueUtc.Date).TotalDays))
             })
             .Where(x => x.RemainingAmount > 0m && x.Invoice.DueUtc < asOfUtc)
@@ -593,7 +599,7 @@ public sealed partial class CompanyFinanceReadService
         decimal Amount,
         string Currency,
         string Status,
-        string SettlementStatus);
+        string SettlementStatus, bool IsXero);
 
     private sealed record InsightBillRow(
         Guid Id,

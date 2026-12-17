@@ -4,6 +4,7 @@
 @page "/system/admin/integrations/email-providers"
 @rendermode InteractiveServer
 @inherits FinancePageBase
+@inject IJSRuntime IntegrationBrowser
 @using System.Globalization
 
 <PageTitle>@SettingsPageTitle</PageTitle>
@@ -185,6 +186,17 @@
                 <button class="btn btn-outline-secondary" type="button" @onclick="ReloadFinanceIntegrationsAsync" disabled="@IsFinanceIntegrationBusy">@FinanceText["Refresh"]</button>
             </div>
 
+            @if (FinanceIntegrationProviders.Count > 1)
+            {
+                <nav class="finance-settings-tabs mb-3" aria-label="@FinanceText["FinancialIntegrations"]">
+                    @foreach (var provider in FinanceIntegrationProviders)
+                    {
+                        <NavLink class="finance-settings-tab" href="@FinanceRoutes.BuildFinanceIntegrationSettingsPath(provider.ProviderKey, AccessState.CompanyId)">
+                            @provider.DisplayName
+                        </NavLink>
+                    }
+                </nav>
+            }
             <section class="@($"finance-integration-card finance-integration-card--{FinanceIntegrationState}")">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                     <div class="finance-integration-card__identity">
@@ -257,8 +269,8 @@
                 </div>
 
                 <div class="finance-integration-card__notice">
-                    <strong>@FinanceText["ApprovalGatedWrites"]</strong>
-                    <span>@FinanceText["ApprovalGatedWritesDescription"]</span>
+                    <strong>@FinanceText[IsSpiris ? "ProviderReadOnly" : "ApprovalGatedWrites"]</strong>
+                    <span>@FinanceText[IsSpiris ? "SpirisImportHelp" : IsXero ? "XeroExportHelp" : "ApprovalGatedWritesDescription"]</span>
                 </div>
 
                 @if (!string.IsNullOrWhiteSpace(FinanceIntegrationSuccessMessage))
@@ -308,10 +320,10 @@
                                         var importedCount = item.Created + item.Updated;
                                         <tr>
                                             <td>@LocalDateTime.DateTime(item.StartedUtc)</td>
-                                            <td><span class="@FortnoxIntegrationDisplayMapper.GetHistoryBadgeClass(item.Status)">@FortnoxIntegrationDisplayMapper.FormatSyncStatus(item.Status)</span></td>
+                                            <td><span class="@FortnoxIntegrationDisplayMapper.GetHistoryBadgeClass(item.Status)">@FormatSyncStatus(item.Status)</span></td>
                                             <td>
                                                 <strong>@importedCount</strong>
-                                                <span class="d-block small text-body-secondary">@FortnoxIntegrationDisplayMapper.FormatImportCounts(item.Created, item.Updated, item.Skipped, item.Errors)</span>
+                                                <span class="d-block small text-body-secondary">@FinanceText["ProviderHistoryCounts", item.Created, item.Updated, item.Skipped, item.Errors]</span>
                                             </td>
                                             <td>@FormatDuration(item.StartedUtc, item.CompletedUtc)</td>
                                             <td>
@@ -335,7 +347,7 @@
                                                                     @foreach (var entity in item.Entities)
                                                                     {
                                                                         <tr>
-                                                                            <td>@FortnoxIntegrationDisplayMapper.FormatEntityType(entity.EntityType)</td>
+                                                                            <td>@FormatEntityType(entity.EntityType)</td>
                                                                             <td>@entity.Created</td>
                                                                             <td>@entity.Updated</td>
                                                                             <td>@entity.Skipped</td>
@@ -343,7 +355,7 @@
                                                                                 @entity.Errors
                                                                                 @if (!string.IsNullOrWhiteSpace(entity.ErrorSummary))
                                                                                 {
-                                                                                    <span class="d-block small text-body-secondary">@FortnoxIntegrationDisplayMapper.FormatSafeText(entity.ErrorSummary, "Review this record type.")</span>
+                                                                                    <span class="d-block small text-body-secondary">@FortnoxIntegrationDisplayMapper.FormatSafeText(entity.ErrorSummary, FinanceText["ReviewThisRecordType"].Value)</span>
                                                                                 }
                                                                             </td>
                                                                         </tr>

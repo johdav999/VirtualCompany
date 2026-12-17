@@ -1,0 +1,142 @@
+@using VirtualCompany.Shared.Contracts.Marketing
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Marketing.MarketingOutcomeResources> OutcomeText
+@inject MarketingOperationalApiClient Reports
+@inject NavigationManager Navigation
+
+<div class="campaign-grid">
+    <article class="campaign-main">
+        @if (Campaigns.Count > 1)
+        {
+            <label class="campaign-mobile-picker">@MarketingText["CampaignsHome"]
+                <select class="form-select" value="@SelectedId" @onchange="ChooseCampaign">
+                    @foreach (var choice in Campaigns) { <option value="@choice.Id">@choice.Name</option> }
+                </select>
+            </label>
+        }
+        @if (Selected is { } campaign)
+        {
+            <header class="campaign-heading"><div><span class="campaign-state">@MarketingJourneyRoutes.State(campaign.Status, MarketingText)</span>
+                <h2>@campaign.Name</h2>
+                @if (!string.IsNullOrWhiteSpace(campaign.Goal)) { <p>@campaign.Goal</p> }
+                @if (campaign.Target is decimal target)
+                {
+                    <p><MarketingStudioIcon Name="decision" /> @MarketingText["CampaignGoalLabel"] <strong>@target.ToString("G29") @Objective(campaign)</strong> @if (campaign.TargetDate is DateTime until) { <span class="campaign-deadline">@MarketingText["CampaignGoalBy", until.ToString("d MMM yyyy")]</span> }</p>
+                }
+                </div>
+                @if (CanManage) { <div class="campaign-create"><MarketingNewCampaign Secondary="true" CompanyId="CompanyId" OnCreated="OpenCreatedCampaign" /></div> }
+            </header>
+            @if (loading) { <p role="status">@MarketingText["LoadingCampaignEvidence"]</p> }
+            else if (loadError is not null) { <section class="vc-panel" role="alert">@loadError <button class="btn btn-link" @onclick="ReadAsync">@MarketingText["Retry"]</button></section> }
+            else if (review is not null)
+            {
+                var decision = NextDecision(campaign);
+                <section class="decision-card"><MarketingStudioIcon Name="decision" /><div><span>@MarketingText["NextCampaignDecision"]</span><h3>@MarketingText[decision.Title]</h3></div>
+                    @if (decision.Title == "SetCampaignGoal" && CanManage)
+                    { <MarketingCampaignGoalEditor CompanyId="CompanyId" CampaignId="campaign.Id" OnSaved="OpenCreatedCampaign" /> }
+                    else if (decision.Title == "SetCampaignGoal") { <p>@MarketingText["ManagerSetsGoal"]</p> }
+                    else { <a class="btn btn-primary" href="@decision.Url">@MarketingText[decision.Action]</a> }
+                </section>
+                <div class="campaign-panels">
+                    <section class="vc-panel"><h3><MarketingStudioIcon Name="brief" /> @MarketingText["CampaignContentLabel"]</h3>
+                        @if (review.Content.Count == 0) { <p>@MarketingText["NoLinkedContent"]</p> }
+                        @foreach (var brief in review.Content.Take(3)) { <a class="campaign-row" href="@Review(brief.Id)"><strong>@brief.Title</strong><small>@MarketingJourneyRoutes.State(brief.Status, MarketingText)</small></a> }
+                        <a href="@SectionLink("Content")">@MarketingText["OpenContent"]</a>
+                    </section>
+                    <section class="vc-panel"><h3><MarketingStudioIcon Name="calendar" /> @MarketingText["Delivery"]</h3>
+                        @if (review.Deliveries.Count == 0) { <p>@MarketingText["NoDelivery"]</p> }
+                        @foreach (var delivery in review.Deliveries.OrderByDescending(x => x.UpdatedUtc).Take(3)) { <div class="campaign-row"><span>@MarketingJourneyRoutes.State(delivery.State, MarketingText)</span><small>@DeliveryTime(delivery.ScheduledUtc)</small></div> }
+                        <a href="@SectionLink("Calendar")">@MarketingText["OpenCalendar"]</a>
+                    </section>
+                </div>
+                <section class="vc-panel"><h3><MarketingStudioIcon Name="results" /> @MarketingText["CampaignResults"]</h3>
+                    <p>@MarketingText["EvidencePeriod", review.AsOfUtc.AddDays(-365).ToString("d"), review.AsOfUtc.ToString("d")]</p>
+                    <dl class="campaign-measures"><div><dt>@MarketingText["Budget"]</dt><dd>@Money(campaign.Budget, campaign.Currency)</dd></div>
+                    <div><dt>@MarketingText["KnownSpendLabel"]</dt><dd>@Money(review.Campaign?.KnownSpend, campaign.Currency)</dd></div>
+                    <div><dt>@MarketingText["ObservedLeadsLabel"]</dt><dd>@(review.Campaign?.ObservedLeads?.ToString("G29") ?? MarketingText["NotAvailable"].Value)</dd></div></dl>
+                    <a href="@MarketingJourneyRoutes.Report(CompanyId, "leads", WorkspaceOrigin, campaign.Id)">@MarketingText["ReviewLeadEvidence"]</a>
+                </section>
+                <MarketingAcquisitionPanel CompanyId="CompanyId" CampaignId="campaign.Id" />
+                <details class="vc-panel"><summary>@MarketingText["MoreCampaignEvidence"]</summary>
+                    <nav class="campaign-links"><a href="@Review(null)">@MarketingText["CampaignReview"]</a><a href="@SectionLink("Journeys")">@MarketingText["CustomerJourneys"]</a>
+                    <a href="@MarketingJourneyRoutes.Report(CompanyId, "spend", WorkspaceOrigin, campaign.Id)">@MarketingText["SpendVersusBudget"]</a><a href="@Setup(campaign.Id)">@MarketingText["OpenSalesCampaign"]</a></nav>
+                    @if (CanManage && decision.Title != "SetCampaignGoal") { <MarketingCampaignGoalEditor CompanyId="CompanyId" CampaignId="campaign.Id" OnSaved="OpenCreatedCampaign" /> }
+                </details>
+            }
+        }
+        else
+        {
+            <section class="vc-panel"><h2>@MarketingText[SelectedId.HasValue ? "CampaignUnavailable" : "FirstCampaign"]</h2>
+                @if (CanManage) { <p>@MarketingText["CampaignStartHelp"]</p><MarketingNewCampaign CompanyId="CompanyId" OnCreated="OpenCreatedCampaign" /> }
+                else { <p>@MarketingText["ManagerSetsGoal"]</p> }</section>
+        }
+    </article>
+    <aside class="vc-panel campaign-picker"><header><h3><MarketingStudioIcon Name="campaign" /> @MarketingText["CampaignsHome"]</h3>
+        </header>
+        @if (Campaigns.Count > 5) { <input type="search" aria-label="@MarketingText["SearchCampaigns"]" placeholder="@MarketingText["SearchCampaigns"]" @bind="search" @bind:event="oninput" /> }
+        @foreach (var item in Campaigns.Where(x => x.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)))
+        { <a class="campaign-choice" aria-current="@(SelectedId == item.Id ? "page" : null)" href="@WithCompany($"/marketing?section=Overview&campaignId={item.Id:D}")"><strong>@item.Name</strong><small>@MarketingJourneyRoutes.State(item.Status, MarketingText)</small></a> }
+    </aside>
+</div>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public bool CanManage { get; set; }
+    [Parameter] public string? TimeZoneId { get; set; }
+    [Parameter] public Guid? SelectedId { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<MarketingCampaignCard> Campaigns { get; set; } = [];
+    [Parameter, EditorRequired] public Func<string, string> WithCompany { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<string, string> SectionLink { get; set; } = null!;
+    [Parameter] public string? WorkspaceOrigin { get; set; }
+    private MarketingCampaignCard? Selected => Campaigns.FirstOrDefault(x => x.Id == SelectedId);
+    private string search = "";
+    private MarketingCampaignReviewViewModel? review;
+    private (Guid, Guid?)? loaded;
+    private bool loading;
+    private string? loadError;
+    private void OpenCreatedCampaign(Guid id) => Navigation.NavigateTo(WithCompany($"/marketing?section=Overview&campaignId={id:D}"), true);
+    private void ChooseCampaign(ChangeEventArgs args)
+    {
+        if (Guid.TryParse(args.Value?.ToString(), out var id)) OpenCreatedCampaign(id);
+    }
+    private string Setup(Guid id) => WithCompany($"/app/sales/campaigns?campaignId={id:D}");
+    private string Review(Guid? brief) => MarketingJourneyRoutes.Build(MarketingJourneyRoutes.Review(CompanyId, SelectedId, brief, WorkspaceOrigin), CompanyId, Navigation.Uri, returnToCurrent: true);
+    private string Money(decimal? value, string? currency) => value.HasValue ? $"{value:N2} {currency}" : MarketingText["NotAvailable"];
+    private string DeliveryTime(DateTime? scheduled)
+    {
+        if (scheduled is not DateTime timestamp) return "";
+        var utc = DateTime.SpecifyKind(timestamp, DateTimeKind.Utc);
+        if (!string.IsNullOrEmpty(TimeZoneId) && TimeZoneInfo.TryFindSystemTimeZoneById(TimeZoneId, out var zone))
+            return $"{TimeZoneInfo.ConvertTimeFromUtc(utc, zone):g} ({zone.Id})";
+        return $"{utc:g} UTC";
+    }
+    private string Objective(MarketingCampaignCard c)
+    {
+        var metric = c.Objective ?? c.Unit ?? "";
+        var label = OutcomeText[metric];
+        return label.ResourceNotFound ? MarketingJourneyRoutes.State(metric, MarketingText) : label.Value;
+    }
+    protected override Task OnParametersSetAsync() => loaded == (CompanyId, SelectedId) ? Task.CompletedTask : ReadAsync();
+    private async Task ReadAsync()
+    {
+        var key = (CompanyId, SelectedId);
+        loaded = key; review = null; loadError = null;
+        if (Selected is null) { loading = false; return; }
+        loading = true;
+        try { var result = await Reports.ReviewAsync(CompanyId, SelectedId, null); if (loaded == key) review = result; }
+        catch (MarketingApiException ex) { if (loaded == key) loadError = ex.Message; }
+        finally { if (loaded == key) loading = false; }
+    }
+    private (string Title, string Action, string Url) NextDecision(MarketingCampaignCard campaign)
+    {
+        var issue = review!.Deliveries.FirstOrDefault(x => x.FailureCode != null || x.State is "ambiguous" or "reauthorization_required");
+        if (issue is not null) return ("DeliveryNeedsAttention", "ReviewDeliveryIssue", WithCompany($"/marketing?section=Channels&actionId={issue.Id:D}&campaignId={campaign.Id:D}"));
+        var awaiting = review.Deliveries.FirstOrDefault(x => x.State == "awaiting_approval" && x.ApprovalId.HasValue);
+        if (awaiting is not null) return ("LaunchAwaitingReview", "ReviewLaunch", WithCompany($"/work?tab=approvals&itemId={awaiting.ApprovalId:D}"));
+        var submitted = review.Content.FirstOrDefault(x => x.Status == "submitted");
+        if (submitted is not null) return ("ContentAwaitsReview", "CampaignReview", Review(submitted.Id));
+        if (campaign.Target is null) return ("SetCampaignGoal", "CampaignSetupLink", Setup(campaign.Id));
+        if (review.Content.Count == 0) return ("PrepareCampaignContent", "OpenContent", SectionLink("Content"));
+        if (review.Deliveries.Count == 0) return ("PlanCampaignDelivery", "OpenCalendar", SectionLink("Calendar"));
+        return ("ReviewCampaignProgress", "ReviewLeadEvidence", MarketingJourneyRoutes.Report(CompanyId, "leads", WorkspaceOrigin, campaign.Id));
+    }
+}

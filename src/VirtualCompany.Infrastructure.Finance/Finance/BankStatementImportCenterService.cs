@@ -231,12 +231,13 @@ public sealed class BankStatementImportCenterService : IBankStatementImportCente
         if (row.Outcome is not (BankStatementImportRowOutcomes.Error or BankStatementImportRowOutcomes.Duplicate))
             throw new BankStatementImportOperationException(BankStatementImportReasonCodes.RowInvalid,
                 "Only a duplicate or blocking row can be skipped.");
+        var resolvesBlockingIssue = row.Outcome == BankStatementImportRowOutcomes.Error;
         var now = _time.GetUtcNow().UtcDateTime;
         row.Skip(command.Reason, now);
         var remainingCandidates = await _db.BankStatementImportJobRows.IgnoreQueryFilters().AsNoTracking()
             .AnyAsync(x => x.CompanyId == command.CompanyId && x.JobId == job.Id &&
                 x.Outcome == BankStatementImportRowOutcomes.Accepted && x.ProcessedUtc == null, cancellationToken);
-        job.ResolveIssueRow(!remainingCandidates, command.ActorUserId, now);
+        job.ResolveIssueRow(!remainingCandidates, command.ActorUserId, now, resolvesBlockingIssue);
         await WriteAuditAsync(command.CompanyId, command.ActorUserId, "accounting.bank_statement_import.row_skipped",
             job.Id, AuditEventOutcomes.Succeeded, "A blocking statement row was explicitly skipped with a retained reason.",
             command.CorrelationId, new() { ["rowId"] = row.Id.ToString("N"), ["reason"] = command.Reason }, cancellationToken);

@@ -82,6 +82,37 @@ public sealed class DocumentExtractionServiceTests
     }
 
     [Fact]
+    public async Task Extracts_a_supplier_block_and_an_unlabelled_reference_below_a_bill_heading()
+    {
+        const string pageText = """
+            VENDOR BILL
+            OPS-20260410-42
+            FROM
+            Acme Supplies AB
+            BILL TO
+            Example Customer
+            Invoice date
+            2026-04-10
+            Due date
+            2026-05-10
+            Total SEK 1,250.00
+            """;
+        var service = CreateService(new FakeDuplicateRepository(false), [new StaticPdfTextExtractor("pdf", pageText)]);
+        await using var pdf = TextStream("%PDF-1.4\n%%EOF");
+
+        var result = await service.ExtractAsync(
+            new ExtractBillDocumentCommand(Guid.NewGuid(), BillDocumentInputType.Pdf, pdf, "vendor-bill.pdf"),
+            CancellationToken.None);
+
+        var candidate = Assert.Single(result.Candidates);
+        Assert.Equal("Acme Supplies AB", candidate.SupplierName);
+        Assert.Equal("OPS-20260410-42", candidate.InvoiceNumber);
+        Assert.Equal(new DateOnly(2026, 5, 10), candidate.DueDate);
+        Assert.Equal(1250m, candidate.TotalAmount);
+        Assert.Contains(candidate.Evidence, field => field.FieldName == "invoiceNumber" && field.Confidence == BillFieldConfidence.Medium);
+    }
+
+    [Fact]
     public async Task Falls_back_to_next_pdf_text_extractor_when_first_finds_no_text()
     {
         var service = CreateService(

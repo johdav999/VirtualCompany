@@ -14,7 +14,7 @@ namespace VirtualCompany.Infrastructure.Finance;
 
 public sealed class ManualJournalService : IManualJournalService
 {
-    private const string SourceType = "manual_journal_draft";
+    internal const string SourceType = "manual_journal_draft";
     private readonly VirtualCompanyDbContext _dbContext;
     private readonly IManualJournalPolicy _policy;
     private readonly IAccountingPostingService _postingService;

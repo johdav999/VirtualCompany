@@ -1,0 +1,197 @@
+@using VirtualCompany.Shared.Contracts.Documents
+@using VirtualCompany.Web.Localization.Operations
+@inject CompanyDocumentApiClient Documents
+@inject IStringLocalizer<OperationsResources> Text
+@implements IDisposable
+
+<section class="vc-panel p-3 p-md-4 mb-3" id="documentation-refresh" aria-labelledby="documentation-refresh-title" data-testid="documentation-refresh">
+    <h2 class="h5" id="documentation-refresh-title">@Text["DocumentationRefreshTitle"]</h2>
+    <p>@Text["DocumentationRefreshDescription"]</p>
+    @if (state is { } current)
+    {
+        @if (current.CanChangeMode)
+        {
+            <div class="mb-3 d-flex align-items-end gap-2 flex-wrap">
+                <div>
+                    <label class="form-label" for="documentation-refresh-mode">@Text["DocumentationRefreshMode"]</label>
+                    <select class="form-select" id="documentation-refresh-mode" @bind="mode" disabled="@busy">
+                        <option value="enabled">@Text["DocumentationModeEnabled"]</option>
+                        <option value="notice_first">@Text["DocumentationModeNoticeFirst"]</option>
+                        <option value="disabled">@Text["DocumentationModeDisabled"]</option>
+                    </select>
+                </div>
+                <button class="btn btn-outline-primary" type="button" @onclick="SaveModeAsync" disabled="@(busy || mode == current.Mode)">@Text["DocumentationSaveMode"]</button>
+            </div>
+        }
+        <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-primary" @onclick="() => RequestAsync(null)" disabled="@(busy || IsActive(progress))">@Text["DocumentationRefreshAction"]</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="LoadAsync" disabled="@busy">@Text["DocumentationCheckStatus"]</button>
+            <a class="btn btn-link" href="@ResultsPath">@Text["DocumentationViewResults"]</a>
+        </div>
+        @if (progress is { } counts)
+        {
+            var total = counts.Queued + counts.Processing + counts.Completed + counts.Failed;
+            <div class="mt-3" data-testid="documentation-progress">
+                <div role="status" aria-live="polite" aria-atomic="true">
+                    <strong>@Text[ProgressLabel(counts, total)]</strong>
+                    @if (total > 0)
+                    {
+                        <p class="mb-1">@Text["DocumentationProgressCounts", counts.Completed, total, counts.Processing, counts.Queued, counts.Failed]</p>
+                    }
+                </div>
+                @if (total > 0)
+                {
+                    <progress class="w-100" value="@(counts.Completed + counts.Failed)" max="@total" aria-label="@Text["DocumentationProgressBar"]"></progress>
+                }
+                @if (progressProblem)
+                {
+                    <p class="text-danger mt-1" role="alert">@Text["DocumentationProgressPaused"]</p>
+                }
+            </div>
+        }
+        @if (current.Threads.Count > 0)
+        {
+            <h3 class="h6 mt-4">@Text["DocumentationThreads"]</h3>
+            @foreach (var thread in current.Threads)
+            {
+                <details class="py-2 border-bottom" @key="thread.Id" open="@(thread.Id == FocusThread)">
+                    <summary class="text-break"><strong>@thread.Title</strong> · @Text[StatusLabel(thread.Status)]</summary>
+                    <p class="mt-2 mb-1">@thread.Message</p>
+                    <p class="text-body-secondary small">@Text["DocumentationSourceVersion", thread.SourceVersion]</p>
+                    @if (thread.CanRefresh)
+                    {
+                        <button class="btn btn-outline-primary btn-sm" type="button" @onclick="() => RequestAsync(thread.Id)" disabled="@busy">@Text["DocumentationRefreshAction"]</button>
+                    }
+                    @if (thread.Status == "completed")
+                    {
+                        <a href="@ResultsPath">@Text["DocumentationViewResults"]</a>
+                    }
+                </details>
+            }
+        }
+    }
+    @if (busy) { <p class="mt-2" role="status">@CommonText["Loading"]</p> }
+    @if (problem)
+    {
+        <p class="text-danger mt-2" role="alert">@Text["DocumentationRefreshError"]</p>
+        @if (state is null)
+        {
+            <button type="button" class="btn btn-outline-secondary" @onclick="LoadAsync">@CommonText["Retry"]</button>
+        }
+    }
+    @if (message is not null) { <p class="mt-2" role="status">@Text[message]</p> }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter] public Guid? FocusThread { get; set; }
+
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? progressWatcher;
+    private DocumentationRefreshState? state;
+    private DocumentationRefreshProgress? progress;
+    private string? mode;
+    private string? message;
+    private bool busy;
+    private bool problem;
+    private bool progressProblem;
+    private string ResultsPath => $"/onboarding?companyId={CompanyId:D}&documentationResults=true#company-document-import";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task LoadAsync() => UpdateAsync(ct => Documents.GetDocumentationRefreshAsync(CompanyId, ct, progress?.RunId));
+    private Task SaveModeAsync() => mode is null ? Task.CompletedTask
+        : UpdateAsync(ct => Documents.SaveDocumentationRefreshModeAsync(CompanyId, mode, ct), "DocumentationModeSaved", replaceProgress: false);
+    private Task RequestAsync(Guid? threadId) => UpdateAsync(ct => Documents.RefreshDocumentationAsync(CompanyId, threadId, ct));
+
+    private async Task UpdateAsync(Func<CancellationToken, Task<DocumentationRefreshState>> action, string? success = null, bool replaceProgress = true)
+    {
+        if (busy) return;
+        busy = true;
+        problem = false;
+        message = null;
+        try
+        {
+            state = await action(lifetime.Token);
+            mode = state.Mode;
+            message = success;
+            if (replaceProgress) ObserveProgress(state.Progress);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException) { problem = true; }
+        finally { busy = false; }
+    }
+
+    private void ObserveProgress(DocumentationRefreshProgress? snapshot)
+    {
+        progressWatcher?.Cancel();
+        progressWatcher = null;
+        progress = snapshot;
+        progressProblem = false;
+        if (!IsActive(snapshot) || lifetime.IsCancellationRequested) return;
+
+        var watcher = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        progressWatcher = watcher;
+        _ = PollProgressAsync(snapshot!.RunId, watcher);
+    }
+
+    private async Task PollProgressAsync(Guid? runId, CancellationTokenSource watcher)
+    {
+        var ct = watcher.Token;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), ct);
+                var latest = await Documents.GetDocumentationProgressAsync(CompanyId, runId, ct);
+                await InvokeAsync(() =>
+                {
+                    if (ct.IsCancellationRequested) return;
+                    progress = latest;
+                    StateHasChanged();
+                });
+                if (!IsActive(latest))
+                {
+                    var settled = await Documents.GetDocumentationRefreshAsync(CompanyId, ct, runId);
+                    await InvokeAsync(() =>
+                    {
+                        if (ct.IsCancellationRequested || state is null) return;
+                        state = state with { Threads = settled.Threads };
+                        StateHasChanged();
+                    });
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            if (!ct.IsCancellationRequested)
+                await InvokeAsync(() => { progressProblem = true; StateHasChanged(); });
+        }
+        finally
+        {
+            if (ReferenceEquals(progressWatcher, watcher)) progressWatcher = null;
+            watcher.Dispose();
+        }
+    }
+
+    private static bool IsActive(DocumentationRefreshProgress? counts) => counts is not null && counts.Queued + counts.Processing > 0;
+
+    private static string ProgressLabel(DocumentationRefreshProgress counts, int total) => total == 0
+        ? counts.RunId.HasValue ? "DocumentationRefreshNoNewBatches" : "DocumentationRefreshNoBatches"
+        : IsActive(counts) ? "DocumentationRefreshInProgress"
+        : counts.Failed > 0 ? "DocumentationRefreshWithFailures" : "DocumentationRefreshFinished";
+
+    private static string StatusLabel(string status) => status switch
+    {
+        "awaiting_confirmation" => "DocumentationAwaitingConfirmation",
+        "completed" => "DocumentationCompleted",
+        "failed" => "DocumentationFailed",
+        "superseded" => "DocumentationSuperseded",
+        "access_required" => "DocumentationAccessRequired",
+        _ => "DocumentationQueued"
+    };
+
+    public void Dispose() => lifetime.Cancel();
+}

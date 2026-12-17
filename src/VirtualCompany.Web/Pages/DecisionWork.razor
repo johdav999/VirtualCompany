@@ -1,9 +1,11 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/work/create-from-decision"
 @page "/work/source"
 @rendermode InteractiveServer
 @inject OnboardingApiClient Onboarding
 @inject NavigationManager Navigation
-<PageTitle>Owned work from decisions</PageTitle>
+<PageTitle>@OpsText["OwnedWorkFromDecisions"]</PageTitle>
 @if (company is Guid id) { <DecisionWorkPanel @key="@($"{id}:{Kind}:{VersionId}:{ItemKey}:{TaskId}")" CompanyId="id" KindCode="@Kind" VersionId="VersionId" ItemKey="@ItemKey" TaskId="TaskId" /> }
 else { <p role="status">@message</p> }
 @code {
@@ -19,7 +21,7 @@ else { <p role="status">@message</p> }
         try { var user = await Onboarding.GetCurrentUserContextAsync(requested); if (location != Navigation.Uri) return;
             var selected = requested ?? user?.ActiveCompany?.CompanyId;
             if (selected.HasValue && user?.Memberships.Any(x => x.CompanyId == selected && x.Status == "active") == true) company = selected;
-            else message = "Choose an authorized company before creating work."; }
+            else message = OperationsResources.Text("ChooseAnAuthorizedCompanyBeforeCreatingWork"); }
         catch (Exception ex) when (ex is OnboardingApiException or HttpRequestException) { if (location == Navigation.Uri) message = ex.Message; }
     }
 }

@@ -289,9 +289,23 @@ public sealed class FinanceAgentAuthorizationService : IFinanceAgentAuthorizatio
     {
         if (actionType == ToolActionType.Recommend &&
             (FinanceAccountingDraftAgentToolIds.RecommendationTools.Contains(toolName) ||
-             FinanceOperationalProposalAgentToolIds.RecommendationTools.Contains(toolName)))
+             FinanceOperationalProposalAgentToolIds.RecommendationTools.Contains(toolName) ||
+             toolName is CustomerInvoiceWorkflowAgentTools.PrepareDraft or CustomerInvoiceWorkflowAgentTools.PrepareReminder or
+                CustomerInvoiceWorkflowAgentTools.PrepareSchedule))
         {
             return new([CompanyPolicies.AccountingAdmin], [FinancePermissions.AccountingAdmin]);
+        }
+
+        if (toolName is CustomerInvoiceWorkflowAgentTools.ReadDraft or CustomerInvoiceWorkflowAgentTools.ReadDelivery or
+            CustomerInvoiceWorkflowAgentTools.ReviewCorrection)
+        {
+            return new([CompanyPolicies.AccountingView], [FinancePermissions.View]);
+        }
+
+        if (toolName == VirtualCompany.Application.Reporting.ReportAgentToolIds.Generate ||
+            VirtualCompany.Application.Reporting.ReportAgentToolIds.ScheduleWrites.Contains(toolName))
+        {
+            return new([CompanyPolicies.FinanceView], [FinancePermissions.View]);
         }
 
         if (actionType is ToolActionType.Read or ToolActionType.Recommend)
@@ -302,7 +316,8 @@ public sealed class FinanceAgentAuthorizationService : IFinanceAgentAuthorizatio
         var policies = new List<string> { CompanyPolicies.FinanceEdit };
         var permissions = new List<string> { FinancePermissions.Edit };
 
-        if (string.Equals(toolName, "approve_invoice", StringComparison.OrdinalIgnoreCase))
+        if (FinanceToolRiskPolicyCatalog.TryGet(toolName, out var risk) &&
+            risk.RequiredActorPermission == FinancePermissions.Approve)
         {
             policies.Add(CompanyPolicies.FinanceApproval);
             permissions.Add(FinancePermissions.Approve);
@@ -312,7 +327,8 @@ public sealed class FinanceAgentAuthorizationService : IFinanceAgentAuthorizatio
             policies.Add(CompanyPolicies.AccountingAdmin);
             permissions.Add(FinancePermissions.AccountingAdmin);
         }
-        else if (string.Equals(toolName, FinanceAccountingDraftAgentToolIds.SubmitForApproval, StringComparison.OrdinalIgnoreCase))
+        else if (string.Equals(toolName, FinanceAccountingDraftAgentToolIds.SubmitForApproval, StringComparison.OrdinalIgnoreCase) ||
+                 CustomerInvoiceWorkflowAgentTools.Commands.Contains(toolName))
         {
             policies.Add(CompanyPolicies.AccountingAdmin);
             permissions.Add(FinancePermissions.AccountingAdmin);

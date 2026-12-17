@@ -8,6 +8,7 @@ public static class FinanceCloseComplianceAgentToolIds
     public const string ReadTemplates = "finance.close.read_templates";
     public const string ReadInstance = "finance.close.read_instance";
     public const string ReadReadiness = "finance.close.read_readiness";
+    public const string AssembleEvidence = "finance.close.assemble_evidence";
     public const string ReadPeriodLockHistory = "finance.close.read_period_lock_history";
     public const string ReadComplianceObligations = "finance.compliance.read_obligations";
     public const string ReadAuditPackages = "finance.audit.read_packages";
@@ -21,7 +22,7 @@ public static class FinanceCloseComplianceAgentToolIds
 
     public static IReadOnlyList<string> ReadTools { get; } =
     [
-        ReadTemplates, ReadInstance, ReadReadiness, ReadPeriodLockHistory,
+        ReadTemplates, ReadInstance, ReadReadiness, AssembleEvidence, ReadPeriodLockHistory,
         ReadComplianceObligations, ReadAuditPackages, ReadAccountantAccessActivity, ReadYearEnd
     ];
 

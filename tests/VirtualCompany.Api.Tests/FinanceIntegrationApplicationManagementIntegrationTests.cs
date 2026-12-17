@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using VirtualCompany.Application.Finance;
 using VirtualCompany.Application.Security;
 
 namespace VirtualCompany.Api.Tests;
@@ -12,6 +13,17 @@ public sealed class FinanceIntegrationApplicationManagementIntegrationTests : ID
     public void Dispose() => _factory.Dispose();
 
     [Fact]
+    public void Xero_offers_accounting_authority_and_only_domain_specific_invoice_writes()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IFinanceIntegrationProviderRegistry>();
+        var xero = registry.GetRequired(FinanceIntegrationProviderKeys.Xero);
+        Assert.True(xero.CanOwnAccountingPeriods);
+        Assert.Contains("invoice_draft_export", xero.Capabilities);
+        Assert.Null(xero.WriteCommands);
+    }
+
+    [Fact]
     public async Task Platform_administrator_can_discover_registered_provider_without_secret_values()
     {
         using var client = CreateAuthenticatedClient("alice", "alice@example.com");
@@ -21,6 +33,8 @@ public sealed class FinanceIntegrationApplicationManagementIntegrationTests : ID
 
         Assert.True(response.IsSuccessStatusCode, body);
         Assert.Contains("\"providerKey\":\"fortnox\"", body, StringComparison.Ordinal);
+        Assert.Contains("\"providerKey\":\"xero\"", body, StringComparison.Ordinal);
+        Assert.Contains("\"providerKey\":\"spiris\"", body, StringComparison.Ordinal);
         Assert.DoesNotContain("\"clientSecret\":", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("credentialSecret", body, StringComparison.OrdinalIgnoreCase);
     }

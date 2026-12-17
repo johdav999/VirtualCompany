@@ -33,7 +33,7 @@ public partial class MailboxPage : FinancePageBase
 
     private string ConnectionStatusLabel =>
         Status is null || string.IsNullOrWhiteSpace(Status.ConnectionStatus)
-            ? "Not connected"
+            ? FinanceText["NotConnected"].Value
             : FormatConnectionStatus(Status.ConnectionStatus);
 
     private string ConnectionBadgeClass =>
@@ -49,8 +49,8 @@ public partial class MailboxPage : FinancePageBase
 
     private string MailboxLabel =>
         string.IsNullOrWhiteSpace(Status?.EmailAddress)
-            ? "No mailbox connected"
-            : string.IsNullOrWhiteSpace(Status.DisplayName)
+            ? FinanceText["NoMailboxConnected"].Value
+            : string.IsNullOrWhiteSpace(Status.DisplayName) || string.Equals(Status.DisplayName, Status.EmailAddress, StringComparison.OrdinalIgnoreCase)
                 ? Status.EmailAddress!
                 : $"{Status.DisplayName} ({Status.EmailAddress})";
 
@@ -170,8 +170,8 @@ public partial class MailboxPage : FinancePageBase
         {
             var result = await FinanceApiClient.TriggerManualMailboxScanAsync(companyId);
             ActionMessage = string.Equals(result.Status, "completed", StringComparison.OrdinalIgnoreCase)
-                ? $"Scan completed. Messages scanned: {result.ScannedMessageCount}; candidates detected: {result.DetectedCandidateCount}."
-                : "Mailbox scan started. Refresh this page to view the latest audit summary.";
+                ? FinanceText["ScanCompletedMessagesScanned0CandidatesDetected", result.ScannedMessageCount, result.DetectedCandidateCount].Value
+                : FinanceText["MailboxScanStartedRefreshThisPageTo"].Value;
             await LoadStatusAndProvidersAsync(companyId);
         }
         catch (FinanceApiException ex)
@@ -197,39 +197,39 @@ public partial class MailboxPage : FinancePageBase
         switch (MailboxConnectionResult.Trim().ToLowerInvariant())
         {
             case "connected":
-                ActionMessage = "Mailbox connected. Laura is scanning the inbox for supplier bills now.";
+                ActionMessage = FinanceText["MailboxConnectedLauraIsScanningTheInbox"].Value;
                 break;
             case "denied":
-                ActionErrorMessage = "Mailbox connection was cancelled before access was granted.";
+                ActionErrorMessage = FinanceText["MailboxConnectionWasCancelledBeforeAccessWas"].Value;
                 break;
             case "failed":
                 ActionErrorMessage = string.IsNullOrWhiteSpace(MailboxConnectionMessage)
-                    ? "Mailbox connection failed. Try connecting again."
-                    : $"Mailbox connection failed: {MailboxConnectionMessage}";
+                    ? FinanceText["MailboxConnectionFailedTryConnectingAgain"].Value
+                    : FinanceText["MailboxConnectionFailed0", MailboxConnectionMessage].Value;
                 break;
         }
     }
 
-    private static string GetProviderAvailabilityLabel(MailboxProviderAvailability? availability) =>
-        availability?.IsConfigured == true ? "Ready for users" : "Admin setup required";
+    private string GetProviderAvailabilityLabel(MailboxProviderAvailability? availability) =>
+        availability?.IsConfigured == true ? FinanceText["ReadyForUsers"].Value : FinanceText["AdminSetupRequired"].Value;
 
     private static string GetProviderAvailabilityBadgeClass(MailboxProviderAvailability? availability) =>
         availability?.IsConfigured == true ? "badge text-bg-success" : "badge text-bg-warning";
 
-    private static string FormatProvider(string? provider) => provider switch
+    private string FormatProvider(string? provider) => provider switch
     {
         "gmail" => "Gmail",
         "microsoft365" => "Microsoft 365",
-        _ => "Not connected"
+        _ => FinanceText["NotConnected"].Value
     };
 
-    private static string FormatConnectionStatus(string status) =>
+    private string FormatConnectionStatus(string status) =>
         string.Join(" ", status.Replace("-", "_", StringComparison.Ordinal).Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
     private string FormatDateTime(DateTime? value) =>
         LocalDateTime.Optional(value, empty: FinanceText["NotAvailable"]);
 
-    private static string FormatSender(MailboxScannedMessageResponse message)
+    private string FormatSender(MailboxScannedMessageResponse message)
     {
         if (!string.IsNullOrWhiteSpace(message.FromDisplayName) && !string.IsNullOrWhiteSpace(message.FromAddress))
         {
@@ -238,14 +238,14 @@ public partial class MailboxPage : FinancePageBase
 
         return !string.IsNullOrWhiteSpace(message.FromDisplayName)
             ? message.FromDisplayName!
-            : string.IsNullOrWhiteSpace(message.FromAddress) ? "Unknown sender" : message.FromAddress!;
+            : string.IsNullOrWhiteSpace(message.FromAddress) ? FinanceText["UnknownSender"].Value : message.FromAddress!;
     }
 
-    private static string FormatMailboxCode(string? value)
+    private string FormatMailboxCode(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            return "Not available";
+            return FinanceText["ReportingChartNotAvailable"].Value;
         }
 
         return string.Join(
@@ -255,19 +255,19 @@ public partial class MailboxPage : FinancePageBase
                 .Select(part => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(part)));
     }
 
-    private static string FormatRules(IReadOnlyCollection<string> rules) =>
-        rules.Count == 0 ? "Not available" : string.Join(", ", rules.Select(FormatMailboxCode));
+    private string FormatRules(IReadOnlyCollection<string> rules) =>
+        rules.Count == 0 ? FinanceText["ReportingChartNotAvailable"].Value : string.Join(", ", rules.Select(FormatMailboxCode));
 
-    private static string FormatAttachments(IReadOnlyCollection<MailboxScannedAttachmentResponse> attachments) =>
+    private string FormatAttachments(IReadOnlyCollection<MailboxScannedAttachmentResponse> attachments) =>
         attachments.Count == 0
-            ? "None"
-            : string.Join(", ", attachments.Select(attachment => string.IsNullOrWhiteSpace(attachment.FileName) ? "Unnamed attachment" : attachment.FileName));
+            ? FinanceText["None"].Value
+            : string.Join(", ", attachments.Select(attachment => string.IsNullOrWhiteSpace(attachment.FileName) ? FinanceText["UnnamedAttachment"].Value : attachment.FileName));
 
     private static bool IsCandidate(MailboxScannedMessageResponse message) =>
         string.Equals(message.CandidateDecision, "candidate", StringComparison.OrdinalIgnoreCase);
 
-    private static string FormatDecisionLabel(MailboxScannedMessageResponse message) =>
-        IsCandidate(message) ? "Candidate" : "Not a bill";
+    private string FormatDecisionLabel(MailboxScannedMessageResponse message) =>
+        IsCandidate(message) ? FinanceText["Candidate"].Value : FinanceText["NotABill"].Value;
 
     private static string GetDecisionBadgeClass(MailboxScannedMessageResponse message) =>
         IsCandidate(message) ? "badge text-bg-success" : "badge text-bg-light";

@@ -8,32 +8,71 @@
 @inject AgentApiClient AgentApi
 @inject SalesApiClient SalesApi
 @inject NavigationManager Navigation
+@inject IStringLocalizer<MarketingRecordResources> RecordText
 
 <PageTitle>@MarketingText["Marketing"]</PageTitle>
 
 <main class="vc-page marketing-page @(activeTab == "Content" ? "marketing-page--content" : "")">
     <header class="vc-page-header marketing-header">
-        <div>
-            <span class="vc-kicker">@MarketingText["MarketingKicker"]</span>
-            <h1>@MarketingText["Workspace"]</h1>
-            <p>@MarketingText["WorkspaceDescription"]</p>
-        </div>
-        <div class="marketing-header__actions">
-            <a class="btn btn-outline-primary" href="@PreviousView">@MarketingText["BackToPrevious"]</a>
-            <a class="btn btn-outline-primary" href="@WithCompany("/company-operation")">@MarketingText["CompanyOperation"]</a>
-            <button class="btn btn-outline-primary" disabled="@isLoading" @onclick="LoadAsync">@MarketingText["Refresh"]</button>
-            <button class="btn btn-primary" disabled="@(isLoading || marketingAgentId is null)" @onclick="RunAnalysisAsync">@MarketingText["AskMaya"]</button>
-        </div>
-    </header>
-
-    <nav class="vc-section-tabs marketing-tabs" aria-label="@MarketingText["Sections"]">
-        @foreach (var tab in tabs)
+        <div><a class="marketing-back" href="@PreviousView">@MarketingText["BackToPrevious"]</a>
+            <h1>@MarketingText["Marketing"]</h1></div>
+        @if (activeTab != "Record")
         {
-            <a class="@(activeTab == tab ? "active" : null)" href="@WithCompany($"/marketing?section={tab}")" data-enhance-nav="false">@MarketingText["Tab" + tab]</a>
+            <div class="marketing-header__actions">
+                <button type="button" class="btn btn-outline-primary" disabled="@(isLoading || analyzing)" @onclick="RunAnalysisAsync"><MarketingStudioIcon Name="maya" /> @MarketingText["AskMayaHere"]</button>
+            </div>
         }
+    </header>
+    <nav class="campaign-nav" aria-label="@MarketingText["Sections"]">
+        @foreach (var entry in primarySections)
+        {
+            <a href="@SectionUrl(entry.Section)" data-enhance-nav="false" aria-current="@(PrimarySelected(entry.Section) ? "page" : null)">
+                <MarketingStudioIcon Name="@entry.Icon" />@(entry.Section == "Record" ? RecordText[entry.Label] : MarketingText[entry.Label])</a>
+        }
+        <details class="campaign-more">
+            <summary><MarketingStudioIcon Name="tools" /> @MarketingText["SpecialistTools"]</summary>
+            <div class="campaign-menu">@foreach (var tab in tabs.Except(primarySections.Select(x => x.Section)).Where(x => x != "Studio"))
+                { <a href="@SectionUrl(tab)" aria-current="@(tab == activeTab ? "page" : null)">@MarketingText["Tab" + tab]</a> }
+                <a href="@WithCompany("/company-operation")">@MarketingText["CompanyOperation"]</a>
+            </div>
+        </details>
     </nav>
-    <nav class="vc-section-tabs" aria-label="@MarketingText["OperationalReports"]">@foreach (var kind in new[] { "delivery", "spend", "leads" }) { <a href="@MarketingJourneyRoutes.Report(resolvedCompanyId ?? CompanyId ?? Guid.Empty, kind, WorkspaceOrigin)">@MarketingText[kind == "delivery" ? "CampaignDelivery" : kind == "spend" ? "SpendVersusBudget" : "LeadResults"]</a> }<a href="@WithCompany("/marketing/reports/management")">@MarketingText["PerformanceAndBudget"]</a></nav>
-
+    @if (CampaignId is Guid scopedCampaign && activeTab != "Overview")
+    {
+        <nav class="workspace-subnav" aria-label="@MarketingText["CampaignContext"]"><a href="@SectionUrl("Overview")"><MarketingStudioIcon Name="campaign" /> @MarketingText["ReturnToCampaign"]</a>
+        <a href="@WithCompany($"/marketing?section={activeTab}")">@MarketingText["AllCampaignsView"]</a></nav>
+    }
+    @if (activeTab is "Content" or "Studio")
+    {
+        <nav class="workspace-subnav" aria-label="@MarketingText["ContentStudio"]"><a href="@SectionUrl("Content")" aria-current="@(activeTab == "Content" ? "page" : null)">@MarketingText["ContentBriefs"]</a><a href="@SectionUrl("Studio")" aria-current="@(activeTab == "Studio" ? "page" : null)">@MarketingText["ProductionTools"]</a></nav>
+    }
+    @if (activeTab == "Performance")
+    {
+        <nav class="workspace-subnav" aria-label="@MarketingText["OperationalReports"]">@foreach (var kind in new[] { "delivery", "spend", "leads" }) { <a href="@MarketingJourneyRoutes.Report(resolvedCompanyId ?? CompanyId ?? Guid.Empty, kind, WorkspaceOrigin, CampaignId)">@MarketingText[kind == "delivery" ? "CampaignDelivery" : kind == "spend" ? "SpendVersusBudget" : "LeadResults"]</a> }<a href="@WithCompany($"/marketing/reports/management?campaignId={CampaignId}")">@MarketingText["PerformanceAndBudget"]</a></nav>
+    }
+    @if (activeTab != "Record" && (analyzing || mayaError is not null || CurrentAnalysis is not null))
+    {
+        <section class="vc-panel maya-answer" aria-live="polite">
+            <h2><MarketingStudioIcon Name="maya" /> @MarketingText["MayaAdvice"]</h2>
+            @if (analyzing) { <p role="status">@MarketingText["ReviewingSelection"]</p> }
+            else if (mayaError is not null) { <p role="alert">@mayaError</p> }
+            else if (CurrentAnalysis is { } advice)
+            {
+                <p>@advice.Summary</p>
+                @foreach (var priority in advice.Priorities.Take(3))
+                {
+                    <div class="maya-priority"><strong>@priority.Title</strong><span>@MarketingJourneyRoutes.State(priority.Band, MarketingText)</span>
+                        <a href="@PriorityUrl(priority)">@MarketingText[PriorityLinkLabel(priority)]</a></div>
+                }
+                @foreach (var suggestion in advice.NextActions.Take(2)) { <p>@suggestion.Title</p> }
+                <details><summary>@MarketingText["SourceEvidence"] (@advice.Sources.Count)</summary>
+                    @if (advice.Claims.Count > 0) { <ul>@foreach (var claim in advice.Claims.Take(4)) { <li>@claim.Text</li> }</ul> }
+                    <ul>@foreach (var source in advice.Sources) { <li>@source.Title</li> }</ul>
+                    @if (advice.MissingEvidence.Count > 0) { <strong>@MarketingText["MissingInformation"]</strong><ul>@foreach (var item in advice.MissingEvidence) { <li>@item</li> }</ul> }
+                </details>
+            }
+        </section>
+    }
     @if (isLoading)
     {
         <section class="vc-panel marketing-state" aria-live="polite">@MarketingText["Loading"]</section>
@@ -50,7 +89,7 @@
     {
         @if (activeTab == "Overview")
         {
-            <MarketingOverviewWorkspace OverviewState="overviewState" Dashboard="dashboard" WithCompany="WithCompany" ShowObjectives="ShowObjectives" />
+            <MarketingCampaignsWorkspace CompanyId="resolvedCompanyId!.Value" Campaigns="campaigns" CanManage="canManageCampaigns" TimeZoneId="@campaignTimeZone" SelectedId="SelectedCampaignId" WorkspaceOrigin="@WorkspaceOrigin" SectionLink="SectionUrl" WithCompany="WithCompany" />
         }
         else if (activeTab == "Objectives")
         {
@@ -76,11 +115,24 @@
         }
         else if (activeTab == "Calendar")
         {
-            <MarketingCalendarWorkspace Dashboard="dashboard" WithCompany="WithCompany" />
+            <MarketingCalendarWorkspace CampaignId="CampaignId" Dashboard="dashboard" WithCompany="WithCompany" />
+        }
+        else if (activeTab == "Record")
+        {
+            if (resolvedCompanyId is Guid recordCompany && recordingUserId != Guid.Empty)
+            {
+                <MarketingRecord CompanyId="recordCompany" UserId="recordingUserId" AgentId="marketingAgentId"
+                                 CanManage="canManageCampaigns" TimeZoneId="@campaignTimeZone" />
+            }
+            else
+            {
+                <section class="vc-panel marketing-state" role="alert">@RecordText["LocalAccess"]</section>
+            }
         }
         else if (activeTab == "Content")
         {
             <MarketingContentWorkspace
+                SelectionChanged="StateHasChanged"
                 BriefId="BriefId"
                 WorkspaceOrigin="@WorkspaceOrigin"
                 ContentState="contentState"
@@ -100,9 +152,9 @@
         {
             <MarketingHandoffsWorkspace Dashboard="dashboard" WithCompany="WithCompany" DecideHandoffAsync="@(args => DecideHandoffAsync(args.Id, args.Accepted))" />
         }
-        else if (activeTab == "Experiments")
+        else if (activeTab is "Experiments" or "Studio")
         {
-            <MarketingExperimentsWorkspace
+            <MarketingExperimentsWorkspace ProductionMode="@(activeTab == "Studio")"
                 AssetId="AssetId"
                 ContentState="contentState"
                 CreativeState="creativeState"
@@ -126,6 +178,7 @@
             <MarketingStrategyWorkspace
                 SegmentsState="segmentsState"
                 StrategyState="strategyState"
+                RequestedStrategyId="StrategyId"
                 IsSaving="isSaving"
                 MarketingAgentId="marketingAgentId"
                 CompanyId="resolvedCompanyId"
@@ -137,6 +190,7 @@
             <MarketingSegmentsWorkspace
                 OverviewState="overviewState"
                 SegmentsState="segmentsState"
+                RequestedVersionId="SegmentVersionId"
                 IsSaving="isSaving"
                 MarketingAgentId="marketingAgentId"
                 CompanyId="resolvedCompanyId"
@@ -172,11 +226,18 @@
         }
         else if (activeTab == "Journeys")
         {
-            <MarketingJourneysWorkspace JourneysState="journeysState" OverviewState="overviewState" IsSaving="isSaving" SelectJourneyAsync="SelectJourneyAsync" TransitionSelectedJourneyAsync="TransitionSelectedJourneyAsync" />
+            <MarketingJourneysWorkspace CompanyId="resolvedCompanyId" CampaignId="CampaignId" JourneysState="journeysState" OverviewState="overviewState" IsSaving="isSaving" SelectJourneyAsync="SelectJourneyAsync" TransitionSelectedJourneyAsync="TransitionSelectedJourneyAsync" />
         }
         else if (activeTab == "Performance")
         {
+            @if (CampaignId is Guid resultsCampaign && resolvedCompanyId is Guid resultsCompany)
+            {
+                <MarketingAcquisitionPanel CompanyId="resultsCompany" CampaignId="resultsCampaign" ResultsOnly="true" />
+            }
+            else
+            {
             <MarketingPerformanceWorkspace OperationsState="operationsState" PerformanceState="performanceState" IsSaving="isSaving" ResolveEventAsync="ResolveEventAsync" />
+            }
         }
         else if (activeTab == "Operations")
         {

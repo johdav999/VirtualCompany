@@ -48,7 +48,7 @@ public partial class AccountingJournalsPage : FinancePageBase
             {
                 var period = await FinanceApiClient.GetAccountingPeriodAsync(companyId, periodId);
                 if (read != readVersion || location != Navigation.Uri) return;
-                if (period is null) throw new InvalidOperationException("The requested period is unavailable in this company.");
+                if (period is null) throw new InvalidOperationException(FinanceText["TheRequestedPeriodIsUnavailableInThis"].Value);
                 From = period.StartDate; To = period.EndDate;
             }
             var journalsTask = FinanceApiClient.ListAccountingJournalsAsync(companyId, From, To, 0, 100, Search, null, PostingType);

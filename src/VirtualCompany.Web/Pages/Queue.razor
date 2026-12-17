@@ -1,28 +1,29 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/queue"
 @rendermode InteractiveServer
 @inject OnboardingApiClient OnboardingApiClient
 @inject ActionInsightApiClient ActionInsightApiClient
 @inject NavigationManager Navigation
 
-<PageTitle>Action Queue</PageTitle>
+<PageTitle>@OpsText["ActionQueue"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Action queue</h1>
-        <p class="text-body-secondary mb-0">Loading tenant-scoped prioritized actions...</p>
+        <h1>@OpsText["WorkspaceActionQueue"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["LoadingTenantScopedPrioritizedActions"]</p>
     </section>
 }
 else if (CompanyId is null)
 {
     <section class="py-4 dashboard-hero">
         <div class="wizard-card">
-            <h1>Select a company</h1>
-            <p class="text-body-secondary">Choose the company where you want to review the full action queue.</p>
+            <h1>@OpsText["WorkflowsSelect"]</h1>
+            <p class="text-body-secondary">@OpsText["ChooseTheCompanyWhereYouWantToReviewThe"]</p>
 
             @if (activeMemberships.Count == 0)
             {
-                <p class="mb-0">No active company memberships are available yet.</p>
+                <p class="mb-0">@OpsText["WorkflowsNoMembership"]</p>
             }
             else
             {
@@ -32,7 +33,7 @@ else if (CompanyId is null)
                         <a class="template-card text-decoration-none text-reset" href="@BuildQueueUri(membership.CompanyId, 1, DefaultPageSize)">
                             <strong>@membership.CompanyName</strong>
                             <CompanyIdentityHint Membership="membership" />
-                            <div class="text-body-secondary mt-2">Role: @membership.MembershipRole</div>
+                            <div class="text-body-secondary mt-2">@OpsText["FormatRole0", membership.MembershipRole]</div>
                         </a>
                     }
                 </div>
@@ -47,13 +48,13 @@ else
             <div class="wizard-card dashboard-summary">
                 <div class="d-flex justify-content-between align-items-start gap-3">
                     <div>
-                        <span class="dashboard-kicker">Action queue</span>
+                        <span class="dashboard-kicker">@OpsText["WorkspaceActionQueue"]</span>
                         <h1>@(companyAccess?.CompanyName ?? "Action queue")</h1>
-                        <p class="text-body-secondary mb-0">All prioritized actions for the selected company, ordered deterministically for stable paging.</p>
+                        <p class="text-body-secondary mb-0">@OpsText["AllPrioritizedActionsForTheSelectedCompanyOrderedDeterministically"]</p>
                     </div>
                     @if (CompanyId is Guid companyId)
                     {
-                        <a class="btn btn-outline-secondary" href="@($"/dashboard?companyId={companyId:D}")">Back to dashboard</a>
+                        <a class="btn btn-outline-secondary" href="@($"/dashboard?companyId={companyId:D}")">@FinanceText["FinanceReturnToDashboard"]</a>
                     }
                 </div>
 
@@ -63,14 +64,13 @@ else
                 }
                 else if (queuePage?.Items.Count == 0)
                 {
-                    <p class="text-body-secondary mt-4 mb-0">No actionable insights need attention right now.</p>
+                    <p class="text-body-secondary mt-4 mb-0">@OpsText["NoActionableInsightsNeedAttentionRightNow"]</p>
                 }
                 else if (queuePage is not null)
                 {
                     <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
                         <span class="text-body-secondary">
-                            Showing page @queuePage.PageNumber of @(queuePage.TotalPages == 0 ? 1 : queuePage.TotalPages)
-                            | @queuePage.TotalCount total item@(queuePage.TotalCount == 1 ? string.Empty : "s")
+                            @WorkspaceText[queuePage.TotalCount == 1 ? "ActionQueuePageSummaryOne" : "ActionQueuePageSummaryMany", queuePage.PageNumber, queuePage.TotalPages == 0 ? 1 : queuePage.TotalPages, queuePage.TotalCount]
                         </span>
                     </div>
 
@@ -87,12 +87,12 @@ else
                                         <h2 class="h6 mb-1">@item.Title</h2>
                                         <p class="text-body-secondary mb-2">@item.Reason</p>
                                         <div class="small text-body-secondary d-flex flex-wrap gap-3">
-                                            <span>Owner: @item.Owner</span>
+                                            <span>@OpsText["FormatOwner0", item.Owner]</span>
                                             <span>@FormatDueState(item)</span>
-                                            <span>Impact: @item.ImpactScore</span>
+                                            <span>@OpsText["FormatImpact0", item.ImpactScore]</span>
                                         </div>
                                     </div>
-                                    <a class="btn btn-sm btn-outline-primary" href="@item.DeepLink">Open work</a>
+                                    <a class="btn btn-sm btn-outline-primary" href="@item.DeepLink">@CommonText["DashboardOpenWork"]</a>
                                 </div>
                             </article>
                         }
@@ -103,20 +103,20 @@ else
                         <div class="dashboard-actions mt-4">
                             @if (queuePage.HasPreviousPage)
                             {
-                                <a class="btn btn-outline-secondary" href="@BuildQueueUri(CompanyId!.Value, queuePage.PageNumber - 1, queuePage.PageSize)">Previous</a>
+                                <a class="btn btn-outline-secondary" href="@BuildQueueUri(CompanyId!.Value, queuePage.PageNumber - 1, queuePage.PageSize)">@OpsText["AgentStaffOverviewPrevious"]</a>
                             }
                             else
                             {
-                                <button class="btn btn-outline-secondary" disabled>Previous</button>
+                                <button class="btn btn-outline-secondary" disabled>@OpsText["AgentStaffOverviewPrevious"]</button>
                             }
 
                             @if (queuePage.HasNextPage)
                             {
-                                <a class="btn btn-outline-primary" href="@BuildQueueUri(CompanyId!.Value, queuePage.PageNumber + 1, queuePage.PageSize)">Next</a>
+                                <a class="btn btn-outline-primary" href="@BuildQueueUri(CompanyId!.Value, queuePage.PageNumber + 1, queuePage.PageSize)">@OpsText["AgentStaffOverviewNext"]</a>
                             }
                             else
                             {
-                                <button class="btn btn-outline-primary" disabled>Next</button>
+                                <button class="btn btn-outline-primary" disabled>@OpsText["AgentStaffOverviewNext"]</button>
                             }
                         </div>
                     }

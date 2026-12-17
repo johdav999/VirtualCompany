@@ -16,6 +16,28 @@ public sealed class FinancialStatementWorkspaceComponentTests
     private static readonly Guid Period = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid Previous = Guid.Parse("33333333-3333-3333-3333-333333333333");
     [Fact]
+    public void Spanish_statement_uses_localized_headings_rows_controls_and_the_selected_number_format()
+    {
+        var originalCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-ES");
+            using var context = Context();
+            context.Services.GetRequiredService<ICompanyPresentationContext>().SetFormattingCulture("es-ES");
+            var cut = Render(context, "profit-loss");
+
+            Assert.Equal("Cuenta de pérdidas y ganancias", cut.Find("h1").TextContent);
+            Assert.Contains("Ventas netas", cut.Find(".statement-table").TextContent);
+            Assert.Contains("4.800.000,00", cut.Find(".statement-table").TextContent);
+            Assert.Contains("Exportar", cut.Find(".statement-toolbar").TextContent);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [Fact]
     public void Reports_render_localized_comparison_and_expand_actual_accounts()
     {
         using var culture = new SwedishCulture(); using var context = Context();

@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Agents;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -54,14 +55,14 @@ public sealed class AgentOperatingProfileFormModel : IValidatableObject
         if (!IsSupportedStatus(Status))
         {
             yield return new ValidationResult(
-                "Status must be one of active, paused, restricted, or archived.",
+                AgentResourceText.Get("StatusMustBeOneOfActivePausedRestrictedOr"),
                 [nameof(Status)]);
         }
 
         if (!IsSupportedAutonomyLevel(AutonomyLevel))
         {
             yield return new ValidationResult(
-                "AutonomyLevel must be one of level_0, level_1, level_2, or level_3.",
+                AgentResourceText.Get("AutonomylevelMustBeOneOfLevelLevelLevelOr"),
                 [nameof(AutonomyLevel)]);
         }
     }

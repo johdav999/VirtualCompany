@@ -237,11 +237,13 @@ public sealed partial class MarketingOperationsService
         for (var index = 0; index < r.Campaigns.Count; index++)
         {
             var c = r.Campaigns[index]; var key = $"{r.IdempotencyKey}:{index + 1}";
+            var communicationLanguage = c.CommunicationLanguage ?? await _db.Companies.AsNoTracking().Where(x => x.Id == companyId).Select(x => x.Language).SingleAsync(ct);
+            if (string.IsNullOrWhiteSpace(communicationLanguage)) throw new InvalidOperationException("Set the campaign communication language before creating drafts.");
             var activityCommands = c.Activities.Select((name, i) => new SalesCampaignDraftActivityCommand(name,
                 "marketing", c.Channels.FirstOrDefault() ?? "internal", c.PlanningStartsUtc.AddDays(i), c.LaunchUtc, c.TimeZoneId)).ToArray();
             var draft = await _campaignDrafts.CreateDraftAsync(new CreateSalesCampaignDraftCommand(companyId, userId, r.AgentId, c.Name, c.Purpose, c.CampaignType, c.AudienceType,
                 "marketing_objective", c.ObjectiveTarget, c.ObjectiveUnit, c.ObjectiveTargetUtc, c.PlanningStartsUtc, c.LaunchUtc, c.ReviewUtc, c.EndsUtc, c.TimeZoneId,
-                c.AllocatedBudget, c.BudgetCurrency, c.CommunicationLanguage, key, c.OfferBasis ?? "Planning basis", "marketing_plan",
+                c.AllocatedBudget, c.BudgetCurrency, communicationLanguage, key, c.OfferBasis ?? "Planning basis", "marketing_plan",
                 $"marketing-plan:{r.PlanId:D}:v{r.ExpectedPlanVersion}", Activities: activityCommands), ct);
             var link = new MarketingPlanCampaign(Guid.NewGuid(), companyId, r.PlanId, draft.CampaignId, c.Purpose, c.AllocatedBudget, c.BudgetCurrency, c.Priority, c.ObjectiveContribution, r.AgentId, key, c.ObjectiveId);
             _db.MarketingPlanCampaigns.Add(link);
@@ -260,7 +262,11 @@ public sealed partial class MarketingOperationsService
                 _db.MarketingPlanCampaignSegments.Add(new MarketingPlanCampaignSegment(Guid.NewGuid(), companyId, link.Id, planSegment.Id, "Selected by the approved plan portfolio.", c.AudienceApproach));
             }
             foreach (var content in c.ContentNeeds.Select((name, i) => new { name, i }))
-                _db.MarketingContentBriefs.Add(new MarketingContentBrief(Guid.NewGuid(), companyId, content.name, c.Purpose, c.AudienceApproach, c.Channels.FirstOrDefault() ?? "internal", c.CommunicationLanguage ?? "en", "professional", "Review campaign", draft.CampaignId, r.PlanId, c.LaunchUtc.AddDays(-Math.Max(1, content.i + 1)), userId, r.AgentId, c.SegmentVersionIds.FirstOrDefault(), c.ObjectiveContribution, evidenceRequirementsJson: JsonSerializer.Serialize(c.EvidenceReferences), approvalPolicyJson: JsonSerializer.Serialize(new { planId = r.PlanId, planVersion = r.ExpectedPlanVersion })));
+                _db.MarketingContentBriefs.Add(new MarketingContentBrief(Guid.NewGuid(), companyId, content.name, c.Purpose, c.AudienceApproach,
+                    c.Channels.FirstOrDefault() ?? "internal", communicationLanguage, "professional", c.CallToAction ?? string.Empty,
+                    draft.CampaignId, r.PlanId, c.LaunchUtc, userId, r.AgentId, c.SegmentVersionIds.FirstOrDefault(), c.ObjectiveContribution,
+                    offer: c.OfferBasis ?? string.Empty, evidenceRequirementsJson: JsonSerializer.Serialize(c.EvidenceReferences),
+                    approvalPolicyJson: JsonSerializer.Serialize(new { planId = r.PlanId, planVersion = r.ExpectedPlanVersion }), allowMissingCallToAction: true));
             if (c.TaskNeeds is { Count: > 0 })
             {
                 if (_tasks is null) throw new InvalidOperationException("Internal task creation is unavailable.");

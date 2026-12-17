@@ -1,5 +1,7 @@
+@inject Microsoft.Extensions.Localization.IStringLocalizer<VirtualCompany.Web.Localization.Marketing.MarketingOutcomeResources> OutcomeText
 @using VirtualCompany.Web.Features.Marketing
 @using static VirtualCompany.Web.Features.Marketing.MarketingEvidencePresentation
+@inject NavigationManager ChatNavigation
 
 <section class="marketing-plan-workspace">
     <div class="vc-panel marketing-section marketing-plan-list">
@@ -28,7 +30,7 @@
                     @foreach (var field in PlansState.PlanWorkshopDraft.Fields.Where(ShowDraftField))
                     {
                         <details>
-                            <summary><span><strong>@field.Label</strong><small>@Friendly(field.Status)</small></span><span>@DraftSummary(field.Value)</span></summary>
+                            <summary><span><strong>@field.Label</strong><small>@MarketingJourneyRoutes.State(field.Status, MarketingText)</small></span><span>@DraftSummary(field.Value)</span></summary>
                             <p>@DisplayDraftValue(field.Value)</p>
                         </details>
                     }
@@ -66,20 +68,27 @@
         @if (PlansState.SelectedPlan is null) { <MarketingEmpty Title="@MarketingText["SelectPlan"]" Message="@MarketingText["SelectPlanHelp"]" /> }
         else
         {
-            <div class="marketing-section__header"><div><span class="vc-kicker">@PlansState.SelectedPlan.Summary.StatusLabel</span><h2>@PlansState.SelectedPlan.Summary.Name</h2><p>@PlansState.SelectedPlan.Description</p></div><div class="marketing-inline-actions">@if (MarketingAgentId is Guid planAgentId && CompanyId is Guid planCompanyId) { <a class="btn btn-outline-primary" href="@($"/agents/{planAgentId:D}/chat?companyId={planCompanyId:D}")">@MarketingText["MessageMaya"]</a> }<button class="btn btn-primary" disabled="@IsSaving" @onclick="() => PrepareSelectedPlanPortfolioAsync.InvokeAsync()">@MarketingText["AskMayaForPlan"]</button></div></div>
+            <div class="marketing-section__header"><div><span class="vc-kicker">@PlansState.SelectedPlan.Summary.StatusLabel</span><h2>@PlansState.SelectedPlan.Summary.Name</h2><p>@PlansState.SelectedPlan.Description</p></div><div class="marketing-inline-actions">@if (MarketingAgentId is Guid planAgentId && CompanyId is Guid planCompanyId) { <a class="btn btn-outline-primary" href="@VirtualCompany.Web.Features.Agents.AgentIdentityPresentation.BuildChatUri(planCompanyId, planAgentId, ChatNavigation.Uri)">@MarketingText["MessageMaya"]</a> }</div></div>
+            <fieldset class="marketing-form marketing-form--compact" disabled="@IsSaving">
+                <legend>@OutcomeText["CampaignInputs"]</legend>
+                <label>@MarketingText["Offer"]<input maxlength="200" value="@PlansState.PortfolioOffer" @oninput="e => ChangeOffer(e.Value?.ToString())" /></label>
+                <label>@MarketingText["CallToAction"]<input maxlength="500" value="@PlansState.PortfolioCallToAction" @oninput="e => ChangeCta(e.Value?.ToString())" /></label>
+                <label>@MarketingText["Channel"]<select value="@PlansState.PortfolioChannel" @onchange="e => ChangeChannel(e.Value?.ToString())"><option value="email">@MarketingText["ChannelEmail"]</option><option value="social">@MarketingText["SocialPost"]</option><option value="website">@MarketingText["LandingPage"]</option></select></label>
+                <button class="btn btn-primary" disabled="@IsSaving" @onclick="() => PrepareSelectedPlanPortfolioAsync.InvokeAsync()">@MarketingText["AskMayaForPlan"]</button>
+            </fieldset>
             @if (!string.IsNullOrWhiteSpace(PlansState.PlanActionMessage)) { <div class="marketing-plan-attention" role="status"><strong>@MarketingText["PreparePlan"]</strong><span>@PlansState.PlanActionMessage</span></div> }
             <div class="marketing-inline-actions" aria-label="@MarketingText["PlanActions"]">@if (PlansState.SelectedPlan.AllowedActions.Contains("Submit for review")) { <button class="btn btn-outline-primary" disabled="@IsSaving" @onclick="() => SubmitSelectedPlanAsync.InvokeAsync()">@MarketingText["SubmitForReview"]</button> }@if (PlansState.SelectedPlan.AllowedActions.Contains("Activate plan")) { <button class="btn btn-outline-primary" disabled="@IsSaving" @onclick="() => ActivateSelectedPlanAsync.InvokeAsync()">@MarketingText["ActivatePlan"]</button> }</div>
             @if (PlansState.SelectedPlan.Summary.AttentionReason is not null) { <div class="marketing-plan-attention" role="status"><strong>@MarketingText["NeedsAttention"]</strong><span>@PlansState.SelectedPlan.Summary.AttentionReason</span></div> }
             <div class="marketing-plan-facts">
                 <div><span>@MarketingText["TabStrategy"]</span><strong>@(PlansState.SelectedPlan.Summary.StrategyTitle ?? MarketingText["GroundingUnavailable"].Value)</strong><small>@(PlansState.SelectedPlan.Summary.StrategyVersion is null ? MarketingText["LegacyPlan"].Value : $"Version {PlansState.SelectedPlan.Summary.StrategyVersion}")</small></div>
-                <div><span>@MarketingText["Budget"]</span><strong>@(PlansState.SelectedPlan.Summary.AllocatedBudget.ToString("N0")) of @(PlansState.SelectedPlan.Summary.PlannedBudget?.ToString("N0") ?? "unbounded") @PlansState.SelectedPlan.Summary.BudgetCurrency</strong><small>@(PlansState.SelectedPlan.Summary.RemainingBudget?.ToString("N0") ?? "No limit") remaining</small></div>
+                <div><span>@MarketingText["Budget"]</span><strong>@MarketingText["OfFormat", PlansState.SelectedPlan.Summary.AllocatedBudget.ToString("N0"), PlansState.SelectedPlan.Summary.PlannedBudget?.ToString("N0") ?? "unbounded", PlansState.SelectedPlan.Summary.BudgetCurrency]</strong><small>@MarketingText["RemainingFormat", PlansState.SelectedPlan.Summary.RemainingBudget?.ToString("N0") ?? MarketingText["NoLimit"].Value]</small></div>
                 <div><span>@MarketingText["TabObjectives"]</span><strong>@PlansState.SelectedPlan.Objectives.Count</strong><small>@string.Join(" · ", PlansState.SelectedPlan.Objectives.Select(x => x.Name))</small></div>
                 <div><span>@MarketingText["AudienceSegments"]</span><strong>@PlansState.SelectedPlan.Segments.Count</strong><small>@string.Join(" · ", PlansState.SelectedPlan.Segments.Select(x => $"{x.SegmentName} v{x.SegmentVersionNumber}"))</small></div>
             </div>
             <section class="marketing-plan-section"><h3>@MarketingText["Coverage"]</h3>@if (PlansState.SelectedPlan.Coverage.Count == 0) { <p class="marketing-success">@MarketingText["PlanCoverage"]</p> } else { @foreach (var finding in PlansState.SelectedPlan.Coverage) { <div class="marketing-coverage-row"><strong>@finding.Label</strong><span>@finding.Explanation</span></div> } }</section>
             <section class="marketing-plan-section"><div class="marketing-section__header"><div><h3>@MarketingText["CampaignPortfolio"]</h3><p>@MarketingText["CampaignDraftsHelp"]</p></div></div>
                 @if (PlansState.SelectedPlan.Campaigns.Count == 0) { <MarketingEmpty Title="@MarketingText["NoCampaignDrafts"]" Message="@MarketingText["NoCampaignDraftsHelp"]" /> }
-                <div class="marketing-portfolio-grid">@foreach (var campaign in PlansState.SelectedPlan.Campaigns) { <article><div><strong>@campaign.CampaignName</strong><span class="marketing-status">@Friendly(campaign.CampaignLifecycleStatus)</span></div><p>@campaign.Purpose</p><small>@campaign.SegmentVersionIds.Count target segment@(campaign.SegmentVersionIds.Count == 1 ? "" : "s") · @(campaign.AllocatedBudget?.ToString("N0") ?? "No allocation") @campaign.BudgetCurrency</small><small>@campaign.PlanningStartsUtc?.ToLocalTime().ToString("d") → @campaign.EndsUtc?.ToLocalTime().ToString("d")</small><a href="@WithCompany($"/app/sales/campaigns/{campaign.CampaignId:D}")">@MarketingText["OpenCampaign"]</a></article> }</div>
+                <div class="marketing-portfolio-grid">@foreach (var campaign in PlansState.SelectedPlan.Campaigns) { <article><div><strong>@campaign.CampaignName</strong><span class="marketing-status">@Friendly(campaign.CampaignLifecycleStatus)</span></div><p>@campaign.Purpose</p><small>@MarketingText[campaign.SegmentVersionIds.Count == 1 ? "TargetSegmentCountOne" : "TargetSegmentCountMany", campaign.SegmentVersionIds.Count] · @(campaign.AllocatedBudget?.ToString("N0") ?? MarketingText["NoAllocation"].Value) @campaign.BudgetCurrency</small><small>@campaign.PlanningStartsUtc?.ToLocalTime().ToString("d") → @campaign.EndsUtc?.ToLocalTime().ToString("d")</small><a href="@WithCompany($"/app/sales/campaigns/{campaign.CampaignId:D}")">@MarketingText["OpenCampaign"]</a></article> }</div>
             </section>
             <section class="marketing-plan-section"><h3>@MarketingText["Evidence"]</h3><p>@(PlansState.SelectedPlan.EvidenceReferences.Count == 0 ? MarketingText["NoEvidence"].Value : string.Join(" · ", PlansState.SelectedPlan.EvidenceReferences))</p>@if (PlansState.SelectedPlan.MissingEvidence.Count > 0) { <p class="marketing-warning">@MarketingText["NeedsEvidence", string.Join(" · ", PlansState.SelectedPlan.MissingEvidence)]</p> }</section>
             @if (PlansState.PortfolioProposal is not null) { <section class="marketing-plan-proposal" aria-live="polite"><div><span class="vc-kicker">@MarketingText["MayaProposal"]</span><h3>@MarketingText[PlansState.PortfolioProposal.Decision.Allowed ? "PortfolioReady" : "PortfolioChanges"]</h3><p>@PlansState.PortfolioProposal.Decision.Explanation</p></div>@foreach (var finding in PlansState.PortfolioProposal.Findings) { <p><strong>@finding.Label:</strong> @finding.Explanation</p> }@if (PlansState.PortfolioProposal.Decision.Allowed) { <button class="btn btn-primary" disabled="@IsSaving" @onclick="() => CommitSelectedPlanPortfolioAsync.InvokeAsync()">@MarketingText["CreateCampaignDrafts"]</button> }</section> }
@@ -89,6 +98,20 @@
 </section>
 
 @code {
+    private Guid? inputPlan;
+    protected override void OnParametersSet()
+    {
+        if (inputPlan == PlansState.SelectedPlan?.Summary.Id) return;
+        inputPlan = PlansState.SelectedPlan?.Summary.Id;
+        ChangeOffer(null);
+        ChangeCta(null);
+        ChangeChannel("email");
+    }
+    private void ChangeOffer(string? value) { PlansState.PortfolioOffer = value ?? ""; ClearProposal(); }
+    private void ChangeCta(string? value) { PlansState.PortfolioCallToAction = value ?? ""; ClearProposal(); }
+    private void ChangeChannel(string? value) { PlansState.PortfolioChannel = value ?? "email"; ClearProposal(); }
+    private void ClearProposal() { PlansState.PendingPortfolio = null; PlansState.PortfolioProposal = null; }
+
     [Parameter, EditorRequired] public MarketingPlansState PlansState { get; set; } = null!;
     [Parameter, EditorRequired] public MarketingSegmentsState SegmentsState { get; set; } = null!;
     [Parameter] public bool IsSaving { get; set; }

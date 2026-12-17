@@ -5,25 +5,18 @@
 <div class="page @(IsMonthlyDashboard ? "page--monthly" : IsTodayDashboard ? "page--today" : IsSalesDeal ? "page--sales-deal" : null)">
     <div class="sidebar">
         @* Keep the mobile nav toggle interactive without making the page body interactive. *@
-        <NavMenu @rendermode="InteractiveServer" />
+        <WorkspaceSidebar @rendermode="InteractiveServer" />
     </div>
 
     @if (IsMonthlyDashboard)
     {
         <div class="monthly-mobile-app-title">@CommonText["MonthlyWorkspaceTitle"]</div>
     }
-    else if (IsTodayDashboard)
-    {
-        <span class="today-mobile-alert" aria-hidden="true">
-            <svg viewBox="0 0 24 24" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-        </span>
-    }
-
     <main>
-        @if (!IsSupportQueue)
-        {
-            <div class="top-row px-4"></div>
-        }
+        <div class="top-row workspace-account-row">
+            <WorkspaceLanguageSelector />
+            <AccountMenu />
+        </div>
 
         <article class="@(IsSupportQueue ? "content support-queue-content" : "content px-4")">
             @Body

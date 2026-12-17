@@ -81,16 +81,22 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
 
     internal static TestWebApplicationFactory CreateSqlServer(
         TimeProvider timeProvider,
-        IReadOnlyList<IInterceptor>? dbInterceptors = null)
+        IReadOnlyList<IInterceptor>? dbInterceptors = null,
+        bool enableRetries = false)
+    {
+        var overrides = enableRetries ? new Dictionary<string, string?> { ["Testing:SqlRetries"] = "true" } : null;
+        return new TestWebApplicationFactory(timeProvider, overrides, false, dbInterceptors, CreateIsolatedSqlServerConnection());
+    }
+
+    internal static string CreateIsolatedSqlServerConnection()
     {
         var baseConnection = Environment.GetEnvironmentVariable(ApiSqlServerFactAttribute.ConnectionVariable)
             ?? throw new InvalidOperationException($"Set {ApiSqlServerFactAttribute.ConnectionVariable} before creating the SQL Server test host.");
-        var builder = new SqlConnectionStringBuilder(baseConnection)
+        return new SqlConnectionStringBuilder(baseConnection)
         {
             InitialCatalog = $"virtualcompany_accounting_scenario_{Guid.NewGuid():N}",
             MultipleActiveResultSets = false
-        };
-        return new TestWebApplicationFactory(timeProvider, null, false, dbInterceptors, builder.ConnectionString);
+        }.ConnectionString;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

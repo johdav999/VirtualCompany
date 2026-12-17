@@ -4,6 +4,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using VirtualCompany.Application.Sales;
 
+using VirtualCompany.Infrastructure.Sales.Sales;
+
 namespace VirtualCompany.Infrastructure.Sales;
 
 internal sealed class TeamsPresenterReadinessService(
@@ -66,79 +68,79 @@ internal sealed class TeamsPresenterReadinessService(
         {
             Check(TeamsPresenterReadinessCheckNames.Configuration, configurationIssues.Count == 0,
                 TeamsPresenterReadinessReasonCodes.ConfigurationInvalid,
-                configurationIssues.Count == 0 ? "Teams presenter configuration passed fail-closed validation." : SafeIssueSummary(configurationIssues)),
+                configurationIssues.Count == 0 ? TeamsOrganizerText.Get("ReadinessTeamsPresenterConfigurationPassedFailClosed") : SafeIssueSummary(configurationIssues)),
             Check(TeamsPresenterReadinessCheckNames.Identity,
                 !configurationIssues.Any(issue => issue.Code.Contains("_id_", StringComparison.Ordinal)),
                 TeamsPresenterReadinessReasonCodes.IdentityInvalid,
-                "Teams, bot, and web application IDs must be non-placeholder GUIDs."),
+                TeamsOrganizerText.Get("ReadinessTeamsBotAndWebApplicationIds")),
             Check(TeamsPresenterReadinessCheckNames.Urls,
                 !configurationIssues.Any(issue => issue.Code.Contains("url", StringComparison.Ordinal) ||
                                                   issue.Code.Contains("origin_invalid", StringComparison.Ordinal) ||
                                                   issue.Code == "web_application_resource_invalid"),
                 TeamsPresenterReadinessReasonCodes.UrlInvalid,
-                "All Teams presenter content, consent, metadata, and callback URLs must be exact HTTPS URLs."),
+                TeamsOrganizerText.Get("ReadinessAllTeamsPresenterContentConsentMetadata")),
             Check(TeamsPresenterReadinessCheckNames.Domains,
                 !configurationIssues.Any(issue => issue.Code.Contains("origin_mismatch", StringComparison.Ordinal)),
                 TeamsPresenterReadinessReasonCodes.DomainMismatch,
-                "Configured callback and content URLs must match their declared origins."),
+                TeamsOrganizerText.Get("ReadinessConfiguredCallbackAndContentUrlsMust")),
             Check(TeamsPresenterReadinessCheckNames.MediaRoute, !requestsCalling || approvedRoute,
                 TeamsPresenterReadinessReasonCodes.MediaRouteNotApproved,
                 requestsCalling
-                    ? "Calling capabilities require an explicitly approved Teams application-hosted or certified-provider route."
-                    : "No Teams calling or media capability is requested."),
+                    ? TeamsOrganizerText.Get("ReadinessCallingCapabilitiesRequireAnExplicitlyApproved")
+                    : TeamsOrganizerText.Get("ReadinessNoTeamsCallingOrMediaCapability")),
             Check(TeamsPresenterReadinessCheckNames.Credential, credentialConfigured,
                 TeamsPresenterReadinessReasonCodes.CredentialMissing,
-                "Configure managed identity, workload identity, a certificate reference, or a development-only client-secret reference."),
+                TeamsOrganizerText.Get("ReadinessConfigureManagedIdentityWorkloadIdentityA")),
             Check(TeamsPresenterReadinessCheckNames.Package, packageReady,
                 TeamsPresenterReadinessReasonCodes.PackageInvalid,
                 packageReady
-                    ? $"Teams manifest {TeamsPresenterPackageBuilder.ManifestVersion}, icons, domains, and package inputs are valid."
+                    ? string.Format(TeamsOrganizerText.Get("ValidManifest"), TeamsPresenterPackageBuilder.ManifestVersion)
                     : SafePackageIssueSummary(packageIssues)),
             Check(TeamsPresenterReadinessCheckNames.TenantApproval, consentReady,
                 registration?.FailureCode ?? TeamsPresenterReadinessReasonCodes.TenantApprovalNotVerified,
                 registration is null
-                    ? "Select a company with an explicit Entra tenant association."
-                    : consentReady ? "Tenant administrator consent was verified." : "Tenant administrator consent is pending, rejected, or revoked."),
+                    ? TeamsOrganizerText.Get("ReadinessSelectACompanyWithAnExplicit")
+                    : consentReady ? TeamsOrganizerText.Get("ReadinessTenantAdministratorConsentWasVerified") : TeamsOrganizerText.Get("ReadinessTenantAdministratorConsentIsPendingRejected")),
             Check(TeamsPresenterReadinessCheckNames.Token, permissionsReady && registration?.PermissionsVerifiedUtc is not null,
                 registration?.FailureCode ?? TeamsPresenterReadinessReasonCodes.TokenNotVerified,
-                permissionsReady ? "An app-only Graph token was acquired for the associated tenant." : "No current app-only token permission evidence is recorded.",
+                permissionsReady ? TeamsOrganizerText.Get("ReadinessAnAppOnlyGraphTokenWas") : TeamsOrganizerText.Get("ReadinessNoCurrentAppOnlyTokenPermission"),
                 permissionsReady ? null : 300),
             Check(TeamsPresenterReadinessCheckNames.Permissions, permissionsReady,
                 registration?.FailureCode ?? TeamsPresenterReadinessReasonCodes.PermissionsNotVerified,
                 permissionsReady
-                    ? "The token contains exactly the approved Teams application permissions."
-                    : "The required Teams application permissions are missing, excessive, revoked, or not verified."),
+                    ? TeamsOrganizerText.Get("ReadinessTheTokenContainsExactlyTheApproved")
+                    : TeamsOrganizerText.Get("ReadinessTheRequiredTeamsApplicationPermissionsAre")),
             Check(TeamsPresenterReadinessCheckNames.TenantPolicy, policyReady,
                 TeamsPresenterReadinessReasonCodes.TenantPolicyNotVerified,
                 policyReady
-                    ? "A platform administrator attested the required tenant Teams policy configuration."
-                    : "Tenant Teams policy configuration has not been attested or was revoked."),
+                    ? TeamsOrganizerText.Get("ReadinessAPlatformAdministratorAttestedTheRequired")
+                    : TeamsOrganizerText.Get("ReadinessTenantTeamsPolicyConfigurationHasNot")),
             Check(TeamsPresenterReadinessCheckNames.CallbackAuthentication, callbackReady,
                 TeamsPresenterReadinessReasonCodes.CallbackAuthenticationNotReady,
                 callbackReady
-                    ? "Signed callback identity can resolve to this enabled company registration."
-                    : "Callback identity remains blocked until tenant consent, exact permissions, and policy attestation are ready."),
+                    ? TeamsOrganizerText.Get("ReadinessSignedCallbackIdentityCanResolveTo")
+                    : TeamsOrganizerText.Get("ReadinessCallbackIdentityRemainsBlockedUntilTenant")),
             Check(TeamsPresenterReadinessCheckNames.CallControl, callControlReady,
                 callControlReady ? TeamsPresenterReadinessReasonCodes.Ready : TeamsPresenterReadinessReasonCodes.CallControlNotImplemented,
                 callControlReady
-                    ? "Durable Graph call control, authenticated callbacks, and reconciliation are ready for this tenant."
-                    : "Call control requires valid configuration and a ready tenant registration."),
+                    ? TeamsOrganizerText.Get("ReadinessDurableGraphCallControlAuthenticatedCallbacks")
+                    : TeamsOrganizerText.Get("ReadinessCallControlRequiresValidConfigurationAnd")),
             Check(TeamsPresenterReadinessCheckNames.SharedStage, sharedStageReady,
                 TeamsPresenterReadinessReasonCodes.SharedStageNotImplemented,
                 sharedStageReady
-                    ? "The Teams-hosted Blazor stage and private side panel are enabled for the verified tenant."
-                    : "The shared stage requires its feature gate, package, configuration, and tenant callback identity."),
+                    ? TeamsOrganizerText.Get("ReadinessTheTeamsHostedBlazorStageAnd")
+                    : TeamsOrganizerText.Get("ReadinessTheSharedStageRequiresItsFeature")),
             Check(TeamsPresenterReadinessCheckNames.MediaHost, mediaHostReady,
                 mediaHostStatus?.State == TeamsMediaHostStates.Draining
                     ? TeamsPresenterReadinessReasonCodes.MediaHostDraining
                     : mediaHostStatus?.Checks.FirstOrDefault(check => !check.Ready)?.ReasonCode ??
                       mediaHealth.ReasonCode ?? TeamsPresenterReadinessReasonCodes.MediaHostNotVerified,
                 mediaHostReady
-                    ? $"The approved Azure media host is accepting calls with SDK {mediaHostStatus?.MediaSdkVersion ?? mediaHealth.SdkVersion ?? "unknown"}."
-                    : "The Azure media host is disabled, draining, at capacity, or failed a runtime prerequisite."),
+                    ? string.Format(TeamsOrganizerText.Get("MediaAccepting"), mediaHostStatus?.MediaSdkVersion ?? mediaHealth.SdkVersion ?? TeamsOrganizerText.Get("Unknown"))
+                    : TeamsOrganizerText.Get("ReadinessTheAzureMediaHostIsDisabled")),
             Check(TeamsPresenterReadinessCheckNames.Rollout, rollout?.Allowed == true,
                 rollout?.ReasonCode ?? TeamsPresenterReadinessReasonCodes.ProductionDisabled,
-                rollout?.Message ?? "Select a company to evaluate its controlled rollout gates.")
+                rollout?.Message ?? TeamsOrganizerText.Get("ReadinessSelectACompanyToEvaluateIts"))
         };
 
         var configuredCapabilities = new TeamsPresenterCapabilityStateDto(

@@ -1,5 +1,20 @@
 namespace VirtualCompany.Application.Finance;
 
+public static class SupplierBillAccountingAgentToolIds
+{
+    public const string ReadPostingState = "finance.supplier_bills.read_posting_state";
+    public const string PrepareAccounting = "finance.supplier_bills.prepare_accounting";
+    public const string SubmitAccounting = "finance.supplier_bills.submit_accounting";
+    public const string PostApproved = "finance.supplier_bills.post_approved_accounting";
+    public const string RequestPaymentProposal = "finance.supplier_bills.request_payment_proposal";
+}
+
+public static class SupplierBillAccountingPostingIdentity
+{
+    public static string Build(Guid billId, long version) =>
+        FormattableString.Invariant($"supplier-bill-accounting-post:{billId:N}:v{version}");
+}
+
 public static class SupplierBillTaxTreatmentValues
 {
     public const string Recoverable = "recoverable";
@@ -53,11 +68,24 @@ public sealed record PreviewSupplierBillAccountingQuery(
     Guid CompanyId, Guid BillId, SupplierBillAccountingInput Input, Guid ActorUserId);
 public sealed record SubmitSupplierBillAccountingCommand(
     Guid CompanyId, Guid BillId, SupplierBillAccountingInput Input, long? ExpectedVersion,
-    string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
+    string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null)
+{
+    public string? ExpectedPreviewHash { get; init; }
+    public Guid? OriginatingAgentApprovalId { get; init; }
+}
+
+public static class SupplierBillAccountingApprovalEvidence
+{
+    public const string OriginatingAgentApprovalId = "originatingAgentApprovalId";
+}
 public sealed record PostSupplierBillAccountingCommand(
     Guid CompanyId, Guid BillId, long ExpectedVersion, string IdempotencyKey,
-    Guid ActorUserId, string? CorrelationId = null);
+    Guid ActorUserId, string? CorrelationId = null)
+{
+    public Guid? ExecutingAgentId { get; init; }
+}
 public sealed record GetSupplierBillAccountingQuery(Guid CompanyId, Guid BillId);
+public sealed record GetSupplierBillPostingApprovalQuery(Guid CompanyId, Guid BillId, long? CurrentVersion, Guid? ApprovalId);
 public sealed record CreateNativeSupplierCreditNoteCommand(
     Guid CompanyId, Guid OriginalBillId, string CreditNoteNumber, DateOnly BillDate,
     DateOnly DueDate, string Reason, SupplierBillAccountingInput Accounting,
@@ -72,6 +100,11 @@ public interface ISupplierBillAccountingPolicy
 {
     Task<SupplierBillAccountingPreviewDto> PreviewAsync(
         PreviewSupplierBillAccountingQuery query, CancellationToken cancellationToken);
+}
+
+public interface ISupplierBillPostingApprovalQuery
+{
+    Task<SupplierBillPostingApprovalDto?> GetAsync(GetSupplierBillPostingApprovalQuery query, CancellationToken cancellationToken);
 }
 
 public interface ISupplierBillAccountingService

@@ -138,7 +138,7 @@
                         {
                             <section class="room-pending-turn" aria-label="@SalesText["RoomPendingTurn"]">
                                 <div><strong>@SalesText[floor.Overlap ? "RoomOverlap" : "RoomCustomerAsked"]</strong><span>@PendingTurnLabel(floor.PendingTurnState)</span></div>
-                                <p><b>@(floor.PendingParticipantLabel ?? "Participant")</b> · @SalesText[floor.PendingQuestionId.HasValue ? "RoomAnswerReady" : "RoomNoTranscriptQuestion"]</p>
+                                <p><b>@(floor.PendingParticipantLabel ?? SalesText["ClosingParticipant"].Value)</b> · @SalesText[floor.PendingQuestionId.HasValue ? "RoomAnswerReady" : "RoomNoTranscriptQuestion"]</p>
                                 @if (floor.PendingTurnState is "confirmation_required" or "host_invocation_required")
                                 {
                                     <div class="room-floor__actions"><button type="button" class="room-primary" disabled="@agentBusy" @onclick="ConfirmPendingTurn">@SalesText["RoomApproveAnswer"]</button><button type="button" disabled="@agentBusy" @onclick="DismissPendingTurn">@SalesText["RoomDismiss"]</button></div>
@@ -149,7 +149,7 @@
                         {
                             <div class="room-stop-receipt">
                                 <div><strong>@SalesText["RoomPlaybackStop", floor.PlaybackStop.State.Replace('_', ' ')]</strong><b>@(floor.PlaybackStop.ElapsedMilliseconds?.ToString() ?? "—") ms</b></div>
-                                <small>@floor.PlaybackStop.AcknowledgedCount of @floor.PlaybackStop.RequiredCount clients acknowledged</small>
+                                <small>@SalesText["OfClientsAcknowledgedFormat", floor.PlaybackStop.AcknowledgedCount, floor.PlaybackStop.RequiredCount]</small>
                             </div>
                         }
                     }
@@ -171,7 +171,7 @@
                     {
                         <div class="room-agent__paused" role="status"><strong>@(agent.Conversation?.Phase == "expired" ? SalesText["RoomEndedState"].Value : agent.Conversation?.Phase == "unavailable" ? SalesText["RoomRealtimeUnavailable"].Value : agent.LastErrorCode == "conversation_disabled" ? SalesText["RoomRealtimeDisabled"].Value : SalesText["RoomAiPaused"].Value)</strong><p>@(agent.Conversation?.Reason ?? agent.LastErrorSummary ?? SalesText["RoomConsentReview"].Value)</p><small>@SalesText["RoomHumanCallSentence"]</small></div>
                     }
-                    <label class="room-field" for="room-agent-question">Ask a typed question
+                    <label class="room-field" for="room-agent-question">@SalesText["RoomAskTyped"]
                         <textarea id="room-agent-question" rows="3" maxlength="2000" @bind="agentQuestion" placeholder="@SalesText["RoomTypeQuestion"]"></textarea>
                     </label>
                     <button type="button" class="room-agent__wide" disabled="@(agentBusy || agent?.AgentId is null || string.IsNullOrWhiteSpace(agentQuestion))" @onclick="AskAgent">@SalesText["RoomCheckSources"]</button>
@@ -205,7 +205,7 @@
                             <dl><div><dt>@SalesText["RoomReceived"]</dt><dd>@FormatDuration(agent.ReceivedAudioMilliseconds)</dd></div>
                                 <div><dt>@SalesText["RoomSpeech"]</dt><dd>@FormatDuration(agent.DetectedSpeechMilliseconds)</dd></div>
                                 <div><dt>@SalesText["RoomForwarded"]</dt><dd>@FormatDuration(agent.ForwardedAudioMilliseconds)</dd></div>
-                                <div><dt>@SalesText["RoomProviderBilled"]</dt><dd>@(agent.ProviderBilledAudioMilliseconds is long billed ? FormatDuration(billed) : "Not reported")</dd></div></dl>
+                                <div><dt>@SalesText["RoomProviderBilled"]</dt><dd>@(agent.ProviderBilledAudioMilliseconds is long billed ? FormatDuration(billed) : SalesText["RoomProviderNotReported"].Value)</dd></div></dl>
                             <p>@SalesText["RoomBillingProof"]</p>
                         </details>
                     }
@@ -214,7 +214,7 @@
                 {
                     <section class="room-presenter" aria-label="@SalesText["RoomPrivatePresentation"]">
                         <div class="room-private-label"><span aria-hidden="true">●</span><strong>@SalesText["RoomPrivate"]</strong></div>
-                        <div class="room-deck-ready"><strong>@SalesText["RoomDeckReady"]</strong><span>@presentationStage.SlideCount slides · version @presentationStage.DeckVersion</span>
+                        <div class="room-deck-ready"><strong>@SalesText["RoomDeckReady"]</strong><span>@SalesText["SlidesVersionFormat", presentationStage.SlideCount, presentationStage.DeckVersion]</span>
                             @if (host?.InvitationId is Guid invitationId)
                             { <a href="@($"/app/sales/meeting-invitations/{invitationId:D}/prepare")">@SalesText["RoomSelectDeck"]</a> }
                         </div>
@@ -244,14 +244,14 @@
                         <div class="room-notes"><strong>@SalesText["RoomNotes"]</strong><p>@(presentationPrivate.SpeakerNotes ?? SalesText["RoomNoNotes"].Value)</p></div>
                         <dl class="room-presenter__facts">
                             <div><dt>@SalesText["RoomObjective"]</dt><dd>@presentationPrivate.Objective</dd></div>
-                            <div><dt>@SalesText["LeadDuration"]</dt><dd>@SalesText["RoomAbout"] @presentationPrivate.ExpectedDurationSeconds seconds</dd></div>
+                            <div><dt>@SalesText["LeadDuration"]</dt><dd>@SalesText["SecondsFormat", SalesText["RoomAbout"], presentationPrivate.ExpectedDurationSeconds]</dd></div>
                             <div><dt>@SalesText["RoomNextSlideCue"]</dt><dd>@presentationPrivate.TransitionText</dd></div>
                         </dl>
                         @if (readiness is not null)
                         {
                             <div class="room-readiness">
                                 <strong>@SalesText["RoomReadiness"]</strong>
-                                <p><b>@readiness.RenderedCount of @readiness.RequiredCount rendered</b></p>
+                                <p><b>@SalesText["OfRenderedFormat", readiness.RenderedCount, readiness.RequiredCount]</b></p>
                                 @foreach (var audience in readiness.Audience.Where(x => x.State is not ("rendered" or "overridden")))
                                 {
                                     <div class="room-readiness__person"><span>@audience.DisplayName</span><small>@ReadinessLabel(audience.State)</small></div>
@@ -384,7 +384,19 @@
             Presentation.AgentPlaybackStarted += StartAgentPlayback;
             module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/sales-human-room.mjs");
             reference = DotNetObjectReference.Create(this);
-            await module.InvokeVoidAsync("initialize", root, reference);
+            await module.InvokeVoidAsync("initialize", root, reference, new
+            {
+                systemDefault = SalesText["RoomDeviceDefault"].Value,
+                microphone = SalesText["RoomMicrophone"].Value,
+                camera = SalesText["RoomCamera"].Value,
+                speaker = SalesText["RoomSpeaker"].Value,
+                participant = SalesText["ClosingParticipant"].Value,
+                salesAgent = SalesText["RoomSalesAgentRole"].Value,
+                you = SalesText["RoomLocalParticipant"].Value,
+                screen = SalesText["RoomScreenLabel"].Value,
+                muted = SalesText["RoomMutedLabel"].Value,
+                waiting = SalesText["RoomWaitingForConnection"].Value
+            });
             if (!HostCompanyId.HasValue)
             {
                 var entry = await module.InvokeAsync<Entry>("entry", RoomId.ToString("D"));

@@ -217,10 +217,10 @@ public sealed class GuidedWorkSurfaceTests
         var workshop = Read("src", "VirtualCompany.Web", "Pages", "GuidedWorkSession.razor");
 
         Assert.Contains("GuidedWorkApi.ListAsync(companyId, artifactType: \"marketing_segment\")", marketing, StringComparison.Ordinal);
-        Assert.Contains("UNSAVED WORKSHOP DRAFT", marketing, StringComparison.Ordinal);
-        Assert.Contains("Resume and finish", marketing, StringComparison.Ordinal);
+        Assert.Contains("UnsavedWorkshop", marketing, StringComparison.Ordinal);
+        Assert.Contains("FinishWorkshop", marketing, StringComparison.Ordinal);
         Assert.Contains("section=Segments", workshop, StringComparison.Ordinal);
-        Assert.Contains("Open saved result", workshop, StringComparison.Ordinal);
+        Assert.Contains("OpenSavedResult", workshop, StringComparison.Ordinal);
         Assert.Contains("DraftChangeCount()", workshop, StringComparison.Ordinal);
         Assert.Contains("validationDetails", Read("src", "VirtualCompany.Web", "Services", "GuidedWorkApiClient.cs"), StringComparison.Ordinal);
     }

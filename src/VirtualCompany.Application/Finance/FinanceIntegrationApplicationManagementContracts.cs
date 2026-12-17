@@ -21,7 +21,14 @@ public sealed record FinanceIntegrationApplicationDefinition(
     string ConfigurationSectionName,
     string CallbackPath,
     IReadOnlyCollection<string> SupportedScopes,
-    IReadOnlyCollection<string> DefaultScopes);
+    IReadOnlyCollection<string> DefaultScopes,
+    IReadOnlyCollection<string>? RequiredScopes = null,
+    bool RequireSecureCallback = false)
+{
+    public bool PermitsScopes(IReadOnlyCollection<string> scopes) =>
+        scopes.Count > 0 && scopes.All(s => SupportedScopes.Contains(s, StringComparer.OrdinalIgnoreCase))
+        && (RequiredScopes is null || RequiredScopes.All(s => scopes.Contains(s, StringComparer.OrdinalIgnoreCase)));
+}
 
 public interface IFinanceIntegrationApplicationDefinition
 {

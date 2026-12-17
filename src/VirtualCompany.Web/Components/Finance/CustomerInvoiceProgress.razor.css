@@ -1,0 +1,132 @@
+.invoice-progress {
+    background: #fff;
+    border: 1px solid #dfe6ef;
+    border-radius: .7rem;
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.invoice-progress summary {
+    color: #0f172a;
+    font-size: .8rem;
+    font-weight: 600;
+    padding: .5rem .7rem;
+}
+
+.invoice-progress__steps {
+    display: grid;
+    gap: .3rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: .3rem .6rem .65rem;
+}
+
+.invoice-progress__step {
+    --step-border: #8d9cb1;
+    --step-color: #43536a;
+    --step-fill: #edf2f7;
+    align-content: start;
+    display: grid;
+    gap: .28rem;
+    justify-items: center;
+    min-width: 0;
+    position: relative;
+    text-align: center;
+}
+
+.invoice-progress__step[data-state="complete"] {
+    --step-border: #16845b;
+    --step-color: #116040;
+    --step-fill: #e8f7ef;
+}
+
+.invoice-progress__step[data-state="attention"] {
+    --step-border: #b36909;
+    --step-color: #824807;
+    --step-fill: #fff3d8;
+}
+
+.invoice-progress__step[data-state="active"] {
+    --step-border: #2563eb;
+    --step-color: #1e40af;
+    --step-fill: #eaf1ff;
+}
+
+.invoice-progress__step:not(:last-child)::after {
+    background: #ced7e5;
+    content: "";
+    height: 2px;
+    inset-inline-start: calc(50% + .85rem);
+    position: absolute;
+    top: .7rem;
+    width: calc(100% - 1.4rem);
+}
+
+.invoice-progress__step[data-state="complete"]::after { background: #78ba9f; }
+
+.invoice-progress__marker {
+    align-items: center;
+    background: var(--step-fill);
+    border: 1.5px solid var(--step-border);
+    border-radius: 50%;
+    color: var(--step-color);
+    display: inline-flex;
+    font-size: .85rem;
+    font-weight: 700;
+    height: 1.5rem;
+    justify-content: center;
+    line-height: 1;
+    width: 1.5rem;
+}
+
+.invoice-progress__step[data-state="complete"] .invoice-progress__marker::before { content: "\2713"; }
+.invoice-progress__step[data-state="attention"] .invoice-progress__marker::before { content: "!"; }
+.invoice-progress__step[data-state="active"] .invoice-progress__marker::before { content: "\2192"; }
+
+.invoice-progress__name {
+    color: #17243b;
+    font-size: .77rem;
+    font-weight: 650;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.invoice-progress__state {
+    background: var(--step-fill);
+    border-radius: .28rem;
+    color: var(--step-color);
+    font-size: .72rem;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    padding: .17rem .35rem;
+}
+
+.invoice-progress__next {
+    align-items: center;
+    background: #edf4ff;
+    border-bottom: 1px solid #dfe6ef;
+    color: #253953;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: .8rem;
+    gap: .2rem .55rem;
+    justify-content: space-between;
+    padding: .6rem .7rem;
+}
+
+.invoice-progress__next[data-attention="true"] { background: #fff5df; color: #734313; }
+.invoice-progress__next div { flex: 1 1 12rem; min-width: 0; }
+.invoice-progress__next i { font-size: 1.15rem; color: #2563eb; }
+.invoice-progress__next small { font-size: .72rem; }
+.invoice-progress__next strong { display: block; font-size: .87rem; }
+.invoice-progress__next p { margin: .1rem 0 0; }
+.invoice-progress__next a { color: #174ca6; font-weight: 650; }
+
+@container invoice-detail (max-width: 26rem) {
+    .invoice-progress__steps { gap: .45rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .invoice-progress__step { background: #f7f9fc; border-radius: .4rem; padding: .4rem .3rem; }
+    .invoice-progress__step::after { display: none; }
+}

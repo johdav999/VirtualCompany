@@ -16,7 +16,7 @@
 
 .operation-header > div:first-child { max-width: 760px; }
 .eyebrow { color: #2563eb; font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-.operation-header h1 { margin: 6px 0 7px; font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.15; font-weight: 650; letter-spacing: -.025em; }
+.operation-header h1 { margin: 6px 0 7px; font-size: clamp(1.75rem, calc(3vw * var(--vc-text-scale)), 2.25rem); line-height: 1.15; font-weight: 650; letter-spacing: -.025em; }
 .operation-header p { margin: 0; color: #64748b; font-size: .96rem; line-height: 1.55; }
 .header-actions { display: flex; gap: 10px; flex: 0 0 auto; }
 
@@ -252,7 +252,7 @@
 .daily-budget { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
 .daily-budget > div { min-width: 0; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
 .daily-budget span { display: block; color: #64748b; font-size: 12px; }
-.daily-budget strong { display: block; margin-top: 4px; color: #0f172a; font-size: 18px; }
+.daily-budget strong { display: block; margin-top: 4px; color: #0f172a; font-size: var(--vc-display-value-size, 18px); }
 .daily-budget small { color: #64748b; font-size: 11px; font-weight: 600; }
 .button-danger { border: 1px solid #fecaca; border-radius: 8px; background: #fff; color: #b91c1c; padding: 9px 14px; font-size: .78rem; font-weight: 650; }
 .button-danger:hover { background: #fef2f2; }

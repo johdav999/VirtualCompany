@@ -72,6 +72,7 @@ public sealed class TeamsMeetingContextService(IJSRuntime jsRuntime, HttpClient 
     public async Task<TeamsStageShareResult> ConfigureTabAsync(
         string sidePanelUrl,
         string websiteUrl,
+        string displayName,
         CancellationToken cancellationToken = default)
     {
         if (_module is null || Current?.InTeams != true)
@@ -80,7 +81,7 @@ public sealed class TeamsMeetingContextService(IJSRuntime jsRuntime, HttpClient 
         }
 
         return await _module.InvokeAsync<TeamsStageShareResult>(
-            "configureTab", cancellationToken, sidePanelUrl, websiteUrl);
+            "configureTab", cancellationToken, sidePanelUrl, websiteUrl, displayName);
     }
 
     public async ValueTask DisposeAsync()

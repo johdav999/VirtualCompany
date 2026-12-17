@@ -1,0 +1,12 @@
+.offer-page{width:min(42rem,calc(100% - 2rem));margin:clamp(1.5rem,5vw,4rem) auto;padding:clamp(1.15rem,4vw,2.4rem);background:var(--bs-body-bg,#fff);border:1px solid var(--bs-border-color,#dce2e9);border-top:4px solid #26476b;border-radius:.8rem;color:var(--bs-body-color,#17243b);box-shadow:0 .5rem 2rem rgb(28 50 77 / 6%)}
+.offer-page h1{font-size:clamp(1.65rem,calc(4vw * var(--vc-text-scale)),2.12rem);line-height:1.15;font-weight:650;letter-spacing:-.025em}
+.offer-description{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin-bottom:1.5rem}
+.offer-page form{display:grid;gap:1rem}
+.contact-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem}
+.offer-page label{display:grid;gap:.3rem;font-weight:600}
+.offer-page input:not([type=checkbox]),.offer-page textarea{width:100%;border:1px solid #aeb9c8;border-radius:.4rem;padding:.55rem;color:inherit;background:inherit}
+.contact-permission{border-top:1px solid var(--bs-border-color,#dce2e9);padding-top:1rem;font-size:.95rem}
+.contact-permission p{margin:0}
+.offer-page .opt-in{display:flex;align-items:baseline;gap:.6rem;font-weight:400;margin-top:.7rem;cursor:pointer}
+.offer-page button{justify-self:start;min-height:44px;padding-inline:1.2rem;font-weight:600}
+@media(max-width:480px){.offer-page button{width:100%}}

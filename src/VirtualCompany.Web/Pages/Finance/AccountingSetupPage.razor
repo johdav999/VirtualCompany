@@ -24,22 +24,30 @@
     @if (SetupStatus?.IsConfigured == true && !ShowSetupEditor)
     {
         <section class="accounting-complete-card" aria-labelledby="accounting-setup-complete-title">
-            <div class="accounting-complete-card__icon" aria-hidden="true">✓</div>
+            <div class="accounting-complete-card__icon" aria-hidden="true">@(IsSavedSetupReady ? "✓" : "!")</div>
             <div>
-                <span class="dashboard-kicker">@FinanceText["AccountingSetupCompleteKicker"]</span>
-                <h2 id="accounting-setup-complete-title">@FinanceText["AccountingSetupCompleteTitle"]</h2>
-                <p>@FinanceText["AccountingSetupCompleteDescription"]</p>
+                <h2 id="accounting-setup-complete-title">@FinanceText[IsSavedSetupReady ? "AccountingSetupCompleteTitle" : "AccountingSetupNeedsCompletion"]</h2>
+                @if (IsSavedSetupReady || NeedsExistingSetupCompletion)
+                {
+                    <p>@FinanceText[IsSavedSetupReady ? "AccountingSetupCompleteDescription" : "AccountingSetupResumeDescription"]</p>
+                }
                 @if (SetupStatus.Configuration is not null)
                 {
                     <dl class="accounting-summary-list">
                         <div><dt>@FinanceText["BaseCurrency"]</dt><dd>@SetupStatus.Configuration.BaseCurrency</dd></div>
                         <div><dt>@FinanceText["AccountingPolicy"]</dt><dd>@DisplayPolicyName</dd></div>
                         <div><dt>@FinanceText["FiscalYearStarts"]</dt><dd>@FormatFiscalStart(SetupStatus.Configuration)</dd></div>
-                        <div><dt>@FinanceText["AccountingReadiness"]</dt><dd>@(SetupStatus.IsReady ? FinanceText["Ready"] : FinanceText["NeedsReview"])</dd></div>
+                        <div><dt>@FinanceText["AccountingReadiness"]</dt><dd>@(IsSavedSetupReady ? FinanceText["Ready"] : FinanceText["NeedsReview"])</dd></div>
                     </dl>
                 }
+                @if (!string.IsNullOrWhiteSpace(ActionError)) { <div class="alert alert-danger" role="alert">@ActionError</div> }
+                @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert alert-success" role="status">@SuccessMessage</div> }
                 <div class="d-flex flex-wrap gap-2 mt-3">
-                    <a class="btn btn-primary" href="@FinanceRoutes.WithCompanyContext(FinanceRoutes.AccountingAccounts, AccessState.CompanyId)">@FinanceText["ReviewAccounts"]</a>
+                    @if (NeedsExistingSetupCompletion && CanManageAccounting)
+                    {
+                        <button class="btn btn-primary" type="button" disabled="@IsSaving" @onclick="CompleteExistingSetupAsync">@(IsSaving ? FinanceText["CompletingSetup"] : FinanceText["CompleteSetup"])</button>
+                    }
+                    <a class="btn @(NeedsExistingSetupCompletion && CanManageAccounting ? "btn-outline-primary" : "btn-primary")" href="@FinanceRoutes.WithCompanyContext(FinanceRoutes.AccountingAccounts, AccessState.CompanyId)">@FinanceText["ReviewAccounts"]</a>
                     <a class="btn btn-outline-primary" href="@FinanceRoutes.WithCompanyContext(FinanceRoutes.AccountingPeriods, AccessState.CompanyId)">@FinanceText["ReviewPeriods"]</a>
                     @if (RequiresLegalProfile && CanManageAccounting) { <button class="btn btn-outline-primary" type="button" @onclick="BeginSwedishEdit">@FinanceText["ReviewLegalSetup"]</button> }
                     <button class="btn btn-outline-secondary" type="button" @onclick="ReloadAsync">@CommonText["Refresh"]</button>

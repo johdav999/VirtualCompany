@@ -1,56 +1,132 @@
 @using VirtualCompany.Web.Features.Marketing
 @using static VirtualCompany.Web.Features.Marketing.MarketingEvidencePresentation
+@using System.Text.Json
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Marketing.AcquisitionResources> JourneyText
+@inject MarketingApiClient JourneyApi
+@inject MarketingOperationalApiClient Campaigns
+
+@if (CompanyId is Guid company && CampaignId is Guid campaign)
+{
+    <MarketingAcquisitionPanel CompanyId="company" CampaignId="campaign" ExpandSetup="true" />
+}
+else
+{
+    <section class="vc-panel marketing-section"><div class="marketing-section__header"><div><h2><MarketingStudioIcon Name="people" /> @JourneyText["Welcome"]</h2>
+        <p>@JourneyText["ChooseCampaign"]</p></div><a class="btn btn-outline-primary" href="@($"/marketing?section=Overview&companyId={CompanyId:D}")">@JourneyText["Campaigns"]</a></div>
+        @foreach (var entry in availableCampaigns)
+        {
+            <a class="btn btn-sm btn-outline-primary me-2 mb-2" href="@($"/marketing?section=Journeys&companyId={CompanyId:D}&campaignId={entry.Id:D}")">@entry.Name</a>
+        }
+        @if (campaignLoadFailed) { <button class="btn btn-link" @onclick="LoadCampaigns">@JourneyText["Retry"]</button> }
+    </section>
+}
 
 <section class="marketing-journey-workspace">
     <div class="vc-panel marketing-section marketing-journey-list">
-        <div class="marketing-section__header"><div><span class="vc-kicker">LIFECYCLE</span><h2>Customer journeys</h2></div></div>
-        @if (JourneysState.Journeys.Count == 0) { <MarketingEmpty Title="No lifecycle journeys" Message="Create a consent-aware journey to coordinate nurture, activation, retention, or follow-up." /> }
+        <div class="marketing-section__header"><div><span class="vc-kicker">@MarketingText["LIFECYCLE"]</span><h2>@MarketingText["CustomerJourneys"]</h2></div></div>
+        @if (JourneysState.Journeys.Count == 0) { <MarketingEmpty Title="@MarketingText["NoLifecycleJourneys"]" Message="@MarketingText["CreateAConsentAwareJourneyToCoordinateNurtureActivation"]" /> }
         @foreach (var journey in JourneysState.Journeys)
         {
             <button type="button" class="marketing-select-row @(JourneysState.SelectedJourney?.Id == journey.Id ? "selected" : null)" @onclick="() => SelectJourneyAsync.InvokeAsync(journey)">
                 <span><strong>@journey.Name</strong><small>Version @journey.Version · @journey.ValidToUtc.ToLocalTime().ToString("d")</small></span>
-                <span class="marketing-status">@Friendly(journey.Status)</span>
+                <span class="marketing-status">@MarketingJourneyRoutes.State(journey.Status, MarketingText)</span>
             </button>
         }
     </div>
     <article class="vc-panel marketing-section marketing-journey-builder">
-        @if (JourneysState.SelectedJourney is null) { <p>Select a journey to review its definition and operating state.</p> }
+        @if (JourneysState.SelectedJourney is null) { <p>@MarketingText["SelectAJourneyToReviewItsDefinitionAndOperating"]</p> }
         else
         {
             <div class="marketing-section__header"><div><span class="vc-kicker">VERSION @JourneysState.SelectedJourney.Version</span><h2>@JourneysState.SelectedJourney.Name</h2></div><span class="marketing-status">@Friendly(JourneysState.SelectedJourney.Status)</span></div>
-            <div class="marketing-journey-guardrails"><span>Consent checked</span><span>Suppression checked</span><span>@JourneysState.SelectedJourney.FrequencyCap per day</span></div>
-            <h3>Audience and entry</h3><pre>@JsonSummary(JourneysState.SelectedJourney.AudienceEligibilityJson)</pre>
-            <h3>Journey steps</h3><pre>@JsonSummary(JourneysState.SelectedJourney.StepsJson)</pre>
-            <h3>Exit criteria and guardrails</h3><pre>@JsonSummary(JourneysState.SelectedJourney.EntryExitCriteriaJson)</pre><pre>@JsonSummary(JourneysState.SelectedJourney.GuardrailsJson)</pre>
+            <div class="marketing-journey-guardrails"><span>@MarketingText["ConsentChecked"]</span><span>@MarketingText["SuppressionChecked"]</span><span>@MarketingText["PerDayFormat", JourneysState.SelectedJourney.FrequencyCap]</span></div>
+            <h3>@JourneyText["Flow"]</h3>
+            <ol>
+            @foreach (var step in DescribeSteps(JourneysState.SelectedJourney.StepsJson))
+            {
+                <li><strong>@step.Label</strong><small class="d-block">@JourneyText["Stage", JourneysState.JourneyEnrollments.Count(e => e.JourneyId == JourneysState.SelectedJourney.Id && e.NextStepIndex > step.Index)]</small></li>
+            }
+            </ol>
+            <details><summary>@JourneyText["Details"]</summary><h4>@MarketingText["AudienceAndEntry"]</h4><pre>@JsonSummary(JourneysState.SelectedJourney.AudienceEligibilityJson)</pre>
+                <h4>@MarketingText["ExitCriteriaAndGuardrails"]</h4><pre>@JsonSummary(JourneysState.SelectedJourney.EntryExitCriteriaJson)</pre><pre>@JsonSummary(JourneysState.SelectedJourney.GuardrailsJson)</pre></details>
         }
     </article>
     <aside class="vc-panel marketing-section marketing-journey-review">
-        <span class="vc-kicker">REVIEW AND OPERATE</span><h2>Readiness</h2>
+        <span class="vc-kicker">@MarketingText["REVIEWANDOPERATE"]</span><h2>@MarketingText["Readiness"]</h2>
         @if (JourneysState.JourneyValidation is not null)
         {
-            <div class="marketing-analysis-status">@(JourneysState.JourneyValidation.Valid ? "Validation passed" : "Changes required") · @JourneysState.JourneyValidation.StepCount steps</div>
+            <div class="marketing-analysis-status">@MarketingText["StepsFormat", JourneysState.JourneyValidation.Valid ? MarketingText["ValidationPassed"].Value : MarketingText["ChangesRequired"].Value, JourneysState.JourneyValidation.StepCount]</div>
             @foreach (var error in JourneysState.JourneyValidation.Errors) { <p class="text-danger">@error</p> }
             @foreach (var warning in JourneysState.JourneyValidation.Warnings) { <small>@warning</small> }
         }
         @if (JourneysState.JourneyAudiencePreview is not null)
         {
-            <h3>Audience preview</h3><div class="marketing-journey-counts"><span><strong>@JourneysState.JourneyAudiencePreview.EligibleCount</strong> eligible</span><span><strong>@JourneysState.JourneyAudiencePreview.SuppressedCount</strong> suppressed</span><span><strong>@JourneysState.JourneyAudiencePreview.MissingConsentCount</strong> missing consent</span></div>
+            <h3>@MarketingText["AudiencePreview"]</h3><div class="marketing-journey-counts"><span><strong>@JourneysState.JourneyAudiencePreview.EligibleCount</strong> @MarketingText["Eligible"]</span><span><strong>@JourneysState.JourneyAudiencePreview.SuppressedCount</strong> @MarketingText["Suppressed"]</span><span><strong>@JourneysState.JourneyAudiencePreview.MissingConsentCount</strong> @MarketingText["MissingConsent"]</span></div>
         }
         @if (JourneysState.SelectedJourney is not null)
         {
             <div class="marketing-inline-actions">
-                @if (JourneysState.SelectedJourney.Status == "active") { <button class="btn btn-sm btn-outline-primary" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("pause")'>Pause</button> }
-                @if (JourneysState.SelectedJourney.Status == "paused") { <button class="btn btn-sm btn-primary" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("resume")'>Resume</button> }
-                @if (JourneysState.SelectedJourney.Status is "active" or "paused") { <button class="btn btn-sm btn-outline-primary" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("complete")'>Complete</button> }
-                @if (JourneysState.SelectedJourney.Status is "draft" or "in_review" or "paused") { <button class="btn btn-sm btn-outline-danger" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("cancel")'>Cancel</button> }
+                @if (JourneysState.SelectedJourney.Status is "draft" or "in_review")
+                {
+                    <button class="btn btn-sm btn-primary" disabled="@(IsSaving || changing)" @onclick="RequestOrCheck">
+                        @JourneyText[JourneysState.SelectedJourney.Status == "draft" ? "Submit" : "Sync"]</button>
+                    @if (JourneysState.SelectedJourney.ApprovalRequestId is Guid reviewId)
+                    { <a href="@($"/work?companyId={CompanyId:D}&tab=approvals&itemId={reviewId:D}")">@JourneyText["OpenReview"]</a> }
+                }
+                @if (JourneysState.SelectedJourney.Status == "active") { <button class="btn btn-sm btn-outline-primary" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("pause")'>@MarketingText["Pause"]</button> }
+                @if (JourneysState.SelectedJourney.Status == "paused") { <button class="btn btn-sm btn-primary" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("resume")'>@MarketingText["Resume"]</button> }
+                @if (JourneysState.SelectedJourney.Status is "active" or "paused") { <button class="btn btn-sm btn-outline-primary" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("complete")'>@MarketingText["Complete"]</button> }
+                @if (JourneysState.SelectedJourney.Status is "draft" or "in_review" or "paused") { <button class="btn btn-sm btn-outline-danger" disabled="@IsSaving" @onclick='() => TransitionSelectedJourneyAsync.InvokeAsync("cancel")'>@MarketingText["Cancel"]</button> }
             </div>
-            <h3>Active instances and exceptions</h3>
-            <div class="marketing-review-history">@foreach (var enrollment in JourneysState.JourneyEnrollments.Where(x => x.JourneyId == JourneysState.SelectedJourney.Id).Take(12)) { <article><strong>@Friendly(enrollment.Status)</strong><span>Contact @enrollment.ContactId.ToString("N")[..8] · step @enrollment.NextStepIndex</span>@if (enrollment.FailureCode is not null) { <p>@Friendly(enrollment.FailureCode)</p> }</article> }</div>
+            @if (failed) { <p role="alert">@JourneyText["Failed"]</p> }
+            <h3>@MarketingText["ActiveInstancesAndExceptions"]</h3>
+            <div class="marketing-review-history">@foreach (var enrollment in JourneysState.JourneyEnrollments.Where(x => x.JourneyId == JourneysState.SelectedJourney.Id).Take(12)) { <article><strong>@MarketingJourneyRoutes.State(enrollment.Status, MarketingText)</strong><span>@MarketingText["ContactStepFormat", enrollment.ContactId.ToString("N")[..8], enrollment.NextStepIndex]</span>@if (enrollment.FailureCode is not null) { <p>@Friendly(enrollment.FailureCode)</p> }</article> }</div>
         }
     </aside>
 </section>
 
 @code {
+    [Parameter] public Guid? CompanyId { get; set; }
+    [Parameter] public Guid? CampaignId { get; set; }
+    private bool changing, failed;
+    private IReadOnlyList<VirtualCompany.Shared.Contracts.Marketing.MarketingCampaignCard> availableCampaigns = [];
+    private Guid? loadedCompany;
+    private bool campaignLoadFailed;
+    protected override Task OnParametersSetAsync() =>
+        !CampaignId.HasValue && CompanyId.HasValue && CompanyId != loadedCompany ? LoadCampaigns() : Task.CompletedTask;
+    private async Task LoadCampaigns()
+    {
+        if (CompanyId is not Guid id) return;
+        loadedCompany = id; availableCampaigns = []; campaignLoadFailed = false;
+        try { var result = await Campaigns.ListCampaignsAsync(id); if (CompanyId == id) availableCampaigns = result; }
+        catch (MarketingApiException) { if (CompanyId == id) campaignLoadFailed = true; }
+    }
+    private IReadOnlyList<(int Index,string Label)> DescribeSteps(string value)
+    {
+        List<(int,string)> result = [];
+        try {
+            using var doc = JsonDocument.Parse(value);
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                foreach (var step in doc.RootElement.EnumerateArray())
+                {
+                    var action = step.ValueKind == JsonValueKind.Object && step.TryGetProperty("actionType", out var type) && type.ValueKind == JsonValueKind.String ? type.GetString() : null;
+                    result.Add((result.Count, action is null ? JourneyText["UnknownStep"].Value : Friendly(action)));
+                }
+        } catch (JsonException) { result.Add((0, JourneyText["UnknownStep"].Value)); }
+        return result;
+    }
+    private async Task RequestOrCheck()
+    {
+        if (changing || CompanyId is not Guid company || JourneysState.SelectedJourney is not { } selected) return;
+        failed = false; changing = true;
+        try {
+            var updated = await JourneyApi.SubmitJourneyApprovalAsync(company, selected.Id, selected.Status == "in_review");
+            if (CompanyId == company && JourneysState.SelectedJourney?.Id == selected.Id) {
+                JourneysState.Journeys = JourneysState.Journeys.Select(x => x.Id == updated.Id ? updated : x).ToArray();
+                await SelectJourneyAsync.InvokeAsync(updated);
+            }
+        } catch (MarketingApiException) { failed = true; }
+        finally { changing = false; }
+    }
     [Parameter, EditorRequired] public MarketingJourneysState JourneysState { get; set; } = null!;
     [Parameter, EditorRequired] public MarketingOverviewState OverviewState { get; set; } = null!;
     [Parameter] public bool IsSaving { get; set; }

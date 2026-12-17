@@ -1,0 +1,177 @@
+@using VirtualCompany.Shared.Contracts.Marketing
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Marketing.AcquisitionResources> Text
+@inject MarketingApiClient Api
+@inject NavigationManager Navigation
+
+<section class="vc-panel acquisition" aria-label="@Text["Acquisition"]">
+    <header><MarketingStudioIcon Name="people" /><h2>@Text["Acquisition"]</h2></header>
+    @if (error) { <div role="alert">@Text["Failed"] <button class="btn btn-sm btn-outline-primary" @onclick="Load">@Text["Retry"]</button></div> }
+    @if (data is null && !error) { <p role="status">@Text["Loading"]</p> }
+    @if (data is not null)
+    {
+        @if (data.CatalogOffer is { } offerRevision)
+        {
+            <MarketingCatalogOffer CompanyId="CompanyId" Offer="offerRevision" Unavailable="data.CatalogUnavailable" />
+        }
+        <dl class="funnel">
+            <div><dt>@Text["Inquiries"]</dt><dd>@data.Inquiries</dd></div>
+            <div><dt>@Text["Qualified"]</dt><dd>@data.QualifiedLeads</dd></div>
+            <div><dt>@Text["Accepted"]</dt><dd>@data.AcceptedHandoffs</dd></div>
+            <div><dt>@Text["Demos"]</dt><dd>@data.AcceptedDemos</dd></div>
+        </dl>
+        <a href="@Section("Handoffs")">@Text["Handoffs"]</a>
+        @if (data.Meetings.Count > 0)
+        {
+            <details><summary>@Text["ReviewMeetings",data.ScheduledMeetings]</summary>
+                @foreach (var meeting in data.Meetings)
+                {
+                    <div class="step"><strong>@meeting.Title</strong><small>@meeting.StartsUtc.ToLocalTime().ToString("g")</small>
+                        @if (meeting.ConfirmedDemo) { <span>@Text["Confirmed"]</span> }
+                        else { <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="() => ConfirmDemo(meeting.Id)">@Text["Confirm"]</button> }
+                    </div>
+                }
+            </details>
+        }
+        @if (!ResultsOnly)
+        {
+        <details open="@ExpandSetup"><summary>@Text["Setup"]</summary><div class="acq-columns">
+            <section><h3><MarketingStudioIcon Name="globe" /> @Text["Offer"]</h3>
+                @if (data.Offers.Count == 0) { <a href="@Section("Content")">@Text["Prepare"]</a> }
+                else
+                {
+                    <label>@Text["Choose"]<select @bind="selectedId" @bind:after="ResetLink">
+                        @foreach (var offer in data.Offers) { <option value="@offer.Id">@offer.Name · v@(offer.Version)</option> }
+                    </select></label>
+                    @if (Selected is { } chosen)
+                    {
+                        <article class="offer-copy"><strong>@Text["Preview"]</strong><p>@chosen.Body</p><b>@chosen.CallToAction</b></article>
+                        @if (!data.CaptureConfigured)
+                        { <a href="@($"/agents/automation?companyId={CompanyId:D}")">@Text["ConfigureCapture"]</a> }
+                        else if (data.AcceptingInquiries)
+                        {
+                            <button class="btn btn-primary" disabled="@busy" @onclick="Share">@Text[review is null ? "Issue" : "CheckReview"]</button>
+                            @if (review is not null && link is null)
+                            {
+                                <p role="status">@Text[review.Status == "pending" ? "ReviewPending" : "ReviewClosed"]
+                                <a href="@($"/work?companyId={CompanyId:D}&tab=approvals&itemId={review.ApprovalId:D}")">@Text["OpenReview"]</a></p>
+                            }
+                        }
+                        else { <p>@Text["Activate"]</p> }
+                        @if (link is not null) { <label>@Text["Link"]<input readonly value="@link" /></label><a href="@link" target="_blank" rel="noopener noreferrer">@Text["Open"]</a> }
+                    }
+                }
+            </section>
+            <section><h3><MarketingStudioIcon Name="brief" /> @Text["Welcome"]</h3>
+                @if (!data.OutboundEnabled)
+                { <p>@Text["EmailDisabled"] <a href="@($"/agents/automation?companyId={CompanyId:D}")">@Text["EmailControls"]</a></p> }
+                @if (!data.MailboxConnected)
+                { <p><a href="@($"/agents/mailboxes/connect?companyId={CompanyId:D}&purpose=sales")">@Text["ConnectMailbox"]</a></p> }
+                @if (data.WelcomeSteps.Count > 0)
+                { <p>@Text["EmailApproval"] <a href="@($"/work?companyId={CompanyId:D}&tab=messages")">@Text["ReviewEmails"]</a></p> }
+                @if (!editing)
+                {
+                    @if (data.WelcomeSteps.Count == 0) { <p>@Text["NoSteps"]</p> }
+                    @foreach (var step in data.WelcomeSteps)
+                    {
+                        <div class="step"><strong>@Text["Step", step.Number, step.DelayDays]</strong><span>@step.Subject</span><small>@Text["Counts", step.Enrolled, step.Sent]</small></div>
+                    }
+                    @if (data.CanEditWelcome) { <button class="btn btn-outline-primary" @onclick="Edit">@Text[data.WelcomeSteps.Count == 0 ? "Create" : "Edit"]</button> }
+                    else { <p>@Text["Locked"]</p> }
+                }
+                else
+                {
+                    @foreach (var draft in drafts)
+                    {
+                        <div class="step"><label>@Text["Day"]<input type="number" min="0" max="90" @bind="draft.Day" /></label>
+                        <label>@Text["Subject"]<input maxlength="300" @bind="draft.Subject" /></label>
+                        <label>@Text["Body"]<textarea rows="4" maxlength="8000" @bind="draft.Body"></textarea></label></div>
+                    }
+                    <div class="controls"><button class="btn btn-sm btn-outline-primary" disabled="@(busy || drafts.Count >= 12)" @onclick="Add">@Text["Add"]</button>
+                    <button class="btn btn-primary" disabled="@busy" @onclick="Save">@Text["Save"]</button>
+                    <button class="btn btn-link" disabled="@busy" @onclick="() => editing = false">@Text["Cancel"]</button></div>
+                }
+                @if (notice is not null) { <p role="status">@Text[notice]</p> }
+                <p>@Text["ExcludedCounts",data.WithoutConsent,data.Suppressed,data.FollowUpUnavailable]</p>
+                <details><summary>@Text["Sample"]</summary><p>@Text["SampleIntro"]</p>
+                    <label>@Text["SampleStatus"]<select @bind="sample"><option value="eligible">@Text["SampleEligible"]</option><option value="no_consent">@Text["SampleNoConsent"]</option><option value="suppressed">@Text["SampleSuppressed"]</option></select></label>
+                    @if (sample == "eligible") {
+                        @foreach (var step in data.WelcomeSteps) { <div class="step"><b>@Text["Step", step.Number, step.DelayDays]</b><strong>@step.Subject</strong><p>@step.Body</p></div> }
+                    } else { <p>@Text["SampleExcluded"]</p> }
+                </details>
+            </section>
+        </div></details>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public Guid CampaignId { get; set; }
+    [Parameter] public bool ResultsOnly { get; set; }
+    [Parameter] public bool ExpandSetup { get; set; }
+    private (Guid Company, Guid Campaign)? loaded;
+    private CampaignAcquisitionReport? data;
+    private Guid selectedId;
+    private CampaignOfferVersion? Selected => data?.Offers.FirstOrDefault(x => x.Id == selectedId);
+    private string? link, notice;
+    private CampaignOfferLink? review;
+    private string sample = "eligible";
+    private bool error, busy, editing;
+    private readonly List<Draft> drafts = [];
+    private sealed class Draft { public int Day { get; set; } public string Subject { get; set; } = ""; public string Body { get; set; } = ""; }
+    private string Section(string section) => $"/marketing?companyId={CompanyId:D}&campaignId={CampaignId:D}&section={section}";
+    protected override Task OnParametersSetAsync() => loaded == (CompanyId, CampaignId) ? Task.CompletedTask : Load();
+    private void ResetLink() { link = null; review = null; }
+    private async Task ConfirmDemo(Guid id)
+    {
+        if (busy) return;
+        var target = loaded; busy = true; error = false;
+        try { await Api.ConfirmCampaignDemoAsync(CompanyId, CampaignId, id); if (loaded == target) await Load(); }
+        catch (MarketingApiException) { if (loaded == target) error = true; }
+        finally { busy = false; }
+    }
+    private async Task Load()
+    {
+        var target = (CompanyId, CampaignId);
+        loaded = target; data = null; ResetLink(); error = false; editing = false; notice = null;
+        try
+        {
+            var value = await Api.GetAcquisitionAsync(CompanyId, CampaignId);
+            if (loaded != target) return;
+            data = value; selectedId = value.Offers.FirstOrDefault()?.Id ?? Guid.Empty;
+        }
+        catch (MarketingApiException) { if (loaded == target) error = true; }
+    }
+    private async Task Share()
+    {
+        if (Selected is not { } offer || busy) return;
+        var target = loaded; busy = true; error = false;
+        try { var issued = await Api.IssueOfferLinkAsync(CompanyId, CampaignId, offer);
+            if (loaded == target && selectedId == offer.Id)
+            {
+                review = issued;
+                link = issued.Token is string token ? Navigation.ToAbsoluteUri($"/offer/{Uri.EscapeDataString(token)}").AbsoluteUri : null;
+            } }
+        catch (MarketingApiException) { if (loaded == target) error = true; }
+        finally { busy = false; }
+    }
+    private void Add() => drafts.Add(new() { Day = drafts.Count == 0 ? 0 : drafts[^1].Day + 1 });
+    private void Edit()
+    {
+        drafts.Clear();
+        foreach (var s in data!.WelcomeSteps) drafts.Add(new() { Day = s.DelayDays, Subject = s.Subject, Body = s.Body });
+        if (drafts.Count == 0) Add();
+        editing = true; notice = null;
+    }
+    private async Task Save()
+    {
+        if (data is null || busy) return;
+        if (drafts.Any(s => s.Day is < 0 or > 90 || string.IsNullOrWhiteSpace(s.Subject) || string.IsNullOrWhiteSpace(s.Body)) ||
+            !drafts.Select(s => s.Day).SequenceEqual(drafts.Select(s => s.Day).Order())) { notice = "SubjectRequired"; return; }
+        var target = loaded; busy = true; error = false;
+        try { await Api.SaveWelcomeEmailsAsync(CompanyId, CampaignId, new(data.WelcomeRevision, drafts.Select(x => new WelcomeEmailDraft(x.Day,x.Subject,x.Body)).ToArray()));
+            if (loaded == target) { await Load(); notice = "Saved"; } }
+        catch (MarketingApiException) { if (loaded == target) error = true; }
+        finally { busy = false; }
+    }
+}

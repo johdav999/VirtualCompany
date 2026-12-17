@@ -80,9 +80,6 @@ public interface IMarketingAssetSafetyScanner
     Task<MarketingAssetScanResult> ScanAsync(MarketingAssetScanRequest request, CancellationToken ct);
 }
 public sealed record UpdateMarketingCreativeAssetMetadataRequest(string Name, string Language, string AltText);
-public sealed record MarketingAttributionDto(Guid Id, string SubjectType, Guid SubjectId, string Model,
-    string Classification, decimal AttributedValue, string Unit, string EvidenceJson, decimal Confidence,
-    DateTime PeriodStartUtc, DateTime PeriodEndUtc, DateTime CreatedUtc);
 public sealed record MarketingMetricDefinitionDto(string Code, string UnitFamily, string Aggregation,
     IReadOnlyList<string> SupportedDimensions, int MaximumFreshnessHours, string MinimumSourceQuality,
     string Explanation);
@@ -116,13 +113,14 @@ public interface IMarketingDeliveryService
     Task<MarketingJourneyDto?> CancelJourneyAsync(Guid companyId, Guid journeyId, CancellationToken ct);
     Task<IReadOnlyList<MarketingJourneyEnrollmentDto>> ListJourneyEnrollmentsAsync(Guid companyId, CancellationToken ct);
     Task<MarketingJourneyEnrollmentDto> EnrollJourneyAsync(Guid companyId, Guid journeyId, EnrollMarketingJourneyRequest request, CancellationToken ct);
-    Task<IReadOnlyList<MarketingCreativeAssetDto>> ListCreativeAssetsAsync(Guid companyId, CancellationToken ct);
+    Task<IReadOnlyList<MarketingCreativeAssetDto>> ListCreativeAssetsAsync(Guid companyId, CancellationToken ct, Guid? campaignId = null);
     Task<MarketingCreativeAssetDto> RegisterCreativeAssetAsync(Guid companyId, Guid userId, RegisterMarketingCreativeAssetRequest request, CancellationToken ct);
     Task<MarketingCreativeAssetDto> GenerateCreativeAssetAsync(Guid companyId, Guid userId, GenerateMarketingCreativeAssetRequest request, CancellationToken ct);
     Task<MarketingCreativeAssetDto> UploadCreativeAssetAsync(Guid companyId, Guid userId,
         UploadMarketingCreativeAssetRequest request, CancellationToken ct);
     Task<MarketingCreativeAssetContentDto?> GetCreativeAssetContentAsync(Guid companyId, Guid assetId, CancellationToken ct);
     Task<IReadOnlyList<MarketingCreativeAssetScanDto>> ListCreativeAssetScansAsync(Guid companyId, Guid assetId, CancellationToken ct);
+    Task<IReadOnlyList<MarketingCreativeAssetScanDto>> ListLatestCreativeAssetScansAsync(Guid companyId, Guid? campaignId, CancellationToken ct);
     Task<MarketingCreativeAssetScanDto?> RescanCreativeAssetAsync(Guid companyId, Guid userId, Guid assetId, CancellationToken ct);
     Task<MarketingCreativeAssetDto?> SubmitCreativeAssetAsync(Guid companyId, Guid assetId, CancellationToken ct);
     Task<MarketingCreativeAssetDto?> ReviewCreativeAssetAsync(Guid companyId, Guid assetId, bool approved, CancellationToken ct);

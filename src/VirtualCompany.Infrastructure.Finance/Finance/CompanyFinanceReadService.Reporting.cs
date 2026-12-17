@@ -385,6 +385,20 @@ public sealed partial class CompanyFinanceReadService
         var revenue = invoices.Sum(x => x.Amount);
         var expenses = expenseTransactions.Sum(x => Math.Abs(x.Amount));
         var currency = ResolveCurrency(invoices.Concat(expenseTransactions));
+        string? emptyRevenueCurrency = null;
+        if (invoices.Count == 0)
+        {
+            emptyRevenueCurrency = await _dbContext.AccountingConfigurations
+                .AsNoTracking()
+                .Where(x => x.CompanyId == query.CompanyId)
+                .Select(x => x.BaseCurrency)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (expenseTransactions.Count == 0 && emptyRevenueCurrency is not null)
+            {
+                currency = emptyRevenueCurrency;
+            }
+        }
 
         return new FinanceMonthlyProfitAndLossDto(
             query.CompanyId,
@@ -395,7 +409,10 @@ public sealed partial class CompanyFinanceReadService
             revenue,
             expenses,
             revenue - expenses,
-            currency);
+            currency)
+        {
+            RevenueCurrency = emptyRevenueCurrency
+        };
     }
 
     public async Task<FinanceExpenseBreakdownDto> GetExpenseBreakdownAsync(

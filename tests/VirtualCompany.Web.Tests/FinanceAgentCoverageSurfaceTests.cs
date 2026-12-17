@@ -99,6 +99,9 @@ public sealed class FinanceAgentCoverageSurfaceTests
 
     private static string Root()
     {
+        var workspace = Environment.GetEnvironmentVariable("VC_TEST_REPOSITORY_ROOT");
+        if (!string.IsNullOrEmpty(workspace) && Directory.Exists(Path.Combine(workspace, "src")))
+            return workspace;
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "src"))) directory = directory.Parent;
         return directory?.FullName ?? throw new DirectoryNotFoundException();

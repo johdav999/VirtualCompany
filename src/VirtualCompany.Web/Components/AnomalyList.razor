@@ -1,3 +1,5 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using VirtualCompany.Web.Services
 
 @if (Items.Count == 0)
@@ -16,32 +18,32 @@ else
                 <p class="mb-1">@anomaly.Summary</p>
                 <dl class="cockpit-kpi-list anomaly-list__details mb-1 mt-2">
                     <div>
-                        <dt>Current</dt>
+                        <dt>@CommonText["TodayStatusCurrent"]</dt>
                         <dd>@FormatMetric(anomaly.CurrentValue)</dd>
                     </div>
                     @if (anomaly.BaselineValue is not null)
                     {
                         <div>
-                            <dt>Baseline</dt>
+                            <dt>@OpsText["Baseline"]</dt>
                             <dd>@FormatMetric(anomaly.BaselineValue.Value)</dd>
                         </div>
                     }
                     @if (anomaly.ThresholdValue is not null)
                     {
                         <div>
-                            <dt>Threshold</dt>
+                            <dt>@OpsText["Threshold"]</dt>
                             <dd>@FormatMetric(anomaly.ThresholdValue.Value)</dd>
                         </div>
                     }
                     @if (anomaly.DeviationPercentage is not null)
                     {
                         <div>
-                            <dt>Deviation</dt>
+                            <dt>@OpsText["Deviation"]</dt>
                             <dd>@anomaly.DeviationPercentage.Value.ToString("+0.#;-0.#;0")%</dd>
                         </div>
                     }
                 </dl>
-                <small>@anomaly.OccurredUtc.ToLocalTime():g</small>
+                <small>@anomaly.OccurredUtc.ToLocalTime().ToString("g")</small>
             </a>
         }
     </div>
@@ -52,7 +54,7 @@ else
     public IReadOnlyList<ExecutiveCockpitAnomalyViewModel> Items { get; set; } = [];
 
     [Parameter]
-    public string EmptyText { get; set; } = "No anomalies match the current filters.";
+    public string EmptyText { get; set; } = OperationsResources.Text("NoAnomaliesMatchTheCurrentFilters");
 
     [Parameter]
     public string FallbackRoute { get; set; } = "/dashboard";

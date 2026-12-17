@@ -5,7 +5,7 @@ namespace VirtualCompany.Application.Auth;
 public static class SupportedUserCultures
 {
     public const string Default = "en-GB";
-    public static IReadOnlyList<string> All { get; } = [Default, "sv-SE"];
+    public static IReadOnlyList<string> All { get; } = [Default, "es-ES", "sv-SE", "fr-FR"];
 
     public static bool TryNormalize(string? value, out string normalized)
     {

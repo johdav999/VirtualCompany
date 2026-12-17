@@ -26,7 +26,7 @@ public sealed class FinanceGuardedCommandToolTests
                                  registration.Scopes.Contains("finance"))
             .ToArray();
 
-        Assert.Equal(18, executeTools.Length);
+        Assert.Equal(53, executeTools.Length);
         Assert.Equal(executeTools.Length, FinanceExecuteToolReadinessCatalog.All.Count);
         foreach (var definition in executeTools)
         {
@@ -235,7 +235,7 @@ public sealed class FinanceGuardedCommandToolTests
         Proxy<IFinanceLedgerAgentReadService>(), Proxy<IFinanceCloseComplianceAgentService>(),
         Proxy<IFinanceAdvancedAccountingAgentService>(), Proxy<IFinanceAccountingDraftAgentService>(),
         Proxy<IFinanceOperationalProposalAgentService>(), guarded, Proxy<IAccountingProviderSwitchAgentService>(),
-        Proxy<ILeadGenerationService>());
+        Proxy<ILeadGenerationService>(), Proxy<ISalesOperationsService>());
 
     private static T Proxy<T>(Func<MethodInfo, object?[]?, object?>? callback = null) where T : class
     {

@@ -13,6 +13,13 @@ public partial class SupplierSubscriptionsPage : FinancePageBase
     [SupplyParameterFromQuery(Name = "proposalId")]
     public Guid? ProposalId { get; set; }
 
+    [SupplyParameterFromQuery(Name = "subscriptionId")]
+    public Guid? SubscriptionId { get; set; }
+
+    private Guid? _selectionCompanyId;
+    private Guid? _lastRequestedSubscriptionId;
+    private int _selectionVersion;
+    private int _routeVersion;
     private IReadOnlyList<SupplierSubscriptionSummaryResponse> Subscriptions { get; set; } = [];
     private SupplierSubscriptionDetailResponse? SelectedSubscription { get; set; }
     private IReadOnlyList<SupplierSubscriptionIntakeProposalSummaryResponse> Proposals { get; set; } = [];
@@ -129,7 +136,17 @@ public partial class SupplierSubscriptionsPage : FinancePageBase
             return;
         }
 
-        await LoadAsync(companyId);
+        if (_selectionCompanyId != companyId || _lastRequestedSubscriptionId != SubscriptionId)
+        {
+            _selectionCompanyId = companyId;
+            _lastRequestedSubscriptionId = SubscriptionId;
+            _selectionVersion++;
+            _routeVersion++;
+            SelectedSubscription = null;
+            IsEditing = false;
+            EditingSubscriptionId = null;
+        }
+        await LoadAsync(companyId, SubscriptionId);
     }
 
     private async Task ReloadAsync()
@@ -142,6 +159,7 @@ public partial class SupplierSubscriptionsPage : FinancePageBase
 
     private async Task LoadAsync(Guid companyId, Guid? selectedId = null)
     {
+        var routeVersion = _routeVersion;
         IsListLoading = true;
         ListErrorMessage = null;
         DetailErrorMessage = null;
@@ -149,8 +167,10 @@ public partial class SupplierSubscriptionsPage : FinancePageBase
         {
             await LoadSuppliersAsync(companyId);
             await LoadProposalsAsync(companyId, ProposalId);
-            Subscriptions = await FinanceApiClient.GetSupplierSubscriptionsAsync(companyId);
-            var id = selectedId ?? SelectedSubscription?.Id ?? Subscriptions.FirstOrDefault()?.Id;
+            var agreements = await FinanceApiClient.GetSupplierSubscriptionsAsync(companyId);
+            if (routeVersion != _routeVersion || AccessState.CompanyId != companyId) return;
+            Subscriptions = agreements;
+            var id = selectedId ?? SelectedSubscription?.Id ?? SubscriptionId ?? Subscriptions.FirstOrDefault()?.Id;
             if (id is Guid subscriptionId)
             {
                 await SelectSubscriptionAsync(subscriptionId);
@@ -331,18 +351,27 @@ public partial class SupplierSubscriptionsPage : FinancePageBase
 
         IsDetailLoading = true;
         DetailErrorMessage = null;
+        var selection = ++_selectionVersion;
+        SelectedSubscription = null;
         try
         {
-            SelectedSubscription = await FinanceApiClient.GetSupplierSubscriptionAsync(companyId, subscriptionId);
+            var detail = await FinanceApiClient.GetSupplierSubscriptionAsync(companyId, subscriptionId);
+            if (selection != _selectionVersion || AccessState.CompanyId != companyId) return;
+            if (detail?.Id == subscriptionId)
+                SelectedSubscription = detail;
+            else
+                DetailErrorMessage = FinanceText["SubscriptionUnavailable"];
         }
         catch (FinanceApiException ex)
         {
-            DetailErrorMessage = ex.Message;
+            if (selection == _selectionVersion && AccessState.CompanyId == companyId)
+                DetailErrorMessage = ex.Message;
             Logger.LogWarning(ex, "Supplier subscription detail failed to load for company {CompanyId}, subscription {SubscriptionId}.", companyId, subscriptionId);
         }
         finally
         {
-            IsDetailLoading = false;
+            if (selection == _selectionVersion)
+                IsDetailLoading = false;
         }
     }
 

@@ -69,8 +69,8 @@
                     }
                     @if (CompanyId is Guid company && company != Guid.Empty)
                     {
-                        <div hidden="@(activeView != "Video")"><MarketingVideoPanel @key="item.Id" CompanyId="company" BriefId="item.Id" BriefVersion="item.Version" BriefPurpose="@item.Purpose" BriefTitle="@item.Title" BriefCallToAction="@item.CallToAction" /></div>
-                        <div hidden="@(activeView != "Package")"><MarketingVideoPackagePanel @key="item.Id" CompanyId="company" BriefId="item.Id" BriefVersion="item.Version" /></div>
+                        @if (activeView == "Video") { <MarketingVideoPanel @key="item.Id" CompanyId="company" BriefId="item.Id" BriefVersion="item.Version" BriefPurpose="@item.Purpose" BriefTitle="@item.Title" BriefCallToAction="@item.CallToAction" /> }
+                        @if (activeView == "Package") { <MarketingVideoPackagePanel @key="item.Id" CompanyId="company" BriefId="item.Id" BriefVersion="item.Version" /> }
                     }
                     @if (ContentState.ContentPreflight is { } preflight && preflight.BriefId == item.Id && activeView == "Brief")
                     { <section class="preflight" aria-live="polite"><h4>@MarketingText[preflight.ReadyForReview ? "ReadyForReview" : "ResolveBeforeSubmission"]</h4>@foreach (var issue in preflight.Issues) { <p>@issue.Explanation</p> }</section> }
@@ -94,6 +94,8 @@
     {
         "en" => MarketingText["LanguageEnCode"].Value,
         "sv" => MarketingText["LanguageSvCode"].Value,
+        "es" or "es-ES" => MarketingText["LanguageSpanish"].Value,
+        "fr" or "fr-FR" => MarketingText["LanguageFrench"].Value,
         _ when Languages.Contains(value, StringComparer.Ordinal) => MarketingText["Language" + value].Value,
         _ => value
     };
@@ -111,7 +113,7 @@
         initialized = true;
         if (!Dashboard.Content.Any(x => x.Id == ContentState.SelectedBriefId)) ContentState.SelectedBriefId = Dashboard.Content.FirstOrDefault()?.Id;
     }
-    private void Select(Guid id) { ContentState.SelectedBriefId = id; activeView = "Brief"; ContentState.ActionError = null; ContentState.ContentPreflight = null; }
+    private async Task Select(Guid id) { ContentState.SelectedBriefId = id; activeView = "Brief"; ContentState.ActionError = null; ContentState.ContentPreflight = null; await SelectionChanged.InvokeAsync(); }
     private void NewBrief() { ContentState.EditingBriefId = null; ContentState.ContentForm = new(); ContentState.EditorOpen = true; ContentState.SaveError = null; ContentState.SaveNotice = null; }
     private void CloseEditor() { ContentState.EditorOpen = false; ContentState.EditingBriefId = null; ContentState.SaveError = null; ContentState.ContentForm = new(); }
     private void Edit(MarketingContentBriefViewModel item)
@@ -120,6 +122,7 @@
         ContentState.ContentForm = new() { Title = item.Title, Purpose = item.Purpose, Audience = item.Audience, Channel = item.Channel, Language = item.Language, CallToAction = item.CallToAction, MeasurableObjective = item.MeasurableObjective, FunnelStage = item.FunnelStage, KeyMessage = item.KeyMessage, Offer = item.Offer };
     }
     private static string PlainText(string text) => text.Replace("**", "").Replace("*", "");
+    [Parameter] public EventCallback SelectionChanged { get; set; }
     [Parameter] public Guid? BriefId { get; set; }
     [Parameter] public string WorkspaceOrigin { get; set; } = "";
     [Parameter, EditorRequired] public MarketingContentState ContentState { get; set; } = null!;

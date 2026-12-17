@@ -51,8 +51,9 @@ public sealed class CompanyNotificationService : INotificationInboxService
             .Select(ToInboxItemDto)
             .ToList();
 
+        var swedish = await WorkspaceNotificationPresentation.IsSwedishAsync(_dbContext, membership.UserId, cancellationToken);
         return new NotificationInboxDto(
-            notifications.Select(ToDto).ToList(),
+            notifications.Select(x => ToDto(x, swedish)).ToList(),
             approvals,
             notifications.Count(x => x.Status == CompanyNotificationStatus.Unread),
             approvals.Count);
@@ -88,12 +89,13 @@ public sealed class CompanyNotificationService : INotificationInboxService
         var skip = Math.Max(0, query.Skip);
         var take = Math.Clamp(query.Take, 1, 200);
 
-        return await notifications
+        var page = await notifications
             .ApplyInboxOrdering()
             .Skip(skip)
             .Take(take)
-            .Select(x => ToDto(x))
             .ToListAsync(cancellationToken);
+        var swedish = await WorkspaceNotificationPresentation.IsSwedishAsync(_dbContext, membership.UserId, cancellationToken);
+        return page.Select(x => ToDto(x, swedish)).ToList();
     }
 
     public async Task<NotificationUnreadCountDto> GetUnreadCountAsync(Guid companyId, CancellationToken cancellationToken)
@@ -154,7 +156,7 @@ public sealed class CompanyNotificationService : INotificationInboxService
 
         _dbContext.CompanyNotifications.Add(notification);
         await _dbContext.SaveChangesAsync(cancellationToken);
-        return ToDto(notification);
+        return ToDto(notification, false);
     }
 
     public async Task<ApprovalRequestDto> GetApprovalDetailAsync(
@@ -309,7 +311,8 @@ public sealed class CompanyNotificationService : INotificationInboxService
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
-        return ToDto(notification);
+        var swedish = await WorkspaceNotificationPresentation.IsSwedishAsync(_dbContext, membership.UserId, cancellationToken);
+        return ToDto(notification, swedish);
     }
 
     private async Task WriteNotificationActionedAuditAsync(
@@ -389,15 +392,17 @@ public sealed class CompanyNotificationService : INotificationInboxService
                CompanyMembershipRoles.TryParse(current.ApproverRef, out var role) && role == membership.MembershipRole;
     }
 
-    private static NotificationListItemDto ToDto(CompanyNotification notification) =>
-        new(
+    private static NotificationListItemDto ToDto(CompanyNotification notification, bool swedish)
+    {
+        var copy = WorkspaceNotificationPresentation.ForInbox(notification, swedish);
+        return new(
             notification.Id,
             notification.CompanyId,
             notification.UserId,
             notification.Type.ToStorageValue(),
             notification.Priority.ToStorageValue(),
-            notification.Title,
-            notification.Body,
+            copy.Title,
+            copy.Body,
             notification.RelatedEntityType,
             notification.RelatedEntityId,
             notification.ActionUrl,
@@ -406,6 +411,7 @@ public sealed class CompanyNotificationService : INotificationInboxService
             notification.ReadUtc,
             notification.ActionedUtc,
             notification.ActionedByUserId);
+    }
 
     private static ApprovalInboxItemDto ToInboxItemDto(ApprovalRequestDto approval) =>
         new(
@@ -423,5 +429,6 @@ public sealed class CompanyNotificationService : INotificationInboxService
             approval.AffectedDataSummary,
             approval.ThresholdSummary,
             approval.CurrentStep,
-            approval.CreatedAt);
+            approval.CreatedAt,
+            approval.TargetEntityType == "action" ? approval.ThresholdContext.GetValueOrDefault("toolName")?.ToString() : null);
 }

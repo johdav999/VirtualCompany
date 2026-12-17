@@ -1,0 +1,229 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="stale_cash_evidence_monitoring_Name" xml:space="preserve">
+    <value>Suivi des justificatifs de trésorerie et de banque périmés</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_Description" xml:space="preserve">
+    <value>Vérifie que les justificatifs de trésorerie sont à jour et signale les pièces manquantes ou périmées pour examen.</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_TaskTitle" xml:space="preserve">
+    <value>Vérifier les justificatifs de trésorerie ou de banque périmés</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_NextHumanAction" xml:space="preserve">
+    <value>Vérifiez les derniers justificatifs bancaires et de trésorerie avant de vous appuyer sur le solde.</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_StopConditions" xml:space="preserve">
+    <value>les justificatifs de trésorerie sont à jour
+la tâche de vérification existe déjà
+l’autorisation ou les justificatifs sont périmés</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_ExpectedTasks" xml:space="preserve">
+    <value>tâche de vérification des justificatifs de trésorerie</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_Approval" xml:space="preserve">
+    <value>La consultation et la création de tâches ne nécessitent aucune approbation.</value>
+  </data>
+  <data name="uncategorized_transaction_review_Name" xml:space="preserve">
+    <value>Préparation de la vérification des opérations non classées</value>
+  </data>
+  <data name="uncategorized_transaction_review_Description" xml:space="preserve">
+    <value>Repère un nombre limité d’opérations non classées et prépare une seule tâche dans la file de vérification.</value>
+  </data>
+  <data name="uncategorized_transaction_review_TaskTitle" xml:space="preserve">
+    <value>Vérifier les opérations non classées</value>
+  </data>
+  <data name="uncategorized_transaction_review_NextHumanAction" xml:space="preserve">
+    <value>Examinez les opérations sélectionnées et attribuez une catégorie à chacune.</value>
+  </data>
+  <data name="uncategorized_transaction_review_StopConditions" xml:space="preserve">
+    <value>aucune opération non classée
+le nombre maximal d’enregistrements a été atteint
+la version de la source a changé</value>
+  </data>
+  <data name="uncategorized_transaction_review_ExpectedTasks" xml:space="preserve">
+    <value>tâche de vérification des opérations
+proposition de classement sans comptabilisation</value>
+  </data>
+  <data name="uncategorized_transaction_review_Approval" xml:space="preserve">
+    <value>Les propositions restent soumises à vérification. Ce modèle ne classe pas les opérations.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Name" xml:space="preserve">
+    <value>Mise à jour du plan de recouvrement des créances échues</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Description" xml:space="preserve">
+    <value>Actualise les justificatifs des créances échues et prépare le suivi interne du recouvrement.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_TaskTitle" xml:space="preserve">
+    <value>Actualiser le plan de recouvrement des créances échues</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_NextHumanAction" xml:space="preserve">
+    <value>Confirmez les priorités et choisissez la prochaine action interne de recouvrement.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_StopConditions" xml:space="preserve">
+    <value>aucun solde échu
+la version de la facture a changé
+une communication avec le client serait nécessaire</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_ExpectedTasks" xml:space="preserve">
+    <value>tâche de vérification du recouvrement
+projet de plan interne de recouvrement</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Approval" xml:space="preserve">
+    <value>Toute communication avec un client nécessite un processus distinct approuvé par une personne.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Name" xml:space="preserve">
+    <value>Vérification des dettes à échéance et de la réserve de trésorerie</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Description" xml:space="preserve">
+    <value>Examine les dettes à court terme au regard des contraintes de trésorerie, sans déclencher de paiement.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_TaskTitle" xml:space="preserve">
+    <value>Vérifier les dettes à échéance et la réserve de trésorerie</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_NextHumanAction" xml:space="preserve">
+    <value>Confirmez l’ordre de priorité des paiements et la réserve de trésorerie protégée.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_StopConditions" xml:space="preserve">
+    <value>aucune dette à échéance
+les justificatifs de trésorerie sont périmés
+un paiement devrait être déclenché</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_ExpectedTasks" xml:space="preserve">
+    <value>tâche de vérification des dettes fournisseurs
+proposition de priorités de paiement sans exécution</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Approval" xml:space="preserve">
+    <value>Seules les personnes habilitées peuvent déclencher un paiement, le libérer ou le transmettre à la banque.</value>
+  </data>
+  <data name="close_blocker_refresh_Name" xml:space="preserve">
+    <value>Actualisation des obstacles à la clôture</value>
+  </data>
+  <data name="close_blocker_refresh_Description" xml:space="preserve">
+    <value>Actualise l’état de préparation à la clôture et crée une tâche de vérification ciblée sur les obstacles détectés.</value>
+  </data>
+  <data name="close_blocker_refresh_TaskTitle" xml:space="preserve">
+    <value>Vérifier les obstacles actuels à la clôture</value>
+  </data>
+  <data name="close_blocker_refresh_NextHumanAction" xml:space="preserve">
+    <value>Résolvez ou attribuez l’obstacle en vous appuyant sur les justificatifs de clôture associés.</value>
+  </data>
+  <data name="close_blocker_refresh_StopConditions" xml:space="preserve">
+    <value>la clôture est prête
+les justificatifs sont périmés ou manquants
+une autorisation de clôture définitive serait nécessaire</value>
+  </data>
+  <data name="close_blocker_refresh_ExpectedTasks" xml:space="preserve">
+    <value>tâche de vérification des obstacles à la clôture
+proposition d’attribution sans exécution</value>
+  </data>
+  <data name="close_blocker_refresh_Approval" xml:space="preserve">
+    <value>La clôture définitive, le verrouillage, la réouverture et la clôture annuelle sont réservés aux personnes habilitées.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Name" xml:space="preserve">
+    <value>Vérification des anomalies de rapprochement et d’importation</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Description" xml:space="preserve">
+    <value>Regroupe les échecs de rapprochement ou d’importation pour une vérification interne ciblée.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_TaskTitle" xml:space="preserve">
+    <value>Vérifier l’anomalie de rapprochement ou d’importation</value>
+  </data>
+  <data name="reconciliation_import_exception_review_NextHumanAction" xml:space="preserve">
+    <value>Examinez la version de la source associée et choisissez une action de rapprochement sûre.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_StopConditions" xml:space="preserve">
+    <value>aucune anomalie
+la source a changé
+le résultat communiqué par le prestataire est incertain</value>
+  </data>
+  <data name="reconciliation_import_exception_review_ExpectedTasks" xml:space="preserve">
+    <value>tâche de vérification des anomalies de rapprochement
+recommandation à examiner sans application automatique</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Approval" xml:space="preserve">
+    <value>L’application d’un rapprochement et la résolution d’un résultat incertain du prestataire nécessitent une intervention humaine.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Name" xml:space="preserve">
+    <value>Rappel des justificatifs de conformité arrivant à échéance</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Description" xml:space="preserve">
+    <value>Surveille les échéances de conformité et prépare le suivi des justificatifs sans déposer de déclaration.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_TaskTitle" xml:space="preserve">
+    <value>Vérifier les justificatifs de conformité arrivant à échéance</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_NextHumanAction" xml:space="preserve">
+    <value>Confirmez la liste des justificatifs et attribuez les éléments manquants.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_StopConditions" xml:space="preserve">
+    <value>aucune obligation n’arrive à échéance
+les justificatifs sont périmés ou manquants
+un dépôt ou une signature serait nécessaire</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_ExpectedTasks" xml:space="preserve">
+    <value>tâche de vérification des justificatifs de conformité
+liste de contrôle des justificatifs sans dépôt de déclaration</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Approval" xml:space="preserve">
+    <value>Le dépôt, la déclaration, l’approbation professionnelle et la signature sont réservés aux personnes habilitées.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Name" xml:space="preserve">
+    <value>Signalement des traitements financiers en arrière-plan en échec</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Description" xml:space="preserve">
+    <value>Transforme l’échec d’un traitement financier persistant en un seul signalement destiné à l’opérateur et lié à la source.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_TaskTitle" xml:space="preserve">
+    <value>Signaler le traitement financier en arrière-plan en échec</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_NextHumanAction" xml:space="preserve">
+    <value>Examinez les justificatifs de l’échec et déterminez si une nouvelle tentative limitée ou un rapprochement peut être effectué en toute sécurité.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_StopConditions" xml:space="preserve">
+    <value>le traitement s’est terminé avec succès
+cette version de l’échec a déjà été enregistrée
+une nouvelle tentative serait risquée ou le résultat est incertain</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_ExpectedTasks" xml:space="preserve">
+    <value>tâche de signalement d’un traitement en échec</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Approval" xml:space="preserve">
+    <value>Le modèle ne relance pas l’opération, ne la rapproche pas et ne confirme pas de résultat incertain du prestataire.</value>
+  </data>
+  <data name="PreviewAuthority" xml:space="preserve">
+    <value>Cet aperçu n’accorde aucune autorisation et n’active aucun processus. Un responsable peut créer une version proposée distincte. Son activation nécessite une vérification et une décision explicite.</value>
+  </data>
+  <data name="UnsupportedEffect" xml:space="preserve">
+    <value>L’effet demandé « {0} » dépasse le périmètre autorisé, limité aux consultations, recommandations, tâches internes et brouillons.</value>
+  </data>
+  <data name="UnavailableTool" xml:space="preserve">
+    <value>L’outil vérifié ne figure plus dans le catalogue des capacités financières.</value>
+  </data>
+  <data name="MembershipRequired" xml:space="preserve">
+    <value>Vous devez être membre actif de l’entreprise.</value>
+  </data>
+  <data name="ManagerRequired" xml:space="preserve">
+    <value>Les droits de responsable de l’entreprise sont requis.</value>
+  </data>
+  <data name="UnknownTemplate" xml:space="preserve">
+    <value>Le modèle de processus financier vérifié est introuvable.</value>
+  </data>
+  <data name="GrantChanged" xml:space="preserve">
+    <value>L’autorisation d’autonomie financière a changé</value>
+  </data>
+  <data name="CreationReason" xml:space="preserve">
+    <value>Un processus financier vérifié et à faible risque a identifié des justificatifs nécessitant une vérification humaine.</value>
+  </data>
+</root>

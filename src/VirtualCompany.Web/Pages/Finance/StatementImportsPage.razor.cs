@@ -9,6 +9,9 @@ public partial class StatementImportsPage
 {
     private const long MaximumFileBytes = 20 * 1024 * 1024;
     [Inject] private FinanceApiClient FinanceClient { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "jobId")] public Guid? RequestedJobId { get; set; }
+    private Guid? LoadedCompanyId { get; set; }
+    private int LoadVersion { get; set; }
     private StatementImportWorkspaceResponse? Workspace { get; set; }
     private StatementImportJobResponse? SelectedJob { get; set; }
     private IBrowserFile? SelectedFile { get; set; }
@@ -31,12 +34,33 @@ public partial class StatementImportsPage
 
     protected override async Task OnParametersSetAsync()
     {
+        var version = ++LoadVersion;
         await base.OnParametersSetAsync();
-        if (AccessState.IsAllowed && AccessState.CompanyId is Guid companyId)
+        if (version != LoadVersion) return;
+        var company = AccessState.IsAllowed ? AccessState.CompanyId : null;
+        if (LoadedCompanyId != company)
         {
-            try { Workspace = await FinanceClient.GetStatementImportWorkspaceAsync(companyId); SelectedBankAccountId ??= Workspace.Accounts.FirstOrDefault()?.Id; }
-            catch (FinanceApiException exception) { ActionError = exception.Message; }
+            LoadedCompanyId = company;
+            Workspace = null;
+            SelectedJob = null;
+            SelectedFile = null;
+            SelectedBankAccountId = null;
+            SelectedCsvProfileId = null;
         }
+        if (company is not Guid companyId) return;
+        var requestedJob = RequestedJobId;
+        if (requestedJob.HasValue) { SelectedJob = null; ActionError = null; ActionMessage = null; }
+        try
+        {
+            var workspace = await FinanceClient.GetStatementImportWorkspaceAsync(companyId);
+            if (version != LoadVersion) return;
+            Workspace = workspace;
+            SelectedBankAccountId ??= workspace.Accounts.FirstOrDefault()?.Id;
+            if (requestedJob is not Guid jobId || jobId == Guid.Empty) return;
+            var job = await FinanceClient.GetStatementImportJobAsync(companyId, jobId);
+            if (version == LoadVersion) SelectedJob = job;
+        }
+        catch (FinanceApiException exception) { if (version == LoadVersion) ActionError = exception.Message; }
     }
     private void SelectFile(InputFileChangeEventArgs args) { SelectedFile = args.File; ActionError = null; ActionMessage = null; }
     private void ResetPreview() { SelectedFile = null; SelectedJob = null; ActionError = null; ActionMessage = null; }

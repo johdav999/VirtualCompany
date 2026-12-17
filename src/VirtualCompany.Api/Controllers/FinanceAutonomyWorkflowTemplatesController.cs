@@ -40,7 +40,7 @@ public sealed class FinanceAutonomyWorkflowTemplatesController(
         catch (FinanceAutonomyValidationException ex)
         { return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>(ex.Errors, StringComparer.OrdinalIgnoreCase))); }
         catch (FinanceAutonomyConcurrencyException ex)
-        { return Conflict(new ProblemDetails { Title = "Finance autonomy grant changed", Detail = ex.Message, Status = StatusCodes.Status409Conflict }); }
+        { return Conflict(new ProblemDetails { Title = FinanceAutonomyTemplatePresentation.Message("GrantChanged"), Detail = ex.Message, Status = StatusCodes.Status409Conflict }); }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (UnauthorizedAccessException) { return Forbid(); }
     }

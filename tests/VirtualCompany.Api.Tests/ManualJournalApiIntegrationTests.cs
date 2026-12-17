@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using VirtualCompany.Application.Agents;
+using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
@@ -72,6 +75,20 @@ public sealed class ManualJournalApiIntegrationTests : IDisposable
         var journalId = postedJson.RootElement.GetProperty("journal").GetProperty("id").GetGuid();
         Assert.Equal("posted", postedJson.RootElement.GetProperty("draft").GetProperty("status").GetString());
         Assert.Single(postedJson.RootElement.GetProperty("journal").GetProperty("evidence").EnumerateArray());
+        await _factory.ExecuteScopeAsync(async scope =>
+        {
+            using var tenant = scope.ServiceProvider.GetRequiredService<ICompanyExecutionScopeFactory>().BeginScope(seed.CompanyId);
+            var service = scope.ServiceProvider.GetRequiredService<IFinanceAccountingDraftAgentService>();
+            var result = await service.ExecuteAsync(new(FinanceAccountingDraftAgentToolIds.ReadPostingEvidence,
+                new(seed.CompanyId, Guid.NewGuid(), Guid.NewGuid(), ToolActionType.Read, "finance", ActorUserId: seed.OwnerId),
+                new Dictionary<string, JsonNode?> { ["draftId"] = JsonValue.Create(draftId) }), default);
+            Assert.True(result.Success, result.UserSafeSummary);
+            var evidence = result.Data["journalPostingEvidence"]!;
+            Assert.True(evidence["verified"]!.GetValue<bool>(), evidence.ToJsonString());
+            Assert.Equal(journalId, evidence["journal"]!["id"]!.GetValue<Guid>());
+            Assert.Equal(approvalId, evidence["approval"]!["id"]!.GetValue<Guid>());
+            Assert.Contains(journalId.ToString("D"), evidence["journalUrl"]!.ToString());
+        });
 
         using var forbiddenEdit = await owner.PutAsJsonAsync($"/internal/companies/{seed.CompanyId:D}/finance/accounting/manual-journals/{draftId:D}", Request(seed, "edit-posted", 2, 160m));
         Assert.Equal(HttpStatusCode.BadRequest, forbiddenEdit.StatusCode);

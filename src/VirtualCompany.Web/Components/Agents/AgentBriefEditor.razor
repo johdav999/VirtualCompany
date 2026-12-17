@@ -1,11 +1,10 @@
-@using static VirtualCompany.Web.Features.Agents.AgentIdentityPresentation
 @using VirtualCompany.Web.Features.Agents
 @inject IStringLocalizer<AgentsResources> AgentText
 
 <section id="agent-brief" class="agent-brief-workspace" aria-labelledby="agent-brief-title">
     <header class="agent-brief-header">
         <div class="agent-brief-agent">
-            <span class="agents-avatar agents-avatar--@GetDepartmentTone(Profile.Department)" aria-hidden="true">@GetInitials(Profile.DisplayName)</span>
+            <AgentPortrait AvatarUrl="@Profile.AvatarUrl" DisplayName="@Profile.DisplayName" Department="@Profile.Department" />
             <div>
                 <span class="dashboard-kicker">@AgentText["AgentProfile"]</span>
                 <h2 id="agent-brief-title">@Profile.DisplayName</h2>

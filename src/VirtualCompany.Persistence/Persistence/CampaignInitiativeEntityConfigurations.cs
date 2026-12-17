@@ -52,6 +52,10 @@ internal sealed class SalesCampaignOfferConfiguration : CampaignEntityConfigurat
     public override void Configure(EntityTypeBuilder<SalesCampaignOffer> builder)
     {
         ConfigureIdentity(builder, "sales_campaign_offers");
+        builder.Property(x => x.OfferingRevisionId).HasColumnName("offering_revision_id");
+        builder.HasOne<CatalogOfferingRevision>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.OfferingRevisionId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.SalesCampaignId).HasColumnName("sales_campaign_id").IsRequired();
         builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
         builder.Property(x => x.SourceType).HasColumnName("source_type").HasMaxLength(40).IsRequired();

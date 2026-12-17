@@ -24,7 +24,6 @@ public partial class PaymentsPage : FinancePageBase
     private bool IsListEmpty => !IsListLoading && string.IsNullOrWhiteSpace(ListErrorMessage) && Payments.Count == 0;
     private string? TypeFilterValue => NormalizeOptionalText(Type);
     private string ClearFiltersHref => BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Payments, AccessState.CompanyId));
-    private string DashboardHref => AccessState.CompanyId is Guid companyId ? DashboardRoutes.OverviewPathFromLocation(Navigation.Uri, companyId) ?? DashboardRoutes.BuildTodayPath(companyId, "finance") : "/dashboard";
     private string LauraHref => AccessState.CompanyId is Guid companyId ? $"/agents?companyId={companyId:D}&agent=Laura" : "/agents";
     private IReadOnlyList<PaymentListItemViewModel> PaymentItems =>
         Payments.Select(payment => ToListItem(payment, PaymentId == payment.Id)).ToList();
@@ -97,7 +96,7 @@ public partial class PaymentsPage : FinancePageBase
             SelectedPayment = await FinanceApiClient.GetPaymentDetailAsync(companyId, paymentId, sourceFilter: OperationalSource);
             if (SelectedPayment is null)
             {
-                DetailErrorMessage = "The selected payment could not be found in the active company context.";
+                DetailErrorMessage = FinanceText["TheSelectedPaymentCouldNotBeFound"].Value;
             }
         }
         catch (FinanceApiException ex)
@@ -132,15 +131,15 @@ public partial class PaymentsPage : FinancePageBase
     private string FormatCurrency(decimal amount, string currency) => LocalMoney.Format(amount, currency);
 
     private string FormatFriendlyDate(DateTime value) =>
-        value == default ? "Not available" : LocalDateTime.Date(DateOnly.FromDateTime(value));
+        value == default ? FinanceText["ReportingChartNotAvailable"].Value : LocalDateTime.Date(DateOnly.FromDateTime(value));
 
     private string FormatLabel(string? value) =>
         string.IsNullOrWhiteSpace(value)
-            ? "Not available"
+            ? FinanceText["ReportingChartNotAvailable"].Value
             : string.Join(" ", value.Trim().Replace("-", "_", StringComparison.Ordinal).Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 .ToLowerInvariant() is { } normalized
                 ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(normalized)
-                : "Not available";
+                : FinanceText["ReportingChartNotAvailable"].Value;
 
     private string FormatPaymentMethod(string? value)
     {
@@ -148,10 +147,10 @@ public partial class PaymentsPage : FinancePageBase
         return normalized switch
         {
             "ach" => "ACH",
-            "bank_transfer" => "Bank transfer",
-            "card" => "Card",
-            "wire" or "wire_transfer" => "Wire transfer",
-            null => "Not available",
+            "bank_transfer" => FinanceText["BankTransfer"].Value,
+            "card" => FinanceText["Card"].Value,
+            "wire" or "wire_transfer" => FinanceText["WireTransfer"].Value,
+            null => FinanceText["ReportingChartNotAvailable"].Value,
             _ => FormatLabel(normalized)
         };
     }
@@ -161,10 +160,10 @@ public partial class PaymentsPage : FinancePageBase
         var normalized = NormalizeOptionalText(status) ?? string.Empty;
         return normalized switch
         {
-            "completed" or "paid" or "settled" => new("Completed", "success"),
-            "pending" or "processing" or "scheduled" => new("Pending", "warning"),
-            "failed" or "cancelled" or "rejected" => new("Failed", "danger"),
-            _ => new(string.IsNullOrWhiteSpace(status) ? "Unknown" : FormatLabel(status), "neutral")
+            "completed" or "paid" or "settled" => new(FinanceText["ReportingStatus_completed"].Value, "success"),
+            "pending" or "processing" or "scheduled" => new(FinanceText["Pending"].Value, "warning"),
+            "failed" or "cancelled" or "rejected" => new(FinanceText["AuditPackagesUiFailed"].Value, "danger"),
+            _ => new(string.IsNullOrWhiteSpace(status) ? FinanceText["Unknown"].Value : FormatLabel(status), "neutral")
         };
     }
 
@@ -173,9 +172,9 @@ public partial class PaymentsPage : FinancePageBase
         var normalized = NormalizeOptionalText(paymentType) ?? string.Empty;
         return normalized switch
         {
-            "incoming" => new("Incoming", "success", "+"),
-            "outgoing" => new("Outgoing", "warning", "-"),
-            _ => new(string.IsNullOrWhiteSpace(paymentType) ? "Payment" : FormatLabel(paymentType), "neutral", "?")
+            "incoming" => new(FinanceText["Incoming"].Value, "success", "+"),
+            "outgoing" => new(FinanceText["Outgoing"].Value, "warning", "-"),
+            _ => new(string.IsNullOrWhiteSpace(paymentType) ? FinanceText["AdvancedPayment"].Value : FormatLabel(paymentType), "neutral", "?")
         };
     }
 
@@ -184,7 +183,7 @@ public partial class PaymentsPage : FinancePageBase
         var status = ResolveStatusPresentation(payment.Status);
         var type = ResolveTypePresentation(payment.PaymentType);
         var method = FormatPaymentMethod(payment.Method);
-        var reference = string.IsNullOrWhiteSpace(payment.CounterpartyReference) ? "Payment" : payment.CounterpartyReference;
+        var reference = string.IsNullOrWhiteSpace(payment.CounterpartyReference) ? FinanceText["AdvancedPayment"].Value : payment.CounterpartyReference;
 
         return new PaymentListItemViewModel(
             payment.Id,
@@ -194,6 +193,7 @@ public partial class PaymentsPage : FinancePageBase
             FormatCurrency(payment.Amount, payment.Currency),
             status.Label,
             status.Tone,
+            type.Label,
             type.Tone,
             type.IconText,
             isSelected);
@@ -203,7 +203,7 @@ public partial class PaymentsPage : FinancePageBase
     {
         var status = ResolveStatusPresentation(payment.Status);
         var type = ResolveTypePresentation(payment.PaymentType);
-        var reference = string.IsNullOrWhiteSpace(payment.CounterpartyReference) ? "Payment" : payment.CounterpartyReference;
+        var reference = string.IsNullOrWhiteSpace(payment.CounterpartyReference) ? FinanceText["AdvancedPayment"].Value : payment.CounterpartyReference;
 
         return new PaymentDetailViewModel(
             reference,
@@ -227,6 +227,7 @@ public partial class PaymentsPage : FinancePageBase
         string DisplayAmount,
         string StatusLabel,
         string StatusTone,
+        string TypeLabel,
         string IconTone,
         string IconText,
         bool IsSelected);

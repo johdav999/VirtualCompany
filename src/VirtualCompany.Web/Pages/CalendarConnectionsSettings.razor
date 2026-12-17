@@ -1,19 +1,21 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/settings/calendar-connections"
 @rendermode InteractiveServer
 @inject SalesApiClient SalesApiClient
 @inject OnboardingApiClient OnboardingApiClient
 @inject NavigationManager Navigation
 
-<PageTitle>Calendar connections</PageTitle>
+<PageTitle>@OpsText["CalendarConnections"]</PageTitle>
 
 <section class="vc-page calendar-settings">
     <header class="vc-page-header calendar-settings__header">
         <div>
-            <span class="vc-kicker">Connections</span>
-            <h1>Calendar connections</h1>
-            <p>Choose the calendars used to check availability and send approved sales meeting invitations.</p>
+            <span class="vc-kicker">@FinanceText["AccountingConnectionsNav"]</span>
+            <h1>@OpsText["CalendarConnections"]</h1>
+            <p>@OpsText["ChooseTheCalendarsUsedToCheckAvailabilityAndSend"]</p>
         </div>
-        <a class="btn btn-outline-secondary" href="@SettingsPath"><span class="bi bi-arrow-left" aria-hidden="true"></span> Settings</a>
+        <a class="btn btn-outline-secondary" href="@SettingsPath"><span class="bi bi-arrow-left" aria-hidden="true"></span> @CommonText["Settings"]</a>
     </header>
 
     @if (!string.IsNullOrWhiteSpace(message))
@@ -25,35 +27,35 @@
         <main class="calendar-settings__main">
             <section class="calendar-settings__connect" aria-labelledby="connect-calendar-heading">
                 <div>
-                    <h2 id="connect-calendar-heading">Add a meeting calendar</h2>
-                    <p>Calendar access is authorized separately from email. Connecting one does not replace your sales inbox.</p>
+                    <h2 id="connect-calendar-heading">@OpsText["AddAMeetingCalendar"]</h2>
+                    <p>@OpsText["CalendarAccessIsAuthorizedSeparatelyFromEmailConnectingOne"]</p>
                 </div>
                 <div class="calendar-settings__provider-actions">
                     <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick='() => ConnectAsync("google")'>
-                        <span class="bi bi-google" aria-hidden="true"></span> Connect Google Calendar
+                        <span class="bi bi-google" aria-hidden="true"></span> @OpsText["ConnectGoogleCalendar"]
                     </button>
                     <button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick='() => ConnectAsync("microsoft365")'>
-                        <span class="bi bi-microsoft" aria-hidden="true"></span> Connect Microsoft 365
+                        <span class="bi bi-microsoft" aria-hidden="true"></span> @FinanceText["ConnectMicrosoft365"]
                     </button>
                 </div>
             </section>
 
             <section class="calendar-settings__connections" aria-labelledby="connected-calendars-heading">
                 <div class="calendar-settings__section-heading">
-                    <div><h2 id="connected-calendars-heading">Connected calendars</h2><p>Meeting hosts available to the sales team.</p></div>
-                    <button class="calendar-settings__icon-button bi bi-arrow-clockwise" type="button" title="Refresh connections" aria-label="Refresh connections" disabled="@isBusy" @onclick="LoadAsync"></button>
+                    <div><h2 id="connected-calendars-heading">@OpsText["ConnectedCalendars"]</h2><p>@OpsText["MeetingHostsAvailableToTheSalesTeam"]</p></div>
+                    <button class="calendar-settings__icon-button bi bi-arrow-clockwise" type="button" title="@OpsText["RefreshConnections"]" aria-label="@OpsText["RefreshConnections"]" disabled="@isBusy" @onclick="LoadAsync"></button>
                 </div>
 
                 @if (isLoading)
                 {
-                    <div class="calendar-settings__empty"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><strong>Loading calendar connections</strong></div>
+                    <div class="calendar-settings__empty"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><strong>@OpsText["LoadingCalendarConnections"]</strong></div>
                 }
                 else if (connections.Count == 0)
                 {
                     <div class="calendar-settings__empty">
                         <span class="bi bi-calendar2-plus" aria-hidden="true"></span>
-                        <strong>No calendar connected</strong>
-                        <p>Connect Google Calendar or Microsoft 365 to schedule sales calls and demos.</p>
+                        <strong>@SalesText["LeadNoCalendar"]</strong>
+                        <p>@OpsText["ConnectGoogleCalendarOrMicrosoft365ToScheduleSales"]</p>
                     </div>
                 }
                 else
@@ -68,7 +70,7 @@
                                     <p>@connection.AccountEmail</p>
                                     <div class="calendar-connection__meta">
                                         <span><span class="bi bi-calendar3" aria-hidden="true"></span> @CalendarLabel(connection.CalendarId)</span>
-                                        <span><span class="bi bi-shield-check" aria-hidden="true"></span> Availability and events</span>
+                                        <span><span class="bi bi-shield-check" aria-hidden="true"></span> @OpsText["AvailabilityAndEvents"]</span>
                                     </div>
                                     @if (!string.IsNullOrWhiteSpace(connection.LastErrorSummary))
                                     {
@@ -78,9 +80,9 @@
                                 <div class="calendar-connection__actions">
                                     @if (connection.RequiresReconnect)
                                     {
-                                        <button class="btn btn-outline-primary btn-sm" type="button" disabled="@isBusy" @onclick="() => ConnectAsync(connection.Provider)">Reconnect</button>
+                                        <button class="btn btn-outline-primary btn-sm" type="button" disabled="@isBusy" @onclick="() => ConnectAsync(connection.Provider)">@WorkspaceText["CalendarConnectionsSettingsReconnect"]</button>
                                     }
-                                    <button class="calendar-settings__icon-button bi bi-trash" type="button" title="Disconnect calendar" aria-label="Disconnect calendar" disabled="@isBusy" @onclick="() => DisconnectAsync(connection)"></button>
+                                    <button class="calendar-settings__icon-button bi bi-trash" type="button" title="@OpsText["DisconnectCalendar"]" aria-label="@OpsText["DisconnectCalendar"]" disabled="@isBusy" @onclick="() => DisconnectAsync(connection)"></button>
                                 </div>
                             </article>
                         }
@@ -91,14 +93,14 @@
 
         <aside class="calendar-settings__aside" aria-labelledby="how-calendar-works-heading">
             <span class="calendar-settings__aside-icon bi bi-calendar2-check" aria-hidden="true"></span>
-            <h2 id="how-calendar-works-heading">Independent by design</h2>
-            <p>Your inbox and meeting calendar can use different providers.</p>
+            <h2 id="how-calendar-works-heading">@OpsText["IndependentByDesign"]</h2>
+            <p>@OpsText["YourInboxAndMeetingCalendarCanUseDifferentProviders"]</p>
             <dl>
-                <div><dt>Sales conversations</dt><dd>Stay in the connected sales mailbox, including Zoho or another hosted provider.</dd></div>
-                <div><dt>Availability and invites</dt><dd>Use the calendar selected as the meeting host.</dd></div>
-                <div><dt>Thread confirmation</dt><dd>Replies in the original email thread after the calendar event is created.</dd></div>
+                <div><dt>@OpsText["SalesConversations"]</dt><dd>@OpsText["StayInTheConnectedSalesMailboxIncludingZohoOr"]</dd></div>
+                <div><dt>@OpsText["AvailabilityAndInvites"]</dt><dd>@OpsText["UseTheCalendarSelectedAsTheMeetingHost"]</dd></div>
+                <div><dt>@OpsText["ThreadConfirmation"]</dt><dd>@OpsText["RepliesInTheOriginalEmailThreadAfterTheCalendar"]</dd></div>
             </dl>
-            <div class="calendar-settings__privacy"><span class="bi bi-lock" aria-hidden="true"></span><p><strong>Calendar-only authorization</strong>Google and Microsoft are asked for calendar access, not mailbox access.</p></div>
+            <div class="calendar-settings__privacy"><span class="bi bi-lock" aria-hidden="true"></span><p><strong>@OpsText["CalendarOnlyAuthorization"]</strong>@OpsText["GoogleAndMicrosoftAreAskedForCalendarAccessNot"]</p></div>
         </aside>
     </div>
 </section>
@@ -126,10 +128,10 @@
 
         message = ConnectionResult?.ToLowerInvariant() switch
         {
-            "reconnect-required" => "Your calendar connection has expired or needs permission. Reconnect your calendar below (or choose Connect Google Calendar or Connect Microsoft 365), then return to the lead and try again.",
-            "connected" => "Calendar connected and ready for meeting scheduling.",
-            "denied" => "Calendar access was not approved. No connection was changed.",
-            "failed" => "The calendar connection could not be completed.",
+            "reconnect-required" => OperationsResources.Text("YourCalendarConnectionHasExpiredOrNeedsPermissionReconnect"),
+            "connected" => OperationsResources.Text("CalendarConnectedAndReadyForMeetingScheduling"),
+            "denied" => OperationsResources.Text("CalendarAccessWasNotApprovedNoConnectionWasChanged"),
+            "failed" => OperationsResources.Text("TheCalendarConnectionCouldNotBeCompleted"),
             _ => message
         };
         isError = ConnectionResult is "denied" or "failed" or "reconnect-required";
@@ -176,7 +178,7 @@
     private Task ConnectAsync(VirtualCompany.Domain.Enums.ExternalAccountProvider provider) => ConnectAsync(provider == VirtualCompany.Domain.Enums.ExternalAccountProvider.Google ? "google" : "microsoft365");
     private static string ProviderIcon(VirtualCompany.Domain.Enums.ExternalAccountProvider provider) => provider == VirtualCompany.Domain.Enums.ExternalAccountProvider.Google ? "bi-google" : "bi-microsoft";
     private static string ProviderClass(VirtualCompany.Domain.Enums.ExternalAccountProvider provider) => provider == VirtualCompany.Domain.Enums.ExternalAccountProvider.Google ? "is-google" : "is-microsoft";
-    private static string CalendarLabel(string calendarId) => calendarId == "primary" ? "Primary calendar" : calendarId;
-    private static string StatusLabel(CalendarConnectionSummaryResponse connection) => connection.RequiresReconnect ? "Reconnect required" : connection.Status == VirtualCompany.Domain.Enums.ExternalConnectionStatus.Active ? "Connected" : System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(connection.Status.ToString()).Replace('_', ' ');
+    private static string CalendarLabel(string calendarId) => calendarId == "primary" ? OperationsResources.Text("PrimaryCalendar") : calendarId;
+    private static string StatusLabel(CalendarConnectionSummaryResponse connection) => connection.RequiresReconnect ? OperationsResources.Text("ReconnectRequired") : connection.Status == VirtualCompany.Domain.Enums.ExternalConnectionStatus.Active ? "Connected" : System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(connection.Status.ToString()).Replace('_', ' ');
     private static string StatusClass(CalendarConnectionSummaryResponse connection) => connection.RequiresReconnect ? "needs-attention" : connection.Status == VirtualCompany.Domain.Enums.ExternalConnectionStatus.Active ? "is-active" : "is-muted";
 }

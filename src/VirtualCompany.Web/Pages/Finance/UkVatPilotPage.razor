@@ -61,10 +61,10 @@
 </FinancePageLayout>
 
 @code {
-    private bool Swedish => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
-    private string? StatusExplanation => Status is null || !Swedish ? Status?.Explanation : FinanceText[!Status.IsConfigured
+    private bool UseLocalizedLabels => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en";
+    private string? StatusExplanation => Status is null || !UseLocalizedLabels ? Status?.Explanation : FinanceText[!Status.IsConfigured
         ? "UkVatPilotNotConfigured" : Status.IsConnected ? "UkVatPilotConnected" : "UkVatPilotReconnect"].Value;
-    private string ReviewDeclaration(HmrcSandboxReview review) => Swedish ? FinanceText["UkVatPilotDeclaration"].Value : review.Declaration;
+    private string ReviewDeclaration(HmrcSandboxReview review) => UseLocalizedLabels ? FinanceText["UkVatPilotDeclaration"].Value : review.Declaration;
     private string SubmissionStatus(string status)
     {
         var localized = FinanceText[$"UkVatPilotStatus_{status}"];

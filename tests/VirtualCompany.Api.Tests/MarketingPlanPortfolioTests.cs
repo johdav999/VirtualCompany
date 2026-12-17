@@ -162,7 +162,9 @@ public sealed class MarketingPlanPortfolioTests
         var options = new DbContextOptionsBuilder<VirtualCompanyDbContext>().UseSqlite(connection).Options;
         await using var db = new VirtualCompanyDbContext(options); await db.Database.EnsureCreatedAsync();
         var companyId = Guid.NewGuid(); var otherCompanyId = Guid.NewGuid(); var userId = Guid.NewGuid();
-        db.Companies.AddRange(new Company(companyId, "Portfolio company"), new Company(otherCompanyId, "Other company"));
+        var company = new Company(companyId, "Portfolio company");
+        company.UpdateWorkspaceProfile(company.Name, null, null, "Europe/Stockholm", "EUR", "sv-SE", "SE");
+        db.Companies.AddRange(company, new Company(otherCompanyId, "Other company"));
         var strategy = new MarketingStrategy(Guid.NewGuid(), companyId, "Growth strategy", "Approved direction", "Business context",
             Start.AddDays(-10), Start.AddMonths(6), userId, "{}", "[\"strategy-source\"]", "[]", "strategy:one");
         strategy.Submit(Guid.NewGuid()); strategy.MarkApproved(); strategy.Activate();
@@ -178,7 +180,7 @@ public sealed class MarketingPlanPortfolioTests
 
         var service = new MarketingOperationsService(db, campaignDrafts: new SalesCampaignDraftService(db));
         var planRequest = new CreateGroundedMarketingPlanRequest("Autumn demand", "Strategy-grounded plan", strategy.Id, strategy.Version,
-            Start, Start.AddMonths(3), 50_000, "SEK", [objective.Id],
+            Start, Start.AddMonths(3), 50_000, "EUR", [objective.Id],
             [new MarketingPlanSegmentSelection(segmentVersion.Id, MarketingPlanSegmentRoles.Primary, 1, "Approved target", "Create qualified demand")],
             "Use the approved strategy and audience.", ["strategy-source", "segment-source"], [], [], [], "plan:autumn", null);
         MarketingPlanDetailDto created;
@@ -195,11 +197,22 @@ public sealed class MarketingPlanPortfolioTests
         Assert.Single(await service.ListPlanPortfolioAsync(companyId, default));
         Assert.Empty(await service.ListPlanPortfolioAsync(otherCompanyId, default));
 
+        var suggested = await service.SuggestCampaignDraftAsync(companyId, created.Summary.Id, new(null, "Produktdemo", "Boka en demo", "email"), null, Start, default);
+        var suggestion = Assert.Single(suggested.Campaigns);
+        Assert.Equal("sv-SE", suggestion.CommunicationLanguage);
+        Assert.Equal("Europe/Stockholm", suggestion.TimeZoneId);
+        Assert.Equal("EUR", suggestion.BudgetCurrency);
+        Assert.Equal(objective.TargetValue, suggestion.ObjectiveTarget);
+        Assert.Equal(objective.PeriodEndUtc, suggestion.EndsUtc);
+        Assert.Equal(segmentVersion.Id, Assert.Single(suggestion.SegmentVersionIds));
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => service.SuggestCampaignDraftAsync(companyId, created.Summary.Id, new(null, null, null, null), null, Start, default));
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => service.SuggestCampaignDraftAsync(otherCompanyId, created.Summary.Id, new(null, "Produktdemo", "Boka", "email"), null, Start, default));
+
         var campaign = new MarketingCampaignPortfolioItemRequest("Operations demand", "Create qualified demand", objective.Id,
-            "Contribute qualified leads", [segmentVersion.Id], 25_000, "SEK", 1, CampaignTypes.LeadGeneration, "marketing_segment",
-            20, "leads", Start.AddMonths(3), Start, Start.AddDays(14), Start.AddMonths(2), Start.AddMonths(3), "UTC", "en", ["internal"],
-            "Approved offer basis", ["Prepare assets"], ["Campaign brief"], "Operations leaders", "Measure qualified leads",
-            ["strategy-source", "segment-source"], []);
+            "Contribute qualified leads", [segmentVersion.Id], 25_000, "EUR", 1, CampaignTypes.LeadGeneration, "marketing_segment",
+            20, "leads", Start.AddMonths(3), Start, Start.AddDays(14), Start.AddMonths(2), Start.AddMonths(3), "Europe/Stockholm", null, ["email"],
+            "Produktdemo", ["Prepare assets"], ["Campaign brief"], "Operations leaders", "Measure qualified leads",
+            ["strategy-source", "segment-source"], [], CallToAction: "Boka en demo");
         var portfolio = new PrepareMarketingCampaignPortfolioRequest(created.Summary.Id, created.Summary.Version, [campaign], "portfolio:autumn");
         var committed = await service.CommitCampaignPortfolioAsync(companyId, userId, new CommitMarketingCampaignPortfolioRequest(portfolio), default);
         var repeatedCommit = await service.CommitCampaignPortfolioAsync(companyId, userId, new CommitMarketingCampaignPortfolioRequest(portfolio), default);
@@ -208,7 +221,16 @@ public sealed class MarketingPlanPortfolioTests
         Assert.Single(await db.SalesCampaigns.IgnoreQueryFilters().Where(x => x.CompanyId == companyId).ToArrayAsync());
         Assert.Single(await db.MarketingPlanCampaigns.IgnoreQueryFilters().Where(x => x.CompanyId == companyId).ToArrayAsync());
         Assert.Single(await db.SalesCampaignActivities.IgnoreQueryFilters().Where(x => x.CompanyId == companyId).ToArrayAsync());
-        Assert.Single(await db.MarketingContentBriefs.IgnoreQueryFilters().Where(x => x.CompanyId == companyId).ToArrayAsync());
+        var brief = Assert.Single(await db.MarketingContentBriefs.IgnoreQueryFilters().Where(x => x.CompanyId == companyId).ToArrayAsync());
+        Assert.Equal("sv-SE", brief.Language);
+        Assert.Equal("Produktdemo", brief.Offer);
+        Assert.Equal("Boka en demo", brief.CallToAction);
+        Assert.Equal(segmentVersion.Id, brief.MarketingCustomerSegmentVersionId);
+        Assert.Equal(created.Summary.Id, brief.MarketingPlanId);
+        var savedCampaign = await db.SalesCampaigns.IgnoreQueryFilters().SingleAsync(x => x.Id == brief.SalesCampaignId);
+        Assert.Equal("EUR", savedCampaign.BudgetCurrency);
+        Assert.Equal("Europe/Stockholm", savedCampaign.TimeZoneId);
+        Assert.Equal(savedCampaign.ScheduledLaunchUtc, brief.DueUtc);
         Assert.Equal(2, await db.AuditEvents.IgnoreQueryFilters().CountAsync(x => x.CompanyId == companyId && x.TargetId == created.Summary.Id.ToString("D")));
     }
 }

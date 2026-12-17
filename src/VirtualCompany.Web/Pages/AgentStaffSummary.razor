@@ -51,7 +51,7 @@ else if (!string.IsNullOrWhiteSpace(errorMessage) || overview is null)
     <section class="agent-staff-page">
         <section class="agent-staff-empty">
             <span class="dashboard-kicker">@AgentText["AgentOperations"]</span>
-            <h1>Monthly company summary</h1>
+            <h1>@AgentText["MonthlyCompanySummary"]</h1>
             <p>@(errorMessage ?? AgentText["AgentStaffUnavailable"])</p>
             <a class="btn btn-outline-secondary" href="@($"/agents?companyId={CompanyId:D}")">@AgentText["OpenAgentDirectory"]</a>
         </section>
@@ -63,8 +63,8 @@ else
         <header class="agent-staff-header">
             <div>
                 <span class="dashboard-kicker">@AgentText["AgentOperations"]</span>
-                <h1>Monthly company summary</h1>
-                <p>Recorded monthly measures and the authorized agent roster.</p>
+                <h1>@AgentText["MonthlyCompanySummary"]</h1>
+                <p>@AgentText["RecordedMonthlyMeasuresAndTheAuthorizedAgentRoster"]</p>
             </div>
             <div class="agent-staff-header-actions">
                 <label for="agent-staff-period">@AgentText["ReportingPeriod"]</label>
@@ -125,7 +125,7 @@ else
             }
         </section>
 
-        <section class="agent-staff-summary"><h2>Agent roster</h2><a href="@($"/agents/staff?companyId={CompanyId:D}")">Open current work board</a><div class="agent-staff-company-list">@foreach(var agent in overview.Agents) { <a href="@agent.ProfileRoute"><strong>@agent.DisplayName</strong><span>@agent.RoleName</span><span>@GetStatusLabel(agent.Status)</span></a> }</div></section>
+        <section class="agent-staff-summary"><h2>@AgentText["AgentRoster"]</h2><a href="@($"/agents/staff?companyId={CompanyId:D}")">@AgentText["OpenCurrentWorkBoard"]</a><div class="agent-staff-company-list">@foreach(var agent in overview.Agents) { <a href="@agent.ProfileRoute"><strong>@agent.DisplayName</strong><span>@agent.RoleName</span><span>@GetStatusLabel(agent.Status)</span></a> }</div></section>
     </section>
 }
 

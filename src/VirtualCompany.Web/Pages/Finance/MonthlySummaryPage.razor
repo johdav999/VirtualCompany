@@ -36,15 +36,15 @@
                     </article>
                     <article class="wizard-card finance-metric-card">
                         <span class="dashboard-kicker">@FinanceText["Revenue"]</span>
-                        <div class="finance-metric-card__value finance-metric-card__value--compact">@ViewModel.Revenue</div>
+                        <div class="finance-metric-card__value finance-metric-card__value--compact vc-amount">@ViewModel.Revenue</div>
                     </article>
                     <article class="wizard-card finance-metric-card">
                         <span class="dashboard-kicker">@FinanceText["Expenses"]</span>
-                        <div class="finance-metric-card__value finance-metric-card__value--compact">@ViewModel.Expenses</div>
+                        <div class="finance-metric-card__value finance-metric-card__value--compact vc-amount">@ViewModel.Expenses</div>
                     </article>
                     <article class="wizard-card finance-metric-card">
                         <span class="dashboard-kicker">@FinanceText["NetResult"]</span>
-                        <div class="finance-metric-card__value finance-metric-card__value--compact">@ViewModel.NetResult</div>
+                        <div class="finance-metric-card__value finance-metric-card__value--compact vc-amount">@ViewModel.NetResult</div>
                     </article>
                 </div>
                 @if (ViewModel.ExpenseCategories.Count > 0)

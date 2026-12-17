@@ -151,6 +151,18 @@ public sealed class CompanyKnowledgeDocument : ICompanyOwnedEntity
         return true;
     }
 
+    public void ReplaceOnboardingMarkdown(string storageKey, string? storageUrl, long size, string markdown)
+    {
+        if (SourceType != CompanyKnowledgeDocumentSourceType.Upload || FileExtension != ".md" ||
+            !(SourceRef?.StartsWith("document-onboarding:", StringComparison.Ordinal) == true ||
+              SourceRef?.StartsWith("guided-onboarding:", StringComparison.Ordinal) == true))
+            throw new InvalidOperationException("Only managed onboarding documents can be updated.");
+        FileSizeBytes = size > 0 ? size : throw new ArgumentOutOfRangeException(nameof(size));
+        SetMetadataValue("extracted_text", JsonValue.Create(markdown));
+        ExtractedText = null;
+        MarkUploaded(storageKey, storageUrl);
+    }
+
     public void PrepareRepositoryReplacement(string title, string storageKey, string? storageUrl, string originalFileName,
         string? contentType, long fileSizeBytes, string sourceRef)
     {

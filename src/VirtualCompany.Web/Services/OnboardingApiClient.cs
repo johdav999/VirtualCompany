@@ -13,13 +13,17 @@ public sealed class OnboardingApiClient
     private readonly bool _useOfflineMode;
     private readonly ICompanyPresentationContext? _presentationContext;
     private readonly IApiProblemMessageResolver? _problemResolver;
+    private readonly CompanyContextDiagnostics? _diagnostics;
 
-    public OnboardingApiClient(HttpClient httpClient, bool useOfflineMode = false, ICompanyPresentationContext? presentationContext = null, IApiProblemMessageResolver? problemResolver = null)
+    public OnboardingApiClient(HttpClient httpClient, bool useOfflineMode = false,
+        ICompanyPresentationContext? presentationContext = null, IApiProblemMessageResolver? problemResolver = null,
+        CompanyContextDiagnostics? diagnostics = null)
     {
         _httpClient = httpClient;
         _useOfflineMode = useOfflineMode;
         _presentationContext = presentationContext;
         _problemResolver = problemResolver;
+        _diagnostics = diagnostics;
     }
 
     public Task<IReadOnlyList<OnboardingTemplateViewModel>> GetTemplatesAsync(CancellationToken cancellationToken = default) =>
@@ -52,6 +56,8 @@ public sealed class OnboardingApiClient
         Guid? selectedCompanyId,
         CancellationToken cancellationToken = default)
     {
+        using var scope = _diagnostics?.BeginScope();
+        _diagnostics?.Logger.LogDebug("Account context requested for {RequestedCompany}; offline={Offline}", selectedCompanyId, _useOfflineMode);
         var context = _useOfflineMode
             ? OfflineStore.GetCurrentUserContext()
             : await GetCurrentUserContextCoreAsync(cancellationToken);
@@ -61,6 +67,8 @@ public sealed class OnboardingApiClient
                 membership.CompanyId == companyId &&
                 string.Equals(membership.Status, "active", StringComparison.OrdinalIgnoreCase)) == true)
         {
+            _diagnostics?.Logger.LogDebug("Account context is persisting the route company {RequestedCompany} over {ActiveCompany}",
+                companyId, context?.ActiveCompany?.CompanyId);
             await SelectCompanyAsync(companyId, cancellationToken);
             context = _useOfflineMode
                 ? OfflineStore.GetCurrentUserContext()
@@ -69,17 +77,26 @@ public sealed class OnboardingApiClient
 
         _presentationContext?.SetActiveCompany(context?.ActiveCompany?.Timezone, context?.ActiveCompany?.Currency);
         _presentationContext?.SetFormattingCulture(context?.User.FormattingCulture ?? context?.User.UiCulture);
+        _diagnostics?.Logger.LogDebug("Account context resolved: requested={RequestedCompany} active={ActiveCompany} testCompany={IsTestCompany} selectionRequired={SelectionRequired}",
+            selectedCompanyId, context?.ActiveCompany?.CompanyId, context?.ActiveCompany?.IsTestCompany, context?.CompanySelectionRequired);
         return context;
     }
 
-    public Task<CompanySelectionViewModel> SelectCompanyAsync(Guid companyId, CancellationToken cancellationToken = default) =>
-        _useOfflineMode
-            ? Task.FromResult(OfflineStore.SelectCompany(companyId))
-            : SendAsync<CompanySelectionViewModel>(
+    public async Task<CompanySelectionViewModel> SelectCompanyAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        using var scope = _diagnostics?.BeginScope();
+        _diagnostics?.Logger.LogDebug("Company preference write started: requested={RequestedCompany} offline={Offline}", companyId, _useOfflineMode);
+        var result = _useOfflineMode
+            ? OfflineStore.SelectCompany(companyId)
+            : await SendAsync<CompanySelectionViewModel>(
                 HttpMethod.Post,
                 "api/auth/select-company",
                 new SelectCompanyRequest { CompanyId = companyId },
                 cancellationToken);
+        _diagnostics?.Logger.LogDebug("Company preference write returned: requested={RequestedCompany} selected={SelectedCompany} active={ActiveCompany} testCompany={IsTestCompany}",
+            companyId, result.CompanyId, result.ActiveCompany?.CompanyId, result.ActiveCompany?.IsTestCompany);
+        return result;
+    }
 
     public Task<UserPreferenceViewModel> GetUserPreferencesAsync(CancellationToken cancellationToken = default) =>
         _useOfflineMode
@@ -90,6 +107,37 @@ public sealed class OnboardingApiClient
         UpdateUserPreferenceRequest request,
         CancellationToken cancellationToken = default) =>
         SendAsync<UserPreferenceViewModel>(HttpMethod.Put, "api/auth/preferences", request, cancellationToken);
+
+    public async Task<bool> UpdateInterfaceLanguageAsync(string culture, CancellationToken cancellationToken = default)
+    {
+        var timeout = TimeSpan.FromSeconds(4);
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        request.CancelAfter(timeout);
+
+        var current = await GetUserPreferencesAsync(request.Token);
+        if (string.Equals(current.UiCulture, culture, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        try
+        {
+            var updated = await UpdateUserPreferencesAsync(new UpdateUserPreferenceRequest
+            {
+                UiCulture = culture,
+                FormattingCulture = current.FormattingCulture
+            }, request.Token);
+            return string.Equals(updated.UiCulture, culture, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A timed-out response can follow a committed change. Read it back before applying the cookie.
+            using var verification = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            verification.CancelAfter(timeout);
+            var saved = await GetUserPreferencesAsync(verification.Token);
+            return string.Equals(saved.UiCulture, culture, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 
     public Task<CreateCompanyResultViewModel> CreateCompanyAsync(CreateCompanyRequest request, CancellationToken cancellationToken = default) =>
         _useOfflineMode
@@ -230,6 +278,7 @@ public sealed class OnboardingApiClient
         try
         {
             using var response = await _httpClient.GetAsync("api/auth/me", cancellationToken);
+            _diagnostics?.Logger.LogDebug("GET account context returned {StatusCode}", (int)response.StatusCode);
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
                 return null;
@@ -373,6 +422,11 @@ public sealed class OnboardingApiClient
             };
 
             using var response = await _httpClient.SendAsync(request, cancellationToken);
+            if (payload is SelectCompanyRequest selection)
+            {
+                _diagnostics?.Logger.LogDebug("POST company preference returned {StatusCode} for {RequestedCompany}",
+                    (int)response.StatusCode, selection.CompanyId);
+            }
             if (response.IsSuccessStatusCode)
             {
                 var result = await ReadJsonOrDefaultAsync<T>(response.Content, cancellationToken);

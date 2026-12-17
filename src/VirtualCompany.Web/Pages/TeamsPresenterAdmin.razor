@@ -1,16 +1,17 @@
 @page "/system/admin/teams-presenter"
 @rendermode InteractiveServer
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Teams.TeamsResources> TeamsText
 @inject TeamsPresenterAdminApiClient Api
 @inject OnboardingApiClient Onboarding
 @inject NavigationManager Navigation
 @inject IJSRuntime Js
 
-<PageTitle>Teams presenter administration</PageTitle>
+<PageTitle>@WorkspaceText["TeamsPresenterAdminTeamsPresenterAdministration"]</PageTitle>
 
 <main class="teams-admin">
     <header class="teams-admin__header">
-        <div><span class="vc-kicker">System administration</span><h1>Teams presenter</h1><p>Verify access, evidence, and rollout controls before Alex joins a customer meeting.</p></div>
-        <div class="teams-admin__header-actions"><button type="button" class="btn btn-outline-primary" @onclick="LoadAsync" disabled="@busy">Refresh checks</button><span class="teams-admin__gate @GateClass">@GateLabel</span></div>
+        <div><span class="vc-kicker">@WorkspaceText["TeamsPresenterAdminSystemAdministration"]</span><h1>@WorkspaceText["TeamsPresenterAdminTeamsPresenter"]</h1><p>@WorkspaceText["TeamsPresenterAdminVerifyAccessEvidenceAndRolloutControlsBefore"]</p></div>
+        <div class="teams-admin__header-actions"><button type="button" class="btn btn-outline-primary" @onclick="LoadAsync" disabled="@busy">@WorkspaceText["TeamsPresenterAdminRefreshChecks"]</button><span class="teams-admin__gate @GateClass">@GateLabel</span></div>
     </header>
 
     @if (!string.IsNullOrWhiteSpace(error))
@@ -19,93 +20,93 @@
     }
     @if (loading)
     {
-        <section class="vc-panel teams-admin__loading" role="status">Loading authoritative Teams readiness…</section>
+        <section class="vc-panel teams-admin__loading" role="status">@WorkspaceText["TeamsPresenterAdminLoadingAuthoritativeTeamsReadiness"]</section>
     }
     else if (CompanyId is null)
     {
-        <section class="vc-panel"><h2>Select a company</h2><p>Open this page with an authorized company context.</p></section>
+        <section class="vc-panel"><h2>@WorkspaceText["TeamsPresenterAdminSelectACompany"]</h2><p>@WorkspaceText["TeamsPresenterAdminOpenThisPageWithAnAuthorizedCompany"]</p></section>
     }
     else if (readiness is not null)
     {
-        <section class="teams-admin__summary" aria-label="Teams presenter readiness summary">
+        <section class="teams-admin__summary" aria-label="@(WorkspaceText["TeamsPresenterAdminTeamsPresenterReadinessSummary"].Value)">
             @foreach (var card in SummaryCards)
             {
-                <article class="vc-panel teams-admin__summary-card"><span class="@StatusClass(card.Ready)">@(card.Ready ? "Ready" : "Action required")</span><h2>@card.Title</h2><strong>@card.State</strong><p>@card.Detail</p></article>
+                <article class="vc-panel teams-admin__summary-card"><span class="@StatusClass(card.Ready)">@(card.Ready ? TeamsText["AdminReady"].Value : TeamsText["AdminActionRequired"].Value)</span><h2>@card.Title</h2><strong>@card.State</strong><p>@card.Detail</p></article>
             }
         </section>
 
         @if (readiness.TenantRegistration is null)
         {
             <section class="vc-panel teams-admin__associate">
-                <div><h2>Associate a Teams tenant</h2><p>Use the exact Microsoft Entra tenant ID approved for this company.</p></div>
-                <label for="tenant-id">Entra tenant ID</label><input id="tenant-id" class="form-control" @bind="tenantIdText" placeholder="00000000-0000-0000-0000-000000000000" />
-                <button type="button" class="btn btn-primary" @onclick="AssociateAsync" disabled="@busy">Associate tenant</button>
+                <div><h2>@WorkspaceText["TeamsPresenterAdminAssociateATeamsTenant"]</h2><p>@WorkspaceText["TeamsPresenterAdminUseTheExactMicrosoftEntraTenantID"]</p></div>
+                <label for="tenant-id">@WorkspaceText["TeamsPresenterAdminEntraTenantID"]</label><input id="tenant-id" class="form-control" @bind="tenantIdText" placeholder="00000000-0000-0000-0000-000000000000" />
+                <button type="button" class="btn btn-primary" @onclick="AssociateAsync" disabled="@busy">@WorkspaceText["TeamsPresenterAdminAssociateTenant"]</button>
             </section>
         }
         else
         {
             <div class="teams-admin__workspace">
                 <section class="vc-panel teams-admin__access">
-                    <div class="teams-admin__section-heading"><div><h2>Required access and configuration</h2><p>Backend-verified state only. Credentials and tokens are never displayed.</p></div><button class="btn btn-sm btn-outline-primary" type="button" @onclick="LoadAsync" disabled="@busy">Recheck all</button></div>
+                    <div class="teams-admin__section-heading"><div><h2>@WorkspaceText["TeamsPresenterAdminRequiredAccessAndConfiguration"]</h2><p>@WorkspaceText["TeamsPresenterAdminBackendVerifiedStateOnlyCredentialsAndTokens"]</p></div><button class="btn btn-sm btn-outline-primary" type="button" @onclick="LoadAsync" disabled="@busy">@WorkspaceText["TeamsPresenterAdminRecheckAll"]</button></div>
                     <dl class="teams-admin__identity">
-                        <div><dt>Entra tenant</dt><dd>@readiness.TenantRegistration.EntraTenantId</dd></div>
-                        <div><dt>Teams app</dt><dd>@readiness.TenantRegistration.TeamsAppId</dd></div>
-                        <div><dt>Approved media route</dt><dd>@readiness.TenantRegistration.ApprovedMediaRoute</dd></div>
+                        <div><dt>@WorkspaceText["TeamsPresenterAdminEntraTenant"]</dt><dd>@readiness.TenantRegistration.EntraTenantId</dd></div>
+                        <div><dt>@WorkspaceText["TeamsPresenterAdminTeamsApp"]</dt><dd>@readiness.TenantRegistration.TeamsAppId</dd></div>
+                        <div><dt>@WorkspaceText["TeamsPresenterAdminApprovedMediaRoute"]</dt><dd>@CheckTitle(readiness.TenantRegistration.ApprovedMediaRoute)</dd></div>
                     </dl>
-                    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Permission</th><th>Required</th><th>Granted</th><th>Status</th></tr></thead><tbody>
+                    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>@WorkspaceText["TeamsPresenterAdminPermission"]</th><th>@WorkspaceText["TeamsPresenterAdminRequired"]</th><th>@WorkspaceText["TeamsPresenterAdminGranted"]</th><th>@CommonText["TestStatus"]</th></tr></thead><tbody>
                         @foreach (var permission in PermissionRows)
                         {
-                            <tr><td><code>@permission.Name</code></td><td>Yes</td><td>@(permission.Granted ? "Yes" : "No")</td><td><span class="@StatusClass(permission.Granted)">@(permission.Granted ? "Verified" : "Missing")</span></td></tr>
+                            <tr><td><code>@permission.Name</code></td><td>@WorkspaceText["TeamsPresenterAdminYes"]</td><td>@(permission.Granted ? TeamsText["AdminYes"].Value : TeamsText["AdminNo"].Value)</td><td><span class="@StatusClass(permission.Granted)">@(permission.Granted ? TeamsText["AdminVerified"].Value : TeamsText["AdminMissing"].Value)</span></td></tr>
                         }
                     </tbody></table></div>
                     <ul class="teams-admin__checks">
                         @foreach (var check in readiness.Checks.Where(c => c.Name is "tenant_policy" or "callback_authentication" or "media_host" or "shared_stage"))
                         {
-                            <li><span class="@StatusClass(check.Ready)">@(check.Ready ? "Ready" : "Blocked")</span><div><strong>@CheckTitle(check.Name)</strong><p>@check.Message</p></div></li>
+                            <li><span class="@StatusClass(check.Ready)">@(check.Ready ? TeamsText["AdminReady"].Value : TeamsText["AdminBlocked"].Value)</span><div><strong>@CheckTitle(check.Name)</strong><p>@check.Message</p></div></li>
                         }
-                        <li><span class="@StatusClass(CertificateHealthy)">@(CertificateHealthy ? "Valid" : "Evidence required")</span><div><strong>Media certificate</strong><p>@CertificateMessage</p></div></li>
+                        <li><span class="@StatusClass(CertificateHealthy)">@(CertificateHealthy ? TeamsText["AdminValid"].Value : TeamsText["AdminEvidenceNeeded"].Value)</span><div><strong>@WorkspaceText["TeamsPresenterAdminMediaCertificate"]</strong><p>@CertificateMessage</p></div></li>
                     </ul>
                 </section>
 
                 <aside class="vc-panel teams-admin__rollout">
-                    <h2>Pilot rollout controls</h2><p>Production stays disabled until deterministic and live evidence passes.</p>
+                    <h2>@WorkspaceText["TeamsPresenterAdminPilotRolloutControls"]</h2><p>@WorkspaceText["TeamsPresenterAdminProductionStaysDisabledUntilDeterministicAndLive"]</p>
                     @if (readiness.Rollout is { } rollout)
                     {
                         <dl>
-                            <div><dt>Production gate</dt><dd>@YesNo(rollout.ProductionEnabled)</dd></div>
-                            <div><dt>Company allowlist</dt><dd>@YesNo(rollout.CompanyAllowed)</dd></div>
-                            <div><dt>User allowlist</dt><dd>@YesNo(rollout.UserAllowed)</dd></div>
-                            <div><dt>Concurrent meetings</dt><dd>@rollout.ActiveCalls / @rollout.MaximumActiveCalls</dd></div>
-                            <div><dt>Monthly cost</dt><dd>@rollout.Currency @rollout.MonthlyCostUsed / @rollout.MonthlyCostLimit</dd></div>
-                            <div><dt>Package requirement</dt><dd>@rollout.MinimumPackageVersion or newer</dd></div>
-                            <div><dt>Installed package</dt><dd>@(rollout.InstalledPackageVersion ?? "Not attested")</dd></div>
-                            <div><dt>Fallback</dt><dd>Typed/browser-hosted</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminProductionGate"]</dt><dd>@YesNo(rollout.ProductionEnabled)</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminCompanyAllowlist"]</dt><dd>@YesNo(rollout.CompanyAllowed)</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminUserAllowlist"]</dt><dd>@YesNo(rollout.UserAllowed)</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminConcurrentMeetings"]</dt><dd>@rollout.ActiveCalls / @rollout.MaximumActiveCalls</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminMonthlyCost"]</dt><dd>@rollout.Currency @rollout.MonthlyCostUsed / @rollout.MonthlyCostLimit</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminPackageRequirement"]</dt><dd>@TeamsText["AdminMinimumVersion", rollout.MinimumPackageVersion]</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminInstalledPackage"]</dt><dd>@(rollout.InstalledPackageVersion ?? TeamsText["AdminNotAttested"].Value)</dd></div>
+                            <div><dt>@WorkspaceText["TeamsPresenterAdminFallback"]</dt><dd>@WorkspaceText["TeamsPresenterAdminTypedBrowserHosted"]</dd></div>
                         </dl>
                         <p class="teams-admin__rollout-note">@rollout.Message</p>
                     }
-                    <div class="teams-admin__danger"><button class="btn btn-outline-danger" type="button" @onclick="EmergencyDisableAsync" disabled="@busy">Emergency disable company</button><small>Stops new calls and requests active Alex calls to terminate.</small></div>
+                    <div class="teams-admin__danger"><button class="btn btn-outline-danger" type="button" @onclick="EmergencyDisableAsync" disabled="@busy">@WorkspaceText["TeamsPresenterAdminEmergencyDisableCompany"]</button><small>@WorkspaceText["TeamsPresenterAdminStopsNewCallsAndRequestsActiveAlex"]</small></div>
                 </aside>
             </div>
 
             <VirtualCompany.Web.Components.Sales.FirstTeamsUatControls CompanyId="@CompanyId.Value" />
             <section class="vc-panel teams-admin__remediation">
-                <div><h2>Safe remediation</h2><p>Complete native Microsoft administration steps, then refresh verified state.</p></div>
+                <div><h2>@WorkspaceText["TeamsPresenterAdminSafeRemediation"]</h2><p>@WorkspaceText["TeamsPresenterAdminCompleteNativeMicrosoftAdministrationStepsThenRefresh"]</p></div>
                 <div class="teams-admin__links">
-                    <a href="/api/platform/teams-presenter/package" download>Download approved app package</a>
-                    @if (!string.IsNullOrWhiteSpace(readiness.Rollout?.InstallUrl)) { <a href="@readiness.Rollout.InstallUrl" target="_blank" rel="noopener noreferrer">Open app installation</a> }
-                    <button type="button" @onclick="StartConsentAsync" disabled="@busy">Grant admin consent</button>
-                    <a href="https://admin.teams.microsoft.com/policies/app-setup" target="_blank" rel="noopener noreferrer">Verify Teams app policy</a>
-                    <a href="https://admin.teams.microsoft.com/policies/meeting" target="_blank" rel="noopener noreferrer">Verify meeting policy</a>
-                    <button type="button" @onclick="() => AttestPolicyAsync(true)" disabled="@busy">Record policy attestation</button>
+                    <a href="/api/platform/teams-presenter/package" download>@WorkspaceText["TeamsPresenterAdminDownloadApprovedAppPackage"]</a>
+                    @if (!string.IsNullOrWhiteSpace(readiness.Rollout?.InstallUrl)) { <a href="@readiness.Rollout.InstallUrl" target="_blank" rel="noopener noreferrer">@WorkspaceText["TeamsPresenterAdminOpenAppInstallation"]</a> }
+                    <button type="button" @onclick="StartConsentAsync" disabled="@busy">@WorkspaceText["TeamsPresenterAdminGrantAdminConsent"]</button>
+                    <a href="https://admin.teams.microsoft.com/policies/app-setup" target="_blank" rel="noopener noreferrer">@WorkspaceText["TeamsPresenterAdminVerifyTeamsAppPolicy"]</a>
+                    <a href="https://admin.teams.microsoft.com/policies/meeting" target="_blank" rel="noopener noreferrer">@WorkspaceText["TeamsPresenterAdminVerifyMeetingPolicy"]</a>
+                    <button type="button" @onclick="() => AttestPolicyAsync(true)" disabled="@busy">@WorkspaceText["TeamsPresenterAdminRecordPolicyAttestation"]</button>
                 </div>
             </section>
 
             <section class="vc-panel teams-admin__evidence">
-                <div><h2>Release evidence</h2><p>No customer data or raw audio is recorded in UAT evidence.</p></div>
+                <div><h2>@WorkspaceText["TeamsPresenterAdminReleaseEvidence"]</h2><p>@WorkspaceText["TeamsPresenterAdminNoCustomerDataOrRawAudioIs"]</p></div>
                 <div class="teams-admin__evidence-grid">
                     @foreach (var card in EvidenceCards)
                     {
-                        <article><span class="@StatusClass(card.Ready)">@(card.Ready ? "Recorded" : "Required")</span><h3>@card.Title</h3><p>@card.Detail</p></article>
+                        <article><span class="@StatusClass(card.Ready)">@(card.Ready ? TeamsText["AdminRecorded"].Value : TeamsText["AdminRequired"].Value)</span><h3>@card.Title</h3><p>@card.Detail</p></article>
                     }
                 </div>
             </section>
@@ -120,24 +121,24 @@
     private bool busy;
     private string? error;
     private string tenantIdText = string.Empty;
-    private string GateLabel => readiness?.Rollout?.Allowed == true ? "Pilot allowed" : "Production disabled";
+    private string GateLabel => readiness?.Rollout?.Allowed == true ? TeamsText["AdminPilotAllowed"].Value : TeamsText["AdminDisabledProduction"].Value;
     private string GateClass => readiness?.Rollout?.Allowed == true ? "is-ready" : "is-blocked";
-    private string FirstBlockingMessage => readiness?.Checks.FirstOrDefault(c => !c.Ready)?.Message ?? "All checks passed.";
+    private string FirstBlockingMessage => readiness?.Checks.FirstOrDefault(c => !c.Ready)?.Message ?? TeamsText["AdminAllPassed"].Value;
     private IReadOnlyList<StatusCard> SummaryCards => readiness is null ? [] :
     [
-        new("Tenant association", readiness.TenantRegistration?.Status == "ready", readiness.TenantRegistration?.Status ?? "Not associated", "Admin consent and Teams policy are verified per company."),
-        new("App package", readiness.PackageReady && readiness.Rollout?.PackageCompatible == true, readiness.PackageVersion, readiness.Rollout?.AppInstallationAttested == true ? "Installed package was attested." : "Installation evidence is required."),
-        new("Calling and media", readiness.LiveCallingReady, readiness.LiveCallingReady ? "Ready" : "Action required", FirstBlockingMessage),
-        new("Controlled rollout", readiness.Rollout?.Allowed == true, readiness.Rollout?.Allowed == true ? "Allowed" : "Disabled", readiness.Rollout?.Message ?? "Rollout state is unavailable.")
+        new(TeamsText["AdminTenant"].Value, readiness.TenantRegistration?.Status == "ready", readiness.TenantRegistration is { } tenant ? CheckTitle(tenant.Status) : TeamsText["AdminNoAssociation"].Value, TeamsText["AdminConsentVerified"].Value),
+        new(TeamsText["AdminPackage"].Value, readiness.PackageReady && readiness.Rollout?.PackageCompatible == true, readiness.PackageVersion, readiness.Rollout?.AppInstallationAttested == true ? TeamsText["AdminAttested"].Value : TeamsText["AdminInstallationEvidence"].Value),
+        new(TeamsText["AdminCallingMedia"].Value, readiness.LiveCallingReady, readiness.LiveCallingReady ? TeamsText["AdminReady"].Value : TeamsText["AdminActionRequired"].Value, FirstBlockingMessage),
+        new(TeamsText["AdminRollout"].Value, readiness.Rollout?.Allowed == true, readiness.Rollout?.Allowed == true ? TeamsText["AdminAllowed"].Value : TeamsText["AdminDisabled"].Value, readiness.Rollout?.Message ?? TeamsText["AdminRolloutUnavailable"].Value)
     ];
     private IReadOnlyList<StatusCard> EvidenceCards => readiness is null ? [] :
     [
-        new("Automated verification", readiness.Rollout?.AutomatedEvidenceApproved == true, "", readiness.Rollout?.AutomatedEvidenceApproved == true ? "Approved" : "Not approved"),
-        new("Live restrictive-policy UAT", readiness.Rollout?.LiveUatApproved == true, "", readiness.Rollout?.LiveUatApproved == true ? $"Approved · {readiness.Rollout.LiveUatCompletedUtc:d}" : "Not recorded — production remains disabled"),
-        new("Release owner", !string.IsNullOrWhiteSpace(readiness.Rollout?.LiveUatOwner), "", readiness.Rollout?.LiveUatOwner ?? "Not assigned")
+        new(TeamsText["AdminAutoVerification"].Value, readiness.Rollout?.AutomatedEvidenceApproved == true, "", readiness.Rollout?.AutomatedEvidenceApproved == true ? TeamsText["AdminApproved"].Value : TeamsText["AdminNotApproved"].Value),
+        new(TeamsText["AdminLiveUat"].Value, readiness.Rollout?.LiveUatApproved == true, "", readiness.Rollout?.LiveUatApproved == true ? TeamsText["AdminApprovedDate", readiness.Rollout.LiveUatCompletedUtc].Value : TeamsText["AdminNoEvidence"].Value),
+        new(TeamsText["AdminOwner"].Value, !string.IsNullOrWhiteSpace(readiness.Rollout?.LiveUatOwner), "", readiness.Rollout?.LiveUatOwner ?? TeamsText["AdminUnassigned"].Value)
     ];
     private bool CertificateHealthy => readiness?.Rollout?.CertificateExpiresUtc is { } expiry && expiry > DateTime.UtcNow.AddDays(30);
-    private string CertificateMessage => readiness?.Rollout?.CertificateExpiresUtc is { } expiry ? $"Expires {expiry:d}." : "Expiry evidence is not configured.";
+    private string CertificateMessage => readiness?.Rollout?.CertificateExpiresUtc is { } expiry ? TeamsText["AdminExpiryDate", expiry].Value : TeamsText["AdminMissingExpiry"].Value;
     private IEnumerable<(string Name, bool Granted)> PermissionRows => readiness?.TenantRegistration?.RequiredPermissions.Select(p => (p, readiness.TenantRegistration.GrantedPermissions.Contains(p, StringComparer.Ordinal))) ?? [];
 
     protected override async Task OnParametersSetAsync()
@@ -154,12 +155,12 @@
         if (CompanyId is not { } companyId) { loading = false; return; }
         loading = true; error = null;
         try { readiness = await Api.GetReadinessAsync(companyId); }
-        catch (TeamsPresenterAdminApiException ex) { error = ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized ? "Platform administrator access is required." : ex.Message; }
+        catch (TeamsPresenterAdminApiException ex) { error = ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized ? TeamsText["AdminAdminRequired"].Value : ex.Message; }
         finally { loading = false; }
     }
     private async Task AssociateAsync()
     {
-        if (CompanyId is not { } companyId || !Guid.TryParse(tenantIdText, out var tenantId)) { error = "Enter a valid Entra tenant ID."; return; }
+        if (CompanyId is not { } companyId || !Guid.TryParse(tenantIdText, out var tenantId)) { error = TeamsText["AdminInvalidTenant"].Value; return; }
         await RunAsync(async () => { await Api.AssociateAsync(companyId, tenantId, "teams_application_hosted"); await LoadAsync(); });
     }
     private async Task StartConsentAsync()
@@ -174,12 +175,16 @@
     }
     private async Task EmergencyDisableAsync()
     {
-        if (CompanyId is not { } companyId || !await Js.InvokeAsync<bool>("confirm", "Emergency-disable Alex for this company and terminate active calls?")) return;
+        if (CompanyId is not { } companyId || !await Js.InvokeAsync<bool>("confirm", TeamsText["AdminConfirmDisable"].Value)) return;
         await RunAsync(async () => { await Api.DisableAsync(companyId, false); await LoadAsync(); });
     }
     private async Task RunAsync(Func<Task> action) { busy = true; error = null; try { await action(); } catch (Exception ex) { error = ex.Message; } finally { busy = false; } }
     private static string StatusClass(bool ready) => ready ? "teams-admin__status is-ready" : "teams-admin__status is-blocked";
-    private static string YesNo(bool value) => value ? "Allowed" : "Not allowed";
-    private static string CheckTitle(string value) => value.Replace('_', ' ');
+    private string YesNo(bool value) => value ? TeamsText["AdminAllowed"].Value : TeamsText["AdminNotAllowed"].Value;
+    private string CheckTitle(string value)
+    {
+        var label = TeamsText[$"AdminCode_{value}"];
+        return label.ResourceNotFound ? value.Replace('_', ' ') : label.Value;
+    }
     private sealed record StatusCard(string Title, bool Ready, string State, string Detail);
 }

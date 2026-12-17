@@ -1,19 +1,23 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Approvals;
 using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
+using VirtualCompany.Application.Mailbox;
+using VirtualCompany.Application.Products;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Application.Tasks;
 using VirtualCompany.Application.Reporting;
 using VirtualCompany.Infrastructure.Operations.Reporting;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
-public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
+public sealed partial class InternalCompanyToolContract : IInternalCompanyToolContract
 {
     private readonly ICompanyTaskQueryService _taskQueryService;
     private readonly ICompanyTaskCommandService _taskCommandService;
@@ -32,7 +36,19 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
     private readonly IFinanceGuardedCommandService _financeGuardedCommandService;
     private readonly IAccountingProviderSwitchAgentService _accountingProviderSwitchAgentService;
     private readonly ILeadGenerationService _leadGenerationService;
+    private readonly ISalesOperationsService _salesOperations;
     private readonly FinanceReportingAgentReadService? _reportingReads;
+    private readonly ICustomerCollectionsService? _collections;
+    private readonly IAgentEmailDraftService? _emailDrafts;
+    private readonly ISupplierBillAccountingService? _supplierBillAccounting;
+    private readonly IFinanceReadService? _supplierBillFinanceRead;
+    private readonly IFinanceSupplierPaymentProposalService? _supplierBillPayments;
+    private readonly IFinanceBillInboxService? _supplierBillInbox;
+    private readonly IMailboxConnectionService? _supplierBillMailbox;
+    private readonly IFinanceSupplierInvoiceDraftActionService? _supplierBillDraftActions;
+    private readonly IFinanceSubscriptionAgentService? _financeSubscriptions;
+    private readonly IFinanceTransactionsAgentService? _financeTransactions;
+    private readonly IFinancePaymentsAgentService? _financePayments;
 
     public InternalCompanyToolContract(
         ICompanyTaskQueryService taskQueryService,
@@ -52,7 +68,32 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
         IFinanceGuardedCommandService financeGuardedCommandService,
         IAccountingProviderSwitchAgentService accountingProviderSwitchAgentService,
         ILeadGenerationService leadGenerationService,
-        FinanceReportingAgentReadService? reportingReads = null)
+        ISalesOperationsService salesOperations,
+        FinanceReportingAgentReadService? reportingReads = null,
+        ICustomerCollectionsService? collections = null,
+        IAgentEmailDraftService? emailDrafts = null,
+        ISupplierBillAccountingService? supplierBillAccounting = null,
+        IFinanceReadService? supplierBillFinanceRead = null,
+        IFinanceOperationalReportService? operationalReports = null,
+        ITreasuryWorkspaceQueryService? treasuryWorkspace = null,
+        TimeProvider? timeProvider = null,
+        ICustomerInvoiceDraftService? customerInvoiceDrafts = null,
+        ICustomerInvoiceDeliveryService? customerInvoiceDelivery = null,
+        ICustomerInvoiceCorrectionService? customerInvoiceCorrections = null,
+        IFinancePaymentReadService? customerInvoicePayments = null,
+        IFinanceSupplierPaymentProposalService? supplierBillPayments = null,
+        IStatutoryDocumentService? customerInvoiceStatutoryDocuments = null,
+        IAccountingAdministrationService? customerInvoiceAccountingAdministration = null,
+        VirtualCompanyDbContext? financeFollowUpDb = null,
+        ICustomerInvoiceScheduleService? customerInvoiceSchedules = null,
+        IFinancePaymentCommandService? customerInvoicePaymentWrites = null,
+        IFinanceBillInboxService? supplierBillInbox = null,
+        IMailboxConnectionService? supplierBillMailbox = null,
+        IFinanceSupplierInvoiceDraftActionService? supplierBillDraftActions = null,
+        IFinanceSubscriptionAgentService? financeSubscriptions = null,
+        IFinanceTransactionsAgentService? financeTransactions = null,
+        IFinancePaymentsAgentService? financePayments = null,
+        IProductCatalogQuery? productCatalog = null)
     {
         _taskQueryService = taskQueryService;
         _taskCommandService = taskCommandService;
@@ -71,7 +112,34 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
         _financeGuardedCommandService = financeGuardedCommandService;
         _accountingProviderSwitchAgentService = accountingProviderSwitchAgentService;
         _leadGenerationService = leadGenerationService;
+        _salesOperations = salesOperations;
+        _productCatalog = productCatalog;
         _reportingReads = reportingReads;
+        _collections = collections;
+        _emailDrafts = emailDrafts;
+        _supplierBillAccounting = supplierBillAccounting;
+        _supplierBillFinanceRead = supplierBillFinanceRead;
+        _supplierBillPayments = supplierBillPayments;
+        _supplierBillInbox = supplierBillInbox;
+        _supplierBillMailbox = supplierBillMailbox;
+        _supplierBillDraftActions = supplierBillDraftActions;
+        _financeSubscriptions = financeSubscriptions;
+        _financeTransactions = financeTransactions;
+        _financePayments = financePayments;
+        _operationalReports = operationalReports;
+        _treasuryWorkspace = treasuryWorkspace;
+        _financeFollowUpDb = financeFollowUpDb;
+        _cashOverviewTime = timeProvider ?? TimeProvider.System;
+        _customerInvoiceDrafts = customerInvoiceDrafts;
+        _customerInvoiceDelivery = customerInvoiceDelivery;
+        _customerInvoiceCorrections = customerInvoiceCorrections;
+        _customerInvoiceReads = supplierBillFinanceRead;
+        _customerInvoicePayments = customerInvoicePayments;
+        _customerInvoiceSchedules = customerInvoiceSchedules;
+        _customerInvoicePaymentWrites = customerInvoicePaymentWrites;
+        _customerInvoiceTime = timeProvider ?? TimeProvider.System;
+        _customerInvoiceStatutoryDocuments = customerInvoiceStatutoryDocuments;
+        _customerInvoiceAccountingAdministration = customerInvoiceAccountingAdministration;
     }
 
     public async Task<InternalToolExecutionResponse> ExecuteAsync(
@@ -108,6 +176,9 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
 
             var response = request.ToolName.Trim().ToLowerInvariant() switch
             {
+                AgentMailboxEmailTools.ListSenders or AgentMailboxEmailTools.ListDrafts or AgentMailboxEmailTools.GetDraft or
+                AgentMailboxEmailTools.CreateDraft or AgentMailboxEmailTools.EditDraft or AgentMailboxEmailTools.SendDraft =>
+                    await ExecuteMailboxToolAsync(request, cancellationToken),
                 "tasks.get" => await ExecuteTaskGetAsync(request, cancellationToken),
                 "tasks.list" => await ExecuteTaskListAsync(request, cancellationToken),
                 "tasks.update_status" => await ExecuteTaskStatusUpdateAsync(request, cancellationToken),
@@ -129,7 +200,9 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
                 "recommend_invoice_approval_decision" => await ExecuteRecommendInvoiceApprovalDecisionAsync(request, cancellationToken),
                 "evaluate_transaction_anomaly" => await ExecuteEvaluateTransactionAnomalyAsync(request, cancellationToken),
                 FinanceAgentAnalysisToolIds.Analyze => await ExecuteFinanceAnalysisAsync(request, cancellationToken),
-                _ when ReportAgentToolIds.All.Contains(request.ToolName) && _reportingReads is not null => await _reportingReads.ExecuteAsync(request, cancellationToken),
+                _ when (ReportAgentToolIds.All.Contains(request.ToolName) || ReportAgentToolIds.SupplementalReads.Contains(request.ToolName) ||
+                    ReportAgentToolIds.ScheduleWrites.Contains(request.ToolName) || request.ToolName == ReportAgentToolIds.Generate) &&
+                    _reportingReads is not null => await _reportingReads.ExecuteAsync(request, cancellationToken),
                 FinanceLedgerAgentReadToolIds.LookupAccounts => await _financeLedgerAgentReadService.ExecuteAsync(request, cancellationToken),
                 FinanceLedgerAgentReadToolIds.ReadFiscalPeriods => await _financeLedgerAgentReadService.ExecuteAsync(request, cancellationToken),
                 FinanceLedgerAgentReadToolIds.SearchJournals => await _financeLedgerAgentReadService.ExecuteAsync(request, cancellationToken),
@@ -147,6 +220,7 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
                 FinanceCloseComplianceAgentToolIds.ReadAuditPackages => await _financeCloseComplianceAgentService.ExecuteAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ReadAccountantAccessActivity => await _financeCloseComplianceAgentService.ExecuteAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ReadYearEnd => await _financeCloseComplianceAgentService.ExecuteAsync(request, cancellationToken),
+                FinanceCloseComplianceAgentToolIds.AssembleEvidence => await _financeCloseComplianceAgentService.ExecuteAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.PrioritizeCloseBlockers => await _financeCloseComplianceAgentService.ExecuteAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ExplainCompliancePreparation => await _financeCloseComplianceAgentService.ExecuteAsync(request, cancellationToken),
                 FinanceCloseComplianceAgentToolIds.ExplainAuditPackageCompleteness => await _financeCloseComplianceAgentService.ExecuteAsync(request, cancellationToken),
@@ -154,10 +228,34 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
                 _ when FinanceAdvancedAccountingAgentToolIds.Contains(request.ToolName) => await _financeAdvancedAccountingAgentService.ExecuteAsync(request, cancellationToken),
                 _ when FinanceAccountingDraftAgentToolIds.Contains(request.ToolName) => await _financeAccountingDraftAgentService.ExecuteAsync(request, cancellationToken),
                 _ when FinanceOperationalProposalAgentToolIds.Contains(request.ToolName) => await _financeOperationalProposalAgentService.ExecuteAsync(request, cancellationToken),
+                _ when SupplierSubscriptionAgentToolIds.Contains(request.ToolName) && _financeSubscriptions is not null =>
+                    await _financeSubscriptions.ExecuteAsync(request, cancellationToken),
+                _ when FinanceTransactionsAgentToolIds.All.Contains(request.ToolName) && _financeTransactions is not null =>
+                    await _financeTransactions.ExecuteAsync(request, cancellationToken),
+                _ when FinancePaymentsAgentTools.Contains(request.ToolName) && _financePayments is not null =>
+                    await _financePayments.ExecuteAsync(request, cancellationToken),
+                _ when FinanceIssueAgentToolIds.Contains(request.ToolName) =>
+                    await ExecuteFinanceIssueAsync(request, cancellationToken),
                 "categorize_transaction" => await ExecuteCategorizeTransactionAsync(request, cancellationToken),
                 FinanceGuardedCommandToolIds.CategorizeTransactions => await ExecuteCategorizeTransactionsAsync(request, cancellationToken),
                 "approve_invoice" => await ExecuteApproveInvoiceAsync(request, cancellationToken),
                 "post_paid_supplier_bill_expense" => await ExecutePostPaidSupplierBillExpenseAsync(request, cancellationToken),
+                SupplierBillAccountingAgentToolIds.ReadPostingState or SupplierBillAccountingAgentToolIds.PostApproved or
+                SupplierBillAccountingAgentToolIds.PrepareAccounting or SupplierBillAccountingAgentToolIds.SubmitAccounting or
+                SupplierBillAccountingAgentToolIds.RequestPaymentProposal =>
+                    await ExecuteSupplierBillAccountingAsync(request, cancellationToken),
+                SupplierBillIntakeAgentTools.ListInbox or SupplierBillIntakeAgentTools.ReadInboxItem or
+                SupplierBillIntakeAgentTools.ScanMailbox or SupplierBillIntakeAgentTools.ApplyBusinessReview or
+                SupplierBillIntakeAgentTools.RequestFortnoxRegistration or SupplierBillIntakeAgentTools.ApplyFortnoxDraftAction or
+                SupplierBillIntakeAgentTools.LinkSourcePdf =>
+                    await ExecuteSupplierBillIntakeAsync(request, cancellationToken),
+                FinanceCashOverviewAgentToolIds.ReadDailyBrief or FinanceCashOverviewAgentToolIds.ReadCashForecast =>
+                    await ExecuteFinanceCashOverviewAsync(request, cancellationToken),
+                FinanceCashOverviewAgentToolIds.ReviewFollowUp or FinanceCashOverviewAgentToolIds.ReadFollowUp or
+                FinanceCashOverviewAgentToolIds.CreateFollowUp or FinanceCashOverviewAgentToolIds.UpdateFollowUp =>
+                    await ExecuteFinanceFollowUpAsync(request, cancellationToken),
+                _ when CustomerInvoiceWorkflowAgentTools.Contains(request.ToolName) =>
+                    await ExecuteCustomerInvoiceWorkflowAsync(request, cancellationToken),
                 AccountingProviderSwitchAgentToolIds.ReadBriefing => await ExecuteMigrationReadAsync(request, cancellationToken),
                 AccountingProviderSwitchAgentToolIds.ReadStatus => await ExecuteMigrationReadAsync(request, cancellationToken),
                 AccountingProviderSwitchAgentToolIds.ReadCapabilities => await ExecuteMigrationReadAsync(request, cancellationToken),
@@ -188,6 +286,9 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
                 AccountingProviderSwitchAgentToolIds.StartApprovedFreeze => await ExecuteMigrationCommandAsync(request, cancellationToken),
                 AccountingProviderSwitchAgentToolIds.RequestActivationApproval => await ExecuteMigrationCommandAsync(request, cancellationToken),
                 AccountingProviderSwitchAgentToolIds.ResumeRecovery => await ExecuteMigrationCommandAsync(request, cancellationToken),
+                StaticCompanyToolRegistry.SalesPipelineSummary => await ExecuteSalesPipelineSummaryAsync(request, cancellationToken),
+                StaticCompanyToolRegistry.SalesCatalogRead or StaticCompanyToolRegistry.MarketingCatalogRead =>
+                    await ExecuteCatalogReadAsync(request, cancellationToken),
                 "sales.plan_prospecting_run" => await ExecutePlanProspectingRunAsync(request, cancellationToken),
                 "sales.start_prospecting_run" => await ExecuteStartProspectingRunAsync(request, cancellationToken),
                 "sales.list_prospects" => await ExecuteListProspectsAsync(request, cancellationToken),
@@ -250,6 +351,18 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
         var id=ReadGuid(request.Payload,"runId"); if(id is null) return Failed("run_id_required","A prospecting run is required.");
         var run=await _leadGenerationService.StartRunAsync(request.CompanyId,request.AgentId,id.Value,ct);
         return InternalToolExecutionResponse.Succeeded(run.Status == "Planned" ? "Prospecting run is waiting for approval." : "Prospecting run started.",new Dictionary<string,JsonNode?>{{"prospectingRun",Serialize(run)}},Metadata(request,"lead_generation_service"));
+    }
+
+    private async Task<InternalToolExecutionResponse> ExecuteSalesPipelineSummaryAsync(
+        InternalToolExecutionRequest request, CancellationToken ct)
+    {
+        if (!EnsureAction(request, ToolActionType.Read, out var failure))
+            return failure;
+
+        var dashboard = await _salesOperations.GetDashboardAsync(request.CompanyId, ct);
+        var pipeline = new { dashboard.PipelineValue, weightedForecast = dashboard.ForecastRevenue, dashboard.Currency, dashboard.Currencies };
+        return InternalToolExecutionResponse.Succeeded("Sales pipeline summary retrieved.",
+            new Dictionary<string, JsonNode?> { ["pipeline"] = Serialize(pipeline) }, Metadata(request, "sales_dashboard"));
     }
 
     private async Task<InternalToolExecutionResponse> ExecuteListProspectsAsync(InternalToolExecutionRequest request,CancellationToken ct)
@@ -694,8 +807,41 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
             return Failed("finance_agent_query_required", "A supported finance agent query is required.");
         }
 
+        if (FinanceAgentQueryRouting.NormalizeQueryText(queryText) == FinanceAgentQueryIntents.ReviewCustomerInvoiceFollowUp)
+        {
+            var swedish = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+            if (_collections is null)
+                return Failed("customer_collection_unavailable", swedish ? "Kravhistoriken är inte tillgänglig." : "Customer collections history is unavailable.");
+            CustomerInvoiceFollowUpResult followUp;
+            if (ReadString(request.Payload, "invoiceNumber") is { Length: > 0 and <= 64 } invoiceNumber &&
+                !string.IsNullOrWhiteSpace(invoiceNumber) && !request.Payload.ContainsKey("invoiceIds"))
+            {
+                followUp = await _collections.GetInvoiceFollowUpByNumberAsync(request.CompanyId, invoiceNumber, cancellationToken);
+            }
+            else
+            {
+                if (request.Payload.ContainsKey("invoiceNumber") ||
+                    request.Payload.GetValueOrDefault("invoiceIds") is not JsonArray { Count: >= 1 and <= 20 } ids)
+                    return Failed("invoice_ids_required", swedish ? "Välj vilka kundfakturor som ska granskas." : "Select the customer invoices to review.");
+
+                var invoiceIds = ids.Select(node => Guid.TryParse(node?.ToString(), out var id) ? id : Guid.Empty).ToArray();
+                if (invoiceIds.Contains(Guid.Empty))
+                    return Failed("invoice_ids_required", swedish ? "Välj giltiga kundfakturor." : "Select valid customer invoices to review.");
+
+                followUp = await _collections.GetInvoiceFollowUpAsync(request.CompanyId, invoiceIds, cancellationToken);
+            }
+            return InternalToolExecutionResponse.Succeeded(swedish ? "Kravunderlaget för fakturorna har lästs." : "Invoice collections evidence was read.",
+                new Dictionary<string, JsonNode?>
+                {
+                    ["result"] = Serialize(followUp),
+                    ["externalProviderHistoryVerified"] = JsonValue.Create(false)
+                },
+                Metadata(request, "customer_collections"));
+        }
+
         var result = await _financeToolProvider.ResolveAgentQueryAsync(
-            new GetFinanceAgentQueryQuery(request.CompanyId, queryText, ReadDateTime(request.Payload, "asOfUtc")),
+            new GetFinanceAgentQueryQuery(request.CompanyId, queryText, ReadDateTime(request.Payload, "asOfUtc"),
+                InvoiceNumber: ReadString(request.Payload, "invoiceNumber"), InvoiceKind: ReadString(request.Payload, "invoiceKind")),
             cancellationToken);
 
         return InternalToolExecutionResponse.Succeeded(
@@ -823,6 +969,7 @@ public sealed class InternalCompanyToolContract : IInternalCompanyToolContract
             {
                 ["profitAndLossSummary"] = Serialize(summary),
                 ["revenue"] = JsonValue.Create(summary.Revenue),
+                ["revenueCurrency"] = JsonValue.Create(summary.RevenueCurrency ?? summary.Currency),
                 ["expenses"] = JsonValue.Create(summary.Expenses),
                 ["netResult"] = JsonValue.Create(summary.NetResult),
                 ["currency"] = JsonValue.Create(summary.Currency)

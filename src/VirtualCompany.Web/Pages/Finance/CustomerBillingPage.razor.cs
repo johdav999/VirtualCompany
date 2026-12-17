@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
+using VirtualCompany.Web.Localization.Finance;
 using VirtualCompany.Shared;
 using VirtualCompany.Web.Services;
 
@@ -18,7 +20,7 @@ public partial class CustomerBillingPage : FinancePageBase
     private string GovernanceReason { get; set; } = string.Empty;
     private Guid? MergeCandidateId { get; set; }
     private bool IsBusy { get; set; }
-    private Guid? _loadedCustomer;
+    private (Guid Company, Guid Customer)? _loadedCustomer;
     private bool CanManage => FinanceAccess.CanEdit(AccessState.MembershipRole);
     private IReadOnlyList<CustomerBillingSourceConflictResponse> OpenConflicts => Profile?.Conflicts.Where(x => x.Status == "pending").ToArray() ?? [];
     private IReadOnlyList<CustomerDuplicateCandidateResponse> RelatedDuplicateCandidates => DuplicateCandidates.Where(x => x.Status == "pending" && (x.FirstCounterpartyId == CustomerId || x.SecondCounterpartyId == CustomerId)).ToArray();
@@ -27,12 +29,18 @@ public partial class CustomerBillingPage : FinancePageBase
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (!AccessState.IsAllowed || AccessState.CompanyId is not Guid companyId || _loadedCustomer == CustomerId) return;
-        _loadedCustomer = CustomerId; await LoadAsync(companyId);
+        if (!AccessState.IsAllowed || AccessState.CompanyId is not Guid companyId || _loadedCustomer == (companyId, CustomerId)) return;
+        _loadedCustomer = (companyId, CustomerId);
+        Customer = null;
+        ActionMessage = null;
+        MergeCandidateId = null;
+        GovernanceReason = string.Empty;
+        await LoadAsync(companyId);
     }
 
     private async Task LoadAsync(Guid companyId)
     {
+        var customerId = CustomerId;
         ValidationMessage = null;
         try
         {
@@ -41,24 +49,34 @@ public partial class CustomerBillingPage : FinancePageBase
             var historyTask = FinanceApiClient.GetCustomerBillingProfileHistoryAsync(companyId, CustomerId);
             var duplicateTask = FinanceApiClient.GetCustomerDuplicateCandidatesAsync(companyId, "pending", 200);
             await Task.WhenAll(customerTask, profileTask, historyTask, duplicateTask);
+            if (AccessState.CompanyId != companyId || CustomerId != customerId) return;
             Customer = await customerTask; Profile = await profileTask; History = await historyTask; DuplicateCandidates = await duplicateTask;
             if (Customer is null) { ValidationMessage = FinanceText["CustomerNotFound"]; return; }
             Editor = Profile is null ? BillingEditor.Create(Customer) : BillingEditor.From(Profile.Profile);
         }
-        catch (FinanceApiException ex) { ValidationMessage = ex.Message; }
+        catch (FinanceApiException ex) { if (AccessState.CompanyId == companyId && CustomerId == customerId) ValidationMessage = ex.Message; }
     }
 
     private async Task SaveAsync()
     {
-        if (!CanManage || AccessState.CompanyId is not Guid companyId) return;
+        if (IsBusy || !CanManage || AccessState.CompanyId is not Guid companyId || Customer?.Id != CustomerId) return;
+        var customerId = CustomerId;
         ValidationMessage = null; ActionMessage = null; IsBusy = true;
         try
         {
-            Editor.Validate();
-            Profile = await FinanceApiClient.UpsertCustomerBillingProfileAsync(companyId, CustomerId, new(Editor.ToInput(), Profile?.Version));
-            Editor = BillingEditor.From(Profile.Profile); ActionMessage = FinanceText["CustomerBillingSaved"]; History = await FinanceApiClient.GetCustomerBillingProfileHistoryAsync(companyId, CustomerId);
+            Editor.Validate(FinanceText);
+            var profile = await FinanceApiClient.UpsertCustomerBillingProfileAsync(companyId, customerId, new(Editor.ToInput(), Profile?.Version));
+            if (AccessState.CompanyId != companyId || CustomerId != customerId) return;
+            Profile = profile;
+            Editor = BillingEditor.From(Profile.Profile);
+            ActionMessage = FinanceText["CustomerBillingSaved"];
+            var history = await FinanceApiClient.GetCustomerBillingProfileHistoryAsync(companyId, customerId);
+            if (AccessState.CompanyId == companyId && CustomerId == customerId) History = history;
         }
-        catch (Exception ex) when (ex is FinanceApiException or InvalidOperationException) { ValidationMessage = ex.Message; }
+        catch (Exception ex) when (ex is FinanceApiException or InvalidOperationException)
+        {
+            if (AccessState.CompanyId == companyId && CustomerId == customerId) ValidationMessage = ex.Message;
+        }
         finally { IsBusy = false; }
     }
 
@@ -96,7 +114,7 @@ public partial class CustomerBillingPage : FinancePageBase
 
         public static BillingEditor Create(FinanceCounterpartyResponse customer) => new() { LegalName = customer.Name, DisplayName = customer.Name, TaxIdentifier = customer.TaxId, InvoiceDeliveryEmail = customer.Email, CreditLimit = customer.CreditLimit ?? 0, PaymentMethod = customer.PreferredPaymentMethod ?? "bank_transfer", DefaultAccountMapping = customer.DefaultAccountMapping ?? "1510" };
         public static BillingEditor From(CustomerBillingProfileInputResponse value) => new() { LegalName = value.LegalName, DisplayName = value.DisplayName, PartyKind = value.PartyKind, TaxIdentifier = value.TaxIdentifier, VatIdentifier = value.VatIdentifier, IdentityValidationState = value.IdentityValidationState, AddressLine1 = value.BillingAddress.Line1, PostalCode = value.BillingAddress.PostalCode, City = value.BillingAddress.City, CountryCode = value.BillingAddress.CountryCode, LanguageCode = value.LanguageCode, CurrencyCode = value.CurrencyCode, PaymentTermDays = value.PaymentTermDays, PaymentMethod = value.PaymentMethod, InvoiceDeliveryChannel = value.InvoiceDeliveryChannel, InvoiceDeliveryEmail = value.InvoiceDeliveryEmail, BuyerReference = value.BuyerReference, EInvoiceIdentifier = value.EInvoiceIdentifier, CreditLimit = value.CreditLimit, CreditStatus = value.CreditStatus, DefaultAccountMapping = value.DefaultAccountMapping, DefaultDimensionCode = value.DefaultDimensionCode, EffectiveFrom = value.EffectiveFrom, EffectiveTo = value.EffectiveTo, SourceKind = value.SourceKind, SourceReference = value.SourceReference };
-        public void Validate() { if (string.IsNullOrWhiteSpace(LegalName) || string.IsNullOrWhiteSpace(AddressLine1) || string.IsNullOrWhiteSpace(PostalCode) || string.IsNullOrWhiteSpace(City)) throw new InvalidOperationException("Complete the legal name and billing address before saving."); if (CountryCode.Trim().Length != 2 || CurrencyCode.Trim().Length != 3) throw new InvalidOperationException("Use a two-letter country and three-letter currency code."); if (PaymentTermDays < 0) throw new InvalidOperationException("Payment terms cannot be negative."); }
+        public void Validate(IStringLocalizer<FinanceResources> text) { if (string.IsNullOrWhiteSpace(LegalName) || string.IsNullOrWhiteSpace(AddressLine1) || string.IsNullOrWhiteSpace(PostalCode) || string.IsNullOrWhiteSpace(City)) throw new InvalidOperationException(text["CompleteTheLegalNameAndBillingAddress"].Value); if (CountryCode.Trim().Length != 2 || CurrencyCode.Trim().Length != 3) throw new InvalidOperationException(text["UseATwoLetterCountryAndThree"].Value); if (PaymentTermDays < 0) throw new InvalidOperationException(text["PaymentTermsCannotBeNegative"].Value); }
         public CustomerBillingProfileInputResponse ToInput() => new(LegalName.Trim(), DisplayName?.Trim(), PartyKind, TaxIdentifier?.Trim(), VatIdentifier?.Trim(), IdentityValidationState, new(AddressLine1.Trim(), null, PostalCode.Trim(), City.Trim(), null, CountryCode.Trim().ToUpperInvariant()), null, LanguageCode, CurrencyCode.Trim().ToUpperInvariant(), "fixed_days", PaymentTermDays, PaymentMethod, InvoiceDeliveryChannel, InvoiceDeliveryEmail?.Trim(), BuyerReference?.Trim(), EInvoiceIdentifier?.Trim(), string.IsNullOrWhiteSpace(EInvoiceIdentifier) ? null : "peppol", CreditLimit, CreditStatus, DefaultAccountMapping?.Trim(), DefaultDimensionCode?.Trim(), EffectiveFrom, EffectiveTo, SourceKind, SourceReference, IdentityValidationState == "user_attested" ? DateTime.UtcNow : null, null, null);
     }
 }

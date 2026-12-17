@@ -22,17 +22,29 @@ public sealed class TeamsPresenterPackageBuilderTests
         Assert.Equal(firstResult.Sha256, secondResult.Sha256);
         Assert.Equal(first.ToArray(), second.ToArray());
         Assert.Equal("1.29", firstResult.ManifestVersion);
-        Assert.Equal(3, firstResult.EntryCount);
+        Assert.Equal(6, firstResult.EntryCount);
 
         first.Position = 0;
         using var archive = new ZipArchive(first, ZipArchiveMode.Read, leaveOpen: true);
-        Assert.Equal(["color.png", "manifest.json", "outline.png"],
+        Assert.Equal(["color.png", "es.json", "fr.json", "manifest.json", "outline.png", "sv.json"],
             archive.Entries.Select(entry => entry.FullName).OrderBy(value => value).ToArray());
         Assert.Equal(192, ReadPngWidth(ReadEntry(archive, "color.png")));
         Assert.Equal(32, ReadPngWidth(ReadEntry(archive, "outline.png")));
 
         using var manifest = JsonDocument.Parse(ReadEntry(archive, "manifest.json"));
         var root = manifest.RootElement;
+        var spanish = root.GetProperty("localizationInfo").GetProperty("additionalLanguages").EnumerateArray()
+            .Single(entry => entry.GetProperty("languageTag").GetString() == "es");
+        using var spanishText = JsonDocument.Parse(ReadEntry(archive, spanish.GetProperty("file").GetString()!));
+        Assert.Equal("Presentador Alex", spanishText.RootElement.GetProperty("name.short").GetString());
+        var french = root.GetProperty("localizationInfo").GetProperty("additionalLanguages").EnumerateArray()
+            .Single(entry => entry.GetProperty("languageTag").GetString() == "fr");
+        using var frenchText = JsonDocument.Parse(ReadEntry(archive, french.GetProperty("file").GetString()!));
+        Assert.Equal("Alex Présentateur", frenchText.RootElement.GetProperty("name.short").GetString());
+        var language = root.GetProperty("localizationInfo").GetProperty("additionalLanguages")[0];
+        Assert.Equal("sv", language.GetProperty("languageTag").GetString());
+        using var translations = JsonDocument.Parse(ReadEntry(archive, language.GetProperty("file").GetString()!));
+        Assert.Equal("Presentatören Alex", translations.RootElement.GetProperty("name.short").GetString());
         Assert.Equal("1.29", root.GetProperty("manifestVersion").GetString());
         Assert.Equal("10000000-0000-0000-0000-000000000001", root.GetProperty("id").GetString());
         Assert.Equal("https://app.virtual.test/teams/meetings/configure",

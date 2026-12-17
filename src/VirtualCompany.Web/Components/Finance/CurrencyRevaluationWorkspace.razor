@@ -47,7 +47,7 @@
         <section class="fx-summary" aria-label="@FinanceText["RevaluationSummary"]">
             <article><span>@FinanceText["RunStatus"]</span><strong>@Status(Current.Status)</strong><em class="status-badge @StatusClass(Current.Status)">@FinanceText[Current.ReviewCount == 0 ? "EvidenceComplete" : "ReviewRequired"]</em></article>
             <article><span>@FinanceText["ForeignBalances"]</span><strong>@Current.PopulationCount</strong><em>@FinanceText["IncludedExcluded", Current.IncludedCount, Current.ExcludedCount]</em></article>
-            <article><span>@FinanceText["NetAdjustment"]</span><strong>@Money(Current.ProposedAdjustmentTotal, Current.FunctionalCurrency)</strong><em>@FinanceText["AsOfDateValue", Current.AsOfDate.ToString("d")]</em></article>
+            <article><span>@FinanceText["NetAdjustment"]</span><strong class="vc-amount">@Money(Current.ProposedAdjustmentTotal, Current.FunctionalCurrency)</strong><em>@FinanceText["AsOfDateValue", Current.AsOfDate.ToString("d")]</em></article>
             <article><span>@FinanceText["ApprovalStatus"]</span><strong>@(Current.Approval is null ? FinanceText["NotRequested"] : Status(Current.Approval.Status))</strong><em>@FinanceText["ProposalVersion", Current.Version]</em></article>
         </section>
 

@@ -545,6 +545,16 @@
   <data name="AccountingSetupCompleteDescription" xml:space="preserve"><value>Your internal ledger, chart of accounts, voucher series, and fiscal periods are ready.</value></data>
   <data name="AccountingSetupCompleteKicker" xml:space="preserve"><value>Setup complete</value></data>
   <data name="AccountingSetupCompleteTitle" xml:space="preserve"><value>Your books are ready</value></data>
+  <data name="AccountingSetupNeedsCompletion" xml:space="preserve"><value>Accounting setup needs review</value></data>
+  <data name="AccountingSetupResumeDescription" xml:space="preserve"><value>Complete setup to validate your saved accounting settings and enable posting. If there are no voucher series, Virtual Company creates the standard series.</value></data>
+  <data name="AccountingSetupResumeFailed" xml:space="preserve"><value>Could not complete the saved setup. Refresh the page and review the accounting settings before retrying.</value></data>
+  <data name="AccountingSetupIssue_accounting_configuration_not_found" xml:space="preserve"><value>Save the accounting configuration first.</value></data>
+  <data name="AccountingSetupIssue_accounting_setup_conflict" xml:space="preserve"><value>The internal ledger must be the accounting authority to complete setup.</value></data>
+  <data name="AccountingSetupIssue_accounting_configuration_concurrency_conflict" xml:space="preserve"><value>Accounting setup changed. Refresh the setup page and try again.</value></data>
+  <data name="AccountingSetupIssue_missing_required_account_role" xml:space="preserve"><value>Assign the remaining required account roles before completing setup.</value></data>
+  <data name="AccountingSetupIssue_invalid_account_role" xml:space="preserve"><value>Assign every required role to an active posting account in the ledger currency.</value></data>
+  <data name="AccountingSetupIssue_accounting_period_not_found" xml:space="preserve"><value>Set up an open accounting period before completing setup.</value></data>
+  <data name="AccountingSetupIssue_incomplete_configuration" xml:space="preserve"><value>An active voucher series is required to complete setup.</value></data>
   <data name="AccountingSetupDescription" xml:space="preserve"><value>Configure trustworthy books without connecting external accounting software.</value></data>
   <data name="AccountingSetupLoading" xml:space="preserve"><value>Loading accounting setup</value></data>
   <data name="AccountingSetupNav" xml:space="preserve"><value>Setup</value></data>
@@ -1882,6 +1892,7 @@
   <data name="WriteOff" xml:space="preserve"><value>Write-off</value></data>
   <data name="NewCustomerInvoice" xml:space="preserve"><value>New customer invoice</value></data>
   <data name="EditInvoiceDraft" xml:space="preserve"><value>Edit invoice draft</value></data>
+  <data name="OpenCustomerInvoiceDraft" xml:space="preserve"><value>Open customer invoice draft</value></data>
   <data name="Operations" xml:space="preserve"><value>Operations</value></data>
   <data name="Blocking" xml:space="preserve"><value>Blocking</value></data>
   <data name="Healthy" xml:space="preserve"><value>Healthy</value></data>
@@ -2203,6 +2214,8 @@
   <data name="BatchListDescription" xml:space="preserve"><value>Select a batch to review its instructions and source evidence.</value></data>
   <data name="PlannedDateShort" xml:space="preserve"><value>Planned</value></data>
   <data name="Obligations" xml:space="preserve"><value>Obligations</value></data>
+  <data name="NoPaymentsRecorded" xml:space="preserve"><value>No payments recorded</value></data>
+  <data name="NoPaymentsRecordedDescription" xml:space="preserve"><value>To review planned supplier payments, open Payment batches.</value></data>
   <data name="NoPaymentBatches" xml:space="preserve"><value>No payment batches</value></data>
   <data name="NoPaymentBatchesDescription" xml:space="preserve"><value>Create a batch to collect eligible supplier payments and refunds.</value></data>
   <data name="NoBatchSelected" xml:space="preserve"><value>No batch selected</value></data>
@@ -2911,6 +2924,11 @@
   <data name="RunChangedAnnouncement" xml:space="preserve"><value>The latest finance work state was loaded.</value></data>
   <data name="ReferenceRequestInvoice" xml:space="preserve"><value>Review this invoice and tell me what needs attention.</value></data>
   <data name="ReferenceRequestBill" xml:space="preserve"><value>Review this supplier bill and tell me what needs attention.</value></data>
+  <data name="ReferenceRequestCustomerInvoiceDraft" xml:space="preserve"><value>Review this customer invoice draft and tell me what needs attention.</value></data>
+  <data name="ReferenceRequestReportRun" xml:space="preserve"><value>Explain this saved report and link to its supporting evidence.</value></data>
+  <data name="ReferenceLabelCustomerInvoiceDraft" xml:space="preserve"><value>Customer invoice draft</value></data>
+  <data name="ReferenceLabelReportRun" xml:space="preserve"><value>Saved report run</value></data>
+  <data name="ContextWorkflowReports" xml:space="preserve"><value>Reports</value></data>
   <data name="ReferenceRequestCustomer" xml:space="preserve"><value>Review this customer's finance position and tell me what needs attention.</value></data>
   <data name="ReferenceRequestSupplier" xml:space="preserve"><value>Review this supplier's finance position and tell me what needs attention.</value></data>
   <data name="ReferenceRequestPeriod" xml:space="preserve"><value>Review this fiscal period and tell me what needs attention.</value></data>
@@ -2952,6 +2970,8 @@
   <data name="ContextWorkflowReceivables" xml:space="preserve"><value>customer billing and receivables</value></data>
   <data name="ContextWorkflowPayables" xml:space="preserve"><value>supplier bills and payables</value></data>
   <data name="ContextWorkflowPayments" xml:space="preserve"><value>payments</value></data>
+  <data name="ContextWorkflowSubscriptions" xml:space="preserve"><value>subscriptions</value></data>
+  <data name="ContextWorkflowIssues" xml:space="preserve"><value>Finance issues</value></data>
   <data name="ContextWorkflowLedger" xml:space="preserve"><value>ledger and reporting</value></data>
   <data name="ContextWorkflowClose" xml:space="preserve"><value>period close and year-end</value></data>
   <data name="ContextWorkflowCompliance" xml:space="preserve"><value>compliance and audit</value></data>
@@ -3965,4 +3985,664 @@
   <data name="PlanningUiChooseCompany" xml:space="preserve"><value>Choose a company before opening Finance planning.</value></data>
   <data name="PlanningUiAccessChanged" xml:space="preserve"><value>Finance access changed; retained and current results are withheld.</value></data>
   <data name="PlanningUiDownloadError" xml:space="preserve"><value>The CSV could not be downloaded. Try the download again.</value></data>
+  <data name="OpenFinance" xml:space="preserve"><value>Open Finance</value></data>
+  <data name="SeparateCurrenciesCheckCashSources" xml:space="preserve"><value>Separate currencies · check cash sources</value></data>
+  <data name="DueSupplierBills" xml:space="preserve"><value>Due supplier bills</value></data>
+  <data name="ReviewObligations" xml:space="preserve"><value>Review obligations</value></data>
+  <data name="ReconciliationExceptions" xml:space="preserve"><value>Reconciliation exceptions</value></data>
+  <data name="ReviewBankEvidence" xml:space="preserve"><value>Review bank evidence</value></data>
+  <data name="DueObligationsAndNextActions" xml:space="preserve"><value>Due obligations and next actions</value></data>
+  <data name="FinanceEvidenceIsUnavailableOpenFinanceTo" xml:space="preserve"><value>Finance evidence is unavailable. Open Finance to retry.</value></data>
+  <data name="NoRecordedItemsInThisObservationCheck" xml:space="preserve"><value>No recorded items in this observation. Check source coverage before concluding that nothing is due.</value></data>
+  <data name="InspectTheRecordedBalanceDueDateAnd" xml:space="preserve"><value>Inspect the recorded balance, due date and approval evidence before the next action.</value></data>
+  <data name="ReviewCashForecast" xml:space="preserve"><value>Review cash forecast</value></data>
+  <data name="ARequestedPaymentRemainsPendingUntilProvider" xml:space="preserve"><value>A requested payment remains pending until provider settlement is confirmed.</value></data>
+  <data name="FinanceReportsAndCloseWork" xml:space="preserve"><value>Finance reports and close work</value></data>
+  <data name="LauraAvatar" xml:space="preserve"><value>Laura avatar</value></data>
+  <data name="Company" xml:space="preserve"><value>Company:</value></data>
+  <data name="AdjustTheReviewFiltersAndTryAgain" xml:space="preserve"><value>Adjust the review filters and try again.</value></data>
+  <data name="NoMappedBalancesInThisSection" xml:space="preserve"><value>No mapped balances in this section.</value></data>
+  <data name="BillWorkflow" xml:space="preserve"><value>Bill workflow</value></data>
+  <data name="BillCompletionActorAgent" xml:space="preserve"><value>AI agent</value></data>
+  <data name="BillCompletionActorUser" xml:space="preserve"><value>User</value></data>
+  <data name="BillCompletionActorSystem" xml:space="preserve"><value>System</value></data>
+  <data name="BillCompletionActorNameUnavailable" xml:space="preserve"><value>Name unavailable</value></data>
+  <data name="BillProgress" xml:space="preserve"><value>Bill progress</value></data>
+  <data name="AccountantPortfolio" xml:space="preserve"><value>Accountant portfolio</value></data>
+  <data name="ExternalAccountant" xml:space="preserve"><value>External accountant</value></data>
+  <data name="ReviewOnlyTheCompaniesAndWorkCovered" xml:space="preserve"><value>Review only the companies and work covered by your explicit active engagements.</value></data>
+  <data name="LoadingAccountantEngagements" xml:space="preserve"><value>Loading accountant engagements…</value></data>
+  <data name="ActiveEngagements" xml:space="preserve"><value>Active engagements</value></data>
+  <data name="ExplicitGrantsOnly" xml:space="preserve"><value>Explicit grants only</value></data>
+  <data name="ClosingSoon" xml:space="preserve"><value>Closing soon</value></data>
+  <data name="Within14Days" xml:space="preserve"><value>Within 14 days</value></data>
+  <data name="OpenAcrossPortfolio" xml:space="preserve"><value>Open across portfolio</value></data>
+  <data name="CompanyEngagements" xml:space="preserve"><value>Company engagements</value></data>
+  <data name="NoImplicitGroupAccessRevokedGrantsDisappear" xml:space="preserve"><value>No implicit group access; revoked grants disappear immediately.</value></data>
+  <data name="NoActiveCompanyEngagementGrants" xml:space="preserve"><value>No active company engagement grants.</value></data>
+  <data name="Unreconciled" xml:space="preserve"><value>Unreconciled</value></data>
+  <data name="NextDue" xml:space="preserve"><value>Next due</value></data>
+  <data name="Collaboration" xml:space="preserve"><value>Collaboration</value></data>
+  <data name="SelectACompanyAndEngagementToReview" xml:space="preserve"><value>Select a company and engagement to review notes, findings, evidence, and sign-off history.</value></data>
+  <data name="OpenTheSameCloseEvidence" xml:space="preserve"><value>Open the same close evidence</value></data>
+  <data name="AddNoteOrFinding" xml:space="preserve"><value>Add note or finding</value></data>
+  <data name="AddNote" xml:space="preserve"><value>Add note</value></data>
+  <data name="AddFinding" xml:space="preserve"><value>Add finding</value></data>
+  <data name="RequestEvidence" xml:space="preserve"><value>Request evidence</value></data>
+  <data name="SendEvidenceRequest" xml:space="preserve"><value>Send evidence request</value></data>
+  <data name="SelectedCompanyIsolatedContext" xml:space="preserve"><value>Selected company · isolated context</value></data>
+  <data name="ChooseEngagement" xml:space="preserve"><value>Choose engagement</value></data>
+  <data name="NotesFindings" xml:space="preserve"><value>Notes &amp; findings</value></data>
+  <data name="PreparersCannotSignOffTheirOwnWork" xml:space="preserve"><value>Preparers cannot sign off their own work. Open findings or evidence block sign-off.</value></data>
+  <data name="SignOff" xml:space="preserve"><value>Sign off</value></data>
+  <data name="PortfolioStatus" xml:space="preserve"><value>Portfolio status</value></data>
+  <data name="SignOffConclusion" xml:space="preserve"><value>Sign-off conclusion</value></data>
+  <data name="Conclusion" xml:space="preserve"><value>Conclusion</value></data>
+  <data name="SupplierInvoice" xml:space="preserve"><value>Supplier invoice</value></data>
+  <data name="ServicesAndAmounts" xml:space="preserve"><value>Services and amounts</value></data>
+  <data name="ViewRawEmailText" xml:space="preserve"><value>View raw email text</value></data>
+  <data name="TrustedSupplierApprovals" xml:space="preserve"><value>Trusted supplier approvals</value></data>
+  <data name="ThisStageStillRequiresAPersonTo" xml:space="preserve"><value>This stage still requires a person to approve it.</value></data>
+  <data name="VirtualCompanyAccounting" xml:space="preserve"><value>Virtual Company accounting</value></data>
+  <data name="FinanceScreenInternalLedger" xml:space="preserve"><value>Internal ledger</value></data>
+  <data name="AccountingActionUnavailable" xml:space="preserve"><value>Accounting action unavailable</value></data>
+  <data name="OpenSupplierBills" xml:space="preserve"><value>Open supplier bills</value></data>
+  <data name="StructuredSupplierInvoice" xml:space="preserve"><value>Structured supplier invoice</value></data>
+  <data name="SubscriptionContext" xml:space="preserve"><value>Subscription context</value></data>
+  <data name="LauraIsCheckingRecurringSupplierEvidence" xml:space="preserve"><value>Laura is checking recurring supplier evidence.</value></data>
+  <data name="SubscriptionContextUnavailable" xml:space="preserve"><value>Subscription context unavailable</value></data>
+  <data name="ReviewTheSourceInvoiceAndConfirmThe" xml:space="preserve"><value>Review the source invoice and confirm the extracted business details.</value></data>
+  <data name="ReviewSupplierBill" xml:space="preserve"><value>Review supplier bill</value></data>
+  <data name="LauraWillPrepareThePaymentDetailsAnd" xml:space="preserve"><value>Laura will prepare the payment details and request the required approval. No payment is initiated at this stage.</value></data>
+  <data name="PaymentIsRegisteredRefreshReconciliationAfterThe" xml:space="preserve"><value>Payment is registered. Refresh reconciliation after the matching bank transaction appears.</value></data>
+  <data name="PaymentApprovalHasNotStartedUseThe" xml:space="preserve"><value>Payment approval has not started. Use the current workflow step above to continue.</value></data>
+  <data name="CashSourcesUseDifferentCurrencies" xml:space="preserve"><value>Cash sources use different currencies.</value></data>
+  <data name="ReviewCurrencySeparatedCashAndForecastSources" xml:space="preserve"><value>Review currency-separated cash and forecast sources</value></data>
+  <data name="PostingIsPaused" xml:space="preserve"><value>Posting is paused</value></data>
+  <data name="FinanceOperatingMode" xml:space="preserve"><value>Finance operating mode</value></data>
+  <data name="PrepareApproveAndPostThisInvoiceTo" xml:space="preserve"><value>Prepare, approve, and post this invoice to the native ledger.</value></data>
+  <data name="NativeLedger" xml:space="preserve"><value>Native ledger</value></data>
+  <data name="OpenJournal" xml:space="preserve"><value>Open journal</value></data>
+  <data name="AccountingTotal" xml:space="preserve"><value>Accounting total</value></data>
+  <data name="Corrects" xml:space="preserve"><value>Corrects</value></data>
+  <data name="OpenOriginalInvoice" xml:space="preserve"><value>Open original invoice</value></data>
+  <data name="PostedJournalFacts" xml:space="preserve"><value>Posted journal facts</value></data>
+  <data name="HistoricalFactsRetainedFromTheApprovedAccounting" xml:space="preserve"><value>Historical facts retained from the approved accounting version.</value></data>
+  <data name="FinanceScreenPreviewJournal" xml:space="preserve"><value>Preview journal</value></data>
+  <data name="TheApprovedAccountingVersionIsReadyTo" xml:space="preserve"><value>The approved accounting version is ready to post.</value></data>
+  <data name="PostToLedger" xml:space="preserve"><value>Post to ledger</value></data>
+  <data name="JournalPreview" xml:space="preserve"><value>Journal preview</value></data>
+  <data name="CreateCreditNote" xml:space="preserve"><value>Create credit note</value></data>
+  <data name="IssueDate" xml:space="preserve"><value>Issue date</value></data>
+  <data name="CreateAndSubmit" xml:space="preserve"><value>Create and submit</value></data>
+  <data name="DeliveryAndProviderStatus" xml:space="preserve"><value>Delivery and provider status</value></data>
+  <data name="SubscriptionDiscovery" xml:space="preserve"><value>Subscription discovery</value></data>
+  <data name="AgreementEvidenceWasFoundAndNeedsFinance" xml:space="preserve"><value>Agreement evidence was found and needs finance review.</value></data>
+  <data name="NoSubscriptionAgreementProposalWasCreatedFrom" xml:space="preserve"><value>No subscription agreement proposal was created from this message.</value></data>
+  <data name="ReviewAgreement" xml:space="preserve"><value>Review agreement</value></data>
+  <data name="Tab" xml:space="preserve"><value>Tab</value></data>
+  <data name="CloseEvidenceIsUnavailableRetryTheRead" xml:space="preserve"><value>Close evidence is unavailable. Retry the read.</value></data>
+  <data name="TheRequestedPeriodIsUnavailableInThis" xml:space="preserve"><value>The requested period is unavailable in this company.</value></data>
+  <data name="TheRequestedPeriodIsUnavailableInThisCompanySelectAPeriodToContinue" xml:space="preserve"><value>The requested period is unavailable in this company. Select a period to continue.</value></data>
+  <data name="NoResultsInTheCurrentWorkbenchView" xml:space="preserve"><value>No results in the current workbench view.</value></data>
+  <data name="ApprovalRejected" xml:space="preserve"><value>Approval rejected.</value></data>
+  <data name="ApprovalRecorded" xml:space="preserve"><value>Approval recorded.</value></data>
+  <data name="ApprovalRecordedTheNextApprovalStepIs" xml:space="preserve"><value>Approval recorded. The next approval step is now waiting.</value></data>
+  <data name="InvoiceApprovedForAccountingInVirtualCompany" xml:space="preserve"><value>Invoice approved for accounting in Virtual Company.</value></data>
+  <data name="InvoiceApprovedNothingWasSentToFortnox" xml:space="preserve"><value>Invoice approved. Nothing was sent to Fortnox.</value></data>
+  <data name="RejectionRecorded" xml:space="preserve"><value>Rejection recorded.</value></data>
+  <data name="ClarificationRequestRecorded" xml:space="preserve"><value>Clarification request recorded.</value></data>
+  <data name="FortnoxRegistrationApprovalWasRequested" xml:space="preserve"><value>Fortnox registration approval was requested.</value></data>
+  <data name="EnterARationaleBeforeRecordingTheReview" xml:space="preserve"><value>Enter a rationale before recording the review action.</value></data>
+  <data name="FortnoxRegistrationFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Fortnox registration failed before the request completed.</value></data>
+  <data name="FortnoxCreatedThisSupplier" xml:space="preserve"><value>Fortnox created this supplier.</value></data>
+  <data name="FortnoxAcceptedThisSupplierInvoice" xml:space="preserve"><value>Fortnox accepted this supplier invoice.</value></data>
+  <data name="InvoiceApprovedFortnoxAcceptedThisSupplierInvoice" xml:space="preserve"><value>Invoice approved. Fortnox accepted this supplier invoice.</value></data>
+  <data name="NoWarnings" xml:space="preserve"><value>No warnings.</value></data>
+  <data name="EmailBody" xml:space="preserve"><value>Email body</value></data>
+  <data name="InvoiceFromEmail" xml:space="preserve"><value>Invoice from email</value></data>
+  <data name="InvoiceDocument" xml:space="preserve"><value>Invoice document</value></data>
+  <data name="ReviewNeeded" xml:space="preserve"><value>Review needed</value></data>
+  <data name="ReviewTheWarningsBeforeApproving" xml:space="preserve"><value>Review the warnings before approving.</value></data>
+  <data name="ThisBillLooksReady" xml:space="preserve"><value>This bill looks ready.</value></data>
+  <data name="NextStepContinueUnderSupplierBillsTo" xml:space="preserve"><value>Next step: continue under Supplier bills to prepare the native accounting entry.</value></data>
+  <data name="NextStepApproveTheInvoiceThenPrepare" xml:space="preserve"><value>Next step: approve the invoice, then prepare it in Virtual Company accounting.</value></data>
+  <data name="NextStepCreateTheMissingFortnoxSupplier" xml:space="preserve"><value>Next step: create the missing Fortnox supplier, then send the invoice.</value></data>
+  <data name="NextStepSendItToFortnoxWhen" xml:space="preserve"><value>Next step: send it to Fortnox when you are ready.</value></data>
+  <data name="NextStepApproveTheInvoiceThenCreate" xml:space="preserve"><value>Next step: approve the invoice, then create the missing Fortnox supplier.</value></data>
+  <data name="NextStepApproveOnlyOrApproveAnd" xml:space="preserve"><value>Next step: approve only, or approve and register it in Fortnox now.</value></data>
+  <data name="NextStepApproveTheInvoiceOrRequest" xml:space="preserve"><value>Next step: approve the invoice, or request approval to send it to Fortnox.</value></data>
+  <data name="ReviewLauraSExtractionAndApproveThe" xml:space="preserve"><value>Review Laura's extraction and approve the supplier invoice for accounting in Virtual Company.</value></data>
+  <data name="ReviewLauraSExtractionAndDecideThe" xml:space="preserve"><value>Review Laura's extraction and decide the next accounting step.</value></data>
+  <data name="ThisSupplierInvoiceIsApprovedContinueUnder" xml:space="preserve"><value>This supplier invoice is approved. Continue under Supplier bills to prepare and post it in Virtual Company.</value></data>
+  <data name="ApproveThisSupplierInvoiceForAccountingIn" xml:space="preserve"><value>Approve this supplier invoice for accounting in Virtual Company. Nothing will be sent to Fortnox.</value></data>
+  <data name="TheSelectedBillCouldNotBeFound" xml:space="preserve"><value>The selected bill could not be found for this company.</value></data>
+  <data name="TheEntryIsBalancedAndReadyTo" xml:space="preserve"><value>The entry is balanced and ready to submit for approval.</value></data>
+  <data name="TheExistingApprovalRequestIsStillActive" xml:space="preserve"><value>The existing approval request is still active.</value></data>
+  <data name="ApprovalWasRequestedForThisExactBill" xml:space="preserve"><value>Approval was requested for this exact bill version and source document.</value></data>
+  <data name="ThisBillWasAlreadyPostedTheExisting" xml:space="preserve"><value>This bill was already posted. The existing voucher is shown below.</value></data>
+  <data name="PostedInVirtualCompanyFortnoxExportRemains" xml:space="preserve"><value>Posted in Virtual Company. Fortnox export remains a separate optional action.</value></data>
+  <data name="DueSoon" xml:space="preserve"><value>Due soon</value></data>
+  <data name="SupplierNotAvailable" xml:space="preserve"><value>Supplier not available</value></data>
+  <data name="NoWarningsAreLinkedToThisBill" xml:space="preserve"><value>No warnings are linked to this bill.</value></data>
+  <data name="LauraEnrichmentCouldNotStartBecauseThe" xml:space="preserve"><value>Laura enrichment could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="LauraEnrichmentSuggestionsWereSentForApproval" xml:space="preserve"><value>Laura enrichment suggestions were sent for approval.</value></data>
+  <data name="FortnoxEnrichmentSyncCouldNotStartBecause" xml:space="preserve"><value>Fortnox enrichment sync could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="FortnoxEnrichmentSyncStateWasRecorded" xml:space="preserve"><value>Fortnox enrichment sync state was recorded.</value></data>
+  <data name="ReconciliationCouldNotStartBecauseTheSelected" xml:space="preserve"><value>Reconciliation could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="NoReconciliationWarningsWereFound" xml:space="preserve"><value>No reconciliation warnings were found.</value></data>
+  <data name="ReconciliationWarningsWereRefreshed" xml:space="preserve"><value>Reconciliation warnings were refreshed.</value></data>
+  <data name="FortnoxDraftUpdateCouldNotStartBecause" xml:space="preserve"><value>Fortnox draft update could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="FortnoxDraftUpdateStateWasRecorded" xml:space="preserve"><value>Fortnox draft update state was recorded.</value></data>
+  <data name="FortnoxDraftUpdateFailedBeforeTheRequest" xml:space="preserve"><value>Fortnox draft update failed before the request completed. Check the logs for details.</value></data>
+  <data name="FortnoxBookkeepingCouldNotStartBecauseThe" xml:space="preserve"><value>Fortnox bookkeeping could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="FortnoxBookkeepingStateWasRecorded" xml:space="preserve"><value>Fortnox bookkeeping state was recorded.</value></data>
+  <data name="FortnoxBookkeepingFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Fortnox bookkeeping failed before the request completed. Check the logs for details.</value></data>
+  <data name="LauraCouldNotPostThisExpenseBecause" xml:space="preserve"><value>Laura could not post this expense because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="LauraRecordedTheExpensePostingState" xml:space="preserve"><value>Laura recorded the expense posting state.</value></data>
+  <data name="LauraCouldNotPostTheExpenseBefore" xml:space="preserve"><value>Laura could not post the expense before the request completed. Check the logs for details.</value></data>
+  <data name="SourceDocumentAttachmentCouldNotStartBecause" xml:space="preserve"><value>Source document attachment could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="SourceDocumentAttachmentStateWasRecorded" xml:space="preserve"><value>Source document attachment state was recorded.</value></data>
+  <data name="SourceDocumentAttachmentFailedBeforeTheRequest" xml:space="preserve"><value>Source document attachment failed before the request completed. Check the logs for details.</value></data>
+  <data name="PaymentApprovalCouldNotStartBecauseThe" xml:space="preserve"><value>Payment approval could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="PaymentProposalSentForApprovalNoPayment" xml:space="preserve"><value>Payment proposal sent for approval. No payment was initiated.</value></data>
+  <data name="PaymentApprovalFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Payment approval failed before the request completed. Check the logs for details.</value></data>
+  <data name="PaymentExportCouldNotStartBecauseThe" xml:space="preserve"><value>Payment export could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="PaymentExportStateWasRecordedNoPayment" xml:space="preserve"><value>Payment export state was recorded. No payment was initiated automatically.</value></data>
+  <data name="PaymentExportFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Payment export failed before the request completed. Check the logs for details.</value></data>
+  <data name="CancellationCouldNotStartBecauseTheSelected" xml:space="preserve"><value>Cancellation could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="CancellationStateWasRecorded" xml:space="preserve"><value>Cancellation state was recorded.</value></data>
+  <data name="CancellationFailedBeforeTheRequestCompletedCheck" xml:space="preserve"><value>Cancellation failed before the request completed. Check the logs for details.</value></data>
+  <data name="CreditNoteCreationCouldNotStartBecause" xml:space="preserve"><value>Credit note creation could not start because the selected bill context is missing. Reload and try again.</value></data>
+  <data name="CreditNoteStateWasRecorded" xml:space="preserve"><value>Credit note state was recorded.</value></data>
+  <data name="CreditNoteCreationFailedBeforeTheRequest" xml:space="preserve"><value>Credit note creation failed before the request completed. Check the logs for details.</value></data>
+  <data name="NoReference" xml:space="preserve"><value>No reference</value></data>
+  <data name="BillEntry" xml:space="preserve"><value>Bill entry</value></data>
+  <data name="ManualPaymentFileRequired" xml:space="preserve"><value>Manual payment file required</value></data>
+  <data name="ManualExportRequired" xml:space="preserve"><value>Manual export required</value></data>
+  <data name="ReadyToRegisterInFortnox" xml:space="preserve"><value>Ready to register in Fortnox</value></data>
+  <data name="FinalizeInFortnox" xml:space="preserve"><value>Finalize in Fortnox</value></data>
+  <data name="PaymentFilePrepared" xml:space="preserve"><value>Payment file prepared</value></data>
+  <data name="PaymentBookedInFortnox" xml:space="preserve"><value>Payment booked in Fortnox</value></data>
+  <data name="PaymentFileFailed" xml:space="preserve"><value>Payment file failed</value></data>
+  <data name="ExportFailed" xml:space="preserve"><value>Export failed</value></data>
+  <data name="ExportCancelled" xml:space="preserve"><value>Export cancelled</value></data>
+  <data name="NotExported" xml:space="preserve"><value>Not exported</value></data>
+  <data name="RegisterPaymentInFortnox" xml:space="preserve"><value>Register payment in Fortnox</value></data>
+  <data name="RetryPaymentFile" xml:space="preserve"><value>Retry payment file</value></data>
+  <data name="FinalizePaymentInFortnox" xml:space="preserve"><value>Finalize payment in Fortnox</value></data>
+  <data name="PaymentProposalIsWaitingForApprovalBefore" xml:space="preserve"><value>Payment proposal is waiting for approval before it can be marked ready for payment/export.</value></data>
+  <data name="ReadyForPaymentExport" xml:space="preserve"><value>Ready for payment/export</value></data>
+  <data name="PaymentProposalWasApprovedNoPaymentHas" xml:space="preserve"><value>Payment proposal was approved. No payment has been initiated automatically.</value></data>
+  <data name="PaymentProposalWasRejected" xml:space="preserve"><value>Payment proposal was rejected.</value></data>
+  <data name="PaymentProposalWasCancelled" xml:space="preserve"><value>Payment proposal was cancelled.</value></data>
+  <data name="PaymentProposalHasBeenExported" xml:space="preserve"><value>Payment proposal has been exported.</value></data>
+  <data name="PaymentProposalHasBeenCreatedButIs" xml:space="preserve"><value>Payment proposal has been created but is not ready yet.</value></data>
+  <data name="InvoiceReceived" xml:space="preserve"><value>Invoice received</value></data>
+  <data name="TheSupplierInvoiceIsAvailableInVirtual" xml:space="preserve"><value>The supplier invoice is available in Virtual Company.</value></data>
+  <data name="DetailsChecked" xml:space="preserve"><value>Details checked</value></data>
+  <data name="TheInvoiceNumberAmountAndDueDate" xml:space="preserve"><value>The invoice number, amount, and due date are available.</value></data>
+  <data name="CheckTheInvoiceNumberAmountAndDue" xml:space="preserve"><value>Check the invoice number, amount, and due date before continuing.</value></data>
+  <data name="CoreInvoiceDetailsAvailable" xml:space="preserve"><value>Core invoice details available</value></data>
+  <data name="InvoiceDetailsNeedAttention" xml:space="preserve"><value>Invoice details need attention</value></data>
+  <data name="SupplierConfirmed" xml:space="preserve"><value>Supplier confirmed</value></data>
+  <data name="ConfirmWhichSupplierIssuedThisInvoice" xml:space="preserve"><value>Confirm which supplier issued this invoice.</value></data>
+  <data name="SupplierMissing" xml:space="preserve"><value>Supplier missing</value></data>
+  <data name="BillApproved" xml:space="preserve"><value>Bill approved</value></data>
+  <data name="SupplierBillBusinessReview" xml:space="preserve"><value>Bill business review</value></data>
+  <data name="SupplierBillPrepareAccounting" xml:space="preserve"><value>Prepare accounting entry</value></data>
+  <data name="SupplierBillPrepareAccountingHelp" xml:space="preserve"><value>Verify the source document, choose the account and tax treatment, and preview the entry.</value></data>
+  <data name="SupplierBillAccountingApproval" xml:space="preserve"><value>Accounting approval</value></data>
+  <data name="SupplierBillAccountingApprovalHelp" xml:space="preserve"><value>Submit the prepared entry for approval of its account, tax treatment, and supporting evidence.</value></data>
+  <data name="SupplierBillSubmitAccountingApproval" xml:space="preserve"><value>Submit for accounting approval</value></data>
+  <data name="SupplierBillLedgerPostingHelp" xml:space="preserve"><value>Post the approved entry to the Virtual Company ledger.</value></data>
+  <data name="SupplierBillRegisterApprovedPayment" xml:space="preserve"><value>Register the approved payment using an available payment method.</value></data>
+  <data name="TheSupplierBillHasPassedBusinessReview" xml:space="preserve"><value>The supplier bill has passed business review.</value></data>
+  <data name="ReviewAndApproveTheBillBeforeIt" xml:space="preserve"><value>Review and approve the bill before it is sent to the accounting system.</value></data>
+  <data name="BusinessReviewComplete" xml:space="preserve"><value>Business review complete</value></data>
+  <data name="BillClosed" xml:space="preserve"><value>Bill closed</value></data>
+  <data name="TheSupplierInvoiceHasBeenCreatedOr" xml:space="preserve"><value>The supplier invoice has been created or updated in Fortnox.</value></data>
+  <data name="CreateOrUpdateTheSupplierInvoiceIn" xml:space="preserve"><value>Create or update the supplier invoice in Fortnox.</value></data>
+  <data name="ThePaymentProposalHasBeenApproved" xml:space="preserve"><value>The payment proposal has been approved.</value></data>
+  <data name="ThePaymentProposalWasNotApprovedReview" xml:space="preserve"><value>The payment proposal was not approved. Review the decision before continuing.</value></data>
+  <data name="CreateAPaymentProposalAndSendIt" xml:space="preserve"><value>Create a payment proposal and send it for approval.</value></data>
+  <data name="ADecisionIsNeededBeforeThePayment" xml:space="preserve"><value>A decision is needed before the payment can be registered.</value></data>
+  <data name="NotApproved" xml:space="preserve"><value>Not approved</value></data>
+  <data name="PaymentRegistered" xml:space="preserve"><value>Payment registered</value></data>
+  <data name="TheApprovedPaymentHasBeenRegisteredAnd" xml:space="preserve"><value>The approved payment has been registered and booked in Fortnox.</value></data>
+  <data name="RegisterTheApprovedPaymentInFortnoxOr" xml:space="preserve"><value>Register the approved payment in Fortnox or prepare it for manual handling.</value></data>
+  <data name="PaidAndReconciled" xml:space="preserve"><value>Paid and reconciled</value></data>
+  <data name="TheBillIsPaidAndNoBalance" xml:space="preserve"><value>The bill is paid and no balance remains.</value></data>
+  <data name="MatchTheBankTransactionWhenPaymentIs" xml:space="preserve"><value>Match the bank transaction when payment is confirmed.</value></data>
+  <data name="WaitingForPayment" xml:space="preserve"><value>Waiting for payment</value></data>
+  <data name="RetryNeeded" xml:space="preserve"><value>Retry needed</value></data>
+  <data name="ActionNeeded" xml:space="preserve"><value>Action needed</value></data>
+  <data name="NoSourceDocumentAvailable" xml:space="preserve"><value>No source document available</value></data>
+  <data name="NoSourceDocumentIsLinkedToThis" xml:space="preserve"><value>No source document is linked to this supplier bill.</value></data>
+  <data name="SourceDocumentHasBeenAttachedInFortnox" xml:space="preserve"><value>Source document has been attached in Fortnox.</value></data>
+  <data name="AttachmentRequested" xml:space="preserve"><value>Attachment requested</value></data>
+  <data name="SourceDocumentAttachmentHasBeenRequested" xml:space="preserve"><value>Source document attachment has been requested.</value></data>
+  <data name="AttachmentFailed" xml:space="preserve"><value>Attachment failed</value></data>
+  <data name="SourceDocumentAttachmentFailedYouCanRetry" xml:space="preserve"><value>Source document attachment failed. You can retry.</value></data>
+  <data name="NotAttached" xml:space="preserve"><value>Not attached</value></data>
+  <data name="AttachTheLinkedSourceDocumentToThis" xml:space="preserve"><value>Attach the linked source document to this supplier invoice in Fortnox.</value></data>
+  <data name="UpdatePending" xml:space="preserve"><value>Update pending</value></data>
+  <data name="FortnoxDraftUpdateHasBeenRequested" xml:space="preserve"><value>Fortnox draft update has been requested.</value></data>
+  <data name="FortnoxDraftWasUpdated" xml:space="preserve"><value>Fortnox draft was updated.</value></data>
+  <data name="BookkeepingRequested" xml:space="preserve"><value>Bookkeeping requested</value></data>
+  <data name="BookkeepingHasBeenRequestedInFortnox" xml:space="preserve"><value>Bookkeeping has been requested in Fortnox.</value></data>
+  <data name="SupplierInvoiceWasBookedInFortnox" xml:space="preserve"><value>Supplier invoice was booked in Fortnox.</value></data>
+  <data name="TheFortnoxDraftActionFailedYouCan" xml:space="preserve"><value>The Fortnox draft action failed. You can retry while the invoice is still editable.</value></data>
+  <data name="UpdateCorrectedFieldsInFortnoxOrBookkeep" xml:space="preserve"><value>Update corrected fields in Fortnox, or bookkeep the supplier invoice when it is ready.</value></data>
+  <data name="FortnoxDraftActionsAreAvailableOnlyWhile" xml:space="preserve"><value>Fortnox draft actions are available only while the supplier invoice is still editable.</value></data>
+  <data name="CancellationApproved" xml:space="preserve"><value>Cancellation approved</value></data>
+  <data name="CancellationIsApprovedRunTheActionTo" xml:space="preserve"><value>Cancellation is approved. Run the action to update Fortnox.</value></data>
+  <data name="FinanceScreenApprovalRequested" xml:space="preserve"><value>Approval requested</value></data>
+  <data name="CancellationApprovalIsPendingFortnoxHasNot" xml:space="preserve"><value>Cancellation approval is pending. Fortnox has not been changed.</value></data>
+  <data name="SupplierInvoiceWasCancelledInFortnox" xml:space="preserve"><value>Supplier invoice was cancelled in Fortnox.</value></data>
+  <data name="CancellationFailed" xml:space="preserve"><value>Cancellation failed</value></data>
+  <data name="CancellationFailedYouCanRetryWhileThe" xml:space="preserve"><value>Cancellation failed. You can retry while the invoice is still eligible.</value></data>
+  <data name="NotCancelled" xml:space="preserve"><value>Not cancelled</value></data>
+  <data name="CancelThisSupplierInvoiceInFortnoxWhen" xml:space="preserve"><value>Cancel this supplier invoice in Fortnox when it should be voided.</value></data>
+  <data name="CancellationIsAvailableOnlyForUnpaidUncredited" xml:space="preserve"><value>Cancellation is available only for unpaid, uncredited supplier invoices.</value></data>
+  <data name="CreditNoteApproved" xml:space="preserve"><value>Credit note approved</value></data>
+  <data name="CreditNoteCreationIsApprovedRunThe" xml:space="preserve"><value>Credit note creation is approved. Run the action to update Fortnox.</value></data>
+  <data name="CreditNoteApprovalIsPendingFortnoxHas" xml:space="preserve"><value>Credit note approval is pending. Fortnox has not been changed.</value></data>
+  <data name="CreditNoteCreated" xml:space="preserve"><value>Credit note created</value></data>
+  <data name="SupplierCreditNoteWasCreatedInFortnox" xml:space="preserve"><value>Supplier credit note was created in Fortnox.</value></data>
+  <data name="CreditNoteFailed" xml:space="preserve"><value>Credit note failed</value></data>
+  <data name="CreditNoteCreationFailedYouCanRetry" xml:space="preserve"><value>Credit note creation failed. You can retry.</value></data>
+  <data name="NoCreditNote" xml:space="preserve"><value>No credit note</value></data>
+  <data name="CreateALinkedSupplierCreditNoteFor" xml:space="preserve"><value>Create a linked supplier credit note for a correction, duplicate, refund, or overbilling case.</value></data>
+  <data name="CreditNoteCreationIsAvailableOnlyFor" xml:space="preserve"><value>Credit note creation is available only for active supplier invoices that are not already credited.</value></data>
+  <data name="NotSuggested" xml:space="preserve"><value>Not suggested</value></data>
+  <data name="LauraCanSuggestCodingSupplierDataComments" xml:space="preserve"><value>Laura can suggest coding, supplier data, comments, and reconciliation checks for this bill.</value></data>
+  <data name="NoSuggestionYet" xml:space="preserve"><value>No suggestion yet.</value></data>
+  <data name="LauraSEnrichmentSuggestionsAreWaitingFor" xml:space="preserve"><value>Laura's enrichment suggestions are waiting for approval before Fortnox can be updated.</value></data>
+  <data name="LauraSEnrichmentSuggestionsAreApprovedAnd" xml:space="preserve"><value>Laura's enrichment suggestions are approved and ready to sync to Fortnox.</value></data>
+  <data name="SyncRequested" xml:space="preserve"><value>Sync requested</value></data>
+  <data name="FortnoxEnrichmentSyncIsInProgressOr" xml:space="preserve"><value>Fortnox enrichment sync is in progress or waiting for provider confirmation.</value></data>
+  <data name="SupportedEnrichmentChangesWereSyncedToFortnox" xml:space="preserve"><value>Supported enrichment changes were synced to Fortnox.</value></data>
+  <data name="SyncFailed" xml:space="preserve"><value>Sync failed</value></data>
+  <data name="FortnoxEnrichmentSyncFailedYouCanRetry" xml:space="preserve"><value>Fortnox enrichment sync failed. You can retry after reviewing the details.</value></data>
+  <data name="ReconciliationFoundWarningsThatShouldBeReviewed" xml:space="preserve"><value>Reconciliation found warnings that should be reviewed.</value></data>
+  <data name="NoEnrichmentSuggestionHasBeenGeneratedYet" xml:space="preserve"><value>No enrichment suggestion has been generated yet.</value></data>
+  <data name="LedgerAccount" xml:space="preserve"><value>Ledger account</value></data>
+  <data name="SupplierNumber" xml:space="preserve"><value>Supplier number</value></data>
+  <data name="SupplierVATOrgNumber" xml:space="preserve"><value>Supplier VAT/org number</value></data>
+  <data name="SupplierEmail" xml:space="preserve"><value>Supplier email</value></data>
+  <data name="ManualPaymentFile" xml:space="preserve"><value>Manual payment file</value></data>
+  <data name="RegisterInFortnox" xml:space="preserve"><value>Register in Fortnox</value></data>
+  <data name="FinalizePayment" xml:space="preserve"><value>Finalize payment</value></data>
+  <data name="PaymentFileReady" xml:space="preserve"><value>Payment file ready</value></data>
+  <data name="ReadyToPay" xml:space="preserve"><value>Ready to pay</value></data>
+  <data name="PaymentCancelled" xml:space="preserve"><value>Payment cancelled</value></data>
+  <data name="PaymentDraft" xml:space="preserve"><value>Payment draft</value></data>
+  <data name="CancelledInFortnox" xml:space="preserve"><value>Cancelled in Fortnox</value></data>
+  <data name="EnrichmentApproval" xml:space="preserve"><value>Enrichment approval</value></data>
+  <data name="ReadyToSync" xml:space="preserve"><value>Ready to sync</value></data>
+  <data name="EnrichmentFailed" xml:space="preserve"><value>Enrichment failed</value></data>
+  <data name="ReconcileWarning" xml:space="preserve"><value>Reconcile warning</value></data>
+  <data name="FortnoxPosting" xml:space="preserve"><value>Fortnox posting</value></data>
+  <data name="NotBooked" xml:space="preserve"><value>Not booked</value></data>
+  <data name="FortnoxState" xml:space="preserve"><value>Fortnox state</value></data>
+  <data name="FortnoxType" xml:space="preserve"><value>Fortnox type</value></data>
+  <data name="CreditBill" xml:space="preserve"><value>Credit bill</value></data>
+  <data name="PaymentInFortnox" xml:space="preserve"><value>Payment in Fortnox</value></data>
+  <data name="FullyPaid" xml:space="preserve"><value>Fully paid</value></data>
+  <data name="NotFullyPaid" xml:space="preserve"><value>Not fully paid</value></data>
+  <data name="BalanceInFortnox" xml:space="preserve"><value>Balance in Fortnox</value></data>
+  <data name="SentStatus" xml:space="preserve"><value>Sent status</value></data>
+  <data name="NotSent" xml:space="preserve"><value>Not sent</value></data>
+  <data name="LauraCanPostThisPaidSupplierBill" xml:space="preserve"><value>Laura can post this paid supplier bill as an expense.</value></data>
+  <data name="ResolveTheListedItemsBeforeLauraPosts" xml:space="preserve"><value>Resolve the listed items before Laura posts this expense.</value></data>
+  <data name="ExpensePostingEligibilityIsUnavailableRefreshThe" xml:space="preserve"><value>Expense posting eligibility is unavailable. Refresh the bill before posting.</value></data>
+  <data name="PendingApproval" xml:space="preserve"><value>Pending approval</value></data>
+  <data name="NotRequired" xml:space="preserve"><value>Not required</value></data>
+  <data name="ReviewByCurrency" xml:space="preserve"><value>Review by currency</value></data>
+  <data name="SeparateCurrencyReviewRequired" xml:space="preserve"><value>Separate currency review required</value></data>
+  <data name="ReviewTheCashForecastByCurrencyNo" xml:space="preserve"><value>Review the cash forecast by currency. No currency conversion has been applied to these sources.</value></data>
+  <data name="CompleteTheLegalNameAndBillingAddress" xml:space="preserve"><value>Complete the legal name and billing address before saving.</value></data>
+  <data name="UseATwoLetterCountryAndThree" xml:space="preserve"><value>Use a two-letter country and three-letter currency code.</value></data>
+  <data name="PaymentTermsCannotBeNegative" xml:space="preserve"><value>Payment terms cannot be negative.</value></data>
+  <data name="ExternalProvider" xml:space="preserve"><value>External provider</value></data>
+  <data name="MigrationInProgress" xml:space="preserve"><value>Migration in progress</value></data>
+  <data name="InvoiceApproved" xml:space="preserve"><value>Invoice approved.</value></data>
+  <data name="InvoiceRejected" xml:space="preserve"><value>Invoice rejected.</value></data>
+  <data name="InvoiceSentForFollowUp" xml:space="preserve"><value>Invoice sent for follow-up.</value></data>
+  <data name="InvoiceReviewStarted" xml:space="preserve"><value>Invoice review started.</value></data>
+  <data name="TheSelectedInvoiceCouldNotBeFound" xml:space="preserve"><value>The selected invoice could not be found for this company.</value></data>
+  <data name="ResolveTheAccountingIssuesBeforeContinuing" xml:space="preserve"><value>Resolve the accounting issues before continuing.</value></data>
+  <data name="ThisExactAccountingVersionIsAlreadyWaiting" xml:space="preserve"><value>This exact accounting version is already waiting for approval.</value></data>
+  <data name="AccountingEntrySubmittedForApproval" xml:space="preserve"><value>Accounting entry submitted for approval.</value></data>
+  <data name="ThisInvoiceWasAlreadyPosted" xml:space="preserve"><value>This invoice was already posted.</value></data>
+  <data name="EnterACreditNoteNumberAndCorrection" xml:space="preserve"><value>Enter a credit-note number and correction reason.</value></data>
+  <data name="CreditNoteCreatedAndSubmittedForApproval" xml:space="preserve"><value>Credit note created and submitted for approval.</value></data>
+  <data name="InvoiceLine" xml:space="preserve"><value>Invoice line</value></data>
+  <data name="ChooseASupportedInvoiceStatus" xml:space="preserve"><value>Choose a supported invoice status.</value></data>
+  <data name="CustomerNotAvailable" xml:space="preserve"><value>Customer not available</value></data>
+  <data name="NoReviewNotesAreAvailableYet" xml:space="preserve"><value>No review notes are available yet.</value></data>
+  <data name="InvoiceEntry" xml:space="preserve"><value>Invoice entry</value></data>
+  <data name="CreditInvoice" xml:space="preserve"><value>Credit invoice</value></data>
+  <data name="SentToCustomer" xml:space="preserve"><value>Sent to customer</value></data>
+  <data name="NotSentToCustomer" xml:space="preserve"><value>Not sent to customer</value></data>
+  <data name="IssueReviewSubmitted" xml:space="preserve"><value>Issue review submitted.</value></data>
+  <data name="CashPositionRefreshed" xml:space="preserve"><value>Cash position refreshed.</value></data>
+  <data name="NoMailboxConnected" xml:space="preserve"><value>No mailbox connected</value></data>
+  <data name="MailboxScanStartedRefreshThisPageTo" xml:space="preserve"><value>Mailbox scan started. Refresh this page to view the latest audit summary.</value></data>
+  <data name="MailboxConnectedLauraIsScanningTheInbox" xml:space="preserve"><value>Mailbox connected. Laura is scanning the inbox for supplier bills now.</value></data>
+  <data name="MailboxConnectionWasCancelledBeforeAccessWas" xml:space="preserve"><value>Mailbox connection was cancelled before access was granted.</value></data>
+  <data name="MailboxConnectionFailedTryConnectingAgain" xml:space="preserve"><value>Mailbox connection failed. Try connecting again.</value></data>
+  <data name="ReadyForUsers" xml:space="preserve"><value>Ready for users</value></data>
+  <data name="AdminSetupRequired" xml:space="preserve"><value>Admin setup required</value></data>
+  <data name="UnknownSender" xml:space="preserve"><value>Unknown sender</value></data>
+  <data name="UnnamedAttachment" xml:space="preserve"><value>Unnamed attachment</value></data>
+  <data name="NotABill" xml:space="preserve"><value>Not a bill</value></data>
+  <data name="TheSelectedPaymentCouldNotBeFound" xml:space="preserve"><value>The selected payment could not be found in the active company context.</value></data>
+  <data name="WireTransfer" xml:space="preserve"><value>Wire transfer</value></data>
+  <data name="ANewEditableVersionWasCreatedFrom" xml:space="preserve"><value>A new editable version was created from the selected version.</value></data>
+  <data name="NoRecentSyncIssues" xml:space="preserve"><value>No recent sync issues.</value></data>
+  <data name="EmailSettingsSavedRestartTheAPIBefore" xml:space="preserve"><value>Email settings saved. Restart the API before connecting a mailbox.</value></data>
+  <data name="EmailSettingsSavedYouCanConnectA" xml:space="preserve"><value>Email settings saved. You can connect a mailbox now.</value></data>
+  <data name="FinancialIntegrationsAreUnavailablePleaseTryAgain" xml:space="preserve"><value>Financial integrations are unavailable. Please try again.</value></data>
+  <data name="SyncFailedReviewTheLatestSyncHistory" xml:space="preserve"><value>Sync failed. Review the latest sync history entry for a safe summary.</value></data>
+  <data name="SyncHistoryIsUnavailablePleaseTryAgain" xml:space="preserve"><value>Sync history is unavailable. Please try again.</value></data>
+  <data name="FinanceIntegrationAuthorizationCouldNotBeCompleted" xml:space="preserve"><value>Finance integration authorization could not be completed.</value></data>
+  <data name="MissingSettings" xml:space="preserve"><value>Missing settings</value></data>
+  <data name="AlreadyConfiguredLeaveBlankToKeepExisting" xml:space="preserve"><value>Already configured. Leave blank to keep existing secret.</value></data>
+  <data name="NoAccountingConnectionIsStored" xml:space="preserve"><value>No accounting connection is stored.</value></data>
+  <data name="SyncIsAlreadyRunning" xml:space="preserve"><value>Sync is already running.</value></data>
+  <data name="AccountingSystem" xml:space="preserve"><value>Accounting system</value></data>
+  <data name="NotSyncedYet" xml:space="preserve"><value>Not synced yet</value></data>
+  <data name="StillRunning" xml:space="preserve"><value>Still running</value></data>
+  <data name="Under1Second" xml:space="preserve"><value>Under 1 second</value></data>
+  <data name="NoTransactionsAvailable" xml:space="preserve"><value>No transactions available</value></data>
+  <data name="NoTransactionsMatchedTheActiveFilters" xml:space="preserve"><value>No transactions matched the active filters</value></data>
+  <data name="AccountActivityWillAppearHereWhenBank" xml:space="preserve"><value>Account activity will appear here when bank or integration data is available.</value></data>
+  <data name="AdjustTheDateRangeAccountOrSearch" xml:space="preserve"><value>Adjust the date range, account, or search filter and try again.</value></data>
+  <data name="TheSelectedTransactionCouldNotBeFound" xml:space="preserve"><value>The selected transaction could not be found for this company.</value></data>
+  <data name="FortnoxHasNotGrantedThePaymentPermission" xml:space="preserve"><value>Fortnox has not granted the Payment permission, so invoice payment rows cannot be imported. Reconnect Fortnox with Payment permission, then run sync again.</value></data>
+  <data name="TheTransactionNeedsSupportingEvidenceBeforeThe" xml:space="preserve"><value>The transaction needs supporting evidence before the finance review can be closed.</value></data>
+  <data name="TheCurrentCategoryDoesNotMatchThe" xml:space="preserve"><value>The current category does not match the transaction pattern or linked document.</value></data>
+  <data name="TheAmountIsOutsideTheNormalRange" xml:space="preserve"><value>The amount is outside the normal range for this account or counterparty.</value></data>
+  <data name="ReviewTheTransactionDetailsSourceReferenceAnd" xml:space="preserve"><value>Review the transaction details, source reference, and linked document before closing this item.</value></data>
+  <data name="TheLinkedInvoiceOrSupplierBillHas" xml:space="preserve"><value>The linked invoice or supplier bill has a recorded payment that does not cover the full amount yet.</value></data>
+  <data name="BankOrIntegrationImport" xml:space="preserve"><value>Bank or integration import</value></data>
+  <data name="ThisTransactionNeedsACategoryBeforeReporting" xml:space="preserve"><value>This transaction needs a category before reporting and reconciliation are reliable.</value></data>
+  <data name="FortnoxPaymentSyncIsBlockedBecauseThe" xml:space="preserve"><value>Fortnox payment sync is blocked because the connected token is missing the Payment permission. Reconnect Fortnox with Payment permission, then run sync again to import paid and partially paid invoice states.</value></data>
+  <data name="TheLinkedInvoiceOrSupplierBillIs" xml:space="preserve"><value>The linked invoice or supplier bill is partially paid. Review the remaining balance and confirm whether another payment is expected.</value></data>
+  <data name="ThisTransactionHasReviewFlagsUseThe" xml:space="preserve"><value>This transaction has review flags. Use the flag reasons below to decide what needs to be fixed before closing the review.</value></data>
+  <data name="NoObviousIssueDetected" xml:space="preserve"><value>No obvious issue detected.</value></data>
+  <data name="TheTransactionCategoryIsMissingOrToo" xml:space="preserve"><value>The transaction category is missing or too broad for reliable reporting.</value></data>
+  <data name="NoReviewReasonIsRecordedForThis" xml:space="preserve"><value>No review reason is recorded for this transaction.</value></data>
+  <data name="TheSelectedFinanceEventCouldNotBe" xml:space="preserve"><value>The selected finance event could not be found in the active company context.</value></data>
+  <data name="TheSelectedToolExecutionCouldNotBe" xml:space="preserve"><value>The selected tool execution could not be found in the active company context.</value></data>
+  <data name="XeroConnection" xml:space="preserve"><value>Xero connection</value></data>
+  <data name="XeroCompleting" xml:space="preserve"><value>Completing the Xero connection…</value></data>
+  <data name="XeroCallbackFailed" xml:space="preserve"><value>Open financial integrations and start the Xero connection again in this tab.</value></data>
+  <data name="XeroConnectionHelp" xml:space="preserve"><value>Connect your UK Xero organisation to import receivables and bank balances and export approved invoice drafts.</value></data>
+  <data name="ProviderConnectFailed" xml:space="preserve"><value>Couldn’t start the connection to {0}. Try again.</value></data>
+  <data name="ProviderDisconnectFailed" xml:space="preserve"><value>Couldn’t disconnect {0}. Try again.</value></data>
+  <data name="ProviderConnectBeforeSync" xml:space="preserve"><value>Connect {0} before syncing.</value></data>
+  <data name="ProviderFinishConnect" xml:space="preserve"><value>Finish connecting {0} before syncing.</value></data>
+  <data name="ProviderFinishDisconnect" xml:space="preserve"><value>Finish disconnecting {0} before syncing.</value></data>
+  <data name="ProviderSyncFrom" xml:space="preserve"><value>Sync data from {0}.</value></data>
+  <data name="ProviderSyncFailed" xml:space="preserve"><value>The sync needs attention. Review the latest sync history entry.</value></data>
+  <data name="ProviderSyncCounts" xml:space="preserve"><value>Sync finished: {0} created, {1} updated, {2} skipped.</value></data>
+  <data name="XeroExportTitle" xml:space="preserve"><value>Export draft to Xero</value></data>
+  <data name="XeroExportHelp" xml:space="preserve"><value>Request approval to create a draft in the connected UK organisation using the saved invoice lines and totals.</value></data>
+  <data name="XeroContactId" xml:space="preserve"><value>Xero contact ID</value></data>
+  <data name="XeroAccountCode" xml:space="preserve"><value>Sales account code</value></data>
+  <data name="XeroRequestApproval" xml:space="preserve"><value>Request export approval</value></data>
+  <data name="XeroExportPending" xml:space="preserve"><value>Awaiting export approval.</value></data>
+  <data name="XeroExportProcessing" xml:space="preserve"><value>The approved export is being processed.</value></data>
+  <data name="XeroExportDone" xml:space="preserve"><value>Xero confirmed the invoice draft.</value></data>
+  <data name="XeroExportUncertain" xml:space="preserve"><value>The export outcome is uncertain. Check Xero for the draft before taking further action.</value></data>
+  <data name="XeroExportFailed" xml:space="preserve"><value>The export needs attention. Review the approval and export history.</value></data>
+  <data name="XeroExportClosed" xml:space="preserve"><value>This approval request is closed.</value></data>
+  <data name="XeroInvoiceId" xml:space="preserve"><value>Xero invoice ID</value></data>
+  <data name="XeroCheckDraft" xml:space="preserve"><value>Check Xero for the draft</value></data>
+  <data name="XeroExportUnavailable" xml:space="preserve"><value>Couldn’t load the export. Refresh and try again.</value></data>
+  <data name="PersistedFinanceAgentInsightsForTheSelected" xml:space="preserve"><value>Persisted finance agent insights for the selected entity.</value></data>
+  <data name="NoAgentInsightsAreLinkedToThis" xml:space="preserve"><value>No agent insights are linked to this record.</value></data>
+  <data name="LoadingFinanceSummary" xml:space="preserve"><value>Loading finance summary</value></data>
+  <data name="FetchingTheLatestFinanceData" xml:space="preserve"><value>Fetching the latest finance data.</value></data>
+  <data name="NothingToShow" xml:space="preserve"><value>Nothing to show</value></data>
+  <data name="NoFinanceDataIsAvailableForThe" xml:space="preserve"><value>No finance data is available for the active tenant.</value></data>
+  <data name="FinanceDataIsUnavailable" xml:space="preserve"><value>Finance data is unavailable</value></data>
+  <data name="TheFinanceRequestFailed" xml:space="preserve"><value>The finance request failed.</value></data>
+  <data name="RetrySection" xml:space="preserve"><value>Retry section</value></data>
+  <data name="SystemAdmin" xml:space="preserve"><value>System / Admin</value></data>
+  <data name="SystemTools" xml:space="preserve"><value>System tools</value></data>
+  <data name="SimulationLabPages" xml:space="preserve"><value>Simulation Lab pages</value></data>
+  <data name="SystemAndAdminPages" xml:space="preserve"><value>System and admin pages</value></data>
+  <data name="FinanceReview" xml:space="preserve"><value>Finance review</value></data>
+  <data name="PaymentReview" xml:space="preserve"><value>Payment review</value></data>
+  <data name="AccountingClose" xml:space="preserve"><value>Accounting close</value></data>
+  <data name="IncomeStatement" xml:space="preserve"><value>Income statement</value></data>
+  <data name="BillWorkflowCompletedStepCount" xml:space="preserve"><value>{0} of {1} steps complete</value></data>
+  <data name="FirstAccess" xml:space="preserve"><value>first access</value></data>
+  <data name="AccountantExplicitGrant" xml:space="preserve"><value>{0} · explicit grant</value></data>
+  <data name="AccountantEngagementDue" xml:space="preserve"><value>due {0}</value></data>
+  <data name="AccountantGrantLastAccess" xml:space="preserve"><value>Grant {0} · last access {1}</value></data>
+  <data name="OpenCompanyCloseWorkspace" xml:space="preserve"><value>Open {0} close workspace</value></data>
+  <data name="AccountantEvidenceDue" xml:space="preserve"><value>Due {0}</value></data>
+  <data name="AccountantResponseCount" xml:space="preserve"><value>{0} response(s); inaccessible attachments remain hidden.</value></data>
+  <data name="Finding" xml:space="preserve"><value>Finding</value></data>
+  <data name="Note" xml:space="preserve"><value>Note</value></data>
+  <data name="ProviderConnection" xml:space="preserve"><value>{0} connection</value></data>
+  <data name="ProviderCompleting" xml:space="preserve"><value>Completing the connection to {0}…</value></data>
+  <data name="ProviderCallbackFailed" xml:space="preserve"><value>Open financial integrations and start the connection to {0} again in this tab.</value></data>
+  <data name="ProviderReadOnly" xml:space="preserve"><value>Read-only connection</value></data>
+  <data name="SpirisImportHelp" xml:space="preserve"><value>Import customers, suppliers, customer invoices and supplier bills from Spiris.</value></data>
+  <data name="ProviderDisconnected" xml:space="preserve"><value>{0} has been disconnected.</value></data>
+  <data name="ProviderIsConnected" xml:space="preserve"><value>{0} is connected.</value></data>
+  <data name="ProviderConnectingState" xml:space="preserve"><value>Connecting</value></data>
+  <data name="ProviderSyncingState" xml:space="preserve"><value>Syncing</value></data>
+  <data name="ProviderReconnectState" xml:space="preserve"><value>Needs reconnect</value></data>
+  <data name="ProviderImportHelp" xml:space="preserve"><value>Connect {0} to sync customers, suppliers, invoices, bills, accounts, and payments.</value></data>
+  <data name="ProviderAuthorizing" xml:space="preserve"><value>{0} authorization has started and is waiting for completion.</value></data>
+  <data name="ProviderReady" xml:space="preserve"><value>{0} is connected and ready to sync finance records.</value></data>
+  <data name="ProviderSyncing" xml:space="preserve"><value>{0} sync is running. You can review history when it completes.</value></data>
+  <data name="ProviderAuthorizationRequired" xml:space="preserve"><value>{0} needs a fresh authorization before syncing can continue.</value></data>
+  <data name="ProviderConnectionIssue" xml:space="preserve"><value>{0} reported an issue. Reconnect to restore the integration.</value></data>
+  <data name="Unpaid" xml:space="preserve"><value>Unpaid</value></data>
+  <data name="Registered" xml:space="preserve"><value>Registered</value></data>
+  <data name="Project" xml:space="preserve"><value>Project</value></data>
+  <data name="Enriched" xml:space="preserve"><value>Enriched</value></data>
+  <data name="Sent" xml:space="preserve"><value>Sent</value></data>
+  <data name="NotReady" xml:space="preserve"><value>Not ready</value></data>
+  <data name="Invoice" xml:space="preserve"><value>Invoice</value></data>
+  <data name="Flagged" xml:space="preserve"><value>Flagged</value></data>
+  <data name="Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Transaction" xml:space="preserve"><value>Transaction</value></data>
+  <data name="Card" xml:space="preserve"><value>Card</value></data>
+  <data name="Candidate" xml:space="preserve"><value>Candidate</value></data>
+  <data name="ChooseWhichStagesTheFinanceManagerMay" xml:space="preserve"><value>Choose which stages the Finance Manager may approve automatically for {0}.</value></data>
+  <data name="0MayApproveThisStageAutomaticallyFor" xml:space="preserve"><value>{0} may approve this stage automatically for this supplier.</value></data>
+  <data name="AccountingAuthority0" xml:space="preserve"><value>Accounting authority: {0}</value></data>
+  <data name="DataSource0" xml:space="preserve"><value>Data source: {0}</value></data>
+  <data name="ExchangeRateTo0" xml:space="preserve"><value>Exchange rate to {0}</value></data>
+  <data name="Amount0" xml:space="preserve"><value>Amount ({0})</value></data>
+  <data name="Approval0" xml:space="preserve"><value>Approval: {0}</value></data>
+  <data name="ApproveTheBillHereThenContinueUnder" xml:space="preserve"><value>Approve the bill here, then continue under Supplier bills for account coding and posting.</value></data>
+  <data name="ReviewThisRecordType" xml:space="preserve"><value>Review this record type.</value></data>
+  <data name="AccountantPeriodClose" xml:space="preserve"><value>Close</value></data>
+  <data name="ProviderIssuesCount" xml:space="preserve"><value>{0} records need attention.</value></data>
+  <data name="ProviderNoIssues" xml:space="preserve"><value>No issues reported.</value></data>
+  <data name="ProviderReviewSync" xml:space="preserve"><value>Review the sync details.</value></data>
+  <data name="ProviderPartial" xml:space="preserve"><value>Completed with issues</value></data>
+  <data name="ProviderWaiting" xml:space="preserve"><value>Waiting to start</value></data>
+  <data name="ProviderSupplierInvoices" xml:space="preserve"><value>Supplier invoices</value></data>
+  <data name="ProviderHistoryCounts" xml:space="preserve"><value>Created {0}, updated {1}, skipped {2}, issues {3}.</value></data>
+  <data name="CashLiquidity" xml:space="preserve"><value>Cash &amp; liquidity</value></data>
+  <data name="SimulationControl" xml:space="preserve"><value>Simulation control</value></data>
+  <data name="AnomalyInjection" xml:space="preserve"><value>Anomaly injection</value></data>
+  <data name="SimulationHistory" xml:space="preserve"><value>Simulation history</value></data>
+  <data name="EmailProviders" xml:space="preserve"><value>Email providers</value></data>
+  <data name="Automatic0ApprovalWasTurnedOffFor" xml:space="preserve"><value>Automatic {0} approval was turned off for this supplier.</value></data>
+  <data name="0CanNowAutomaticallyApproveThisSupplier" xml:space="preserve"><value>{0} can now automatically approve this supplier's {1}.</value></data>
+  <data name="FortnoxCreatedThisSupplier0" xml:space="preserve"><value>Fortnox created this supplier ({0}).</value></data>
+  <data name="FortnoxAcceptedThisSupplierInvoice0" xml:space="preserve"><value>Fortnox accepted this supplier invoice ({0}).</value></data>
+  <data name="InvoiceApprovedFortnoxAcceptedThisSupplierInvoice0" xml:space="preserve"><value>Invoice approved. Fortnox accepted this supplier invoice ({0}).</value></data>
+  <data name="ItIsDue0" xml:space="preserve"><value> It is due {0}.</value></data>
+  <data name="LauraFoundInvoice0From1For" xml:space="preserve"><value>Laura found invoice {0} from {1} for {2}.{3} Confidence is {4} {5}.{6}</value></data>
+  <data name="NextStep0" xml:space="preserve"><value>Next step: {0}</value></data>
+  <data name="SupplierBill0" xml:space="preserve"><value>Supplier bill {0}</value></data>
+  <data name="CreditNote0WasCreatedAndSent" xml:space="preserve"><value>Credit note {0} was created and sent for approval.</value></data>
+  <data name="Received0Due1" xml:space="preserve"><value>Received {0} · Due {1}</value></data>
+  <data name="Received0" xml:space="preserve"><value>Received {0}</value></data>
+  <data name="0IsLinkedToThisBill" xml:space="preserve"><value>{0} is linked to this bill.</value></data>
+  <data name="LauraSuggestsAccount01" xml:space="preserve"><value>Laura suggests account {0}. {1}</value></data>
+  <data name="0Paid1Remaining" xml:space="preserve"><value>{0} paid; {1} remaining</value></data>
+  <data name="ThisSupplierBillIsPartiallyPaid0" xml:space="preserve"><value>This supplier bill is partially paid. {0} has been paid and {1} remains to pay.</value></data>
+  <data name="Invoice0" xml:space="preserve"><value>Invoice {0}</value></data>
+  <data name="PostedAs0" xml:space="preserve"><value>Posted as {0}.</value></data>
+  <data name="InvoiceStatusSavedAs0" xml:space="preserve"><value>Invoice status saved as {0}.</value></data>
+  <data name="Issued0Due1" xml:space="preserve"><value>Issued {0} - Due {1}</value></data>
+  <data name="ThisInvoiceIsPartiallyPaid0Has" xml:space="preserve"><value>This invoice is partially paid. {0} has been paid and {1} remains to collect.</value></data>
+  <data name="ScanCompletedMessagesScanned0CandidatesDetected" xml:space="preserve"><value>Scan completed. Messages scanned: {0}; candidates detected: {1}.</value></data>
+  <data name="MailboxConnectionFailed0" xml:space="preserve"><value>Mailbox connection failed: {0}</value></data>
+  <data name="UnsupportedCategory0ChooseOneOfThe" xml:space="preserve"><value>Unsupported category '{0}'. Choose one of the supported finance categories.</value></data>
+  <data name="CategorySavedAs0" xml:space="preserve"><value>Category saved as {0}.</value></data>
+  <data name="0HasBeenPaidAgainst12" xml:space="preserve"><value>{0} has been paid against {1}. {2} remains open.</value></data>
+  <data name="TheLinkedInvoiceOrSupplierBillIsPartiallyPaid0HasBeenCollectedWith1StillOpen" xml:space="preserve"><value>The linked invoice or supplier bill is partially paid. {0} has been collected, with {1} still open.</value></data>
+  <data name="ThisTransactionIsMarked0ReviewThe" xml:space="preserve"><value>This transaction is marked {0}. Review the account, amount, and source reference.</value></data>
+  <data name="ThisTransactionIsMarked0ReviewTheAccountAmountSourceReferenceAndAnyLinkedInvoiceOrBillBeforeClosingIt" xml:space="preserve"><value>This transaction is marked {0}. Review the account, amount, source reference, and any linked invoice or bill before closing it.</value></data>
+  <data name="InvalidEvidenceDocumentId" xml:space="preserve"><value>'{0}' is not a valid evidence document ID.</value></data>
+  <data name="0Saved" xml:space="preserve"><value>{0} saved.</value></data>
+  <data name="TaxID0" xml:space="preserve"><value>Tax ID: {0}</value></data>
+  <data name="CreditLimit0" xml:space="preserve"><value>Credit limit: {0}</value></data>
+  <data name="Mapping0" xml:space="preserve"><value>Mapping: {0}</value></data>
+  <data name="PaymentRun0YyyyMMDd" xml:space="preserve"><value>Payment run {0:yyyy-MM-dd}</value></data>
+  <data name="Until0D" xml:space="preserve"><value>Until {0:d}</value></data>
+  <data name="OneTimeDownloadAuthorizationIssuedUntil0" xml:space="preserve"><value>One-time download authorization issued until {0:t}.</value></data>
+  <data name="Showing01Of2" xml:space="preserve"><value>Showing {0}-{1} of {2}.</value></data>
+  <data name="00Seconds" xml:space="preserve"><value>{0:0} seconds</value></data>
+  <data name="00Minutes" xml:space="preserve"><value>{0:0} minutes</value></data>
+  <data name="00Hours" xml:space="preserve"><value>{0:0.#} hours</value></data>
+  <data name="LauraFoundWarningsThatNeedADecision" xml:space="preserve"><value> Laura found warnings that need a decision first.</value></data>
+  <data name="NoValidationOrDuplicateWarningsWereFound" xml:space="preserve"><value> No validation or duplicate warnings were found.</value></data>
+  <data name="SevenYearDefault" xml:space="preserve"><value>Seven-year default</value></data>
+  <data name="ProviderBankBalances" xml:space="preserve"><value>Bank balances</value></data>
+  <data name="AccountantStatus_pending_approval" xml:space="preserve"><value>pending approval</value></data>
+  <data name="AccountantStatus_revoked" xml:space="preserve"><value>revoked</value></data>
+  <data name="AccountantStatus_expired" xml:space="preserve"><value>expired</value></data>
+  <data name="AccountantStatus_accounting_review" xml:space="preserve"><value>accounting review</value></data>
+  <data name="AccountantStatus_open" xml:space="preserve"><value>open</value></data>
+  <data name="AccountantStatus_resolved" xml:space="preserve"><value>resolved</value></data>
+  <data name="AccountantStatus_responded" xml:space="preserve"><value>responded</value></data>
+  <data name="AccountantStatus_not_started" xml:space="preserve"><value>not started</value></data>
+  <data name="AccountantStatus_informational" xml:space="preserve"><value>informational</value></data>
+  <data name="AccountantStatus_engagement" xml:space="preserve"><value>engagement</value></data>
+  <data name="AccountantStatus_engagement_created" xml:space="preserve"><value>engagement created</value></data>
+  <data name="AccountantStatus_review_item_added" xml:space="preserve"><value>review item added</value></data>
+  <data name="AccountantStatus_review_item_resolved" xml:space="preserve"><value>review item resolved</value></data>
+  <data name="AccountantStatus_evidence_requested" xml:space="preserve"><value>evidence requested</value></data>
+  <data name="AccountantStatus_evidence_responded" xml:space="preserve"><value>evidence responded</value></data>
+  <data name="AccountantStatus_evidence_resolved" xml:space="preserve"><value>evidence resolved</value></data>
+  <data name="AccountantStatus_engagement_signed_off" xml:space="preserve"><value>engagement signed off</value></data>
+  <data name="AccountantStatus_closed" xml:space="preserve"><value>closed</value></data>
+  <data name="AccountantStatus_locked" xml:space="preserve"><value>locked</value></data>
+  <data name="ReviewEngagementCreated" xml:space="preserve"><value>Review engagement created.</value></data>
+  <data name="FindingRecorded" xml:space="preserve"><value>Finding recorded.</value></data>
+  <data name="ReviewNoteRecorded" xml:space="preserve"><value>Review note recorded.</value></data>
+  <data name="ReviewItemResolved" xml:space="preserve"><value>Review item resolved.</value></data>
+  <data name="EvidenceRequested" xml:space="preserve"><value>Evidence requested.</value></data>
+  <data name="EvidenceResponseRecorded" xml:space="preserve"><value>Evidence response recorded.</value></data>
+  <data name="EvidenceRequestResolved" xml:space="preserve"><value>Evidence request resolved.</value></data>
+  <data name="IndependentAccountantSignOffRecorded" xml:space="preserve"><value>Independent accountant sign-off recorded.</value></data>
+  <data name="InvoiceStatusIssued" xml:space="preserve"><value>Issued</value></data>
+  <data name="SnapshotUpcomingWindow" xml:space="preserve"><value>As of {0}. Upcoming window: next {1} day(s).</value></data>
+  <data name="SubscriptionAmountVariance" xml:space="preserve"><value>{0} · variance {1}</value></data>
+  <data name="ReviewAccountingAuthorityPeriod" xml:space="preserve"><value>Review accounting period</value></data>
+  <data name="ReviewAccountingAuthorityPeriodHelp" xml:space="preserve"><value>Use this when the target system already holds the books. Review the date and reconcile balances before assigning accounting authority.</value></data>
+  <data name="AuthorityPeriodReason" xml:space="preserve"><value>Reason for this period change</value></data>
+  <data name="AuthorityPeriodBoundary" xml:space="preserve"><value>Effective from {0}</value></data>
+  <data name="AuthorityPeriodReviewCounts" xml:space="preserve"><value>Committed journals from this date: {0}. Pending exports: {1}. Earlier journals without a provider reference: {2}.</value></data>
+  <data name="StartReviewedAuthorityPeriod" xml:space="preserve"><value>Start reviewed cutover</value></data>
+  <data name="AuthorityPeriodStarted" xml:space="preserve"><value>The period is ready for reconciliation checks.</value></data>
+  <data name="AuthorityPeriodReconciliationHelp" xml:space="preserve"><value>Check the opening balances, trial balance and source mappings against the books. Record remaining conflicts and the evidence you reviewed.</value></data>
+  <data name="AuthorityPeriodNoCoverage" xml:space="preserve"><value>No configured accounting authority covers this boundary.</value></data>
+  <data name="AuthorityPeriodLaterBoundary" xml:space="preserve"><value>Choose a later accounting period.</value></data>
+  <data name="AuthorityPeriodSelectProvider" xml:space="preserve"><value>Select a provider that can own the accounting period.</value></data>
+  <data name="AuthorityPeriodConnectProvider" xml:space="preserve"><value>Connect the selected provider before starting this cutover.</value></data>
+  <data name="AuthorityPeriodPostedConflict" xml:space="preserve"><value>Committed local journals exist from this date. Choose a later boundary or reconcile them first.</value></data>
+  <data name="AuthorityPeriodAlreadySelected" xml:space="preserve"><value>The selected provider already owns this period.</value></data>
+  <data name="AuthorityPeriodActiveCutover" xml:space="preserve"><value>Complete the current cutover before starting another.</value></data>
+  <data name="AuthorityPeriodPendingExports" xml:space="preserve"><value>Review the remaining provider exports.</value></data>
+  <data name="AuthorityPeriodUnmappedJournals" xml:space="preserve"><value>Review the earlier journals without provider references.</value></data>
+  <data name="InvoiceWorkspaceNavigation" xml:space="preserve"><value>Navigate</value></data>
+  <data name="InvoiceWorkspaceBack" xml:space="preserve"><value>Back</value></data>
+  <data name="InvoiceWorkspaceDue" xml:space="preserve"><value>Due {0}</value></data>
+  <data name="InvoiceWorkspaceProgress" xml:space="preserve"><value>Approval and posting</value></data>
+  <data name="InvoiceWorkspaceReviewStep" xml:space="preserve"><value>Invoice review</value></data>
+  <data name="InvoiceWorkspaceJournalStep" xml:space="preserve"><value>Journal approval</value></data>
+  <data name="InvoiceWorkspacePostingStep" xml:space="preserve"><value>Ledger posting</value></data>
+  <data name="InvoiceWorkspacePosted" xml:space="preserve"><value>Posted</value></data>
+  <data name="InvoiceWorkspaceWaiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="InvoiceWorkspaceNeedsReview" xml:space="preserve"><value>Needs review</value></data>
+  <data name="InvoiceWorkspaceApplyReview" xml:space="preserve"><value>The decision is recorded. Save the invoice status to apply it.</value></data>
+  <data name="InvoiceWorkspaceReviewNext" xml:space="preserve"><value>Review the invoice before preparing the journal.</value></data>
+  <data name="InvoiceWorkspaceEvidenceRequired" xml:space="preserve"><value>Attach the source invoice document before posting.</value></data>
+  <data name="InvoiceWorkspaceSourceUnavailable" xml:space="preserve"><value>The source invoice document is unavailable.</value></data>
+  <data name="InvoiceWorkspaceViewDocument" xml:space="preserve"><value>View document details</value></data>
+  <data name="InvoiceWorkspaceJournalPending" xml:space="preserve"><value>The journal is waiting for approval.</value></data>
+  <data name="InvoiceWorkspacePrepareNext" xml:space="preserve"><value>Preview the journal and submit it for approval.</value></data>
+  <data name="InvoiceWorkspacePostNext" xml:space="preserve"><value>The approved journal is ready to post.</value></data>
+  <data name="InvoiceSourceImport" xml:space="preserve"><value>Import provider PDF</value></data>
+  <data name="InvoiceSourceUpload" xml:space="preserve"><value>Upload an invoice PDF</value></data>
+  <data name="InvoiceSourceTestCopyUpload" xml:space="preserve"><value>Attach as a test copy</value></data>
+  <data name="InvoiceSourceLinking" xml:space="preserve"><value>Linking invoice PDF…</value></data>
+  <data name="InvoiceSourceMissing" xml:space="preserve"><value>No PDF is linked to this invoice.</value></data>
+  <data name="InvoiceSourceTestCopyMessage" xml:space="preserve"><value>The test copy is attached. Link the original invoice PDF before posting.</value></data>
+  <data name="InvoiceSourceTestCopyLabel" xml:space="preserve"><value>Test copy attached</value></data>
+  <data name="InvoiceSourceNoReference" xml:space="preserve"><value>The invoice has no supported provider reference. Upload the original PDF.</value></data>
+  <data name="InvoiceSourceProviderAccess" xml:space="preserve"><value>The provider connection could not grant PDF access. Reconnect it or upload the original PDF.</value></data>
+  <data name="InvoiceSourceTooLarge" xml:space="preserve"><value>Choose a PDF no larger than 10 MB.</value></data>
+  <data name="InvoiceSourceInvalid" xml:space="preserve"><value>The file is not a valid PDF.</value></data>
+  <data name="InvoiceSourceBusy" xml:space="preserve"><value>An invoice PDF is already being linked. Try again shortly.</value></data>
+  <data name="InvoiceSourceFailed" xml:space="preserve"><value>The invoice PDF could not be linked. Try again.</value></data>
+  <data name="InvoiceSourceReplaceTestCopy" xml:space="preserve"><value>Replace test copy</value></data>
+  <data name="ReportingScheduleUnavailable" xml:space="preserve"><value>This schedule is unavailable in the selected company.</value></data>
+  <data name="OpenWorkflowOutcome" xml:space="preserve"><value>Open outcome</value></data>
+  <data name="SupplierBillChoosePostingAccount" xml:space="preserve"><value>Choose an expense or asset account to preview the entry and submit it for accounting approval.</value></data>
+  <data name="SupplierBillPostingAccountsUnavailable" xml:space="preserve"><value>No expense or asset accounts are available for this bill date. Review the chart of accounts.</value></data>
+  <data name="BillAccountingEntryDescription" xml:space="preserve"><value>Prepare and review the ledger entry.</value></data>
+  <data name="BillPostingNeedsNewApproval" xml:space="preserve"><value>Posting blocked</value></data>
+  <data name="BillPostingNeedsNewApprovalHelp" xml:space="preserve"><value>The previous approval no longer applies. Review the current bill and source document, preview the entry, and submit it for a new accounting approval.</value></data>
+  <data name="BillPostingNewApprovalRequired" xml:space="preserve"><value>New approval required</value></data>
+  <data name="BillPostingNotConfirmed" xml:space="preserve"><value>Posting could not be confirmed</value></data>
+  <data name="BillPostingReadyHelp" xml:space="preserve"><value>The current entry is approved and ready to be posted to the ledger.</value></data>
+  <data name="BillAccountingApprovalNotSubmitted" xml:space="preserve"><value>Approval request not submitted</value></data>
+  <data name="BillAccountingApprovalNotConfirmed" xml:space="preserve"><value>Submission status could not be confirmed</value></data>
+  <data name="BillAccountingApprovalSubmitted" xml:space="preserve"><value>Approval request submitted</value></data>
+  <data name="BillAccountingApprovalAlreadyRequested" xml:space="preserve"><value>Approval request already exists</value></data>
+  <data name="BillAccountingSourceUnavailableHelp" xml:space="preserve"><value>The source bill document is unavailable. Link the original document, then submit again.</value></data>
+  <data name="BillAccountingReviewSource" xml:space="preserve"><value>Review source document</value></data>
+  <data name="BillAccountingOpenApproval" xml:space="preserve"><value>Open approval request</value></data>
+  <data name="BillAccountingCheckOnPreview" xml:space="preserve"><value>Checked during preview</value></data>
+  <data name="BillSourceAdd" xml:space="preserve"><value>Add source document</value></data>
+  <data name="BillSourceFromComputer" xml:space="preserve"><value>Upload from your computer</value></data>
+  <data name="BillSourcePdfHint" xml:space="preserve"><value>Original bill PDF, up to 10 MB.</value></data>
+  <data name="BillSourceUploadAndLink" xml:space="preserve"><value>Upload and link</value></data>
+  <data name="BillSourceFromLibrary" xml:space="preserve"><value>Choose from company documents</value></data>
+  <data name="BillSourceLibraryEmpty" xml:space="preserve"><value>No eligible PDFs are available in company documents.</value></data>
+  <data name="BillSourceSearch" xml:space="preserve"><value>Search company PDFs</value></data>
+  <data name="BillSourceSelect" xml:space="preserve"><value>Select a PDF</value></data>
+  <data name="BillSourceLinkSelected" xml:space="preserve"><value>Link selected PDF</value></data>
+  <data name="BillSourceLinked" xml:space="preserve"><value>Source document added</value></data>
+  <data name="BillSourceLinkedHelp" xml:space="preserve"><value>The PDF is linked to this bill.</value></data>
+  <data name="BillSourceLibraryFailed" xml:space="preserve"><value>Could not load company documents. Try again.</value></data>
+  <data name="BillSourceTooLarge" xml:space="preserve"><value>Choose a PDF that is 10 MB or smaller.</value></data>
+  <data name="BillSourceInvalidPdf" xml:space="preserve"><value>Choose a valid PDF of the original bill.</value></data>
+  <data name="BillSourceFileUnavailable" xml:space="preserve"><value>The PDF is unavailable. Choose a different file or upload the original.</value></data>
+  <data name="BillSourceScanRequired" xml:space="preserve"><value>The PDF has not cleared the document scan. Once it is available in company documents, try linking it again.</value></data>
+  <data name="BillSourceAlreadyLinked" xml:space="preserve"><value>This bill already has a source document. Refresh to see the current link.</value></data>
+  <data name="BillSourceAccountingLocked" xml:space="preserve"><value>An accounting entry is already under review or has been posted. Refresh to see the current status.</value></data>
+  <data name="BillSourceBusy" xml:space="preserve"><value>Another source document request is in progress. Try again shortly.</value></data>
+  <data name="BillSourceLinkFailed" xml:space="preserve"><value>Could not confirm the document link. Refresh the bill and try again if the source is still missing.</value></data>
+  <data name="SupplierWorkflowApprovalRecheck" xml:space="preserve"><value>The workflow checks the current proposal again before execution.</value></data>
+  <data name="SupplierBillPostingReviewUnavailable" xml:space="preserve"><value>This posting approval is unavailable for the selected supplier bill.</value></data>
+  <data name="ContinueToInvoiceLines" xml:space="preserve"><value>Continue to lines</value></data>
 </root>

@@ -11,7 +11,9 @@ using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Authorization;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Infrastructure.Auth;
 using VirtualCompany.Infrastructure.Tenancy;
+using VirtualCompany.Shared;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
@@ -43,14 +45,23 @@ public sealed partial class CompanyApprovalRequestService
         if (membership.MembershipRole is not (CompanyMembershipRole.Owner or CompanyMembershipRole.Admin) &&
             !IsInitiatingUser(approval, membership.UserId) && !approval.Steps.Any(step => CanDecide(step, membership))) return false;
         var finance = approval.TargetEntityType is not ("task" or "workflow" or "action" or "operating_plan" or "operating_decision" or
-            "sales_meeting_invitation" or "sales_meeting_change_request" or "sales_meeting_change_proposal" or "marketing_channel_action" or "marketing_video_review") ||
+            "sales_meeting_invitation" or "sales_meeting_change_request" or "sales_meeting_change_proposal" or "marketing_channel_action" or "marketing_video_review" or
+            "marketing_public_offer" or "marketing_lifecycle_journey" or "catalog_offering_revision") ||
             approval.ApprovalType.StartsWith("finance", StringComparison.Ordinal) || RequiresIndependentFinanceReview(approval);
         if (approval.TargetEntityType == "task")
             finance |= await _dbContext.WorkTasks.Where(x => x.CompanyId == approval.CompanyId && x.Id == approval.TargetEntityId)
                 .AnyAsync(x => x.Type.StartsWith("finance") || x.Type.StartsWith("accounting") || x.Type.StartsWith("supplier") || x.Type.StartsWith("invoice") ||
                     x.Type.StartsWith("payment") || x.AssignedAgent != null && x.AssignedAgent.Department.ToLower() == "finance", ct);
-        if (finance && !(await _serviceProvider.GetRequiredService<IAuthorizationService>().AuthorizeAsync(
-            _serviceProvider.GetRequiredService<ICurrentUserAccessor>().Principal, approval.CompanyId, CompanyPolicies.FinanceView)).Succeeded) return false;
+        if (finance)
+        {
+            var persistedActorId = _serviceProvider.GetService<PersistedCompanyActorScope>()?.GetUserId(approval.CompanyId);
+            var canViewFinance = persistedActorId.HasValue
+                ? persistedActorId == membership.UserId && membership.CompanyId == approval.CompanyId &&
+                    FinanceAccess.CanView(membership.MembershipRole.ToStorageValue())
+                : (await _serviceProvider.GetRequiredService<IAuthorizationService>().AuthorizeAsync(
+                    _serviceProvider.GetRequiredService<ICurrentUserAccessor>().Principal, approval.CompanyId, CompanyPolicies.FinanceView)).Succeeded;
+            if (!canViewFinance) return false;
+        }
         // P11 derived content retains all transitive source scopes, even for a designated reviewer.
         if (approval.TargetEntityType == "task" && (await _dbContext.WorkTasks.AnyAsync(x => x.CompanyId == approval.CompanyId && x.ParentTaskId == approval.TargetEntityId, ct) || await _dbContext.CollaborationContributions.AnyAsync(x =>
             x.CompanyId == approval.CompanyId && (x.SourceTaskId == approval.TargetEntityId ||
@@ -68,7 +79,8 @@ public sealed partial class CompanyApprovalRequestService
         var membership = await _companyMembershipContextResolver.ResolveAsync(approval.CompanyId, ct);
         var hash = await MaterialHashAsync(approval, ct);
         var binding = approval.DecisionChain.GetValueOrDefault("reviewMaterialHash")?.ToString();
-        var changed = binding is not null && binding != hash;
+        var changed = approval.Status is ApprovalRequestStatus.Pending or ApprovalRequestStatus.Stale &&
+            binding is not null && binding != hash;
         var expiry = ReviewExpiry(approval);
         var step = approval.CurrentActionableStep;
         var reviewer = step?.ApproverRef.Replace('_', ' ') ?? "Review completed";

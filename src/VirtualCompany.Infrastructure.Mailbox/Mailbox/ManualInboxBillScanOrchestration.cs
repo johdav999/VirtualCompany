@@ -72,6 +72,7 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
     private readonly IMailboxProviderRegistry _providerRegistry;
     private readonly IBillDetectionService _billDetectionService;
     private readonly IDocumentExtractionService? _documentExtractionService;
+    private readonly FinanceMailboxPdfStore? _pdfStore;
     private readonly ISupplierSubscriptionDocumentClassifier? _subscriptionDocumentClassifier;
     private readonly IEmailClassificationService? _emailClassifier;
     private readonly IReadOnlyList<IDocumentTextExtractor> _documentTextExtractors;
@@ -90,8 +91,9 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
         ILogger<CompanyManualInboxBillScanOrchestrator> logger,
         IEnumerable<IDocumentTextExtractor>? documentTextExtractors = null,
         ISupplierSubscriptionDocumentClassifier? subscriptionDocumentClassifier = null,
-        IEmailClassificationService? emailClassifier = null, ITestCompanyExecutionBoundary? execution = null)
-        : this(dbContext, providerRegistry, billDetectionService, documentExtractionService, tokenLeaseService, timeProvider, logger, documentTextExtractors, subscriptionDocumentClassifier, emailClassifier, execution)
+        IEmailClassificationService? emailClassifier = null, ITestCompanyExecutionBoundary? execution = null,
+        FinanceMailboxPdfStore? pdfStore = null)
+        : this(dbContext, providerRegistry, billDetectionService, documentExtractionService, tokenLeaseService, timeProvider, logger, documentTextExtractors, subscriptionDocumentClassifier, emailClassifier, execution, pdfStore)
     {
         _scopeFactory = scopeFactory;
     }
@@ -106,13 +108,15 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
         ILogger<CompanyManualInboxBillScanOrchestrator> logger,
         IEnumerable<IDocumentTextExtractor>? documentTextExtractors = null,
         ISupplierSubscriptionDocumentClassifier? subscriptionDocumentClassifier = null,
-        IEmailClassificationService? emailClassifier = null, ITestCompanyExecutionBoundary? execution = null)
+        IEmailClassificationService? emailClassifier = null, ITestCompanyExecutionBoundary? execution = null,
+        FinanceMailboxPdfStore? pdfStore = null)
     {
         _dbContext = dbContext;
         _execution = execution;
         _providerRegistry = providerRegistry;
         _billDetectionService = billDetectionService;
         _documentExtractionService = documentExtractionService;
+        _pdfStore = pdfStore;
         _subscriptionDocumentClassifier = subscriptionDocumentClassifier;
         _emailClassifier = emailClassifier;
         _documentTextExtractors = documentTextExtractors?.ToArray() ?? [];
@@ -872,7 +876,8 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
 
         foreach (var attachment in snapshot.Attachments.Where(x => !x.IsDuplicateByHash))
         {
-            if (string.IsNullOrWhiteSpace(attachment.UntrustedExtractedText))
+            if (string.IsNullOrWhiteSpace(attachment.UntrustedExtractedText) ||
+                (_pdfStore is not null && attachment.SourceType == BillSourceType.PdfAttachment))
             {
                 continue;
             }
@@ -935,7 +940,11 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
     {
         foreach (var attachment in snapshot.Attachments.Where(x => !x.IsDuplicateByHash))
         {
-            if (!string.IsNullOrWhiteSpace(attachment.UntrustedExtractedText))
+            var isPdf = attachment.SourceType == BillSourceType.PdfAttachment;
+            var needsContentHash = isPdf && !MailboxAttachmentHash.HasRetainedContentSha256(attachment);
+            var hasCachedText = !string.IsNullOrWhiteSpace(attachment.UntrustedExtractedText);
+            var retainPdf = isPdf && _pdfStore is not null;
+            if (!needsContentHash && !retainPdf && hasCachedText)
             {
                 continue;
             }
@@ -948,19 +957,41 @@ public sealed class CompanyManualInboxBillScanOrchestrator : IManualInboxBillSca
 
             try
             {
-                var content = await provider.GetAttachmentContentAsync(
-                    accessToken,
-                    new MailboxAttachmentFetchRequest(
-                        snapshot.ExternalMessageId,
-                        attachment.ExternalAttachmentId!,
-                        attachment.FileName,
-                        attachment.MimeType),
-                    cancellationToken);
-
-                if (content is null || content.Content.Length == 0)
+                MailboxAttachmentContent? content = null;
+                var needsRetention = retainPdf && !await _pdfStore!.IsRetainedAsync(attachment, cancellationToken);
+                if (needsContentHash || needsRetention || !hasCachedText)
                 {
+                    content = await provider.GetAttachmentContentAsync(
+                        accessToken,
+                        new MailboxAttachmentFetchRequest(
+                            snapshot.ExternalMessageId,
+                            attachment.ExternalAttachmentId!,
+                            attachment.FileName,
+                            attachment.MimeType),
+                        cancellationToken);
+                }
+
+                if (content is { Content.Length: > 0 } && isPdf)
+                {
+                    if (!string.Equals(content.ExternalAttachmentId, attachment.ExternalAttachmentId, StringComparison.Ordinal))
+                        throw new InvalidOperationException("The mailbox returned a different attachment.");
+                    if (needsContentHash)
+                        attachment.RetainContentSha256(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content.Content)));
+                    if (needsRetention)
+                        await _pdfStore!.RetainAsync(attachment, content.Content, cancellationToken);
+                }
+
+                if (hasCachedText)
+                {
+                    if (retainPdf && snapshot.SourceType != BillSourceType.EmailBodyOnly)
+                        await ExtractDocumentAsync(companyId, inputType.Value, attachment.UntrustedExtractedText!,
+                            attachment.FileName ?? attachment.ExternalAttachmentId, snapshot.Id.ToString("D"),
+                            attachment.Id.ToString("D"), cancellationToken);
                     continue;
                 }
+                if (content is null || content.Content.Length == 0)
+                    continue;
+
 
                 var extractedText = await ExtractAttachmentTextAsync(
                     inputType.Value,

@@ -70,7 +70,15 @@ public sealed class FinanceIntegrationApplicationApiClient(HttpClient httpClient
                 response.StatusCode);
         }
 
-        var problem = await response.Content.ReadFromJsonAsync<ApiProblemResponse>(cancellationToken);
+        ApiProblemResponse? problem = null;
+        try
+        {
+            problem = await response.Content.ReadFromJsonAsync<ApiProblemResponse>(cancellationToken);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Proxies and offline hosts can return an empty or non-JSON error body.
+        }
         throw new FinanceIntegrationApplicationApiException(
             problem?.Detail ?? problem?.Title ?? "The finance provider settings could not be loaded.",
             response.StatusCode);

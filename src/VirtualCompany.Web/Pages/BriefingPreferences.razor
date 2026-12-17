@@ -1,9 +1,11 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/briefing-preferences"
 @page "/briefings"
 @rendermode InteractiveServer
 @inject OnboardingApiClient Onboarding
 @inject NavigationManager Navigation
-<PageTitle>Briefings</PageTitle>
+<PageTitle>@WorkspaceText["Briefings"]</PageTitle>
 @if (company is Guid id) { <BriefingCadencePanel @key="@($"{id}:{DeliveryId}")" CompanyId="id" DeliveryId="DeliveryId" /> }
 else { <p role="status">@message</p> }
 @code {
@@ -16,7 +18,7 @@ else { <p role="status">@message</p> }
         try { var user = await Onboarding.GetCurrentUserContextAsync(requested); if (location != Navigation.Uri) return;
             var selected = requested ?? user?.ActiveCompany?.CompanyId;
             if (selected.HasValue && user?.Memberships.Any(x => x.CompanyId == selected && x.Status == "active") == true) company = selected;
-            else message = "Choose an authorized company before managing briefings."; }
+            else message = OperationsResources.Text("ChooseAnAuthorizedCompanyBeforeManagingBriefings"); }
         catch (Exception ex) when (ex is OnboardingApiException or HttpRequestException) { if (location == Navigation.Uri) message = ex.Message; }
     }
 }

@@ -78,15 +78,15 @@ public partial class LowCashAlertPage : FinancePageBase
             {
                 case "review_invoice" when action.TargetId is Guid invoiceId:
                     await FinanceApiClient.StartInvoiceReviewWorkflowAsync(companyId, invoiceId);
-                    financeActionStatusMessage = "Invoice review started.";
+                    financeActionStatusMessage = FinanceText["InvoiceReviewStarted"].Value;
                     break;
                 case "inspect_anomaly" when action.TargetId is Guid transactionId:
                     await FinanceApiClient.EvaluateTransactionAnomalyAsync(companyId, transactionId);
-                    financeActionStatusMessage = "Issue review submitted.";
+                    financeActionStatusMessage = FinanceText["IssueReviewSubmitted"].Value;
                     break;
                 case "view_cash_position":
                     await FinanceApiClient.EvaluateCashPositionAsync(companyId);
-                    financeActionStatusMessage = "Cash position refreshed.";
+                    financeActionStatusMessage = FinanceText["CashPositionRefreshed"].Value;
                     break;
             }
 

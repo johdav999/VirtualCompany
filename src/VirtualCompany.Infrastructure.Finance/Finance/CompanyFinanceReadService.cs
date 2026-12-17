@@ -102,7 +102,7 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
         CancellationToken cancellationToken,
         string? sourceFilter = null)
     {
-        if (FinanceDataSources.Normalize(sourceFilter) == FinanceDataSources.Fortnox)
+        if (FinanceDataSources.Normalize(sourceFilter) is FinanceDataSources.Fortnox or FinanceDataSources.Spiris)
         {
             return;
         }
@@ -132,7 +132,7 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                 .AsNoTracking()
                 .AnyAsync(x =>
                     x.CompanyId == companyId &&
-                    x.ProviderKey == FinanceIntegrationProviderKeys.Fortnox &&
+                    (x.ProviderKey == FinanceIntegrationProviderKeys.Fortnox || x.ProviderKey == FinanceDataSources.Spiris) &&
                     x.EntityType != "sales_finance_handoff",
                     cancellationToken);
             if (!hasIntegrationFinanceData)
@@ -142,12 +142,17 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                     .AsNoTracking()
                     .AnyAsync(x =>
                         x.CompanyId == companyId &&
-                        (EF.Property<string>(x, "SourceType") == FinanceRecordSourceTypes.Fortnox ||
+                        (EF.Property<string>(x, "SourceType") == FinanceRecordSourceTypes.Integration ||
+                         EF.Property<string>(x, "SourceType") == FinanceRecordSourceTypes.Fortnox ||
                          EF.Property<string?>(x, "ProviderKey") == FinanceIntegrationProviderKeys.Fortnox),
                         cancellationToken);
             }
 
-            if (hasIntegrationFinanceData)
+            if (hasIntegrationFinanceData || await _dbContext.FinanceIntegrationConnections
+                    .IgnoreQueryFilters().AsNoTracking()
+                    .AnyAsync(x => x.CompanyId == companyId && x.ProviderKey == FinanceDataSources.Spiris &&
+                        x.Status == FinanceIntegrationConnectionStatuses.Connected && x.LastSyncUtc != null,
+                        cancellationToken))
             {
                 return;
             }
@@ -166,7 +171,8 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
         bool hasFortnoxReference,
         CancellationToken cancellationToken)
     {
-        if (string.Equals(sourceType, FinanceRecordSourceTypes.Fortnox, StringComparison.OrdinalIgnoreCase) ||
+        if (sourceType == FinanceRecordSourceTypes.Integration ||
+            string.Equals(sourceType, FinanceRecordSourceTypes.Fortnox, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(providerKey, FinanceIntegrationProviderKeys.Fortnox, StringComparison.OrdinalIgnoreCase) ||
             hasFortnoxReference)
         {
@@ -989,19 +995,22 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
             _ => 1m
         };
 
-    private async Task<List<FinanceAccountBalanceDto>> BuildAccountBalancesAsync(
+    private Task<List<FinanceAccountBalanceDto>> BuildAccountBalancesAsync(
         Guid companyId,
         DateTime asOfUtc,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) => BuildAccountBalancesAsync(_dbContext, companyId, asOfUtc, cancellationToken);
+
+    internal static async Task<List<FinanceAccountBalanceDto>> BuildAccountBalancesAsync(
+        VirtualCompanyDbContext db, Guid companyId, DateTime asOfUtc, CancellationToken cancellationToken)
     {
-        var accounts = await _dbContext.FinanceAccounts
+        var accounts = await db.FinanceAccounts
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x => x.CompanyId == companyId)
             .Select(x => new AccountRow(x.Id, x.Code, x.Name, x.AccountType, x.OpeningBalance, x.Currency))
             .ToListAsync(cancellationToken);
 
-        var balances = await _dbContext.FinanceBalances
+        var balances = await db.FinanceBalances
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.AsOfUtc <= asOfUtc)
@@ -1014,7 +1023,7 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                 x => x.Key,
                 x => x.OrderByDescending(balance => balance.AsOfUtc).First());
 
-        var transactions = await _dbContext.FinanceTransactions
+        var transactions = await db.FinanceTransactions
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.TransactionUtc <= asOfUtc)
@@ -1093,7 +1102,7 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
         }
 
         return new FinanceLinkedDocumentAccessDto(
-            "available",
+            document.IsTestCopy ? CustomerInvoiceSourceDocumentEvidence.TestCopyAccessState : "available",
             "Linked document available.",
             true,
             new FinanceLinkedDocumentDto(document.Id, document.Title, document.OriginalFileName, document.ContentType));
@@ -1131,7 +1140,8 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                 _accessPolicyEvaluator is null ||
                 accessContext is null ||
                 _accessPolicyEvaluator.CanAccess(accessContext, document))
-            .Select(x => new FinanceLinkedDocumentRow(x.Id, x.Title, x.OriginalFileName, x.ContentType ?? string.Empty))
+            .Select(x => new FinanceLinkedDocumentRow(x.Id, x.Title, x.OriginalFileName, x.ContentType ?? string.Empty,
+                CustomerInvoicePdf.IsTestCopy(x.Metadata)))
             .ToDictionary(x => x.Id);
     }
 
@@ -1162,7 +1172,8 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                 document.Id,
                 document.Title,
                 document.OriginalFileName,
-                document.ContentType ?? string.Empty);
+                document.ContentType ?? string.Empty,
+                CustomerInvoicePdf.IsTestCopy(document.Metadata));
         }
 
         return linkedDocuments;
@@ -1190,17 +1201,6 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
             anomaly.ScenarioProfile,
             anomaly.GetAffectedRecordIds(),
             anomaly.ExpectedDetectionMetadataJson);
-
-    private static bool IsIncludedReceivable(string status, string settlementStatus)
-    {
-        if (string.Equals(FinanceSettlementStatuses.Normalize(settlementStatus), FinanceSettlementStatuses.Paid, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        var normalizedStatus = NormalizeStatus(status);
-        return normalizedStatus is not ("paid" or "cancelled" or "canceled" or "void" or "voided" or "written_off" or "rejected");
-    }
 
     private static bool IsIncludedPayable(string status, string settlementStatus)
     {
@@ -1540,7 +1540,7 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
             _ => true
         };
 
-    private static bool IsCashAccount(string name, string code, string accountType) =>
+    internal static bool IsCashAccount(string name, string code, string accountType) =>
         (string.Equals(accountType, "cash", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(accountType, "asset", StringComparison.OrdinalIgnoreCase)) &&
         (code.StartsWith("19", StringComparison.OrdinalIgnoreCase) ||
@@ -1678,18 +1678,20 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                 x.PaidAmount,
                 x.Amount,
                 x.Currency,
-                x.ProviderStatus
+                x.ProviderStatus,
+                ProviderKey = EF.Property<string?>(x, "ProviderKey")
             })
             .ToDictionaryAsync(
                 x => x.Id,
-                x => new TransactionDocumentReviewState(x.SettlementStatus, x.PaidAmount, x.Amount, x.Currency, x.ProviderStatus),
+                x => new TransactionDocumentReviewState(x.SettlementStatus, x.PaidAmount, x.Amount, x.Currency,
+                    x.ProviderKey == FinanceDataSources.Spiris || HasProviderBalanceStatus(x.ProviderStatus)),
                 cancellationToken);
 
         var allocatedAmounts = await LoadAllocatedAmountsByInvoiceAsync(companyId, ids, cancellationToken);
         foreach (var (invoiceId, allocatedAmount) in allocatedAmounts)
         {
             if (states.TryGetValue(invoiceId, out var state) &&
-                !HasProviderBalanceStatus(state.ProviderStatus) &&
+                !state.HasProviderBalance &&
                 allocatedAmount > state.PaidAmount)
             {
                 states[invoiceId] = state with { PaidAmount = allocatedAmount };
@@ -1774,18 +1776,20 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
                 x.PaidAmount,
                 x.Amount,
                 x.Currency,
-                x.ProviderStatus
+                x.ProviderStatus,
+                ProviderKey = EF.Property<string?>(x, "ProviderKey")
             })
             .ToDictionaryAsync(
                 x => x.Id,
-                x => new TransactionDocumentReviewState(x.SettlementStatus, x.PaidAmount, x.Amount, x.Currency, x.ProviderStatus),
+                x => new TransactionDocumentReviewState(x.SettlementStatus, x.PaidAmount, x.Amount, x.Currency,
+                    x.ProviderKey == FinanceDataSources.Spiris || HasProviderBalanceStatus(x.ProviderStatus)),
                 cancellationToken);
 
         var allocatedAmounts = await LoadAllocatedAmountsByBillAsync(companyId, ids, cancellationToken);
         foreach (var (billId, allocatedAmount) in allocatedAmounts)
         {
             if (states.TryGetValue(billId, out var state) &&
-                !HasProviderBalanceStatus(state.ProviderStatus) &&
+                !state.HasProviderBalance &&
                 allocatedAmount > state.PaidAmount)
             {
                 states[billId] = state with { PaidAmount = allocatedAmount };
@@ -2364,7 +2368,7 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
         decimal PaidAmount,
         decimal Amount,
         string Currency,
-        string? ProviderStatus);
+        bool HasProviderBalance);
 
     private sealed record FinanceInvoiceRow(
         Guid Id,
@@ -2421,13 +2425,17 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
         Guid? DocumentId,
         string SourceType,
         string? ProviderKey,
-        bool HasFortnoxReference);
+        bool HasFortnoxReference)
+    {
+        public Guid? SourceDetectedBillId { get; init; }
+    }
 
     private sealed record FinanceLinkedDocumentRow(
         Guid Id,
         string Title,
         string OriginalFileName,
-        string ContentType);
+        string ContentType,
+        bool IsTestCopy);
 
     private sealed record FinanceAmountRow(
         decimal Amount,
@@ -2866,8 +2874,7 @@ public sealed partial class CompanyFinanceReadService : IFinanceReadService, IFi
         DateTime DueUtc,
         decimal Amount,
         string Currency,
-        string Status,
-        string SettlementStatus);
+        decimal PaidAmount);
 
     private sealed record CashMovementQueryRow(
         Guid Id,

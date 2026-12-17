@@ -15,33 +15,17 @@
     Description="@FinanceText["SupplierBillsDescription"]"
     LoadingMessage="@FinanceText["LoadingBills"]"
     ShowShellHeader="false"
-    ShowShellNavigation="false">
-    <section class="bills-dashboard" aria-labelledby="bills-heading">
-        <div class="finance-overview-header">
-            <div>
-                <span class="finance-overview-kicker">@FinanceText["FinanceModule"]</span>
-                <h1 id="bills-heading" class="finance-overview-title">@FinanceText["SupplierBills"]</h1>
-                <p class="finance-overview-subtitle">@FinanceText["SupplierBillsDescription"]</p>
-            </div>
-            <div class="finance-overview-header__actions">
-                <a class="btn finance-overview-button finance-overview-button--primary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, AccessState.CompanyId))">@FinanceText["FinanceOverview"]</a>
-                <a class="btn finance-overview-button finance-overview-button--secondary" href="@DashboardHref">@FinanceText["CompanyDashboard"]</a>
-            </div>
-        </div>
-
-        <FinanceSectionNav CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole" />
-
-        <div class="finance-subtab-nav" aria-label="@FinanceText["SupplierBillSections"]">
-            <a class="finance-subtab-nav__link active" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.SupplierBills, AccessState.CompanyId))">@FinanceText["Bills"]</a>
-            <a class="finance-subtab-nav__link" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.SupplierBillsReview, AccessState.CompanyId))">@FinanceText["Review"]</a>
-        </div>
+    ShowShellNavigation="false"
+    ShowShellJourney="false">
+    <section class="bills-dashboard" aria-label="@FinanceText["SupplierBills"]">
+        <SupplierWorkflowHeader CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole"
+                                Active="bills" Title="@FinanceText["SupplierBills"]" />
 
         <div class="bills-layout">
             <article class="bill-list-card">
                 <div class="bill-list-card__header">
                     <div>
                         <h2>@FinanceText["BillList"]</h2>
-                        <p>@FinanceText["BillListDescription"]</p>
                     </div>
                     <span>@CommonText[FilteredBills.Count == 1 ? "ItemCountOne" : "ItemCountMany", FilteredBills.Count]</span>
                 </div>
@@ -71,12 +55,16 @@
                     <div class="bill-list">
                         @foreach (var bill in BillItems)
                         {
-                            <a class="@($"bill-list-item {(bill.IsSelected ? "is-selected" : string.Empty)}")" href="@BuildBillHref(bill.Id)">
-                                <span class="@($"bill-list-item__icon bill-tone--{bill.IconTone}")" aria-hidden="true">bill</span>
+                            <a aria-current="@(bill.IsSelected ? "page" : null)" class="@($"bill-list-item {(bill.IsSelected ? "is-selected" : string.Empty)}")" href="@BuildBillHref(bill.Id)">
+                                <span class="@($"bill-list-item__icon bill-tone--{bill.IconTone}")" aria-hidden="true"><DocumentImportIcon Name="document" /></span>
                                 <span class="bill-list-item__main">
                                     <strong>@bill.DisplayBillNumber</strong>
                                     <span>@bill.DisplaySupplierName</span>
                                     <small>@bill.DateSummary</small>
+                                    @if (bill.Source == "spiris")
+                                    {
+                                        <small>Spiris</small>
+                                    }
                                 </span>
                                 <span class="bill-list-item__meta">
                                     <strong>@bill.DisplayAmount</strong>
@@ -93,7 +81,9 @@
                 </FinanceDataState>
             </article>
 
-            <aside class="bill-detail-card">
+            <aside @key="BillId" class="bill-detail-card"
+                   tabindex="@(SelectedBill is null ? null : "0")"
+                   aria-labelledby="@(SelectedBill is null ? null : "bill-detail-title")">
                 @if (IsDetailLoading)
                 {
                     <FinanceLoadingState Title="@FinanceText["LoadingBillDetail"]" Message="@FinanceText["OpeningBill"]" />
@@ -105,7 +95,7 @@
                 else if (SelectedBill is null)
                 {
                     <div class="bill-detail-empty">
-                        <div class="bill-detail-empty__icon" aria-hidden="true">doc</div>
+                        <div class="bill-detail-empty__icon" aria-hidden="true"><DocumentImportIcon Name="document" /></div>
                         <h2>@FinanceText["NoBillSelected"]</h2>
                         <p>@FinanceText["SelectBill"]</p>
                     </div>
@@ -115,7 +105,7 @@
                     <div class="bill-detail-panel">
                         <div class="bill-detail-panel__header">
                             <div>
-                                <h2>@detail.DisplayBillNumber</h2>
+                                <h2 id="bill-detail-title">@detail.DisplayBillNumber</h2>
                                 <p>@detail.DisplaySupplierName</p>
                             </div>
                             <div class="bill-detail-panel__badges">
@@ -127,608 +117,765 @@
                             </div>
                         </div>
 
-                        <div class="bill-detail-panel__amount">@detail.DisplayAmount</div>
-
-                        <BusinessAgentWorkPanel CompanyId="AccessState.CompanyId" RecordKind="bill" RecordId="SelectedBill.Id" RecordSnapshot="SelectedBill" />
-
-                        @if (IsSubscriptionContextLoading)
-                        {
-                            <section class="bill-detail-section bill-subscription-card">
-                                <h3>Subscription context</h3>
-                                <p>Laura is checking recurring supplier evidence.</p>
-                            </section>
-                        }
-                        else if (!string.IsNullOrWhiteSpace(SubscriptionContextMessage))
-                        {
-                            <section class="bill-detail-section bill-subscription-card bill-subscription-card--warning">
-                                <h3>Subscription context unavailable</h3>
-                                <p>@SubscriptionContextMessage</p>
-                            </section>
-                        }
-                        else if (BillSubscriptionContext is { HasContext: true } subscriptionContext)
-                        {
-                            <section class="bill-detail-section bill-subscription-card">
-                                <div class="bill-subscription-card__header">
-                                    <div>
-                                        <h3>Subscription context</h3>
-                                        <p>@subscriptionContext.Message</p>
-                                    </div>
-                                    <span class="bill-status-badge bill-status-badge--info">@FormatStatusLabel(subscriptionContext.Status)</span>
-                                </div>
-                                @if (subscriptionContext.Subscription is not null)
-                                {
-                                    <dl class="bill-detail-list">
-                                        <div><dt>Agreement</dt><dd><a href="@BuildSupplierSubscriptionHref(subscriptionContext.Subscription.Id)">@subscriptionContext.Subscription.Name</a></dd></div>
-                                        <div><dt>Supplier</dt><dd>@subscriptionContext.Subscription.SupplierName</dd></div>
-                                        <div><dt>Expected amount</dt><dd>@FormatCurrency(subscriptionContext.Subscription.ExpectedAmount, subscriptionContext.Subscription.Currency)</dd></div>
-                                        <div><dt>Next expected bill</dt><dd>@FormatFriendlyDate(subscriptionContext.Subscription.NextExpectedBillDateUtc)</dd></div>
-                                    </dl>
-                                }
-                                @if (subscriptionContext.Match is not null)
-                                {
-                                    <p class="bill-subscription-card__evidence">@subscriptionContext.Match.EvidenceSummary</p>
-                                }
-                                @foreach (var suggestion in subscriptionContext.Suggestions)
-                                {
-                                    <div class="bill-subscription-card__suggestion">
-                                        <div>
-                                            <strong>@FormatStatusLabel(suggestion.Status)</strong>
-                                            <p>@suggestion.EvidenceSummary</p>
-                                            <small>@FormatCurrency(suggestion.ActualAmount, suggestion.Currency) · variance @FormatCurrency(suggestion.AmountVariance, suggestion.Currency)</small>
-                                        </div>
-                                        <div class="bill-subscription-card__actions">
-                                            <button type="button" class="btn btn-primary btn-sm" disabled="@IsSubscriptionMatchSubmitting" @onclick="() => DecideSubscriptionMatchAsync(suggestion.Id, true)">Confirm match</button>
-                                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@IsSubscriptionMatchSubmitting" @onclick="() => DecideSubscriptionMatchAsync(suggestion.Id, false)">Reject</button>
-                                        </div>
-                                    </div>
-                                }
-                            </section>
-                        }
-
-                        <dl class="bill-detail-list">
-                            <div><dt>@FinanceText["Supplier"]</dt><dd>@detail.DisplaySupplierName</dd></div>
-                            <div><dt>@FinanceText["ReceivedDate"]</dt><dd>@detail.DisplayReceivedDate</dd></div>
+                        <dl class="bill-summary-facts">
+                            <div><dt>@FinanceText["Amount"]</dt><dd class="bill-detail-panel__amount">@detail.DisplayAmount</dd></div>
                             <div><dt>@FinanceText["DueDate"]</dt><dd>@detail.DisplayDueDate</dd></div>
-                            <div><dt>@FinanceText["DocumentType"]</dt><dd>@detail.DocumentKindLabel</dd></div>
-                            <div><dt>@FinanceText["LifecycleStatus"]</dt><dd>@detail.FriendlyStatusLabel</dd></div>
-                            @if (detail.PaymentSummary is not null)
+                            @if (detail.PaymentSummary is { } payment)
                             {
-                                <div><dt>@FinanceText["PaymentDetails"]</dt><dd>@detail.PaymentSummary.Summary</dd></div>
+                                <div><dt>@FinanceText["RemainingAmount"]</dt><dd>@FormatCurrency(payment.RemainingAmount, payment.Currency)</dd></div>
                             }
-                            @if (!string.IsNullOrWhiteSpace(detail.ReviewBadgeLabel))
+                            else
                             {
-                                <div><dt>@FinanceText["FlagStatus"]</dt><dd>@detail.ReviewBadgeLabel</dd></div>
+                                <div><dt>@FinanceText["ReceivedDate"]</dt><dd>@detail.DisplayReceivedDate</dd></div>
                             }
-                            <div><dt>@FinanceText["ApprovalStatus"]</dt><dd>@detail.ApprovalStatus</dd></div>
                         </dl>
-
-                        <section class="bill-detail-section native-bill-accounting" aria-labelledby="native-accounting-heading">
-                            <div class="bill-detail-section__header">
-                                <div>
-                                    <h3 id="native-accounting-heading">@FinanceText["NativeSupplierAccounting"]</h3>
-                                    <p>@FinanceText["NativeSupplierAccountingDescription"]</p>
-                                </div>
-                                @if (NativeAccountingState is not null)
-                                {
-                                    <span class="@($"bill-status-badge bill-status-badge--{NativeAccountingState.Status switch { "posted" => "success", "ready_to_post" => "success", "awaiting_approval" => "warning", _ => "neutral" }}")">
-                                        @NativeAccountingState.StatusLabel
-                                    </span>
-                                }
+                        @if (DecisionFeedback is not null)
+                        {
+                            <p role="status" class="bill-detail-section__message">@DecisionFeedback</p>
+                        }
+                        @if (RequestedApprovalId is Guid requestedApprovalId)
+                        {
+                            <div id="supplier-bill-approval">
+                                <InlineFinanceApprovalReview @key="requestedApprovalId" CompanyId="@AccessState.CompanyId!.Value" ApprovalId="@requestedApprovalId"
+                                    VerifyApproval="@MatchesBillApproval" CanDecide="@CanDecideBillApproval" ShowFallback="false"
+                                    ApproveText="@(SelectedBill.PaymentProposal?.ApprovalRequestId == requestedApprovalId ? FinanceText["ApprovePayment"].Value : null)"
+                                    OnDecision="@RefreshAfterBillDecisionAsync" />
                             </div>
-
-                            @if (IsNativeAccountingLoading)
-                            {
-                                <div class="native-accounting-state"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> @FinanceText["LoadingNativeAccounting"]</div>
-                            }
-                            else if (NativeAccountingReferenceData is null)
-                            {
-                                <div class="native-accounting-alert native-accounting-alert--warning">
-                                    <strong>@FinanceText["NativeAccountingUnavailable"]</strong>
-                                    <span>@(NativeAccountingMessage ?? FinanceText["NativeAccountingUnavailableDescription"])</span>
-                                </div>
-                            }
-                            else if (NativeAccountingState is { Status: "posted" } postedAccounting)
-                            {
-                                <div class="native-accounting-posted">
-                                    <div>
-                                        <span class="native-accounting-check" aria-hidden="true">✓</span>
-                                        <div><strong>@FinanceText["PostedInVirtualCompany"]</strong><span>@FinanceText["NativePostingIndependent"]</span></div>
-                                    </div>
-                                    @if (postedAccounting.LedgerEntryId is Guid journalId)
+                        }
+                        @if (SelectedBill.PostingApproval is { } postingApproval)
+                        {
+                            <div id="supplier-bill-posting-approval">
+                                <SupplierBillApprovalReview CompanyId="@AccessState.CompanyId!.Value" ApprovalId="@postingApproval.Id"
+                                                            ReadOnly="@(!postingApproval.IsCurrent)" ShowFallback="false" OnDecision="@RefreshAfterBillDecisionAsync" />
+                            </div>
+                        }
+                        else if (PostingApprovalId.HasValue)
+                        {
+                            <p id="supplier-bill-posting-approval" class="alert alert-warning" role="status">@FinanceText["SupplierBillPostingReviewUnavailable"]</p>
+                        }
+                        @if (SelectedBill.Source != "spiris")
+                        {
+                            var progress = BuildSupplierBillProgress(detail);
+                            <SupplierBillProgressFlow Progress="@progress">
+                                <CurrentStepContent>
+                                    @switch (progress.CurrentStepKey)
                                     {
-                                        <a class="btn btn-primary btn-sm" href="@BuildNativeJournalHref(journalId)">@FinanceText["ViewVoucher"] @postedAccounting.VoucherNumber</a>
-                                    }
-                                </div>
-                                <dl class="native-accounting-evidence-grid">
-                                    <div><dt>@FinanceText["TaxTreatment"]</dt><dd>@FormatStatusLabel(postedAccounting.TaxTreatment)</dd></div>
-                                    <div><dt>@FinanceText["ApprovedVersion"]</dt><dd>v@postedAccounting.SourceVersion</dd></div>
-                                    <div><dt>@FinanceText["SourceDocumentEvidence"]</dt><dd>@(string.IsNullOrWhiteSpace(postedAccounting.SourceDocumentHash) ? FinanceText["NoSourceHash"] : FinanceText["SourceHashVerified"])</dd></div>
-                                    <div><dt>@FinanceText["CorrectionChain"]</dt><dd>@(postedAccounting.OriginalBillId.HasValue ? FinanceText["LinkedCreditNote"] : FinanceText["OriginalSupplierBill"])</dd></div>
-                                </dl>
-                                <div class="native-credit-note-form">
-                                    <h4>@FinanceText["CreateNativeCreditNote"]</h4>
-                                    <p>@FinanceText["CreateNativeCreditNoteDescription"]</p>
-                                    <div class="native-accounting-form-grid">
-                                        <label><span>@FinanceText["CreditNoteNumber"]</span><input class="form-control" @bind="NativeCreditNoteNumber" /></label>
-                                        <label><span>@FinanceText["CorrectionReason"]</span><input class="form-control" @bind="NativeCreditNoteReason" /></label>
-                                    </div>
-                                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(IsNativeAccountingSubmitting || string.IsNullOrWhiteSpace(NativeCreditNoteNumber) || string.IsNullOrWhiteSpace(NativeCreditNoteReason))" @onclick="CreateNativeCreditNoteAsync">
-                                        @FinanceText["CreateNativeCreditNote"]
-                                    </button>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="native-accounting-readiness">
-                                    <div>
-                                        <strong>@(NativeAccountingState?.StatusLabel ?? FinanceText["NeedsAccountingReview"])</strong>
-                                        <span>@(NativeAccountingState?.Status == "awaiting_approval" ? FinanceText["ApprovedFactsWaiting"] : FinanceText["ReviewAccountingEvidence"])</span>
-                                    </div>
-                                    @if (NativeAccountingState?.CanPost == true)
-                                    {
-                                        <button type="button" class="btn btn-primary" disabled="@IsNativeAccountingSubmitting" @onclick="PostNativeAccountingAsync">@FinanceText["PostInVirtualCompany"]</button>
-                                    }
-                                </div>
-
-                                @if (NativeAccountingState?.Status is not "awaiting_approval" and not "ready_to_post")
-                                {
-                                    <div class="native-accounting-form-grid">
-                                        <label>
-                                            <span>@FinanceText["AccountingPeriod"]</span>
-                                            <select class="form-select" @bind="NativeAccountingPeriodId">
-                                                @foreach (var period in NativeAccountingReferenceData.OpenPeriods)
-                                                {
-                                                    <option value="@period.Id">@period.Name</option>
-                                                }
-                                            </select>
-                                        </label>
-                                        <label>
-                                            <span>@FinanceText["ExpenseOrAssetAccount"]</span>
-                                            <select class="form-select" @bind="NativeAccountingCostAccountId">
-                                                <option value="@Guid.Empty">@FinanceText["SelectAccount"]</option>
-                                                @foreach (var account in NativeAccountingReferenceData.CostAccounts)
-                                                {
-                                                    <option value="@account.Id">@account.Code · @account.Name (@FormatStatusLabel(account.AccountClass))</option>
-                                                }
-                                            </select>
-                                            @if (!string.IsNullOrWhiteSpace(NativeAccountingReferenceData.SuggestedCostAccountEvidence))
+                                        case "checked":
+                                        case "supplier":
+                                        case "bill_approval":
+                                            <p class="bill-progress-action-copy">@FinanceText["ReviewTheSourceInvoiceAndConfirmThe"]</p>
+                                            <a class="btn btn-primary" href="@BuildBillReviewHref()">@FinanceText["ReviewSupplierBill"]</a>
+                                            break;
+                                        case "fortnox":
+                                            <p class="bill-progress-action-copy">@detail.DraftAction.Description</p>
+                                            @if (detail.DraftAction.CanUpdate)
                                             {
-                                                <small>@FinanceText["SuggestedFromEvidence"] @NativeAccountingReferenceData.SuggestedCostAccountEvidence</small>
-                                            }
-                                        </label>
-                                        <label>
-                                            <span>@FinanceText["TaxTreatment"]</span>
-                                            <select class="form-select" @bind="NativeAccountingTaxRuleKey">
-                                                @foreach (var rule in NativeAccountingReferenceData.TaxRules)
-                                                {
-                                                    <option value="@rule.Key">@rule.DisplayName · @FormatStatusLabel(rule.TaxTreatment)</option>
-                                                }
-                                            </select>
-                                        </label>
-                                        <label>
-                                            <span>@FinanceText["AccountingLineAmount"]</span>
-                                            <input type="number" step="0.01" class="form-control" @bind="NativeAccountingLineAmount" />
-                                            <small>@FinanceText["AccountingLineAmountHelp"]</small>
-                                        </label>
-                                    </div>
-                                    @if (!string.Equals(NativeAccountingReferenceData.DocumentCurrency, NativeAccountingReferenceData.BaseCurrency, StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        <label class="native-accounting-exchange-rate">
-                                            <span>@FinanceText["ExchangeRate"] (@NativeAccountingReferenceData.DocumentCurrency → @NativeAccountingReferenceData.BaseCurrency)</span>
-                                            <input type="number" step="0.000001" class="form-control" @bind="NativeAccountingExchangeRate" />
-                                        </label>
-                                    }
-                                    @if (IsUkPurchase)
-                                    {
-                                        <label><input type="checkbox" @bind="UkPurchaseAttested" /> @FinanceText["UkPurchaseAttestation"]</label>
-                                        <label>@FinanceText["EvidenceReference"]<input class="form-control" @bind="UkPurchaseEvidence" /></label>
-                                    }
-                                    <div class="native-accounting-actions">
-                                        <button type="button" class="btn btn-outline-primary" disabled="@IsNativeAccountingSubmitting" @onclick="PreviewNativeAccountingAsync">@FinanceText["PreviewPosting"]</button>
-                                        <button type="button" class="btn btn-primary" disabled="@(IsNativeAccountingSubmitting || NativeAccountingCostAccountId == Guid.Empty)" @onclick="SubmitNativeAccountingAsync">@FinanceText["SubmitAccountingApproval"]</button>
-                                    </div>
-                                }
-
-                                @if (NativeAccountingPreview is not null)
-                                {
-                                    <div class="native-accounting-preview">
-                                        <div class="native-accounting-preview__header"><strong>@FinanceText["PostingPreview"]</strong><span>@(NativeAccountingPreview.IsReady ? FinanceText["Balanced"] : FinanceText["NeedsReview"])</span></div>
-                                        @foreach (var line in NativeAccountingPreview.JournalLines)
-                                        {
-                                            <div class="native-accounting-preview__line"><span>@line.AccountCode · @line.AccountName</span><span>@(line.DebitAmount > 0 ? $"Debit {FormatCurrency(line.DebitAmount, line.Currency)}" : $"Credit {FormatCurrency(line.CreditAmount, line.Currency)}")</span></div>
-                                        }
-                                        @foreach (var issue in NativeAccountingPreview.Issues.Where(x => x.IsBlocking))
-                                        {
-                                            <div class="native-accounting-alert native-accounting-alert--warning"><strong>@FinanceText["NeedsReview"]</strong><span>@issue.Explanation</span></div>
-                                        }
-                                    </div>
-                                }
-
-                                <div class="native-accounting-evidence-grid">
-                                    <div><dt>@FinanceText["DuplicateChecks"]</dt><dd>@(NativeAccountingPreview?.DuplicateEvidence.Count > 0 ? FinanceText["DuplicateEvidenceFound"] : FinanceText["NoDuplicatesFound"])</dd></div>
-                                    <div><dt>@FinanceText["ApprovalStatus"]</dt><dd>@(NativeAccountingState?.Approval is null ? FinanceText["NotRequested"] : FormatStatusLabel(NativeAccountingState.Approval.Status))</dd></div>
-                                    <div><dt>@FinanceText["SourceDocumentEvidence"]</dt><dd>@(NativeAccountingPreview?.SourceDocumentHash is null ? FinanceText["CheckedOnPreview"] : FinanceText["SourceHashVerified"])</dd></div>
-                                    <div><dt>@FinanceText["PolicyVersion"]</dt><dd>@(NativeAccountingPreview is null ? FinanceText["CheckedOnPreview"] : $"{NativeAccountingPreview.PolicyPackKey} {NativeAccountingPreview.PolicyPackVersion}")</dd></div>
-                                </div>
-                            }
-
-                            @if (!string.IsNullOrWhiteSpace(NativeAccountingMessage))
-                            {
-                                <p class="bill-detail-section__message">@NativeAccountingMessage</p>
-                            }
-                        </section>
-
-                        @{ var progress = BuildSupplierBillProgress(detail); }
-                        <SupplierBillProgressFlow Progress="@progress">
-                            <CurrentStepContent>
-                                @switch (progress.CurrentStepKey)
-                                {
-                                    case "checked":
-                                    case "supplier":
-                                    case "bill_approval":
-                                        <p class="bill-progress-action-copy">Review the source invoice and confirm the extracted business details.</p>
-                                        <a class="btn btn-primary" href="@BuildBillReviewHref()">Review supplier bill</a>
-                                        break;
-                                    case "fortnox":
-                                        <p class="bill-progress-action-copy">@detail.DraftAction.Description</p>
-                                        @if (detail.DraftAction.CanUpdate)
-                                        {
-                                            <button type="button" class="btn btn-secondary" disabled="@IsDraftUpdateSubmitting" @onclick="UpdateFortnoxDraftAsync">
-                                                @(IsDraftUpdateSubmitting ? FinanceText["Working"] : FinanceText["UpdateFortnoxDraft"])
-                                            </button>
-                                        }
-                                        @if (detail.DraftAction.CanBookkeep)
-                                        {
-                                            <button type="button" class="btn btn-primary" disabled="@IsDraftBookkeepingSubmitting" @onclick="BookkeepFortnoxDraftAsync">
-                                                @(IsDraftBookkeepingSubmitting ? FinanceText["Working"] : FinanceText["BookkeepSupplierInvoice"])
-                                            </button>
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(DraftActionMessage))
-                                        {
-                                            <p class="bill-detail-section__message">@DraftActionMessage</p>
-                                        }
-                                        break;
-                                    case "payment_approval":
-                                        @if (detail.PaymentProposal?.ApprovalRequestId is Guid paymentApprovalRequestId)
-                                        {
-                                            <SupplierBillPaymentApprovalCard
-                                                CompanyId="@AccessState.CompanyId!.Value"
-                                                ApprovalRequestId="@paymentApprovalRequestId"
-                                                SupplierName="@detail.DisplaySupplierName"
-                                                Amount="@detail.PaymentProposal.Amount"
-                                                Currency="@detail.PaymentProposal.Currency"
-                                                DueUtc="@detail.PaymentProposal.DueUtc"
-                                                PaymentReference="@detail.PaymentProposal.PaymentReference"
-                                                OnDecisionCompleted="@RefreshAfterPaymentApprovalAsync" />
-                                        }
-                                        else if (detail.CanRequestPaymentProposal)
-                                        {
-                                            <p class="bill-progress-action-copy">Laura will prepare the payment details and request the required approval. No payment is initiated at this stage.</p>
-                                            <button type="button" class="btn btn-primary" disabled="@IsPaymentProposalSubmitting" @onclick="RequestPaymentProposalAsync">
-                                                @(IsPaymentProposalSubmitting ? FinanceText["Sending"] : FinanceText["RequestPaymentApproval"])
-                                            </button>
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(PaymentProposalMessage))
-                                        {
-                                            <p class="bill-detail-section__message">@PaymentProposalMessage</p>
-                                        }
-                                        break;
-                                    case "payment_registration":
-                                        @if (detail.PaymentProposal is { } currentProposal)
-                                        {
-                                            <dl class="bill-progress-action-details">
-                                                <div><dt>@FinanceText["Amount"]</dt><dd>@currentProposal.DisplayAmount</dd></div>
-                                                <div><dt>@FinanceText["DueDate"]</dt><dd>@currentProposal.DisplayDueDate</dd></div>
-                                                <div><dt>@FinanceText["PaymentReference"]</dt><dd>@currentProposal.PaymentReference</dd></div>
-                                            </dl>
-                                            @if (currentProposal.CanRegisterPayment)
-                                            {
-                                                <button type="button" class="btn btn-primary" disabled="@IsPaymentExportSubmitting" @onclick='@(() => ExportPaymentInstructionAsync("register_payment"))'>
-                                                    @(IsPaymentExportSubmitting ? FinanceText["Working"] : currentProposal.ExportActionLabel)
+                                                <button type="button" class="btn btn-secondary" disabled="@IsDraftUpdateSubmitting" @onclick="UpdateFortnoxDraftAsync">
+                                                    @(IsDraftUpdateSubmitting ? FinanceText["Working"] : FinanceText["UpdateFortnoxDraft"])
                                                 </button>
                                             }
-                                            @if (currentProposal.CanPreparePaymentFile)
+                                            @if (detail.DraftAction.CanBookkeep)
                                             {
-                                                <button type="button" class="btn btn-secondary" disabled="@IsPaymentExportSubmitting" @onclick='@(() => ExportPaymentInstructionAsync("prepare_payment_file"))'>
-                                                    @(IsPaymentExportSubmitting ? FinanceText["Working"] : FinanceText["PreparePaymentFile"])
+                                                <button type="button" class="btn btn-primary" disabled="@IsDraftBookkeepingSubmitting" @onclick="BookkeepFortnoxDraftAsync">
+                                                    @(IsDraftBookkeepingSubmitting ? FinanceText["Working"] : FinanceText["BookkeepSupplierInvoice"])
                                                 </button>
                                             }
-                                            @if (!string.IsNullOrWhiteSpace(currentProposal.ExportResponseSummary))
+                                            @if (!string.IsNullOrWhiteSpace(DraftActionMessage))
                                             {
-                                                <p class="bill-progress-action-note">@currentProposal.ExportResponseSummary</p>
+                                                <p class="bill-detail-section__message">@DraftActionMessage</p>
                                             }
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(PaymentExportMessage))
+                                            break;
+                                        case "accounting_approval" when NativeAccountingState?.Approval is { Status: "pending" } accountingApproval:
+                                            @if (RequestedApprovalId != accountingApproval.Id)
+                                            {
+                                                <SupplierBillApprovalReview CompanyId="@AccessState.CompanyId!.Value" ApprovalId="@accountingApproval.Id"
+                                                    ShowFallback="false" OnDecision="@RefreshAfterBillDecisionAsync" />
+                                            }
+                                            else
+                                            {
+                                                <a class="btn btn-primary" href="#supplier-bill-approval">@FinanceText["OpenApproval"]</a>
+                                            }
+                                            break;
+                                        case "accounting_preparation":
+                                        case "accounting_approval":
+                                        case "ledger_posting" when NativeAccountingState?.CanPost == true:
+                                            <a class="btn btn-primary" href="@($"{Navigation.Uri.Split('#')[0]}#native-accounting-heading")">@FinanceText["NativeSupplierAccounting"]</a>
+                                            break;
+                                        case "payment_approval":
+                                            @if (detail.PaymentProposal is { Status: "awaiting_approval", ApprovalRequestId: Guid paymentApprovalRequestId })
+                                            {
+                                                @if (RequestedApprovalId == paymentApprovalRequestId)
+                                                {
+                                                    <a class="btn btn-primary" href="#supplier-bill-approval">@FinanceText["OpenApproval"]</a>
+                                                }
+                                                else
+                                                {
+                                                    <SupplierBillPaymentApprovalCard
+                                                    CompanyId="@AccessState.CompanyId!.Value"
+                                                    ApprovalRequestId="@paymentApprovalRequestId"
+                                                    SupplierName="@detail.DisplaySupplierName"
+                                                    Amount="@detail.PaymentProposal.Amount"
+                                                    Currency="@detail.PaymentProposal.Currency"
+                                                    DueUtc="@detail.PaymentProposal.DueUtc"
+                                                    PaymentReference="@detail.PaymentProposal.PaymentReference"
+                                                        OnDecisionCompleted="@RefreshAfterBillDecisionAsync" />
+                                                }
+                                            }
+                                            else if (detail.CanRequestPaymentProposal)
+                                            {
+                                                <p class="bill-progress-action-copy">@FinanceText["LauraWillPrepareThePaymentDetailsAnd"]</p>
+                                                <button type="button" class="btn btn-primary" disabled="@IsPaymentProposalSubmitting" @onclick="RequestPaymentProposalAsync">
+                                                    @(IsPaymentProposalSubmitting ? FinanceText["Sending"] : FinanceText["RequestPaymentApproval"])
+                                                </button>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(PaymentProposalMessage))
+                                            {
+                                                <p class="bill-detail-section__message">@PaymentProposalMessage</p>
+                                            }
+                                            break;
+                                        case "payment_registration":
+                                            @if (detail.PaymentProposal is { } currentProposal)
+                                            {
+                                                <dl class="bill-progress-action-details">
+                                                    <div><dt>@FinanceText["Amount"]</dt><dd>@currentProposal.DisplayAmount</dd></div>
+                                                    <div><dt>@FinanceText["DueDate"]</dt><dd>@currentProposal.DisplayDueDate</dd></div>
+                                                    <div><dt>@FinanceText["PaymentReference"]</dt><dd>@currentProposal.PaymentReference</dd></div>
+                                                </dl>
+                                                @if (currentProposal.CanRegisterPayment)
+                                                {
+                                                    <button type="button" class="btn btn-primary" disabled="@IsPaymentExportSubmitting" @onclick='@(() => ExportPaymentInstructionAsync("register_payment"))'>
+                                                        @(IsPaymentExportSubmitting ? FinanceText["Working"] : currentProposal.ExportActionLabel)
+                                                    </button>
+                                                }
+                                                @if (currentProposal.CanPreparePaymentFile)
+                                                {
+                                                    <button type="button" class="btn btn-secondary" disabled="@IsPaymentExportSubmitting" @onclick='@(() => ExportPaymentInstructionAsync("prepare_payment_file"))'>
+                                                        @(IsPaymentExportSubmitting ? FinanceText["Working"] : FinanceText["PreparePaymentFile"])
+                                                    </button>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(currentProposal.ExportResponseSummary))
+                                                {
+                                                    <p class="bill-progress-action-note">@currentProposal.ExportResponseSummary</p>
+                                                }
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(PaymentExportMessage))
+                                            {
+                                                <p class="bill-detail-section__message">@PaymentExportMessage</p>
+                                            }
+                                            break;
+                                        case "settled":
+                                            <p class="bill-progress-action-copy">@FinanceText["PaymentIsRegisteredRefreshReconciliationAfterThe"]</p>
+                                            @if (detail.Enrichment.CanReconcile)
+                                            {
+                                                <button type="button" class="btn btn-primary" disabled="@IsReconciliationSubmitting" @onclick="ReconcileSupplierInvoiceAsync">
+                                                    @(IsReconciliationSubmitting ? FinanceText["Working"] : FinanceText["RefreshReconciliation"])
+                                                </button>
+                                            }
+                                            break;
+                                    }
+                                </CurrentStepContent>
+                            </SupplierBillProgressFlow>
+                            @if (progress.CurrentStepKey != "accounting_approval" &&
+                                 NativeAccountingState?.Approval is { Status: "pending" } pendingAccounting &&
+                                 RequestedApprovalId != pendingAccounting.Id)
+                            {
+                                <SupplierBillApprovalReview CompanyId="@AccessState.CompanyId!.Value" ApprovalId="@pendingAccounting.Id"
+                                    ShowFallback="false" OnDecision="@RefreshAfterBillDecisionAsync" />
+                            }
+
+                            <details class="bill-detail-disclosure" open="@(progress.CurrentStepKey is "accounting_preparation" or "ledger_posting" || VisibleNativeAccountingOutcome is not null || NativeAccountingMessage is not null)">
+                                <summary>@FinanceText["NativeSupplierAccounting"]</summary>
+                                <section class="bill-detail-section native-bill-accounting" aria-labelledby="native-accounting-heading">
+                                    <div class="bill-detail-section__header">
+                                        <div class="native-accounting-heading">
+                                            <span class="native-accounting-heading__icon"><DocumentImportIcon Name="finance" /></span>
+                                            <div>
+                                                <h3 id="native-accounting-heading">@FinanceText["NativeSupplierAccounting"]</h3>
+                                                <p>@FinanceText["BillAccountingEntryDescription"]</p>
+                                            </div>
+                                        </div>
+                                        @if (NativeAccountingState is not null)
                                         {
-                                            <p class="bill-detail-section__message">@PaymentExportMessage</p>
+                                            <span class="@($"bill-status-badge bill-status-badge--{NativeAccountingState.Status switch { "posted" => "success", "ready_to_post" => "success", "awaiting_approval" or "blocked" => "warning", _ => "neutral" }}")">
+                                                @(NativeAccountingNeedsNewApproval ? FinanceText["BillPostingNewApprovalRequired"].Value :
+                                                    NativeAccountingState.Status == "posted" ? NativeAccountingState.StatusLabel :
+                                                    NativeAccountingState.Approval is { } approval ? FormatStatusLabel(approval.Status) : FinanceText["NotRequested"].Value)
+                                            </span>
                                         }
-                                        break;
-                                    case "settled":
-                                        <p class="bill-progress-action-copy">Payment is registered. Refresh reconciliation after the matching bank transaction appears.</p>
-                                        @if (detail.Enrichment.CanReconcile)
-                                        {
-                                            <button type="button" class="btn btn-primary" disabled="@IsReconciliationSubmitting" @onclick="ReconcileSupplierInvoiceAsync">
-                                                @(IsReconciliationSubmitting ? FinanceText["Working"] : FinanceText["RefreshReconciliation"])
+                                    </div>
+
+                                    @if (!IsNativeAccountingLoading && VisibleNativeAccountingOutcome is { } outcome)
+                                    {
+                                        <div class="native-accounting-outcome @(outcome.IsError ? "native-accounting-outcome--warning" : "native-accounting-outcome--success")"
+                                             role="@(outcome.IsError ? "alert" : "status")">
+                                            <DocumentImportIcon Name="@(outcome.IsError ? "warning" : "check")" />
+                                            <div>
+                                                <strong>@FinanceText[outcome.TitleKey]</strong>
+                                                <p>@outcome.Message</p>
+                                                @if (outcome.NeedsSourceDocument && CanAddBillSourceDocument &&
+                                                     AccessState.CompanyId is Guid documentCompanyId && SelectedBill is { Id: var sourceBillId })
+                                                {
+                                                    <BillSourceDocumentActions CompanyId="@documentCompanyId" BillId="@sourceBillId"
+                                                                               OnLinked="@(() => RefreshLinkedBillSourceAsync(documentCompanyId, sourceBillId))" />
+                                                }
+                                                else if (outcome.NeedsSourceDocument)
+                                                {
+                                                    <a class="native-accounting-outcome__link" href="#bill-linked-document">
+                                                        <DocumentImportIcon Name="paperclip" /> @FinanceText["BillAccountingReviewSource"]
+                                                    </a>
+                                                }
+                                                @if (outcome.ApprovalId is Guid approvalId && AccessState.CompanyId is Guid approvalCompany)
+                                                {
+                                                    <a class="native-accounting-outcome__link" href="@(new FinanceApprovalDestination(FinanceApprovalKind.SupplierBillAccounting, SelectedBill.Id).BuildHref(approvalCompany, approvalId))">
+                                                        <DocumentImportIcon Name="next" /> @FinanceText["BillAccountingOpenApproval"]
+                                                    </a>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+
+                                    @if (IsNativeAccountingLoading)
+                                    {
+                                        <div class="native-accounting-state"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> @FinanceText["LoadingNativeAccounting"]</div>
+                                    }
+                                    else if (NativeAccountingReferenceData is null)
+                                    {
+                                        <div class="native-accounting-alert native-accounting-alert--warning">
+                                            <strong>@FinanceText["NativeAccountingUnavailable"]</strong>
+                                            <span>@(NativeAccountingMessage ?? FinanceText["NativeAccountingUnavailableDescription"])</span>
+                                        </div>
+                                    }
+                                    else if (NativeAccountingState is { Status: "posted" } postedAccounting)
+                                    {
+                                        <div class="native-accounting-posted">
+                                            <div>
+                                                <span class="native-accounting-check"><DocumentImportIcon Name="check" /></span>
+                                                <div><strong>@FinanceText["PostedInVirtualCompany"]</strong><span>@FinanceText["NativePostingIndependent"]</span></div>
+                                            </div>
+                                            @if (postedAccounting.LedgerEntryId is Guid journalId)
+                                            {
+                                                <a class="btn btn-primary btn-sm" href="@BuildNativeJournalHref(journalId)">@FinanceText["ViewVoucher"] @postedAccounting.VoucherNumber</a>
+                                            }
+                                        </div>
+                                        <dl class="native-accounting-evidence-grid">
+                                            <div><dt>@FinanceText["TaxTreatment"]</dt><dd>@FormatStatusLabel(postedAccounting.TaxTreatment)</dd></div>
+                                            <div><dt>@FinanceText["ApprovedVersion"]</dt><dd>v@postedAccounting.SourceVersion</dd></div>
+                                            <div><dt>@FinanceText["SourceDocumentEvidence"]</dt><dd>@(string.IsNullOrWhiteSpace(postedAccounting.SourceDocumentHash) ? FinanceText["NoSourceHash"] : FinanceText["SourceHashVerified"])</dd></div>
+                                            <div><dt>@FinanceText["CorrectionChain"]</dt><dd>@(postedAccounting.OriginalBillId.HasValue ? FinanceText["LinkedCreditNote"] : FinanceText["OriginalSupplierBill"])</dd></div>
+                                        </dl>
+                                        <div class="native-credit-note-form">
+                                            <h4>@FinanceText["CreateNativeCreditNote"]</h4>
+                                            <p>@FinanceText["CreateNativeCreditNoteDescription"]</p>
+                                            <div class="native-accounting-form-grid">
+                                                <label><span>@FinanceText["CreditNoteNumber"]</span><input class="form-control" @bind="NativeCreditNoteNumber" /></label>
+                                                <label><span>@FinanceText["CorrectionReason"]</span><input class="form-control" @bind="NativeCreditNoteReason" /></label>
+                                            </div>
+                                            <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(IsNativeAccountingSubmitting || string.IsNullOrWhiteSpace(NativeCreditNoteNumber) || string.IsNullOrWhiteSpace(NativeCreditNoteReason))" @onclick="CreateNativeCreditNoteAsync">
+                                                @FinanceText["CreateNativeCreditNote"]
                                             </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        @if (NativeAccountingState?.Status == "awaiting_approval" || NativeAccountingState?.CanPost == true)
+                                        {
+                                            <div class="native-accounting-readiness">
+                                                <div>
+                                                    <strong>@FinanceText[NativeAccountingState?.CanPost == true ? "ReadyToPost" : "WaitingForApproval"]</strong>
+                                                    <span>@(NativeAccountingState?.Status == "awaiting_approval" ? FinanceText["ApprovedFactsWaiting"] : FinanceText["BillPostingReadyHelp"])</span>
+                                                </div>
+                                                @if (NativeAccountingState?.CanPost == true && SelectedBill.PostingApproval?.IsCurrent != true)
+                                                {
+                                                    <button type="button" class="btn btn-primary" disabled="@IsNativeAccountingSubmitting" @onclick="PostNativeAccountingAsync">@FinanceText["PostInVirtualCompany"]</button>
+                                                }
+                                            </div>
                                         }
-                                        break;
-                                }
-                            </CurrentStepContent>
-                        </SupplierBillProgressFlow>
 
-                        <section class="bill-detail-section">
-                            <h3>@FinanceText["FollowUp"]</h3>
-                            <p>@detail.WarningSummary</p>
-                        </section>
+                                        @if (NativeAccountingState?.Status is not "awaiting_approval" and not "ready_to_post")
+                                        {
+                                            <div class="native-accounting-form-grid">
+                                                <label>
+                                                    <span>@FinanceText["AccountingPeriod"]</span>
+                                                    <select class="form-select" @bind="NativeAccountingPeriodId">
+                                                        @foreach (var period in NativeAccountingReferenceData.OpenPeriods)
+                                                        {
+                                                            <option value="@period.Id">@period.Name</option>
+                                                        }
+                                                    </select>
+                                                </label>
+                                                <label>
+                                                    <span>@FinanceText["ExpenseOrAssetAccount"]</span>
+                                                    <select id="bill-accounting-cost-account" class="form-select"
+                                                            disabled="@(NativeAccountingReferenceData.CostAccounts.Count == 0)"
+                                                            aria-required="true"
+                                                            aria-describedby="@(HasNativeAccountingCostAccount ? null : "bill-accounting-account-help")"
+                                                            @bind="NativeAccountingCostAccountId">
+                                                        <option value="@Guid.Empty">@FinanceText["SelectAccount"]</option>
+                                                        @foreach (var account in NativeAccountingReferenceData.CostAccounts)
+                                                        {
+                                                            <option value="@account.Id">@account.Code · @account.Name (@FormatStatusLabel(account.AccountClass))</option>
+                                                        }
+                                                    </select>
+                                                    @if (!string.IsNullOrWhiteSpace(NativeAccountingReferenceData.SuggestedCostAccountEvidence))
+                                                    {
+                                                        <small>@FinanceText["SuggestedFromEvidence"] @NativeAccountingReferenceData.SuggestedCostAccountEvidence</small>
+                                                    }
+                                                </label>
+                                                <label>
+                                                    <span>@FinanceText["TaxTreatment"]</span>
+                                                    <select class="form-select" @bind="NativeAccountingTaxRuleKey">
+                                                        @foreach (var rule in NativeAccountingReferenceData.TaxRules)
+                                                        {
+                                                            <option value="@rule.Key">@rule.DisplayName · @FormatStatusLabel(rule.TaxTreatment)</option>
+                                                        }
+                                                    </select>
+                                                </label>
+                                                <label>
+                                                    <span>@FinanceText["AccountingLineAmount"]</span>
+                                                    <input type="number" step="0.01" class="form-control" @bind="NativeAccountingLineAmount" />
+                                                    <small>@FinanceText["AccountingLineAmountHelp"]</small>
+                                                </label>
+                                            </div>
+                                            @if (!string.Equals(NativeAccountingReferenceData.DocumentCurrency, NativeAccountingReferenceData.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <label class="native-accounting-exchange-rate">
+                                                    <span>@FinanceText["ExchangeRate"] (@NativeAccountingReferenceData.DocumentCurrency → @NativeAccountingReferenceData.BaseCurrency)</span>
+                                                    <input type="number" step="0.000001" class="form-control" @bind="NativeAccountingExchangeRate" />
+                                                </label>
+                                            }
+                                            @if (IsUkPurchase)
+                                            {
+                                                <label><input type="checkbox" @bind="UkPurchaseAttested" /> @FinanceText["UkPurchaseAttestation"]</label>
+                                                <label>@FinanceText["EvidenceReference"]<input class="form-control" @bind="UkPurchaseEvidence" /></label>
+                                            }
+                                            @if (!HasNativeAccountingCostAccount)
+                                            {
+                                                <p id="bill-accounting-account-help" class="small text-body-secondary mb-2">
+                                                    @FinanceText[NativeAccountingReferenceData.CostAccounts.Count == 0
+                                                        ? "SupplierBillPostingAccountsUnavailable" : "SupplierBillChoosePostingAccount"]
+                                                </p>
+                                            }
+                                            <div class="native-accounting-actions">
+                                                <button type="button" class="btn btn-outline-primary" disabled="@(IsNativeAccountingSubmitting || !HasNativeAccountingCostAccount)" @onclick="PreviewNativeAccountingAsync">
+                                                    <DocumentImportIcon Name="eye" /> <span>@FinanceText["PreviewPosting"]</span>
+                                                </button>
+                                                <button type="button" class="btn btn-primary" disabled="@(IsNativeAccountingSubmitting || !HasNativeAccountingCostAccount)" @onclick="SubmitNativeAccountingAsync">
+                                                    <DocumentImportIcon Name="send" /> <span>@FinanceText["SupplierBillSubmitAccountingApproval"]</span>
+                                                </button>
+                                            </div>
+                                        }
 
-                        <section class="bill-detail-section">
-                            <div class="bill-detail-section__header">
-                                <h3>@FinanceText["LauraEnrichment"]</h3>
-                                <span class="@($"bill-status-badge bill-status-badge--{detail.Enrichment.StatusTone}")">@detail.Enrichment.StatusLabel</span>
-                            </div>
-                            <p>@detail.Enrichment.Description</p>
-                            @if (!string.IsNullOrWhiteSpace(detail.Enrichment.SuggestionSummary))
-                            {
-                                <p>@detail.Enrichment.SuggestionSummary</p>
-                            }
-                            @if (detail.Enrichment.SuggestionItems.Count > 0)
-                            {
-                                <ul class="bill-detail-list-simple">
-                                    @foreach (var item in detail.Enrichment.SuggestionItems)
-                                    {
-                                        <li>@item</li>
-                                    }
-                                </ul>
-                            }
-                            @if (detail.Enrichment.WarningItems.Count > 0)
-                            {
-                                <div class="bill-risk-list">
-                                    @foreach (var warning in detail.Enrichment.WarningItems)
-                                    {
-                                        <p>@warning</p>
-                                    }
-                                </div>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(detail.Enrichment.ProviderKey) ||
-                                 detail.Enrichment.RequestedUtc is not null ||
-                                 detail.Enrichment.ApprovedUtc is not null ||
-                                 detail.Enrichment.SyncedUtc is not null)
-                            {
-                                <dl class="bill-detail-list bill-source-detail-list">
-                                    @if (!string.IsNullOrWhiteSpace(detail.Enrichment.ProviderKey))
-                                    {
-                                        <div><dt>@FinanceText["Provider"]</dt><dd>@detail.Enrichment.ProviderKey</dd></div>
-                                    }
-                                    @if (detail.Enrichment.RequestedUtc is not null)
-                                    {
-                                        <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.Enrichment.RequestedUtc.Value)</dd></div>
-                                    }
-                                    @if (detail.Enrichment.ApprovedUtc is not null)
-                                    {
-                                        <div><dt>@FinanceText["Approved"]</dt><dd>@FormatFriendlyDate(detail.Enrichment.ApprovedUtc.Value)</dd></div>
-                                    }
-                                    @if (detail.Enrichment.SyncedUtc is not null)
-                                    {
-                                        <div><dt>@FinanceText["Synced"]</dt><dd>@FormatFriendlyDate(detail.Enrichment.SyncedUtc.Value)</dd></div>
-                                    }
-                                </dl>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(EnrichmentMessage))
-                            {
-                                <p class="bill-detail-section__message">@EnrichmentMessage</p>
-                            }
-                        </section>
+                                        @if (NativeAccountingPreview is not null)
+                                        {
+                                            <div class="native-accounting-preview">
+                                                <div class="native-accounting-preview__header"><strong>@FinanceText["PostingPreview"]</strong><span>@(NativeAccountingPreview.IsReady ? FinanceText["Balanced"] : FinanceText["NeedsReview"])</span></div>
+                                                @foreach (var line in NativeAccountingPreview.JournalLines)
+                                                {
+                                                    <div class="native-accounting-preview__line"><span>@line.AccountCode · @line.AccountName</span><span>@(line.DebitAmount > 0 ? $"Debit {FormatCurrency(line.DebitAmount, line.Currency)}" : $"Credit {FormatCurrency(line.CreditAmount, line.Currency)}")</span></div>
+                                                }
+                                                @foreach (var issue in NativeAccountingPreview.Issues.Where(x => x.IsBlocking))
+                                                {
+                                                    <div class="native-accounting-alert native-accounting-alert--warning"><strong>@FinanceText["NeedsReview"]</strong><span>@issue.Explanation</span></div>
+                                                }
+                                            </div>
+                                        }
 
-                        <section class="bill-detail-section">
-                            <div class="bill-detail-section__header">
-                                <h3>@FinanceText["PaymentProposal"]</h3>
-                                @if (detail.PaymentProposal is not null)
+                                        <div class="native-accounting-evidence-grid">
+                                            <div><dt><DocumentImportIcon Name="documents" /> @FinanceText["DuplicateChecks"]</dt><dd>@(NativeAccountingPreview is null ? FinanceText["BillAccountingCheckOnPreview"] : NativeAccountingPreview.DuplicateEvidence.Count > 0 ? FinanceText["DuplicateEvidenceFound"] : FinanceText["NoDuplicatesFound"])</dd></div>
+                                            <div><dt><DocumentImportIcon Name="check" /> @FinanceText["SupplierBillAccountingApproval"]</dt><dd>@(NativeAccountingNeedsNewApproval ? FinanceText["BillPostingNewApprovalRequired"] : NativeAccountingState?.Approval is null ? FinanceText["NotRequested"] : FormatStatusLabel(NativeAccountingState.Approval.Status))</dd></div>
+                                            <div><dt><DocumentImportIcon Name="document" /> @FinanceText["SourceDocumentEvidence"]</dt><dd>@(IsNativeSourceDocumentUnavailable ? FinanceText["NoSourceDocumentAvailable"] : NativeAccountingPreview?.SourceDocumentHash is null ? FinanceText["BillAccountingCheckOnPreview"] : FinanceText["SourceHashVerified"])</dd></div>
+                                            <div><dt><DocumentImportIcon Name="shield" /> @FinanceText["PolicyVersion"]</dt><dd>@(NativeAccountingPreview is null ? FinanceText["BillAccountingCheckOnPreview"] : $"{NativeAccountingPreview.PolicyPackKey} {NativeAccountingPreview.PolicyPackVersion}")</dd></div>
+                                        </div>
+                                    }
+
+                                    @if (!string.IsNullOrWhiteSpace(NativeAccountingMessage))
+                                    {
+                                        <p class="bill-detail-section__message">@NativeAccountingMessage</p>
+                                    }
+                                </section>
+                            </details>
+                        }
+
+                        <details class="bill-detail-disclosure" open="@(BillSubscriptionContext?.Suggestions.Count > 0)">
+                            <summary>@FinanceText["Details"]</summary>
+                            <dl class="bill-detail-list">
+                                @if (SelectedBill.Source == "spiris")
                                 {
-                                    <span class="@($"bill-status-badge bill-status-badge--{detail.PaymentProposal.StatusTone}")">@detail.PaymentProposal.StatusLabel</span>
+                                    <div><dt>@FinanceText["Provider"]</dt><dd>Spiris</dd></div>
                                 }
-                            </div>
+                                <div><dt>@FinanceText["Supplier"]</dt><dd>@detail.DisplaySupplierName</dd></div>
+                                <div><dt>@FinanceText["ReceivedDate"]</dt><dd>@detail.DisplayReceivedDate</dd></div>
+                                <div><dt>@FinanceText["DueDate"]</dt><dd>@detail.DisplayDueDate</dd></div>
+                                <div><dt>@FinanceText["DocumentType"]</dt><dd>@detail.DocumentKindLabel</dd></div>
+                                <div><dt>@FinanceText["LifecycleStatus"]</dt><dd>@detail.FriendlyStatusLabel</dd></div>
+                                @if (detail.PaymentSummary is not null)
+                                {
+                                    <div><dt>@FinanceText["PaymentDetails"]</dt><dd>@detail.PaymentSummary.Summary</dd></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(detail.ReviewBadgeLabel))
+                                {
+                                    <div><dt>@FinanceText["FlagStatus"]</dt><dd>@detail.ReviewBadgeLabel</dd></div>
+                                }
+                                <div><dt>@FinanceText["SupplierBillBusinessReview"]</dt><dd>@detail.ApprovalStatus</dd></div>
+                            </dl>
+                            @if (IsSubscriptionContextLoading)
+                            {
+                                <section class="bill-detail-section bill-subscription-card">
+                                    <h3>@FinanceText["SubscriptionContext"]</h3>
+                                    <p>@FinanceText["LauraIsCheckingRecurringSupplierEvidence"]</p>
+                                </section>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(SubscriptionContextMessage))
+                            {
+                                <section class="bill-detail-section bill-subscription-card bill-subscription-card--warning">
+                                    <h3>@FinanceText["SubscriptionContextUnavailable"]</h3>
+                                    <p>@SubscriptionContextMessage</p>
+                                </section>
+                            }
+                            else if (BillSubscriptionContext is { HasContext: true } subscriptionContext)
+                            {
+                                <section class="bill-detail-section bill-subscription-card">
+                                    <div class="bill-subscription-card__header">
+                                        <div>
+                                            <h3>@FinanceText["SubscriptionContext"]</h3>
+                                            <p>@subscriptionContext.Message</p>
+                                        </div>
+                                        <span class="bill-status-badge bill-status-badge--info">@FormatStatusLabel(subscriptionContext.Status)</span>
+                                    </div>
+                                    @if (subscriptionContext.Subscription is not null)
+                                    {
+                                        <dl class="bill-detail-list">
+                                            <div><dt>@FinanceText["Agreement"]</dt><dd><a href="@BuildSupplierSubscriptionHref(subscriptionContext.Subscription.Id)">@subscriptionContext.Subscription.Name</a></dd></div>
+                                            <div><dt>@FinanceText["Supplier"]</dt><dd>@subscriptionContext.Subscription.SupplierName</dd></div>
+                                            <div><dt>@FinanceText["ExpectedAmount"]</dt><dd>@FormatCurrency(subscriptionContext.Subscription.ExpectedAmount, subscriptionContext.Subscription.Currency)</dd></div>
+                                            <div><dt>@FinanceText["NextExpectedBill"]</dt><dd>@FormatFriendlyDate(subscriptionContext.Subscription.NextExpectedBillDateUtc)</dd></div>
+                                        </dl>
+                                    }
+                                    @if (subscriptionContext.Match is not null)
+                                    {
+                                        <p class="bill-subscription-card__evidence">@subscriptionContext.Match.EvidenceSummary</p>
+                                    }
+                                    @foreach (var suggestion in subscriptionContext.Suggestions)
+                                    {
+                                        <div class="bill-subscription-card__suggestion">
+                                            <div>
+                                                <strong>@FormatStatusLabel(suggestion.Status)</strong>
+                                                <p>@suggestion.EvidenceSummary</p>
+                                                <small>@FinanceText["SubscriptionAmountVariance", FormatCurrency(suggestion.ActualAmount, suggestion.Currency), FormatCurrency(suggestion.AmountVariance, suggestion.Currency)]</small>
+                                            </div>
+                                            <div class="bill-subscription-card__actions">
+                                                <button type="button" class="btn btn-primary btn-sm" disabled="@IsSubscriptionMatchSubmitting" @onclick="() => DecideSubscriptionMatchAsync(suggestion.Id, true)">@FinanceText["ConfirmMatch"]</button>
+                                                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@IsSubscriptionMatchSubmitting" @onclick="() => DecideSubscriptionMatchAsync(suggestion.Id, false)">@FinanceText["YearEndUiReject"]</button>
+                                            </div>
+                                        </div>
+                                    }
+                                </section>
+                            }
+                        </details>
 
-                            @if (detail.PaymentProposal is { } proposal)
+                        <details class="bill-detail-disclosure" open="@(VisibleNativeAccountingOutcome?.NeedsSourceDocument == true)">
+                            <summary>@FinanceText["LinkedDocument"]</summary>
+                            <section id="bill-linked-document" class="bill-detail-section">
+                            <FinanceLinkedResourceState
+                                Availability="@SelectedBill.LinkedDocument.AccessState"
+                                Message="@SelectedBill.LinkedDocument.Message"
+                                ResourceTitle="@SelectedBill.LinkedDocument.Document?.Title"
+                                SecondaryText="@SelectedBill.LinkedDocument.Document?.OriginalFileName"
+                                TypeText="@SelectedBill.LinkedDocument.Document?.ContentType"
+                                CanNavigate="@SelectedBill.LinkedDocument.CanOpen"
+                                NavigateHref="@(SelectedBill.LinkedDocument.Document is null ? null : BuildDocumentHref(SelectedBill.LinkedDocument.Document.Id))"
+                                ActionText="@FinanceText["OpenLinkedDocument"]" />
+                                @if (CanAddBillSourceDocument && (SelectedBill.Source == "spiris" || VisibleNativeAccountingOutcome?.NeedsSourceDocument != true) &&
+                                     AccessState.CompanyId is Guid documentCompany && SelectedBill is { Id: var linkedBillId })
+                                {
+                                    <BillSourceDocumentActions CompanyId="@documentCompany" BillId="@linkedBillId"
+                                                               OnLinked="@(() => RefreshLinkedBillSourceAsync(documentCompany, linkedBillId))" />
+                                }
+                                @if (SelectedBill.Source == "spiris" && NativeAccountingSubmissionOutcome?.TitleKey == "BillSourceLinked")
+                                {
+                                    <p class="mt-2 mb-0" role="status">@FinanceText["BillSourceLinkedHelp"]</p>
+                                }
+                            </section>
+                            @if (detail.SourceDetails.Count > 0)
                             {
-                                <p>@proposal.Description</p>
-                                <dl class="bill-detail-list bill-source-detail-list">
-                                    <div><dt>@FinanceText["Amount"]</dt><dd>@proposal.DisplayAmount</dd></div>
-                                    <div><dt>@FinanceText["DueDate"]</dt><dd>@proposal.DisplayDueDate</dd></div>
-                                    <div><dt>@FinanceText["PaymentReference"]</dt><dd>@proposal.PaymentReference</dd></div>
-                                </dl>
-
+                                <section class="bill-detail-section">
+                                    <h3>@FinanceText["SourceDetails"]</h3>
+                                    <dl class="bill-detail-list bill-source-detail-list">
+                                        @foreach (var sourceDetail in detail.SourceDetails)
+                                        {
+                                            <div><dt>@sourceDetail.Label</dt><dd>@sourceDetail.Value</dd></div>
+                                        }
+                                    </dl>
+                                </section>
                             }
-                            else if (detail.CanRequestPaymentProposal)
+                            @if (SelectedBill.Source != "spiris")
                             {
-                                <p>Payment approval has not started. Use the current workflow step above to continue.</p>
-                            }
-                            else
-                            {
-                                <p>@FinanceText["PaymentProposalIneligible"]</p>
-                            }
-
-                            @if (!string.IsNullOrWhiteSpace(PaymentProposalMessage))
-                            {
-                                <p class="bill-detail-section__message">@PaymentProposalMessage</p>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(PaymentExportMessage))
-                            {
-                                <p class="bill-detail-section__message">@PaymentExportMessage</p>
-                            }
-                        </section>
-
-                        <section class="bill-detail-section">
-                            <div class="bill-detail-section__header">
-                                <h3>@FinanceText["FortnoxExportOptional"]</h3>
-                                <span class="@($"bill-status-badge bill-status-badge--{detail.DraftAction.StatusTone}")">@detail.DraftAction.StatusLabel</span>
-                            </div>
-                            <p>@detail.DraftAction.Description</p>
-                            <div class="bill-paid-expense-status">
+                            <section class="bill-detail-section">
                                 <div class="bill-detail-section__header">
-                                    <h4>@FinanceText["ExpensePosting"]</h4>
-                                    <span class="@($"bill-status-badge bill-status-badge--{detail.PaidExpensePosting.StatusTone}")">@detail.PaidExpensePosting.StatusLabel</span>
+                                    <h3>@FinanceText["SourceDocumentAttachment"]</h3>
+                                    <span class="@($"bill-status-badge bill-status-badge--{detail.SourceDocumentAttachment.StatusTone}")">@detail.SourceDocumentAttachment.StatusLabel</span>
                                 </div>
-                                <p>@detail.PaidExpensePosting.Message</p>
-                                @if (!string.IsNullOrWhiteSpace(detail.PaidExpensePosting.AccountCode))
+                                <p>@detail.SourceDocumentAttachment.Description</p>
+                                @if (detail.SourceDocumentAttachment.CanAttach)
+                                {
+                                    <button
+                                        type="button"
+                                        class="btn btn-primary"
+                                        disabled="@IsSourceDocumentAttachmentSubmitting"
+                                        @onclick="AttachSourceDocumentAsync">
+                                        @(IsSourceDocumentAttachmentSubmitting ? FinanceText["Working"] : FinanceText["AttachSourceDocument"])
+                                    </button>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(detail.SourceDocumentAttachment.ProviderKey) ||
+                                     detail.SourceDocumentAttachment.RequestedUtc is not null ||
+                                     detail.SourceDocumentAttachment.AttachedUtc is not null)
                                 {
                                     <dl class="bill-detail-list bill-source-detail-list">
-                                        <div><dt>@FinanceText["ExpenseAccount"]</dt><dd>@detail.PaidExpensePosting.AccountCode</dd></div>
+                                        @if (!string.IsNullOrWhiteSpace(detail.SourceDocumentAttachment.ProviderKey))
+                                        {
+                                            <div><dt>@FinanceText["Provider"]</dt><dd>@detail.SourceDocumentAttachment.ProviderKey</dd></div>
+                                        }
+                                        @if (detail.SourceDocumentAttachment.RequestedUtc is not null)
+                                        {
+                                            <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.SourceDocumentAttachment.RequestedUtc.Value)</dd></div>
+                                        }
+                                        @if (detail.SourceDocumentAttachment.AttachedUtc is not null)
+                                        {
+                                            <div><dt>@FinanceText["Attached"]</dt><dd>@FormatFriendlyDate(detail.SourceDocumentAttachment.AttachedUtc.Value)</dd></div>
+                                        }
                                     </dl>
                                 }
-                                @if (detail.PaidExpensePosting.CanPost)
+                                @if (!string.IsNullOrWhiteSpace(SourceDocumentAttachmentMessage))
                                 {
-                                    <div class="bill-action-row">
+                                    <p class="bill-detail-section__message">@SourceDocumentAttachmentMessage</p>
+                                }
+                            </section>
+
+                            }
+                        </details>
+
+                        @if (SelectedBill.Source != "spiris")
+                        {
+                            <details class="bill-detail-disclosure">
+                                <summary>@FinanceText["PaymentProposal"]</summary>
+                                <section class="bill-detail-section">
+                                    <div class="bill-detail-section__header">
+                                        <h3>@FinanceText["PaymentProposal"]</h3>
+                                        @if (detail.PaymentProposal is not null)
+                                        {
+                                            <span class="@($"bill-status-badge bill-status-badge--{detail.PaymentProposal.StatusTone}")">@detail.PaymentProposal.StatusLabel</span>
+                                        }
+                                    </div>
+
+                                    @if (detail.PaymentProposal is { } proposal)
+                                    {
+                                        <p>@proposal.Description</p>
+                                        <dl class="bill-detail-list bill-source-detail-list">
+                                            <div><dt>@FinanceText["Amount"]</dt><dd>@proposal.DisplayAmount</dd></div>
+                                            <div><dt>@FinanceText["DueDate"]</dt><dd>@proposal.DisplayDueDate</dd></div>
+                                            <div><dt>@FinanceText["PaymentReference"]</dt><dd>@proposal.PaymentReference</dd></div>
+                                        </dl>
+
+                                    }
+                                    else if (detail.CanRequestPaymentProposal)
+                                    {
+                                        <p>@FinanceText["PaymentApprovalHasNotStartedUseThe"]</p>
+                                    }
+                                    else
+                                    {
+                                        <p>@FinanceText["PaymentProposalIneligible"]</p>
+                                    }
+
+                                    @if (!string.IsNullOrWhiteSpace(PaymentProposalMessage))
+                                    {
+                                        <p class="bill-detail-section__message">@PaymentProposalMessage</p>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(PaymentExportMessage))
+                                    {
+                                        <p class="bill-detail-section__message">@PaymentExportMessage</p>
+                                    }
+                                </section>
+                            </details>
+                            <details class="bill-detail-disclosure">
+                                <summary>@FinanceText["FortnoxExportOptional"]</summary>
+                                <section class="bill-detail-section">
+                                    <div class="bill-detail-section__header">
+                                        <h3>@FinanceText["FortnoxExportOptional"]</h3>
+                                        <span class="@($"bill-status-badge bill-status-badge--{detail.DraftAction.StatusTone}")">@detail.DraftAction.StatusLabel</span>
+                                    </div>
+                                    <p>@detail.DraftAction.Description</p>
+                                    <div class="bill-paid-expense-status">
+                                        <div class="bill-detail-section__header">
+                                            <h4>@FinanceText["ExpensePosting"]</h4>
+                                            <span class="@($"bill-status-badge bill-status-badge--{detail.PaidExpensePosting.StatusTone}")">@detail.PaidExpensePosting.StatusLabel</span>
+                                        </div>
+                                        <p>@detail.PaidExpensePosting.Message</p>
+                                        @if (!string.IsNullOrWhiteSpace(detail.PaidExpensePosting.AccountCode))
+                                        {
+                                            <dl class="bill-detail-list bill-source-detail-list">
+                                                <div><dt>@FinanceText["ExpenseAccount"]</dt><dd>@detail.PaidExpensePosting.AccountCode</dd></div>
+                                            </dl>
+                                        }
+                                        @if (detail.PaidExpensePosting.CanPost)
+                                        {
+                                            <div class="bill-action-row">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-primary"
+                                                    disabled="@IsPaidExpensePostingSubmitting"
+                                                    @onclick="PostPaidSupplierBillExpenseAsync">
+                                                    @(IsPaidExpensePostingSubmitting ? FinanceText["Working"] : FinanceText["AskLauraPostExpense"])
+                                                </button>
+                                            </div>
+                                        }
+                                        else if (detail.PaidExpensePosting.BlockingReasons.Count > 1)
+                                        {
+                                            <ul class="bill-detail-list-simple">
+                                                @foreach (var reason in detail.PaidExpensePosting.BlockingReasons)
+                                                {
+                                                    <li>@reason</li>
+                                                }
+                                            </ul>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(detail.DraftAction.ProviderKey) ||
+                                         detail.DraftAction.RequestedUtc is not null ||
+                                         detail.DraftAction.UpdatedInProviderUtc is not null ||
+                                         detail.DraftAction.BookedUtc is not null)
+                                    {
+                                        <dl class="bill-detail-list bill-source-detail-list">
+                                            @if (!string.IsNullOrWhiteSpace(detail.DraftAction.ProviderKey))
+                                            {
+                                                <div><dt>@FinanceText["Provider"]</dt><dd>@detail.DraftAction.ProviderKey</dd></div>
+                                            }
+                                            @if (detail.DraftAction.RequestedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.DraftAction.RequestedUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.DraftAction.UpdatedInProviderUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Updated"]</dt><dd>@FormatFriendlyDate(detail.DraftAction.UpdatedInProviderUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.DraftAction.BookedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Booked"]</dt><dd>@FormatFriendlyDate(detail.DraftAction.BookedUtc.Value)</dd></div>
+                                            }
+                                        </dl>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(DraftActionMessage))
+                                    {
+                                        <p class="bill-detail-section__message">@DraftActionMessage</p>
+                                    }
+                                </section>
+                            </details>
+                            <details class="bill-detail-disclosure" open="@(detail.Corrections.CancellationApprovalId.HasValue || detail.Corrections.CreditNoteApprovalId.HasValue)">
+                                <summary>@FinanceText["Corrections"]</summary>
+                                <div class="bill-payment-export-action">
+                                    <div class="bill-detail-section__header">
+                                        <h4>@FinanceText["Cancellation"]</h4>
+                                        <span class="@($"bill-status-badge bill-status-badge--{detail.Corrections.CancellationStatusTone}")">@detail.Corrections.CancellationStatusLabel</span>
+                                    </div>
+                                    <p>@detail.Corrections.CancellationDescription</p>
+                                    @if (detail.Corrections.CancellationApprovalId is Guid cancellationApprovalId)
+                                    {
+                                        <SupplierBillApprovalReview CompanyId="@AccessState.CompanyId!.Value" ApprovalId="@cancellationApprovalId" OnDecision="@RefreshAfterBillDecisionAsync" />
+                                    }
+                                    @if (detail.Corrections.CanCancel)
+                                    {
                                         <button
                                             type="button"
-                                            class="btn btn-primary"
-                                            disabled="@IsPaidExpensePostingSubmitting"
-                                            @onclick="PostPaidSupplierBillExpenseAsync">
-                                            @(IsPaidExpensePostingSubmitting ? FinanceText["Working"] : FinanceText["AskLauraPostExpense"])
+                                            class="btn btn-secondary"
+                                            disabled="@IsCancellationSubmitting"
+                                            @onclick="CancelSupplierInvoiceAsync">
+                                            @(IsCancellationSubmitting ? FinanceText["Working"] : FinanceText["CancelSupplierInvoice"])
                                         </button>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(detail.Corrections.CancellationProviderKey) ||
+                                         detail.Corrections.CancellationRequestedUtc is not null ||
+                                         detail.Corrections.CancellationApprovedUtc is not null ||
+                                         detail.Corrections.CancellationCompletedUtc is not null)
+                                    {
+                                        <dl class="bill-detail-list bill-source-detail-list">
+                                            @if (!string.IsNullOrWhiteSpace(detail.Corrections.CancellationProviderKey))
+                                            {
+                                                <div><dt>@FinanceText["Provider"]</dt><dd>@detail.Corrections.CancellationProviderKey</dd></div>
+                                            }
+                                            @if (detail.Corrections.CancellationRequestedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CancellationRequestedUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.Corrections.CancellationApprovedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Approved"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CancellationApprovedUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.Corrections.CancellationCompletedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Completed"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CancellationCompletedUtc.Value)</dd></div>
+                                            }
+                                        </dl>
+                                    }
+                                </div>
+
+                                <div class="bill-payment-export-action">
+                                    <div class="bill-detail-section__header">
+                                        <h4>@FinanceText["CreditNote"]</h4>
+                                        <span class="@($"bill-status-badge bill-status-badge--{detail.Corrections.CreditNoteStatusTone}")">@detail.Corrections.CreditNoteStatusLabel</span>
                                     </div>
-                                }
-                                else if (detail.PaidExpensePosting.BlockingReasons.Count > 1)
-                                {
-                                    <ul class="bill-detail-list-simple">
-                                        @foreach (var reason in detail.PaidExpensePosting.BlockingReasons)
-                                        {
-                                            <li>@reason</li>
-                                        }
-                                    </ul>
-                                }
-                            </div>
-                            @if (!string.IsNullOrWhiteSpace(detail.DraftAction.ProviderKey) ||
-                                 detail.DraftAction.RequestedUtc is not null ||
-                                 detail.DraftAction.UpdatedInProviderUtc is not null ||
-                                 detail.DraftAction.BookedUtc is not null)
-                            {
-                                <dl class="bill-detail-list bill-source-detail-list">
-                                    @if (!string.IsNullOrWhiteSpace(detail.DraftAction.ProviderKey))
+                                    <p>@detail.Corrections.CreditNoteDescription</p>
+                                    @if (detail.Corrections.CreditNoteApprovalId is Guid creditNoteApprovalId)
                                     {
-                                        <div><dt>@FinanceText["Provider"]</dt><dd>@detail.DraftAction.ProviderKey</dd></div>
+                                        <SupplierBillApprovalReview CompanyId="@AccessState.CompanyId!.Value" ApprovalId="@creditNoteApprovalId" OnDecision="@RefreshAfterBillDecisionAsync" />
                                     }
-                                    @if (detail.DraftAction.RequestedUtc is not null)
+                                    @if (detail.Corrections.CanCreateCreditNote)
                                     {
-                                        <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.DraftAction.RequestedUtc.Value)</dd></div>
+                                        <button
+                                            type="button"
+                                            class="btn btn-secondary"
+                                            disabled="@IsCreditNoteSubmitting"
+                                            @onclick="CreateSupplierCreditNoteAsync">
+                                            @(IsCreditNoteSubmitting ? FinanceText["Working"] : FinanceText["CreateSupplierCreditNote"])
+                                        </button>
                                     }
-                                    @if (detail.DraftAction.UpdatedInProviderUtc is not null)
+                                    @if (!string.IsNullOrWhiteSpace(detail.Corrections.CreditNoteProviderKey) ||
+                                         detail.Corrections.CreditNoteRequestedUtc is not null ||
+                                         detail.Corrections.CreditNoteApprovedUtc is not null ||
+                                         detail.Corrections.CreditNoteCompletedUtc is not null ||
+                                         !string.IsNullOrWhiteSpace(detail.Corrections.ProviderCreditNoteNumber))
                                     {
-                                        <div><dt>@FinanceText["Updated"]</dt><dd>@FormatFriendlyDate(detail.DraftAction.UpdatedInProviderUtc.Value)</dd></div>
+                                        <dl class="bill-detail-list bill-source-detail-list">
+                                            @if (!string.IsNullOrWhiteSpace(detail.Corrections.CreditNoteProviderKey))
+                                            {
+                                                <div><dt>@FinanceText["Provider"]</dt><dd>@detail.Corrections.CreditNoteProviderKey</dd></div>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(detail.Corrections.ProviderCreditNoteNumber))
+                                            {
+                                                <div><dt>@FinanceText["CreditNote"]</dt><dd>@detail.Corrections.ProviderCreditNoteNumber</dd></div>
+                                            }
+                                            @if (detail.Corrections.CreditNoteRequestedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CreditNoteRequestedUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.Corrections.CreditNoteApprovedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Approved"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CreditNoteApprovedUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.Corrections.CreditNoteCompletedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Completed"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CreditNoteCompletedUtc.Value)</dd></div>
+                                            }
+                                        </dl>
                                     }
-                                    @if (detail.DraftAction.BookedUtc is not null)
-                                    {
-                                        <div><dt>@FinanceText["Booked"]</dt><dd>@FormatFriendlyDate(detail.DraftAction.BookedUtc.Value)</dd></div>
-                                    }
-                                </dl>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(DraftActionMessage))
-                            {
-                                <p class="bill-detail-section__message">@DraftActionMessage</p>
-                            }
-                        </section>
-
-                        <section class="bill-detail-section">
-                            <div class="bill-detail-section__header">
-                                <h3>@FinanceText["Corrections"]</h3>
-                            </div>
-
-                            <div class="bill-payment-export-action">
-                                <div class="bill-detail-section__header">
-                                    <h4>@FinanceText["Cancellation"]</h4>
-                                    <span class="@($"bill-status-badge bill-status-badge--{detail.Corrections.CancellationStatusTone}")">@detail.Corrections.CancellationStatusLabel</span>
                                 </div>
-                                <p>@detail.Corrections.CancellationDescription</p>
-                                @if (detail.Corrections.CanCancel)
-                                {
-                                    <button
-                                        type="button"
-                                        class="btn btn-secondary"
-                                        disabled="@IsCancellationSubmitting"
-                                        @onclick="CancelSupplierInvoiceAsync">
-                                        @(IsCancellationSubmitting ? FinanceText["Working"] : FinanceText["CancelSupplierInvoice"])
-                                    </button>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(detail.Corrections.CancellationProviderKey) ||
-                                     detail.Corrections.CancellationRequestedUtc is not null ||
-                                     detail.Corrections.CancellationApprovedUtc is not null ||
-                                     detail.Corrections.CancellationCompletedUtc is not null)
-                                {
-                                    <dl class="bill-detail-list bill-source-detail-list">
-                                        @if (!string.IsNullOrWhiteSpace(detail.Corrections.CancellationProviderKey))
-                                        {
-                                            <div><dt>@FinanceText["Provider"]</dt><dd>@detail.Corrections.CancellationProviderKey</dd></div>
-                                        }
-                                        @if (detail.Corrections.CancellationRequestedUtc is not null)
-                                        {
-                                            <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CancellationRequestedUtc.Value)</dd></div>
-                                        }
-                                        @if (detail.Corrections.CancellationApprovedUtc is not null)
-                                        {
-                                            <div><dt>@FinanceText["Approved"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CancellationApprovedUtc.Value)</dd></div>
-                                        }
-                                        @if (detail.Corrections.CancellationCompletedUtc is not null)
-                                        {
-                                            <div><dt>@FinanceText["Completed"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CancellationCompletedUtc.Value)</dd></div>
-                                        }
-                                    </dl>
-                                }
-                            </div>
 
-                            <div class="bill-payment-export-action">
-                                <div class="bill-detail-section__header">
-                                    <h4>@FinanceText["CreditNote"]</h4>
-                                    <span class="@($"bill-status-badge bill-status-badge--{detail.Corrections.CreditNoteStatusTone}")">@detail.Corrections.CreditNoteStatusLabel</span>
-                                </div>
-                                <p>@detail.Corrections.CreditNoteDescription</p>
-                                @if (detail.Corrections.CanCreateCreditNote)
+                                @if (!string.IsNullOrWhiteSpace(CorrectionActionMessage))
                                 {
-                                    <button
-                                        type="button"
-                                        class="btn btn-secondary"
-                                        disabled="@IsCreditNoteSubmitting"
-                                        @onclick="CreateSupplierCreditNoteAsync">
-                                        @(IsCreditNoteSubmitting ? FinanceText["Working"] : FinanceText["CreateSupplierCreditNote"])
-                                    </button>
+                                    <p class="bill-detail-section__message">@CorrectionActionMessage</p>
                                 }
-                                @if (!string.IsNullOrWhiteSpace(detail.Corrections.CreditNoteProviderKey) ||
-                                     detail.Corrections.CreditNoteRequestedUtc is not null ||
-                                     detail.Corrections.CreditNoteApprovedUtc is not null ||
-                                     detail.Corrections.CreditNoteCompletedUtc is not null ||
-                                     !string.IsNullOrWhiteSpace(detail.Corrections.ProviderCreditNoteNumber))
-                                {
-                                    <dl class="bill-detail-list bill-source-detail-list">
-                                        @if (!string.IsNullOrWhiteSpace(detail.Corrections.CreditNoteProviderKey))
-                                        {
-                                            <div><dt>@FinanceText["Provider"]</dt><dd>@detail.Corrections.CreditNoteProviderKey</dd></div>
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(detail.Corrections.ProviderCreditNoteNumber))
-                                        {
-                                            <div><dt>@FinanceText["CreditNote"]</dt><dd>@detail.Corrections.ProviderCreditNoteNumber</dd></div>
-                                        }
-                                        @if (detail.Corrections.CreditNoteRequestedUtc is not null)
-                                        {
-                                            <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CreditNoteRequestedUtc.Value)</dd></div>
-                                        }
-                                        @if (detail.Corrections.CreditNoteApprovedUtc is not null)
-                                        {
-                                            <div><dt>@FinanceText["Approved"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CreditNoteApprovedUtc.Value)</dd></div>
-                                        }
-                                        @if (detail.Corrections.CreditNoteCompletedUtc is not null)
-                                        {
-                                            <div><dt>@FinanceText["Completed"]</dt><dd>@FormatFriendlyDate(detail.Corrections.CreditNoteCompletedUtc.Value)</dd></div>
-                                        }
-                                    </dl>
-                                }
-                            </div>
+                            </details>
+                        }
 
-                            @if (!string.IsNullOrWhiteSpace(CorrectionActionMessage))
-                            {
-                                <p class="bill-detail-section__message">@CorrectionActionMessage</p>
-                            }
-                        </section>
-
-                        <section class="bill-detail-section">
-                            <h3>@FinanceText["RelatedTransactions"]</h3>
+                        <details class="bill-detail-disclosure">
+                            <summary>@FinanceText["RelatedTransactions"]</summary>
                             @if (detail.RelatedTransactions.Count == 0)
                             {
                                 <p>@FinanceText["NoRelatedTransactions"]</p>
@@ -749,82 +896,86 @@
                                     }
                                 </div>
                             }
-                        </section>
-
-                        @if (detail.SourceDetails.Count > 0)
-                        {
+                        </details>
+                        <details class="bill-detail-disclosure" open="@(PendingEnrichmentApprovalId.HasValue)">
+                            <summary>@FinanceText["AgentInsights"]</summary>
+                            <BusinessAgentWorkPanel CompanyId="AccessState.CompanyId" RecordKind="bill" RecordId="SelectedBill.Id" RecordSnapshot="SelectedBill" />
                             <section class="bill-detail-section">
-                                <h3>@FinanceText["SourceDetails"]</h3>
-                                <dl class="bill-detail-list bill-source-detail-list">
-                                    @foreach (var sourceDetail in detail.SourceDetails)
-                                    {
-                                        <div><dt>@sourceDetail.Label</dt><dd>@sourceDetail.Value</dd></div>
-                                    }
-                                </dl>
+                                <h3>@FinanceText["FollowUp"]</h3>
+                                <p>@detail.WarningSummary</p>
                             </section>
-                        }
+                            <AgentInsightsPanel
+                                Title="@FinanceText["AgentInsights"]"
+                                Subtitle="@FinanceText["BillAgentInsightsSubtitle"]"
+                                EmptyMessage="@FinanceText["NoBillAgentInsights"]"
+                                TestId="bill-agent-insights-panel"
+                                Items="@SelectedBill.AgentInsights" />
+                            @if (SelectedBill.Source != "spiris")
+                            {
+                                <section class="bill-detail-section">
+                                    <div class="bill-detail-section__header">
+                                        <h3>@FinanceText["LauraEnrichment"]</h3>
+                                        <span class="@($"bill-status-badge bill-status-badge--{detail.Enrichment.StatusTone}")">@detail.Enrichment.StatusLabel</span>
+                                    </div>
+                                    <p>@detail.Enrichment.Description</p>
+                                    @if (!string.IsNullOrWhiteSpace(detail.Enrichment.SuggestionSummary))
+                                    {
+                                        <p>@detail.Enrichment.SuggestionSummary</p>
+                                    }
+                                    @if (detail.Enrichment.SuggestionItems.Count > 0)
+                                    {
+                                        <ul class="bill-detail-list-simple">
+                                            @foreach (var item in detail.Enrichment.SuggestionItems)
+                                            {
+                                                <li>@item</li>
+                                            }
+                                        </ul>
+                                    }
+                                    @if (detail.Enrichment.WarningItems.Count > 0)
+                                    {
+                                        <div class="bill-risk-list">
+                                            @foreach (var warning in detail.Enrichment.WarningItems)
+                                            {
+                                                <p>@warning</p>
+                                            }
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(detail.Enrichment.ProviderKey) ||
+                                         detail.Enrichment.RequestedUtc is not null ||
+                                         detail.Enrichment.ApprovedUtc is not null ||
+                                         detail.Enrichment.SyncedUtc is not null)
+                                    {
+                                        <dl class="bill-detail-list bill-source-detail-list">
+                                            @if (!string.IsNullOrWhiteSpace(detail.Enrichment.ProviderKey))
+                                            {
+                                                <div><dt>@FinanceText["Provider"]</dt><dd>@detail.Enrichment.ProviderKey</dd></div>
+                                            }
+                                            @if (detail.Enrichment.RequestedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.Enrichment.RequestedUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.Enrichment.ApprovedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Approved"]</dt><dd>@FormatFriendlyDate(detail.Enrichment.ApprovedUtc.Value)</dd></div>
+                                            }
+                                            @if (detail.Enrichment.SyncedUtc is not null)
+                                            {
+                                                <div><dt>@FinanceText["Synced"]</dt><dd>@FormatFriendlyDate(detail.Enrichment.SyncedUtc.Value)</dd></div>
+                                            }
+                                        </dl>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(EnrichmentMessage))
+                                    {
+                                        <p class="bill-detail-section__message">@EnrichmentMessage</p>
+                                    }
+                                    @if (PendingEnrichmentApprovalId is Guid enrichmentApprovalId)
+                                    {
+                                        <SupplierBillApprovalReview CompanyId="@AccessState.CompanyId!.Value" ApprovalId="@enrichmentApprovalId" OnDecision="@RefreshAfterBillDecisionAsync" />
+                                    }
+                                </section>
+                            }
+                        </details>
                     </div>
-
-                    <section class="bill-detail-section">
-                        <h3>@FinanceText["LinkedDocument"]</h3>
-                    <FinanceLinkedResourceState
-                        Availability="@SelectedBill.LinkedDocument.AccessState"
-                        Message="@SelectedBill.LinkedDocument.Message"
-                        ResourceTitle="@SelectedBill.LinkedDocument.Document?.Title"
-                        SecondaryText="@SelectedBill.LinkedDocument.Document?.OriginalFileName"
-                        TypeText="@SelectedBill.LinkedDocument.Document?.ContentType"
-                        CanNavigate="@SelectedBill.LinkedDocument.CanOpen"
-                        NavigateHref="@(SelectedBill.LinkedDocument.Document is null ? null : BuildDocumentHref(SelectedBill.LinkedDocument.Document.Id))"
-                        ActionText="@FinanceText["OpenLinkedDocument"]" />
-                    </section>
-
-                    <section class="bill-detail-section">
-                        <div class="bill-detail-section__header">
-                            <h3>@FinanceText["SourceDocumentAttachment"]</h3>
-                            <span class="@($"bill-status-badge bill-status-badge--{detail.SourceDocumentAttachment.StatusTone}")">@detail.SourceDocumentAttachment.StatusLabel</span>
-                        </div>
-                        <p>@detail.SourceDocumentAttachment.Description</p>
-                        @if (detail.SourceDocumentAttachment.CanAttach)
-                        {
-                            <button
-                                type="button"
-                                class="btn btn-primary"
-                                disabled="@IsSourceDocumentAttachmentSubmitting"
-                                @onclick="AttachSourceDocumentAsync">
-                                @(IsSourceDocumentAttachmentSubmitting ? FinanceText["Working"] : FinanceText["AttachSourceDocument"])
-                            </button>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(detail.SourceDocumentAttachment.ProviderKey) ||
-                             detail.SourceDocumentAttachment.RequestedUtc is not null ||
-                             detail.SourceDocumentAttachment.AttachedUtc is not null)
-                        {
-                            <dl class="bill-detail-list bill-source-detail-list">
-                                @if (!string.IsNullOrWhiteSpace(detail.SourceDocumentAttachment.ProviderKey))
-                                {
-                                    <div><dt>@FinanceText["Provider"]</dt><dd>@detail.SourceDocumentAttachment.ProviderKey</dd></div>
-                                }
-                                @if (detail.SourceDocumentAttachment.RequestedUtc is not null)
-                                {
-                                    <div><dt>@FinanceText["Requested"]</dt><dd>@FormatFriendlyDate(detail.SourceDocumentAttachment.RequestedUtc.Value)</dd></div>
-                                }
-                                @if (detail.SourceDocumentAttachment.AttachedUtc is not null)
-                                {
-                                    <div><dt>@FinanceText["Attached"]</dt><dd>@FormatFriendlyDate(detail.SourceDocumentAttachment.AttachedUtc.Value)</dd></div>
-                                }
-                            </dl>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(SourceDocumentAttachmentMessage))
-                        {
-                            <p class="bill-detail-section__message">@SourceDocumentAttachmentMessage</p>
-                        }
-                    </section>
-
-                    <AgentInsightsPanel
-                        Title="@FinanceText["AgentInsights"]"
-                        Subtitle="@FinanceText["BillAgentInsightsSubtitle"]"
-                        EmptyMessage="@FinanceText["NoBillAgentInsights"]"
-                        TestId="bill-agent-insights-panel"
-                        Items="@SelectedBill.AgentInsights" />
                 }
             </aside>
         </div>

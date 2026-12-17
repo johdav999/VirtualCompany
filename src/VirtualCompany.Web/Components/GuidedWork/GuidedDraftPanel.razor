@@ -27,7 +27,7 @@
                 <button class="guided-field__summary" type="button" @onclick="() => ToggleExpanded(field.Path)"
                         aria-expanded="@(isExpanded ? "true" : "false")" aria-controls="@detailsId">
                     <span class="guided-field__icon bi @IconClass(field)" aria-hidden="true"></span>
-                    <span class="guided-field__heading"><span class="guided-field__title">@field.Label @if(field.IsRequired){<span class="visually-hidden">required</span>}</span><span class="guided-field__description">@field.Description</span></span>
+                    <span class="guided-field__heading"><span class="guided-field__title">@field.Label @if(field.IsRequired){<span class="visually-hidden">@FinanceText["ReportDesignerValidationRequired"]</span>}</span><span class="guided-field__description">@field.Description</span></span>
                     <span class="guided-field__content"><span class="guided-field__value">@DisplayValue(field.Value)</span></span>
                     <span class="guided-status">@StatusLabel(field)</span>
                     <span class="guided-source">@Text["SourceLabel",SourceLabel(field)]</span>
@@ -104,11 +104,22 @@
         if (string.IsNullOrWhiteSpace(editValue)) return null;
         return field.ValueType switch
         {
-            "number" => decimal.TryParse(editValue, out var number) ? JsonValue.Create(number) : throw new InvalidOperationException($"{field.Label} must be a number."),
-            "boolean" => bool.TryParse(editValue, out var flag) ? JsonValue.Create(flag) : throw new InvalidOperationException($"{field.Label} must be true or false."),
-            "text_list" or "object" => JsonNode.Parse(editValue) ?? throw new InvalidOperationException($"{field.Label} must contain valid structured data."),
+            "number" => decimal.TryParse(editValue, out var number) ? JsonValue.Create(number) : throw new InvalidOperationException(Text["DraftInvalidNumber", field.Label]),
+            "boolean" => bool.TryParse(editValue, out var flag) ? JsonValue.Create(flag) : throw new InvalidOperationException(Text["DraftInvalidBoolean", field.Label]),
+            "text_list" or "object" => ParseStructuredValue(field.Label),
             _ => JsonValue.Create(editValue)
         };
+    }
+    private JsonNode ParseStructuredValue(string label)
+    {
+        try
+        {
+            return JsonNode.Parse(editValue) ?? throw new InvalidOperationException(Text["DraftInvalidStructuredValue", label]);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException(Text["DraftInvalidStructuredValue", label], ex);
+        }
     }
     private string StatusLabel(GuidedDraftFieldViewModel field) => IsWorkshopInsights(field)
         ? field.Value is null ? Text["NoInsightsYet"] : Text["NotYetMapped"]

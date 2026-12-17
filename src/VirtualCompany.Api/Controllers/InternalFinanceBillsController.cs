@@ -35,6 +35,7 @@ public sealed class InternalFinanceBillsController : InternalFinanceControllerBa
     private readonly IFinanceReadService _financeReadService;
     private readonly IPaidSupplierBillExpensePostingService _paidSupplierBillExpensePostingService;
     private readonly ISupplierBillAccountingService _supplierBillAccountingService;
+    private readonly ISupplierBillPostingApprovalQuery _supplierBillPostingApprovalQuery;
     private readonly IFinanceSupplierInvoiceCorrectionService _supplierInvoiceCorrectionService;
     private readonly IFinanceSupplierInvoiceDraftActionService _supplierInvoiceDraftActionService;
     private readonly IFinanceSupplierInvoiceEnrichmentService _supplierInvoiceEnrichmentService;
@@ -46,6 +47,7 @@ public sealed class InternalFinanceBillsController : InternalFinanceControllerBa
         IFinanceReadService financeReadService,
         IPaidSupplierBillExpensePostingService paidSupplierBillExpensePostingService,
         ISupplierBillAccountingService supplierBillAccountingService,
+        ISupplierBillPostingApprovalQuery supplierBillPostingApprovalQuery,
         IFinanceSupplierInvoiceCorrectionService supplierInvoiceCorrectionService,
         IFinanceSupplierInvoiceDraftActionService supplierInvoiceDraftActionService,
         IFinanceSupplierInvoiceEnrichmentService supplierInvoiceEnrichmentService,
@@ -59,6 +61,7 @@ public sealed class InternalFinanceBillsController : InternalFinanceControllerBa
         _financeReadService = financeReadService;
         _paidSupplierBillExpensePostingService = paidSupplierBillExpensePostingService;
         _supplierBillAccountingService = supplierBillAccountingService;
+        _supplierBillPostingApprovalQuery = supplierBillPostingApprovalQuery;
         _supplierInvoiceCorrectionService = supplierInvoiceCorrectionService;
         _supplierInvoiceDraftActionService = supplierInvoiceDraftActionService;
         _supplierInvoiceEnrichmentService = supplierInvoiceEnrichmentService;
@@ -83,7 +86,8 @@ public sealed class InternalFinanceBillsController : InternalFinanceControllerBa
         Guid companyId,
         Guid billId,
         CancellationToken cancellationToken,
-        [FromQuery] string source = FinanceDataSources.Operational) =>
+        [FromQuery] string source = FinanceDataSources.Operational,
+        [FromQuery] Guid? postingApprovalId = null) =>
         await ExecuteReadOptionalAsync(
             async () =>
             {
@@ -92,7 +96,9 @@ public sealed class InternalFinanceBillsController : InternalFinanceControllerBa
                 if (detail is null) return null;
                 var accounting = await _supplierBillAccountingService.GetAsync(
                     new GetSupplierBillAccountingQuery(companyId, billId), cancellationToken);
-                return detail with { Accounting = accounting };
+                var postingApproval = await _supplierBillPostingApprovalQuery.GetAsync(
+                    new(companyId, billId, accounting.CanPost ? accounting.SourceVersion : null, postingApprovalId), cancellationToken);
+                return detail with { Accounting = accounting, PostingApproval = postingApproval };
             },
             "Finance bill was not found.");
 

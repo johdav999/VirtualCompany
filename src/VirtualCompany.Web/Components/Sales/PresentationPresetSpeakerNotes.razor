@@ -3,25 +3,25 @@
 
 <div class="speaker-notes">
     <div class="notes-heading">
-        <label for="@InputId">Speaker notes</label>
+        <label for="@InputId">@SalesText["RoomNotes"]</label>
         @if (Dirty)
-        { <span class="notes-warning" role="status">Unsaved changes</span> }
+        { <span class="notes-warning" role="status">@SalesText["UnsavedChanges"]</span> }
         else if (Slide.AudioNeedsUpdate)
-        { <span class="notes-warning" role="status">Audio needs update</span> }
+        { <span class="notes-warning" role="status">@SalesText["AudioNeedsUpdate"]</span> }
     </div>
     <textarea id="@InputId" aria-describedby="@HelpId" rows="5" maxlength="16000"
               readonly="@(!Editable)" disabled="@Saving" @bind="Text" @bind:event="oninput"
-              placeholder="Add what the presenter should say for this slide."></textarea>
-    <small id="@HelpId">@(Editable ? "Leave blank to use slide text. Changed notes require a new script review and audio approval." : "Published notes are read-only. Create a new draft to edit them.")</small>
+              placeholder="@SalesText["AddWhatThePresenterShouldSayForThisSlide"]"></textarea>
+    <small id="@HelpId">@(Editable ? SalesText["LeaveBlankToUseSlideTextChangedNotesRequire"].Value : SalesText["PublishedNotesAreReadOnlyCreateANewDraft"].Value)</small>
     @if (Editable)
     {
         <div class="notes-actions">
-            <button type="button" class="sales-button sales-button--primary sales-button--small" disabled="@(!Dirty || Saving)" @onclick="SaveAsync">@(Saving ? "Saving…" : "Save notes")</button>
-            <button type="button" class="sales-button sales-button--small" disabled="@(!Dirty || Saving)" @onclick="Discard">Discard changes</button>
+            <button type="button" class="sales-button sales-button--primary sales-button--small" disabled="@(!Dirty || Saving)" @onclick="SaveAsync">@(Saving ? SalesText["EditorSaving"].Value : SalesText["SaveNotes"].Value)</button>
+            <button type="button" class="sales-button sales-button--small" disabled="@(!Dirty || Saving)" @onclick="Discard">@SalesText["DiscardChanges"]</button>
         </div>
     }
     @if (Slide.AudioNeedsUpdate && !Dirty)
-    { <p class="notes-next">Prepare and approve updated audio in <strong>Script &amp; audio</strong>.</p> }
+    { <p class="notes-next">@SalesText["PrepareAndApproveUpdatedAudioIn"] <strong>@SalesText["PresetScriptAudio"]</strong>.</p> }
     @if (Message is not null) { <p role="status">@Message</p> }
     @if (Error is not null) { <p class="notes-error" role="alert">@Error</p> }
 </div>
@@ -61,7 +61,7 @@
         {
             var updated = await PresetApi.UpdateSpeakerNotesAsync(CompanyId, PresetId, VersionId, Slide.Id, ExpectedVersion, Text);
             Baseline = Text = Text.Trim();
-            Message = "Speaker notes saved. Prepare a new script in Script & audio to use these notes.";
+            Message = SalesText["SpeakerNotesSavedPrepareANewScriptInScript"].Value;
             await OnSaved.InvokeAsync(updated);
         }
         catch (SalesPresentationPresetApiException ex) { Error = ex.Message; }

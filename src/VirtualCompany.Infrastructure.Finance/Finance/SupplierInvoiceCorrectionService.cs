@@ -49,6 +49,7 @@ public sealed class SupplierInvoiceCorrectionService : IFinanceSupplierInvoiceCo
         var providerKey = NormalizeProviderKey(command.ProviderKey);
         var provider = ResolveProvider(providerKey);
         var bill = await LoadBillAsync(command.CompanyId, command.BillId, cancellationToken);
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
         ValidateCanCancel(bill);
         var action = await LoadOrCreateActionAsync(
             command.CompanyId,
@@ -128,6 +129,7 @@ public sealed class SupplierInvoiceCorrectionService : IFinanceSupplierInvoiceCo
         var providerKey = NormalizeProviderKey(command.ProviderKey);
         var provider = ResolveProvider(providerKey);
         var bill = await LoadBillAsync(command.CompanyId, command.BillId, cancellationToken);
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
         ValidateCanCreateCreditNote(bill);
         var action = await LoadOrCreateActionAsync(
             command.CompanyId,

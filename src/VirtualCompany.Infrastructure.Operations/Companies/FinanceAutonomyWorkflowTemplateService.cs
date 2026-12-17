@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -27,8 +28,14 @@ public sealed class FinanceAutonomyWorkflowTemplateService(
         Guid companyId, string? locale, CancellationToken cancellationToken)
     {
         await RequireMemberAsync(companyId, manager: false, cancellationToken);
-        _ = NormalizeLocale(locale);
-        return FinanceAutonomyWorkflowTemplateCatalogue.All;
+        var culture = CultureInfo.CurrentUICulture;
+        if (!string.IsNullOrWhiteSpace(locale))
+        {
+            try { culture = CultureInfo.GetCultureInfo(locale.Trim()); }
+            catch (CultureNotFoundException) { culture = CultureInfo.InvariantCulture; }
+        }
+        return FinanceAutonomyWorkflowTemplateCatalogue.All
+            .Select(template => FinanceAutonomyTemplatePresentation.ForCulture(template, culture)).ToArray();
     }
 
     public async Task<FinanceAutonomyWorkflowActivationPreview> PreviewAsync(
@@ -42,7 +49,7 @@ public sealed class FinanceAutonomyWorkflowTemplateService(
         var requestedEffects = (command.RequestedEffects ?? [])
             .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (var effect in FindUnsupportedRequestedEffects(requestedEffects))
-            blocking.Add($"Requested effect '{effect}' is outside the reviewed read/recommend and internal task/draft boundary.");
+            blocking.Add(FinanceAutonomyTemplatePresentation.Message("UnsupportedEffect", effect));
 
         FinanceAgentEffectiveCoverageDto? effective = null;
         try { effective = await coverage.GetEffectiveCoverageAsync(companyId, command.AgentId, cancellationToken); }
@@ -53,13 +60,14 @@ public sealed class FinanceAutonomyWorkflowTemplateService(
             .Operations.SingleOrDefault(x => string.Equals(x.ToolName, template.ToolName, StringComparison.OrdinalIgnoreCase));
         if (effective is not null && operation?.EffectiveState is not (AgentCapabilityStates.Available or AgentCapabilityStates.ApprovalRequired))
             blocking.Add(operation is null
-                ? "The reviewed tool is no longer present in the Finance capability catalogue."
+                ? FinanceAutonomyTemplatePresentation.Message("UnavailableTool")
                 : operation.Explanation);
 
         var definition = BuildDefinition(template, command.AgentId, command.Timezone);
         var preview = new FinanceAutonomyWorkflowActivationPreview(
-            template, blocking.Count == 0, blocking, definition, false, false,
-            "This preview creates no grant and activates nothing. A manager may create a separate prospective version; activation remains an explicit reviewed action.");
+            FinanceAutonomyTemplatePresentation.ForCulture(template, CultureInfo.CurrentUICulture),
+            blocking.Count == 0, blocking, definition, false, false,
+            FinanceAutonomyTemplatePresentation.Message("PreviewAuthority"));
         await audit.WriteAsync(new AuditEventWriteRequest(companyId, AuditActorTypes.User, member.UserId,
             AuditEventActions.FinanceAutonomyWorkflowTemplatePreviewed,
             AuditTargetTypes.FinanceAutonomyWorkflowTemplate, template.Code,
@@ -178,19 +186,16 @@ public sealed class FinanceAutonomyWorkflowTemplateService(
     {
         if (companyId == Guid.Empty) throw new ArgumentException("CompanyId is required.", nameof(companyId));
         var member = await memberships.ResolveAsync(companyId, cancellationToken)
-            ?? throw new UnauthorizedAccessException("Active company membership is required.");
+            ?? throw new UnauthorizedAccessException(FinanceAutonomyTemplatePresentation.Message("MembershipRequired"));
         if (manager && member.MembershipRole is not
             (CompanyMembershipRole.Owner or CompanyMembershipRole.Admin or CompanyMembershipRole.Manager))
-            throw new UnauthorizedAccessException("Company manager access is required.");
+            throw new UnauthorizedAccessException(FinanceAutonomyTemplatePresentation.Message("ManagerRequired"));
         return member;
     }
 
     private static FinanceAutonomyWorkflowTemplate Find(string code) =>
         FinanceAutonomyWorkflowTemplateCatalogue.Find(code)
-        ?? throw Validation(nameof(code), "The reviewed Finance workflow template was not found.");
-
-    private static string NormalizeLocale(string? locale) =>
-        locale?.Trim().StartsWith("sv", StringComparison.OrdinalIgnoreCase) == true ? "sv" : "en";
+        ?? throw Validation(nameof(code), FinanceAutonomyTemplatePresentation.Message("UnknownTemplate"));
 
     internal static IReadOnlyList<string> FindUnsupportedRequestedEffects(IEnumerable<string> requestedEffects) =>
         requestedEffects.Where(x => !string.IsNullOrWhiteSpace(x))
@@ -301,6 +306,8 @@ public sealed class FinanceAutonomyWorkflowOutcomeService(
                 ["templateCode"] = JsonValue.Create(template.Code),
                 ["templateVersion"] = JsonValue.Create(template.Version),
                 ["localizedTitleSv"] = JsonValue.Create(template.TaskTitle.Sv),
+                ["localizedTitleEs"] = JsonValue.Create(template.TaskTitle.Es),
+                ["localizedDescriptionEs"] = JsonValue.Create(template.Description.Es),
                 ["outcome"] = JsonValue.Create(command.Outcome),
                 ["ownerRole"] = JsonValue.Create(template.OwnerRole),
                 ["ownerUserId"] = JsonValue.Create(actorUserId),
@@ -316,6 +323,7 @@ public sealed class FinanceAutonomyWorkflowOutcomeService(
                 ["reviewWindow"] = JsonValue.Create(reviewWindow),
                 ["nextHumanAction"] = JsonValue.Create(template.NextHumanAction.En),
                 ["nextHumanActionSv"] = JsonValue.Create(template.NextHumanAction.Sv),
+                ["nextHumanActionEs"] = JsonValue.Create(template.NextHumanAction.Es),
                 ["sources"] = new JsonArray(run.Sources.Select(x => (JsonNode)new JsonObject
                 {
                     ["sourceType"] = x.SourceType,

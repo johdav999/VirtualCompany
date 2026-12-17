@@ -121,7 +121,7 @@ public partial class BillInboxPage : FinancePageBase
     private (string Label, string Tone) GetStatusPresentation(string status) => GetStatusGroup(status) switch
     {
         StatusFilters.WaitingForApproval => (FinanceText["WaitingForApproval"], "approval"),
-        StatusFilters.ReadyToSend => (FinanceText["ApprovedReadyToSend"], "success"),
+        StatusFilters.ReadyToSend => (FinanceText["Approved"], "success"),
         StatusFilters.Sent => (FinanceText["SentToFortnox"], "success"),
         StatusFilters.Rejected => (FinanceText["Rejected"], "danger"),
         _ => (FinanceText["NeedsReview"], "warning")
@@ -163,6 +163,7 @@ public partial class BillInboxPage : FinancePageBase
 
     private static bool IsUsableBusinessValue(string? value) =>
         !string.IsNullOrWhiteSpace(value) &&
+        !value.Any(char.IsControl) &&
         !value.TrimStart().StartsWith("/", StringComparison.Ordinal) &&
         !string.Equals(value.Trim(), "Unknown supplier", StringComparison.OrdinalIgnoreCase);
 

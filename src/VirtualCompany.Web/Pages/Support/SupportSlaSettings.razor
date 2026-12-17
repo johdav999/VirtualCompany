@@ -2,6 +2,8 @@
 @rendermode InteractiveServer
 @inherits SupportPageBase
 @using System.Globalization
+@using VirtualCompany.Shared.Contracts.Support
+@using SupportCustomerTierDto = VirtualCompany.Application.Support.SupportCustomerTierDto
 
 <PageTitle>@SupportText["SlaSettings"]</PageTitle>
 
@@ -49,8 +51,9 @@
                         <label class="form-label mt-2">@SupportText["CustomerTierOptional"]</label>
                         <input class="form-control" @bind="customerTier" />
                         <div class="row g-2 mt-1">
-                            <div class="col-6"><label class="form-label">@SupportText["FirstResponseMinutes"]</label><input class="form-control" type="number" min="1" @bind="firstResponseMinutes" /></div>
-                            <div class="col-6"><label class="form-label">@SupportText["ResolutionMinutes"]</label><input class="form-control" type="number" min="1" @bind="resolutionMinutes" /></div>
+                            <div class="col-12 col-sm-4"><label class="form-label">@SupportText["FirstResponseMinutes"]</label><input class="form-control" type="number" min="1" @bind="firstResponseMinutes" /></div>
+                            <div class="col-12 col-sm-4"><label class="form-label" for="sla-next-response">@L("NextMinutes")</label><input id="sla-next-response" class="form-control" type="number" min="1" @bind="nextResponseMinutes" /></div>
+                            <div class="col-12 col-sm-4"><label class="form-label">@SupportText["ResolutionMinutes"]</label><input class="form-control" type="number" min="1" @bind="resolutionMinutes" /></div>
                         </div>
                         <label class="form-label mt-2">@SupportText["Clock"]</label>
                         <select class="form-select" @bind="timeBasis"><option value="elapsed">@SupportText["ElapsedTime"]</option><option value="business">@SupportText["BusinessHours"]</option></select>
@@ -63,7 +66,7 @@
                         <button class="btn btn-outline-secondary" @onclick="PreviewAsync" disabled="@isBusy">@SupportText["PreviewSelection"]</button>
                         @if (preview is not null)
                         {
-                            <dl class="mt-3 mb-0"><dt>@SupportText["Policy"]</dt><dd>@preview.PolicyName</dd><dt>@SupportText["FirstResponse"]</dt><dd>@SupportText["Minutes", preview.FirstResponseMinutes]</dd><dt>@SupportText["Resolution"]</dt><dd>@SupportText["Minutes", preview.ResolutionMinutes]</dd><dt>@SupportText["Why"]</dt><dd>@preview.Rationale</dd></dl>
+                            <dl class="mt-3 mb-0"><dt>@SupportText["Policy"]</dt><dd>@preview.PolicyName</dd><dt>@SupportText["FirstResponse"]</dt><dd>@SupportText["Minutes", preview.FirstResponseMinutes]</dd><dt>@L("NextReply")</dt><dd>@SupportText["Minutes", preview.NextResponseMinutes ?? preview.FirstResponseMinutes]</dd><dt>@SupportText["Resolution"]</dt><dd>@SupportText["Minutes", preview.ResolutionMinutes]</dd><dt>@SupportText["Why"]</dt><dd>@preview.Rationale</dd></dl>
                         }
                     </section>
                 </div>
@@ -78,14 +81,45 @@
                                 @foreach (var policy in policies)
                                 {
                                     <div class="list-group-item px-0">
-                                        <div class="d-flex flex-wrap justify-content-between gap-3"><div><strong>@policy.Name</strong><div class="text-body-secondary">@policy.CategoryLabel · @policy.PriorityLabel@(string.IsNullOrWhiteSpace(policy.CustomerTier) ? "" : $" · {policy.CustomerTier}")</div></div><span class="badge @(policy.IsActive ? "text-bg-success" : "text-bg-light")">@(policy.IsActive ? SupportText["Active"] : SupportText["Inactive"])</span></div>
-                                        <p class="mb-2 mt-2">@SupportText["ResponseResolutionSummary", policy.FirstResponseMinutes, policy.ResolutionMinutes]</p>
+                                        <div class="d-flex flex-wrap justify-content-between gap-3"><div><strong>@policy.Name</strong><div class="text-body-secondary">@SupportStatusPresenter.Present(policy.Category, SupportText) · @SupportStatusPresenter.Present(policy.Priority, SupportText)@(string.IsNullOrWhiteSpace(policy.CustomerTier) ? "" : $" · {policy.CustomerTier}")</div></div><span class="badge @(policy.IsActive ? "text-bg-success" : "text-bg-light")">@(policy.IsActive ? SupportText["Active"] : SupportText["Inactive"])</span></div>
+                                        <p class="mb-2 mt-2">@SupportText["ResponseResolutionSummary", policy.FirstResponseMinutes, policy.ResolutionMinutes] · @L("NextReply") @SupportText["Minutes", policy.NextResponseMinutes ?? policy.FirstResponseMinutes]</p>
                                         <div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary" @onclick="() => Edit(policy)" disabled="@isBusy">@SupportText["Edit"]</button>@if (policy.IsActive) { <button class="btn btn-sm btn-outline-secondary" @onclick="() => DeactivateAsync(policy.Id)" disabled="@isBusy">@SupportText["Deactivate"]</button> }</div>
                                     </div>
                                 }
                             </div>
                         }
                     </section>
+                    <details class="border rounded bg-white p-3 mt-3">
+                        <summary class="fw-semibold">@L("Agreements")</summary>
+                        <p class="text-body-secondary mt-2">@L("AgreementHelp")</p>
+                        <label for="sla-customer-search" class="form-label">@L("Search")</label>
+                        <form class="input-group mb-2" @onsubmit="FindCustomersAsync" @onsubmit:preventDefault>
+                            <input id="sla-customer-search" class="form-control" @bind="customerSearch" @bind:event="oninput" />
+                            <button type="submit" class="btn btn-outline-secondary" disabled="@isBusy">@L("Search")</button>
+                        </form>
+                        @if (foundCustomers is not null)
+                        {
+                            @if (foundCustomers.Count == 0) { <p role="status">@L("NoCustomers")</p> }
+                            else
+                            {
+                                <label for="sla-customer-choice" class="form-label">@L("Customer")</label>
+                                <select id="sla-customer-choice" class="form-select" @bind="selectedCustomerId" @bind:after="SelectCustomer">
+                                    <option value="">@L("Choose")</option>
+                                    @foreach (var customer in foundCustomers) { <option value="@customer.CustomerId">@customer.Name</option> }
+                                </select>
+                                @if (selectedCustomerId.HasValue)
+                                {
+                                    <label for="sla-agreement-tier" class="form-label mt-2">@L("Tier")</label>
+                                    <select id="sla-agreement-tier" class="form-select" @bind="agreementTier">
+                                        <option value="">@L("Standard")</option>
+                                        @foreach (var tier in AgreementTiers) { <option value="@tier">@tier</option> }
+                                    </select>
+                                    <button class="btn btn-outline-primary mt-2" disabled="@isBusy" @onclick="SaveAgreementAsync">@L("Save")</button>
+                                }
+                            }
+                        }
+                        @if (agreementSaved) { <p role="status" class="mt-2 mb-0">@L("Saved")</p> }
+                    </details>
                     <section class="border rounded bg-white p-3 mt-3">
                         <h2 class="h5">@SupportText["BusinessCalendar"]</h2>
                         <p class="text-body-secondary">@SupportText["BusinessCalendarDescription"]</p>
@@ -100,6 +134,10 @@
             </div>
         </div>
     </div>
+    @if (ResolvedCompanyId is Guid signatureCompany)
+    {
+        <div class="dashboard-shell"><VirtualCompany.Web.Components.Support.SupportSignatureEditor @key="signatureCompany" CompanyId="signatureCompany" /></div>
+    }
 </section>
 
 @code {
@@ -110,7 +148,52 @@
     private string category = "general_question";
     private string priority = "normal";
     private string? customerTier;
+    private static string L(string key) => SupportLifecycleText.Get(key);
+    private IReadOnlyList<SupportCustomerTierDto>? foundCustomers;
+    private Guid? selectedCustomerId;
+    private string? customerSearch;
+    private string? agreementTier;
+    private bool agreementSaved;
+    private IEnumerable<string> AgreementTiers => policies.Where(p => p.IsActive).Select(p => p.CustomerTier)
+        .Append(agreementTier).OfType<string>().Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order();
+
+    private async Task FindCustomersAsync()
+    {
+        if (ResolvedCompanyId is not Guid companyId) return;
+        isBusy = true;
+        errorMessage = null;
+        agreementSaved = false;
+        selectedCustomerId = null;
+        foundCustomers = null;
+        try { foundCustomers = await SupportApiClient.FindSlaCustomersAsync(companyId, customerSearch); }
+        catch (SupportApiException ex) { errorMessage = ex.Message; }
+        finally { isBusy = false; }
+    }
+
+    private void SelectCustomer()
+    {
+        agreementSaved = false;
+        agreementTier = foundCustomers?.FirstOrDefault(c => c.CustomerId == selectedCustomerId)?.Tier;
+    }
+
+    private async Task SaveAgreementAsync()
+    {
+        if (ResolvedCompanyId is not Guid companyId || selectedCustomerId is not Guid customerId) return;
+        isBusy = true;
+        errorMessage = null;
+        agreementSaved = false;
+        try
+        {
+            var result = await SupportApiClient.SetCustomerTierAsync(companyId, customerId, agreementTier);
+            foundCustomers = foundCustomers?.Select(c => c.CustomerId == customerId ? result : c).ToArray();
+            agreementSaved = true;
+        }
+        catch (SupportApiException ex) { errorMessage = ex.Message; }
+        finally { isBusy = false; }
+    }
+
     private int firstResponseMinutes = 480;
+    private int nextResponseMinutes = 480;
     private int resolutionMinutes = 4320;
     private string timeBasis = "elapsed";
     private int riskThresholdMinutes = 240;
@@ -129,10 +212,10 @@
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
     private async Task LoadAsync() { try { if (!await ResolveCompanyAsync() || ResolvedCompanyId is not Guid companyId) return; policies = await SupportApiClient.ListSlaPoliciesAsync(companyId); var calendar = await SupportApiClient.GetSlaCalendarAsync(companyId); calendarTimeZone = calendar.TimeZoneId; workdayStart = calendar.WorkdayStart; workdayEnd = calendar.WorkdayEnd; workingDays = calendar.WorkingDays.ToHashSet(); holidayText = string.Join(Environment.NewLine, calendar.Holidays.Select(x => x.ToString("yyyy-MM-dd"))); } catch (SupportApiException ex) { errorMessage = ex.Message; } finally { isLoading = false; } }
-    private async Task SaveAsync() { if (ResolvedCompanyId is not Guid companyId) return; isBusy = true; errorMessage = null; try { await SupportApiClient.SaveSlaPolicyAsync(companyId, new(editingId, name, category, priority, firstResponseMinutes, resolutionMinutes, customerTier, true, timeBasis, riskThresholdMinutes, escalationRecipientRole)); editingId = null; await LoadAsync(); } catch (SupportApiException ex) { errorMessage = ex.Message; } finally { isBusy = false; } }
+    private async Task SaveAsync() { if (ResolvedCompanyId is not Guid companyId) return; isBusy = true; errorMessage = null; try { await SupportApiClient.SaveSlaPolicyAsync(companyId, new(editingId, name, category, priority, firstResponseMinutes, resolutionMinutes, customerTier, true, timeBasis, riskThresholdMinutes, escalationRecipientRole, nextResponseMinutes)); editingId = null; await LoadAsync(); } catch (SupportApiException ex) { errorMessage = ex.Message; } finally { isBusy = false; } }
     private async Task PreviewAsync() { if (ResolvedCompanyId is not Guid companyId) return; try { preview = await SupportApiClient.PreviewSlaPolicyAsync(companyId, category, priority, customerTier); } catch (SupportApiException ex) { errorMessage = ex.Message; } }
     private async Task DeactivateAsync(Guid id) { if (ResolvedCompanyId is not Guid companyId) return; isBusy = true; try { await SupportApiClient.DeactivateSlaPolicyAsync(companyId, id); await LoadAsync(); } catch (SupportApiException ex) { errorMessage = ex.Message; } finally { isBusy = false; } }
     private async Task SaveCalendarAsync() { if (ResolvedCompanyId is not Guid companyId) return; var holidays = holidayText.Split(['\r', '\n', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(value => DateOnly.TryParse(value, out var date) ? date : (DateOnly?)null).Where(x => x.HasValue).Select(x => x!.Value).ToArray(); isBusy = true; errorMessage = null; try { await SupportApiClient.SaveSlaCalendarAsync(companyId, new(calendarTimeZone, workdayStart, workdayEnd, workingDays.OrderBy(x => x).ToArray(), holidays)); } catch (SupportApiException ex) { errorMessage = ex.Message; } finally { isBusy = false; } }
     private void ToggleWorkingDay(DayOfWeek day, bool enabled) { if (enabled) workingDays.Add(day); else workingDays.Remove(day); }
-    private void Edit(SupportSlaPolicyDto policy) { editingId = policy.Id; name = policy.Name; category = policy.Category; priority = policy.Priority; customerTier = policy.CustomerTier; firstResponseMinutes = policy.FirstResponseMinutes; resolutionMinutes = policy.ResolutionMinutes; timeBasis = policy.TimeBasis; riskThresholdMinutes = policy.RiskThresholdMinutes; escalationRecipientRole = policy.EscalationRecipientRole; }
+    private void Edit(SupportSlaPolicyDto policy) { editingId = policy.Id; name = policy.Name; category = policy.Category; priority = policy.Priority; customerTier = policy.CustomerTier; firstResponseMinutes = policy.FirstResponseMinutes; nextResponseMinutes = policy.NextResponseMinutes ?? policy.FirstResponseMinutes; resolutionMinutes = policy.ResolutionMinutes; timeBasis = policy.TimeBasis; riskThresholdMinutes = policy.RiskThresholdMinutes; escalationRecipientRole = policy.EscalationRecipientRole; }
 }

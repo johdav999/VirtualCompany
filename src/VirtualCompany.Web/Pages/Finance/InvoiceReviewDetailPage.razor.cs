@@ -31,11 +31,6 @@ public partial class InvoiceReviewDetailPage : FinancePageBase
         ReviewDetail?.SourceInvoiceId is Guid sourceInvoiceId && sourceInvoiceId != Guid.Empty
             ? BuildFinancePath(FinanceRoutes.BuildInvoiceDetailPath(sourceInvoiceId, AccessState.CompanyId) + "&financeSource=operational")
             : null;
-    private string? RelatedApprovalHref =>
-        ReviewDetail?.RelatedApprovalId is Guid approvalId && AccessState.CompanyId is Guid companyId
-            ? BuildFinancePath($"/work?companyId={companyId:D}&tab=approvals&itemId={approvalId:D}")
-            : null;
-
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
@@ -81,13 +76,13 @@ public partial class InvoiceReviewDetailPage : FinancePageBase
     }
 
     private Task ApproveAsync() =>
-        ExecuteActionAsync("approve", "Invoice approved.");
+        ExecuteActionAsync("approve", FinanceText["InvoiceApproved"].Value);
 
     private Task RejectAsync() =>
-        ExecuteActionAsync("reject", "Invoice rejected.");
+        ExecuteActionAsync("reject", FinanceText["InvoiceRejected"].Value);
 
     private Task SendForFollowUpAsync() =>
-        ExecuteActionAsync("follow-up", "Invoice sent for follow-up.");
+        ExecuteActionAsync("follow-up", FinanceText["InvoiceSentForFollowUp"].Value);
 
     private async Task ExecuteActionAsync(string action, string successMessage)
     {

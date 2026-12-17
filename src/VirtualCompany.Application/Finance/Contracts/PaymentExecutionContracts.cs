@@ -119,7 +119,12 @@ public sealed record ReconcilePaymentBatchExecutionCommand(Guid CompanyId, Guid 
     Guid ActorUserId, string? CorrelationId = null);
 public sealed record SettlePaymentBatchExecutionCommand(Guid CompanyId, Guid ExecutionId,
     long ExpectedVersion, Guid BankTransactionId, long ExpectedBankTransactionSourceVersion,
-    string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
+    string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null)
+{
+    public Guid? ExpectedBatchId { get; init; }
+    public string? ExpectedAgentReviewHash { get; init; }
+    public Guid? OriginatingApprovalId { get; init; }
+}
 public sealed record RetryPaymentRemittanceCommand(Guid CompanyId, Guid ExecutionId,
     Guid RemittanceId, long ExpectedExecutionVersion, string IdempotencyKey, Guid ActorUserId,
     string? CorrelationId = null);
@@ -132,6 +137,10 @@ public interface IPaymentBatchExecutionService
 {
     Task<PaymentBatchExecutionDto?> GetAsync(GetPaymentBatchExecutionQuery query, CancellationToken cancellationToken);
     Task<PaymentBatchExecutionDto?> GetForBatchAsync(GetPaymentBatchExecutionForBatchQuery query, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PaymentBatchAgentExecutionSummary>> ListAgentExecutionSummariesAsync(Guid companyId,
+        IReadOnlyCollection<Guid> batchIds, CancellationToken cancellationToken);
+    Task<PaymentBatchAgentSettlementReview> ReviewAgentSettlementAsync(Guid companyId, Guid batchId, Guid executionId,
+        Guid bankTransactionId, CancellationToken cancellationToken);
     Task<PaymentBatchExecutionDto> QueueAsync(QueuePaymentBatchExecutionCommand command, CancellationToken cancellationToken);
     Task<PaymentBatchExecutionDto> CancelAsync(CancelPaymentBatchExecutionCommand command, CancellationToken cancellationToken);
     Task<PaymentBatchExecutionDto> ReconcileAsync(ReconcilePaymentBatchExecutionCommand command, CancellationToken cancellationToken);

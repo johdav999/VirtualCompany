@@ -1,3 +1,4 @@
+@using VirtualCompany.Web.Localization.Operations
 @page "/activity-feed"
 @page "/history"
 @rendermode InteractiveServer
@@ -136,7 +137,7 @@ else
                                              tabindex="0"
                                              aria-current="@(isSelected ? "true" : "false")">
                                         <div class="activity-feed-row__time">
-                                            <strong>@item.OccurredAt.ToLocalTime():g</strong>
+                                            <strong>@item.OccurredAt.ToLocalTime().ToString("g")</strong>
                                             <span>@RelativeTime(item.OccurredAt)</span>
                                         </div>
                                         <div class="activity-feed-row__body">
@@ -539,7 +540,7 @@ else
                 return new ActivityCorrelationGroupViewModel(
                     group.Key,
                     correlationId,
-                    string.IsNullOrWhiteSpace(correlationId) ? "Uncorrelated event" : "Correlated activity",
+                    string.IsNullOrWhiteSpace(correlationId) ? OperationsResources.Text("UncorrelatedEvent") : OperationsResources.Text("CorrelatedActivity"),
                     orderedItems);
             })
             .OrderByDescending(group => group.Items.Max(item => item.OccurredAt))

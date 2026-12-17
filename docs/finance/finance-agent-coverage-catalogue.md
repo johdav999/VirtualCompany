@@ -13,23 +13,23 @@ before it can enter Laura's effective projection.
 
 ## Generated baseline
 
-Updated from code metadata and coverage tests on 2026-11-12.
+Updated from code metadata and coverage tests on 2026-12-09.
 
 | Measure | Count |
 | --- | ---: |
-| Domain workflow capabilities | 18 |
-| Classified operations | 110 |
-| Registered and singly owned Finance tools | 100 |
-| Implemented read operations | 48 |
-| Implemented recommend/draft operations | 34 |
-| Implemented execute operations | 18 |
+| Domain workflow capabilities | 21 |
+| Classified operations | 188 |
+| Registered and singly owned Finance tools | 179 |
+| Implemented read operations | 83 |
+| Implemented recommend/draft operations | 43 |
+| Implemented execute operations | 53 |
 | Configuration-dependent operations | 2 |
-| Unsupported operations | 2 |
+| Unsupported operations | 1 |
 | Permanently human-only operations | 6 |
 
 | Capability ID | Workflow | Baseline coverage |
 | --- | --- | --- |
-| `finance.daily_cash` | Daily cash and liquidity | Implemented read |
+| `finance.daily_cash` | Daily cash and liquidity | Cash evidence, daily priorities, record-linked forecast scenarios, and tracked follow-ups with owners and completion |
 | `finance.transaction_review` | Transaction review and categorization | Implemented read, recommend, single-item execute, and bounded per-item-decision batch execute |
 | `finance.invoice_review` | Invoice review | Implemented read, recommend, and governed execute |
 | `finance.management_reporting` | Management reporting | Implemented bounded P&L read |
@@ -37,21 +37,24 @@ Updated from code metadata and coverage tests on 2026-11-12.
 | `finance.role_analysis` | Finance role analysis | Implemented recommendation |
 | `finance.paid_bill_accounting` | Paid supplier-bill accounting | Implemented governed execute |
 | `finance.accounting_provider_migration` | Accounting-provider migration | Implemented read, recommend, and governed execute |
-| `finance.payables_operations` | Payables, bills, and subscriptions | Unsupported broad coverage |
-| `finance.customer_billing_receivables` | Customer billing and receivables | Unsupported broad coverage |
-| `finance.ledger_financial_reporting` | Ledger, periods, and financial reporting | Implemented bounded authoritative ledger reads plus shared report catalog, preview and retained-run reads |
-| `finance.bank_reconciliation` | Banking, imports, reconciliation, and payments | Implemented bounded import, reconciliation, settlement, proposal, batch, and execution reads/recommendations; bank connection configuration-dependent; payment initiation human-only |
-| `finance.advanced_accounting` | Advanced accounting and drafts | Implemented bounded FX, dimension, schedule, and fixed-asset reads/recommendations; deterministic schedule, revaluation, asset addition/disposal/depreciation proposals; reviewable journal, correction, and accounting-treatment drafts; guarded approval submission; inventory accounting remains explicitly unsupported |
-| `finance.close_year_end` | Close and year-end | Implemented reads, assignment/evidence proposals, guarded eligible assignment, and typed evidence tasks; final authority human-only |
+| `finance.payables_operations` | Payables, bills, and subscriptions | Mailbox scan, inbox review, verified PDF links, business decisions, internal accounting, supervised Fortnox actions and payment proposals. |
+| `finance.subscriptions` | Supplier subscriptions and recurring costs | Agreement and discovery reads, price and duplicate reviews, reviewed bill and receipt matching, agreement-change previews, and cash projections with expected subscription charges. |
+| `finance.payments` | Payment preparation and settlement | Batch validation and supervised preparation, owning batch review, recorded execution state, and exact matching of confirmed settlement to bank evidence. |
+| `finance.issues` | Finance issues and follow-ups | Source-backed queue, scoped Work tasks, assigned agents, and decisions verified against the underlying record. |
+| `finance.customer_billing_receivables` | Customer billing and receivables | Drafts, issue, delivery, recurring schedules, collection cases, reminders, allocations, and corrections through the owning Finance workflows |
+| `finance.ledger_financial_reporting` | Ledger, periods, and financial reporting | Ledger reads, report catalog, previews, retained runs and source drill-down, exports and reviewed schedule management |
+| `finance.bank_reconciliation` | Banking, imports, reconciliation, and payments | Bounded import-row review and reviewed conflict decisions, versioned reconciliation previews and supervised application, and settlement evidence. Bank connection configuration-dependent. Payment initiation human-only. |
+| `finance.advanced_accounting` | Advanced accounting and drafts | Bounded FX, dimensions, schedules, and fixed-asset evidence, deterministic accounting proposals, reviewable accounting drafts, guarded submission, and voucher verification against the retained draft and approval. |
+| `finance.close_year_end` | Close and year-end | Current close and audit evidence, assignment and evidence proposals, guarded eligible assignment, and typed evidence tasks. Final authority remains human-only. |
 | `finance.compliance_audit` | Compliance and audit | Implemented reads, evidence checklists, audit definition previews, and approval-gated package requests; final filing/sign-off human-only |
 | `finance.administration` | Finance integrations and administration | Configuration-dependent; credential changes human-only |
 | `finance.approval_governance` | Approval governance | Self-approval permanently human-only |
 | `finance.provider_reconciliation` | Ambiguous provider outcomes | Final ambiguity resolution human-only |
 
-The shared reporting tools are `finance.reports.catalog`, `finance.reports.preview`, and
-`finance.reports.read_run`. They use the same provider calculations and retained results as the Finance Reports
-workspace. See [Reporting Engine implementation](report-engine-implementation.md) for the report inventory,
-bounded response behavior and reviewed liquidity monitoring.
+The reporting tools use the same calculations, retained runs, exports and schedule ownership rules as the
+Finance Reports workspace. A scheduled or provider-backed action shows its owning job or receipt and its
+current outcome. See [Reporting Engine implementation](report-engine-implementation.md) for report inventory
+and reviewed liquidity monitoring.
 
 The six permanent human-only operations are payment initiation/release, credential and consent changes, final
 statutory filing or sign-off, final close/lock/reopen/year-end authority, self-approval, and resolution of ambiguous

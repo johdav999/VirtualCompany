@@ -13,7 +13,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Finance;
 
-internal sealed class PaymentBatchService : IPaymentBatchService
+internal sealed partial class PaymentBatchService : IPaymentBatchService
 {
     private const string ApprovalNotice = "Internal approval only — nothing is sent to a bank and the obligations are not marked paid.";
     private readonly VirtualCompanyDbContext _db;
@@ -292,6 +292,9 @@ internal sealed class PaymentBatchService : IPaymentBatchService
             var evaluation = await EvaluateBatchAsync(batch, cancellationToken);
             var validation = await _db.PaymentBatchValidationResults.IgnoreQueryFilters().AsNoTracking()
                 .SingleAsync(x => x.CompanyId == command.CompanyId && x.Id == batch.CurrentValidationResultId, cancellationToken);
+            if (command.ExpectedAgentReviewHash is { } reviewedHash &&
+                !string.Equals(reviewedHash, AgentSubmissionReviewHash(batch, validation, evaluation), StringComparison.Ordinal))
+                throw Error(PaymentAgentReasonCodes.ReviewChanged, "The reviewed payment batch evidence changed.", true, batch.Version);
             if (evaluation.Issues.Count > 0 || validation.SourceSetHash != evaluation.SourceSetHash)
             {
                 var invalidatedUtc = Now();

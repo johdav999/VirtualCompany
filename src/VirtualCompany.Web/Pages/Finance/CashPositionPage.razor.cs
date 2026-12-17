@@ -29,7 +29,7 @@ public partial class CashPositionPage : FinanceSummaryPageBase<TreasuryWorkspace
         return workspace;
     }
 
-    private string FormatMoney(decimal amount, string currency) => currency == "MIXED" ? "Review by currency" : LocalMoney.Format(amount, currency);
+    private string FormatMoney(decimal amount, string currency) => currency == "MIXED" ? FinanceText["ReviewByCurrency"].Value : LocalMoney.Format(amount, currency);
     private string FormatLiquidityMoney(decimal amount, string currency) => ViewModel?.Liquidity.RiskLevel == "missing"
         ? FinanceText["NotAvailable"] : FormatMoney(amount, currency);
     private string FormatOptionalMoney(decimal? amount, string currency) =>
@@ -48,7 +48,7 @@ public partial class CashPositionPage : FinanceSummaryPageBase<TreasuryWorkspace
         _ => FinanceText["TreasuryEvidenceMissing"]
     };
 
-    private string RiskLabel(string value) => ViewModel?.Liquidity.Currency == "MIXED" ? "Separate currency review required" : value switch
+    private string RiskLabel(string value) => ViewModel?.Liquidity.Currency == "MIXED" ? FinanceText["SeparateCurrencyReviewRequired"].Value : value switch
     {
         "critical" => FinanceText["TreasuryRiskCritical"],
         "warning" => FinanceText["TreasuryRiskWarning"],
@@ -143,7 +143,7 @@ public partial class CashPositionPage : FinanceSummaryPageBase<TreasuryWorkspace
     {
         if (ViewModel is null) return string.Empty;
         if (ViewModel.Liquidity.RiskLevel == "missing" || ViewModel.HasMissingEvidence) return FinanceText["TreasuryLauraRecoverEvidence"];
-        if (ViewModel.Liquidity.Currency == "MIXED") return "Review the cash forecast by currency. No currency conversion has been applied to these sources.";
+        if (ViewModel.Liquidity.Currency == "MIXED") return FinanceText["ReviewTheCashForecastByCurrencyNo"].Value;
         if (ViewModel.Accounts.Any(account =>
                 !string.Equals(account.ConnectionStatus, "active", StringComparison.OrdinalIgnoreCase) ||
                 account.AllowedActions.Any(action => action.ReasonCode == TreasuryWorkspaceReasonCodes.FeedGapOpen)))

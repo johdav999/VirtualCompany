@@ -12,7 +12,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Finance;
 
-internal sealed class PaymentBatchExecutionService(
+internal sealed partial class PaymentBatchExecutionService(
     VirtualCompanyDbContext db,
     PaymentExecutionAuthorityValidator authority,
     IPaymentInitiationProviderRegistry providers,
@@ -203,7 +203,7 @@ internal sealed class PaymentBatchExecutionService(
         EnsureCommand(command.CompanyId, command.ActorUserId);
         var connectionId = (await LoadAsync(command.CompanyId, command.ExecutionId, cancellationToken)).BankConnectionId;
         var binding = await db.Set<SimulatedBankBinding>().IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.Id == connectionId, cancellationToken);
-        if (binding is null) return await SettleCoreAsync(command, cancellationToken);
+        if (binding is null) return await ExecuteReviewedSettlementAsync(command, cancellationToken);
         if (!await db.AccountingConfigurations.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == command.CompanyId && x.SetupState == AccountingSetupStateValues.Ready, cancellationToken) ||
             !await db.BankFeedSourceTransactions.IgnoreQueryFilters().AnyAsync(x => x.CompanyId == command.CompanyId && x.BankTransactionId == command.BankTransactionId &&
                 x.ProviderTransactionReference == "simulated-payment:" + command.ExecutionId.ToString("N"), cancellationToken))
@@ -211,7 +211,7 @@ internal sealed class PaymentBatchExecutionService(
         if (executionBoundary is null || routeGuard is null) throw new TestCompanyException("test_company_policy_unavailable", "The simulated execution boundary is unavailable.");
         await routeGuard.CheckAsync(command.CompanyId, connectionId, binding.AccountId, cancellationToken);
         return await executionBoundary.ExecuteAsync(new(command.CompanyId, binding.Generation, command.ActorUserId, "simulated-command:settle:" + command.IdempotencyKey),
-            "workflow", ct => SettleCoreAsync(command, ct), cancellationToken);
+            "workflow", ct => ExecuteReviewedSettlementAsync(command, ct), cancellationToken);
     }
 
     private async Task<PaymentBatchExecutionDto> SettleCoreAsync(SettlePaymentBatchExecutionCommand command,
@@ -219,6 +219,8 @@ internal sealed class PaymentBatchExecutionService(
     {
         EnsureCommand(command.CompanyId, command.ActorUserId);
         var execution = await LoadAsync(command.CompanyId, command.ExecutionId, cancellationToken);
+        if (command.ExpectedBatchId is Guid expectedBatchId && execution.BatchId != expectedBatchId)
+            throw Error(PaymentExecutionReasonCodes.NotFound, "The execution does not belong to the selected batch.");
         var priorSettlement = await db.PaymentBatchSettlements.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.ExecutionId == execution.Id,
                 cancellationToken);
@@ -231,13 +233,24 @@ internal sealed class PaymentBatchExecutionService(
             return (await MapAsync(command.CompanyId, execution.Id, true, cancellationToken))!;
         }
         execution.EnsureVersion(command.ExpectedVersion);
+        if (command.ExpectedAgentReviewHash is { } reviewedHash)
+        {
+            if (command.OriginatingApprovalId is not Guid approvalId || approvalId == Guid.Empty)
+                throw Error(PaymentAgentReasonCodes.ReviewChanged, "The settlement match requires an approved review.", true);
+            var review = await ReviewAgentSettlementAsync(command.CompanyId, execution.BatchId, execution.Id,
+                command.BankTransactionId, cancellationToken);
+            if (review.BankSourceVersion != command.ExpectedBankTransactionSourceVersion ||
+                !string.Equals(review.ReviewHash, reviewedHash, StringComparison.Ordinal))
+                throw Error(review.ReasonCode ?? PaymentAgentReasonCodes.ReviewChanged,
+                    "The reviewed bank settlement evidence changed.", true, execution.Version);
+        }
         if (execution.Status != PaymentExecutionStatuses.ProviderCompleted)
             throw Error(PaymentExecutionReasonCodes.SettlementEvidenceMissing,
                 "Wait for an authoritative provider-completed status before matching final bank settlement evidence.");
         var instructionRecords = await db.PaymentExecutionInstructions.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == command.CompanyId && x.ExecutionId == execution.Id)
             .OrderBy(x => x.Sequence).ToListAsync(cancellationToken);
-        if (instructionRecords.Any(x => !x.PaymentId.HasValue || !x.PaymentAllocationId.HasValue))
+        if (instructionRecords.Count == 0 || instructionRecords.Any(x => !x.PaymentId.HasValue || !x.PaymentAllocationId.HasValue))
             throw Error(PaymentExecutionReasonCodes.SettlementEvidenceMissing,
                 "Provider-completed instructions have not yet materialized payment and allocation evidence.");
         var bank = await db.BankTransactions.IgnoreQueryFilters().AsNoTracking()
@@ -261,7 +274,7 @@ internal sealed class PaymentBatchExecutionService(
             .Where(x => x.CompanyId == command.CompanyId && x.BankTransactionId == bank.Id)
             .Select(x => x.LedgerEntryId).Distinct().ToListAsync(cancellationToken);
         var now = Now();
-        db.PaymentBatchSettlements.Add(new PaymentBatchSettlement(Guid.NewGuid(), command.CompanyId,
+        db.PaymentBatchSettlements.Add(new PaymentBatchSettlement(command.OriginatingApprovalId ?? Guid.NewGuid(), command.CompanyId,
             execution.Id, bank.Id, bank.ReferenceText, bank.AbsoluteAmount, bank.Currency,
             instructionRecords.Select(x => x.PaymentId).Distinct().Count(),
             instructionRecords.Select(x => x.PaymentAllocationId).Distinct().Count(),

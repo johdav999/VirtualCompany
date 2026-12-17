@@ -9,20 +9,24 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Finance;
 
-public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceDraftActionService
+public sealed partial class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceDraftActionService
 {
     private readonly VirtualCompanyDbContext _dbContext;
     private readonly IReadOnlyDictionary<string, ISupplierInvoiceDraftActionProvider> _providers;
     private readonly TimeProvider _timeProvider;
     private readonly ICompanyContextAccessor? _companyContextAccessor;
     private readonly ILogger<SupplierInvoiceDraftActionService>? _logger;
+    private readonly IAccountingAuthorityPolicy? _accountingAuthority;
+    private readonly IFinanceSupplierInvoiceSourceDocumentAttachmentService? _sourceAttachment;
 
     public SupplierInvoiceDraftActionService(
         VirtualCompanyDbContext dbContext,
         TimeProvider timeProvider,
         ICompanyContextAccessor? companyContextAccessor = null,
         IEnumerable<ISupplierInvoiceDraftActionProvider>? providers = null,
-        ILogger<SupplierInvoiceDraftActionService>? logger = null)
+        ILogger<SupplierInvoiceDraftActionService>? logger = null,
+        IAccountingAuthorityPolicy? accountingAuthority = null,
+        IFinanceSupplierInvoiceSourceDocumentAttachmentService? sourceAttachment = null)
     {
         _dbContext = dbContext;
         _timeProvider = timeProvider;
@@ -31,6 +35,8 @@ public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceD
             .GroupBy(provider => provider.ProviderKey, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         _logger = logger;
+        _accountingAuthority = accountingAuthority;
+        _sourceAttachment = sourceAttachment;
     }
 
     public async Task<SupplierInvoiceDraftActionDto> UpdateDraftAsync(
@@ -41,6 +47,7 @@ public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceD
         var providerKey = NormalizeProviderKey(command.ProviderKey);
         var provider = ResolveProvider(providerKey);
         var bill = await LoadBillAsync(command.CompanyId, command.BillId, cancellationToken);
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
         ValidateCanUpdateDraft(bill);
         var connection = await ResolveActiveConnectionAsync(command.CompanyId, providerKey, cancellationToken);
         var action = await LoadOrCreateActionAsync(command.CompanyId, bill.Id, cancellationToken);
@@ -86,6 +93,7 @@ public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceD
         var providerKey = NormalizeProviderKey(command.ProviderKey);
         var provider = ResolveProvider(providerKey);
         var bill = await LoadBillAsync(command.CompanyId, command.BillId, cancellationToken);
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
         ValidateCanBookkeep(bill, command.AllowPaidBill);
         var connection = await ResolveActiveConnectionAsync(command.CompanyId, providerKey, cancellationToken);
         var action = await LoadOrCreateActionAsync(command.CompanyId, bill.Id, cancellationToken);
@@ -227,16 +235,20 @@ public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceD
         Guid connectionId,
         Guid? actorUserId,
         string providerKey,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        FinanceExternalReference? exactReference = null,
+        bool requireConfirmedCoding = false)
     {
-        var invoiceReference = await ResolveProviderSupplierInvoiceReferenceAsync(bill.CompanyId, bill.Id, providerKey, cancellationToken);
-        var supplierReference = await ResolveProviderSupplierReferenceAsync(bill.CompanyId, bill.CounterpartyId, providerKey, cancellationToken);
+        var invoiceReference = exactReference ??
+            await ResolveProviderSupplierInvoiceReferenceAsync(bill.CompanyId, bill.Id, providerKey, cancellationToken);
+        var supplierReference = await ResolveProviderSupplierReferenceAsync(bill.CompanyId, bill.CounterpartyId,
+            providerKey, cancellationToken, exactReference?.ConnectionId);
         var paymentReference = await ResolveLatestPaymentReferenceAsync(bill.CompanyId, bill.Id, cancellationToken);
         var metadata = invoiceReference?.Metadata;
         var accountCode = await ResolveExpenseAccountCodeAsync(
             bill,
             ReadString(metadata, "accountCode", "Account", "account"),
-            cancellationToken);
+            cancellationToken, requireConfirmedCoding);
         return new SupplierInvoiceDraftActionProviderRequest(
             bill.CompanyId,
             action.Id,
@@ -262,12 +274,15 @@ public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceD
     private async Task<string?> ResolveExpenseAccountCodeAsync(
         FinanceBill bill,
         string? metadataAccountCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool requireConfirmedCoding = false)
     {
         var enrichmentAction = await _dbContext.SupplierInvoiceEnrichmentActions
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(x => x.CompanyId == bill.CompanyId && x.BillId == bill.Id)
+            .Where(x => x.CompanyId == bill.CompanyId && x.BillId == bill.Id &&
+                (!requireConfirmedCoding || x.Status == SupplierInvoiceEnrichmentActionStatuses.Approved ||
+                    x.Status == SupplierInvoiceEnrichmentActionStatuses.Synced))
             .OrderByDescending(x => x.UpdatedUtc)
             .FirstOrDefaultAsync(cancellationToken);
         var coding = enrichmentAction?.SuggestionPayload["coding"] as JsonObject;
@@ -287,7 +302,7 @@ public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceD
             return FinanceAccountCodePolicy.NormalizeAccountCode(metadataAccountCode);
         }
 
-        return FinanceAccountCodePolicy.DefaultSupplierExpenseAccount;
+        return requireConfirmedCoding ? null : FinanceAccountCodePolicy.DefaultSupplierExpenseAccount;
     }
 
     private async Task<FinanceExternalReference?> ResolveProviderSupplierInvoiceReferenceAsync(
@@ -310,12 +325,14 @@ public sealed class SupplierInvoiceDraftActionService : IFinanceSupplierInvoiceD
         Guid companyId,
         Guid supplierId,
         string providerKey,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        Guid? connectionId = null) =>
         await _dbContext.FinanceExternalReferences
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x =>
                 x.CompanyId == companyId &&
+                (connectionId == null || x.ConnectionId == connectionId) &&
                 x.ProviderKey == providerKey &&
                 x.InternalRecordId == supplierId &&
                 x.EntityType == "supplier")

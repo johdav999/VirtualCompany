@@ -1,4 +1,5 @@
 using VirtualCompany.Application.Auditing;
+using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
@@ -8,21 +9,24 @@ using Microsoft.Extensions.Logging;
 
 namespace VirtualCompany.Infrastructure.Finance;
 
-public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
+public sealed partial class SupplierSubscriptionService : ISupplierSubscriptionService
 {
     private const int AutomaticThreshold = 85;
     private readonly VirtualCompanyDbContext _dbContext;
     private readonly IAuditEventWriter _audit;
     private readonly ILogger<SupplierSubscriptionService> _logger;
+    private readonly IKnowledgeAccessPolicyEvaluator? _receiptAccess;
 
     public SupplierSubscriptionService(
         VirtualCompanyDbContext dbContext,
         IAuditEventWriter audit,
-        ILogger<SupplierSubscriptionService> logger)
+        ILogger<SupplierSubscriptionService> logger,
+        IKnowledgeAccessPolicyEvaluator? receiptAccess = null)
     {
         _dbContext = dbContext;
         _audit = audit;
         _logger = logger;
+        _receiptAccess = receiptAccess;
     }
 
     public async Task<IReadOnlyList<SupplierSubscriptionSummaryDto>> GetAsync(GetSupplierSubscriptionsQuery query, CancellationToken cancellationToken)
@@ -77,6 +81,24 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
         }
 
         return await BuildBillContextAsync(bill, cancellationToken);
+    }
+
+    public async Task<SupplierSubscriptionBillPreview> PreviewBillAsync(GetSupplierBillSubscriptionContextQuery query,
+        CancellationToken cancellationToken)
+    {
+        var bill = await LoadBillForReadAsync(query.CompanyId, query.BillId, cancellationToken);
+        if (bill is null)
+            return new(new(query.BillId, false, null, null, [], "not_found", ""), []);
+
+        var recorded = await BuildBillContextAsync(bill, cancellationToken);
+        if (recorded.HasContext || !IsMatchableBill(bill))
+            return new(recorded, []);
+
+        var candidates = ScoreCandidates(await CandidateSubscriptions(query.CompanyId, bill)
+            .AsNoTracking().ToListAsync(cancellationToken), bill);
+        return new(recorded, candidates.Take(15).Select(candidate => new SupplierSubscriptionBillCandidate(
+            candidate.Subscription.Id, candidate.Subscription.Name, candidate.Subscription.NextExpectedBillDateUtc,
+            candidate.Subscription.ExpectedAmount, bill.Amount, bill.Currency, candidate.Score, candidate.CanAutoConfirm)).ToArray());
     }
 
     public async Task<SupplierSubscriptionDetailDto> CreateAsync(CreateSupplierSubscriptionCommand command, CancellationToken cancellationToken)
@@ -179,21 +201,7 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
             return new SupplierBillSubscriptionContextDto(bill.Id, false, null, null, [], "not_matchable", "This bill is not eligible for subscription matching.");
         }
 
-        var subscriptions = await _dbContext.SupplierSubscriptions
-            .IgnoreQueryFilters()
-            .Include(x => x.Counterparty)
-            .Where(x => x.CompanyId == command.CompanyId &&
-                        x.CounterpartyId == bill.CounterpartyId &&
-                        x.Status == SupplierSubscriptionStatuses.Active &&
-                        x.Currency == bill.Currency)
-            .ToListAsync(cancellationToken);
-
-        var candidates = subscriptions
-            .Select(subscription => Score(subscription, bill))
-            .Where(candidate => candidate.IsUseful)
-            .OrderByDescending(candidate => candidate.Score)
-            .ThenBy(candidate => candidate.Subscription.NextExpectedBillDateUtc)
-            .ToList();
+        var candidates = ScoreCandidates(await CandidateSubscriptions(command.CompanyId, bill).ToListAsync(cancellationToken), bill);
 
         if (candidates.Count == 1 && candidates[0].CanAutoConfirm)
         {
@@ -220,7 +228,11 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
         return await BuildBillContextAsync(bill, cancellationToken);
     }
 
-    public async Task<SupplierBillSubscriptionContextDto> DecideMatchAsync(DecideSupplierSubscriptionMatchCommand command, CancellationToken cancellationToken)
+    public Task<SupplierBillSubscriptionContextDto> DecideMatchAsync(DecideSupplierSubscriptionMatchCommand command, CancellationToken cancellationToken) =>
+        DecideMatchCoreAsync(command, cancellationToken);
+
+    private async Task<SupplierBillSubscriptionContextDto> DecideMatchCoreAsync(DecideSupplierSubscriptionMatchCommand command,
+        CancellationToken cancellationToken, ApplyReviewedSupplierSubscriptionActionCommand? review = null)
     {
         var match = await _dbContext.SupplierSubscriptionBillMatches
             .IgnoreQueryFilters()
@@ -246,7 +258,7 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
                 match.Subscription.AdvanceAfterConfirmedBill(match.ExpectedBillDateUtc);
             }
 
-            await WriteAuditAsync(command.CompanyId, command.ActorUserId, "supplier_subscription.match.manually_confirmed", match.SubscriptionId, AuditEventOutcomes.Succeeded, match.EvidenceSummary, command.ActorDisplayName, cancellationToken, match.BillId, match.Id);
+            await WriteAuditAsync(command.CompanyId, command.ActorUserId, "supplier_subscription.match.manually_confirmed", match.SubscriptionId, AuditEventOutcomes.Succeeded, match.EvidenceSummary, command.ActorDisplayName, cancellationToken, match.BillId, match.Id, review);
         }
         else
         {
@@ -257,7 +269,11 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
         await _dbContext.SaveChangesAsync(cancellationToken);
         return await BuildBillContextAsync(match.Bill, cancellationToken);
     }
-    public async Task<SupplierBillSubscriptionContextDto> LinkReceiptEvidenceAsync(LinkSupplierSubscriptionReceiptEvidenceCommand command, CancellationToken cancellationToken)
+    public Task<SupplierBillSubscriptionContextDto> LinkReceiptEvidenceAsync(LinkSupplierSubscriptionReceiptEvidenceCommand command, CancellationToken cancellationToken) =>
+        LinkReceiptEvidenceCoreAsync(command, cancellationToken);
+
+    private async Task<SupplierBillSubscriptionContextDto> LinkReceiptEvidenceCoreAsync(LinkSupplierSubscriptionReceiptEvidenceCommand command,
+        CancellationToken cancellationToken, ApplyReviewedSupplierSubscriptionActionCommand? review = null)
     {
         var subscription = await _dbContext.SupplierSubscriptions
             .IgnoreQueryFilters()
@@ -318,7 +334,7 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
             70,
             evidence);
         _dbContext.SupplierSubscriptionBillMatches.Add(match);
-        await WriteAuditAsync(command.CompanyId, command.ActorUserId, "supplier_subscription.receipt_evidence.linked", subscription.Id, AuditEventOutcomes.Pending, evidence, command.ActorDisplayName, cancellationToken, bill.Id, match.Id);
+        await WriteAuditAsync(command.CompanyId, command.ActorUserId, "supplier_subscription.receipt_evidence.linked", subscription.Id, AuditEventOutcomes.Pending, evidence, command.ActorDisplayName, cancellationToken, bill.Id, match.Id, review);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return await BuildBillContextAsync(bill, cancellationToken);
     }
@@ -424,6 +440,16 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
         !string.Equals(bill.PostingStatus, FinanceDocumentPostingStatuses.Cancelled, StringComparison.OrdinalIgnoreCase) &&
         !string.Equals(bill.DocumentKind, FinanceDocumentKinds.SupplierCreditNote, StringComparison.OrdinalIgnoreCase) &&
         bill.Amount > 0m;
+
+    private IQueryable<SupplierSubscription> CandidateSubscriptions(Guid companyId, FinanceBill bill) =>
+        _dbContext.SupplierSubscriptions.IgnoreQueryFilters()
+            .Where(item => item.CompanyId == companyId && item.CounterpartyId == bill.CounterpartyId &&
+                item.Status == SupplierSubscriptionStatuses.Active && item.Currency == bill.Currency);
+
+    private static List<MatchCandidate> ScoreCandidates(IEnumerable<SupplierSubscription> subscriptions, FinanceBill bill) =>
+        subscriptions.Select(item => Score(item, bill)).Where(candidate => candidate.IsUseful)
+            .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Subscription.NextExpectedBillDateUtc)
+            .ThenBy(candidate => candidate.Subscription.Id).ToList();
 
     private static MatchCandidate Score(SupplierSubscription subscription, FinanceBill bill)
     {
@@ -584,7 +610,8 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
         _ => action
     };
 
-    private async Task WriteAuditAsync(Guid companyId, Guid? actorUserId, string action, Guid subscriptionId, string outcome, string rationale, string actorDisplayName, CancellationToken cancellationToken, Guid? billId = null, Guid? matchId = null)
+    private async Task WriteAuditAsync(Guid companyId, Guid? actorUserId, string action, Guid subscriptionId, string outcome, string rationale, string actorDisplayName,
+        CancellationToken cancellationToken, Guid? billId = null, Guid? matchId = null, ApplyReviewedSupplierSubscriptionActionCommand? review = null)
     {
         await _audit.WriteAsync(
             new AuditEventWriteRequest(
@@ -602,7 +629,11 @@ public sealed class SupplierSubscriptionService : ISupplierSubscriptionService
                     ["actorDisplayName"] = actorDisplayName,
                     ["subscriptionId"] = subscriptionId.ToString("D"),
                     ["billId"] = billId?.ToString("D"),
-                    ["matchId"] = matchId?.ToString("D")
+                    ["matchId"] = matchId?.ToString("D"),
+                    ["documentId"] = review?.DocumentId?.ToString("D"),
+                    ["approvalRequestId"] = review?.ApprovalRequestId.ToString("D"),
+                    ["toolExecutionAttemptId"] = review?.ToolExecutionAttemptId.ToString("D"),
+                    ["reviewedEvidenceHash"] = review?.ExpectedEvidenceHash
                 },
                 OccurredUtc: DateTime.UtcNow),
             cancellationToken);

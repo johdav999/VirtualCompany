@@ -5,20 +5,27 @@ Starts the Virtual Company development API and web client.
 .DESCRIPTION
 Uses Docker SQL Server by default. Use -LocalSql for the existing local SQL Server setup.
 Reuses an already running Virtual Company API when its database is ready.
-The launchers continue in the background, with logs under .codex-build/vcstart.
+Use -Restart to stop the tracked API and web client before starting both again.
+The launchers continue in the background. Runtime copies and launcher logs use
+.codex-build by default. Put a directory path in .codex-build/runtime-directory.txt
+to store those files on another drive.
 .EXAMPLE
 .\vcstart.ps1
 .EXAMPLE
 .\vcstart.ps1 -LocalSql
+.EXAMPLE
+.\vcstart.ps1 -Restart
 #>
 [CmdletBinding()]
 param(
     [switch]$LocalSql,
     [ValidateRange(1, 3600)]
-    [int]$StartupTimeoutSeconds = 600
+    [int]$StartupTimeoutSeconds = 600,
+    [switch]$Restart
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'local-build-common.ps1')
 $apiPort = 5301
 $webPort = 5062
 $apiUrl = "http://localhost:$apiPort/"
@@ -29,7 +36,9 @@ $powerShell = if ($PSVersionTable.PSEdition -eq 'Core') {
     Join-Path $PSHOME 'powershell.exe'
 }
 $serverScript = if ($LocalSql) { 'server-local-sql.ps1' } else { 'server.ps1' }
-$logDirectory = Join-Path $PSScriptRoot ('.codex-build\vcstart\' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))
+$stateDirectory = Join-Path $PSScriptRoot '.codex-build'
+$runtimeStorage = Get-VcRuntimeStorageDirectory -StateDirectory $stateDirectory
+$logDirectory = Join-Path $runtimeStorage ('vcstart\' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))
 $isSwedish = [System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'sv'
 
 function Test-VcApiReady {
@@ -60,10 +69,16 @@ function Start-VcLauncher {
     param([string]$ScriptName, [string]$Name)
 
     $scriptPath = Join-Path $PSScriptRoot $ScriptName
-    Start-Process -FilePath $powerShell -ArgumentList @('-NoProfile', '-File', ('"{0}"' -f $scriptPath)) `
-        -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru `
-        -RedirectStandardOutput (Join-Path $logDirectory "$Name.stdout.log") `
-        -RedirectStandardError (Join-Path $logDirectory "$Name.stderr.log")
+    $previousPortGuard = $env:VC_LOCAL_REQUIRE_FREE_PORT
+    try {
+        if ($Restart) { $env:VC_LOCAL_REQUIRE_FREE_PORT = '1' }
+        Start-Process -FilePath $powerShell -ArgumentList @('-NoProfile', '-File', ('"{0}"' -f $scriptPath)) `
+            -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput (Join-Path $logDirectory "$Name.stdout.log") `
+            -RedirectStandardError (Join-Path $logDirectory "$Name.stderr.log")
+    } finally {
+        $env:VC_LOCAL_REQUIRE_FREE_PORT = $previousPortGuard
+    }
 }
 
 function Test-VcListener {
@@ -88,10 +103,63 @@ function Wait-VcListener {
         if ($Launcher.HasExited) {
             throw "$Name launcher exited with code $($Launcher.ExitCode). See $logDirectory."
         }
-        if (Test-VcListener -Port $Port) { return }
+        if (Test-VcListener -Port $Port) {
+            if (-not $Restart) { return }
+            $owners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+                Select-Object -ExpandProperty OwningProcess -Unique)
+            if ($owners.Count -eq 1) {
+                $listener = Get-CimInstance Win32_Process -Filter "ProcessId=$($owners[0])"
+                if ($listener.ParentProcessId -eq $Launcher.Id) { return }
+            }
+        }
         Start-Sleep -Milliseconds 500
     }
     throw "$Name did not start listening on port $Port within $StartupTimeoutSeconds seconds. Launcher PID $($Launcher.Id) may still be starting. See $logDirectory."
+}
+
+function Get-VcRestartTarget {
+    param([string]$Name, [int]$Port)
+
+    $owners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty OwningProcess -Unique)
+    if ($owners.Count -eq 0) { return }
+
+    $statePath = Join-Path $stateDirectory "virtualcompany-$Name.json"
+    if ($owners.Count -eq 1 -and (Test-Path -LiteralPath $statePath)) {
+        $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+        $process = Get-Process -Id $owners[0] -ErrorAction SilentlyContinue
+        if ($null -ne $process -and $process.ProcessName -eq 'dotnet' -and
+            [int]$state.ProcessId -eq $process.Id -and
+            ([DateTimeOffset]$state.StartedUtc).UtcDateTime -eq $process.StartTime.ToUniversalTime()) {
+            $processInfo = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)"
+            foreach ($storage in @($runtimeStorage, $stateDirectory) | Select-Object -Unique) {
+                $runsPath = Join-Path $storage "$Name-runs"
+                $runtimePattern = '\s"' + [regex]::Escape($runsPath) + '\\[0-9]{17}\\VirtualCompany\.' + $Name + '\.dll"(?:\s|$)'
+                if ([string]$processInfo.CommandLine -match $runtimePattern) { return $process }
+            }
+        }
+    }
+
+    if ($isSwedish) { throw "Port $Port används av en process som inte kunde verifieras som en Virtual Company-tjänst för det här projektet." }
+    throw "Port $Port is occupied by a process that could not be verified as a Virtual Company service for this checkout."
+}
+
+if ($Restart) {
+    # Verify both ports before stopping either service.
+    $targets = @(
+        Get-VcRestartTarget -Name 'web' -Port $webPort
+        Get-VcRestartTarget -Name 'api' -Port $apiPort
+    )
+    foreach ($process in $targets) {
+        if ($process.HasExited) { continue }
+        Stop-Process -InputObject $process -ErrorAction Stop
+        if (-not $process.WaitForExit(10000)) {
+            if ($isSwedish) { throw "Virtual Company-processen $($process.Id) avslutades inte." }
+            throw "Virtual Company process $($process.Id) did not exit."
+        }
+    }
+    Assert-VcPortAvailable -Port $webPort
+    Assert-VcPortAvailable -Port $apiPort
 }
 
 if (Test-VcListener -Port $webPort) {

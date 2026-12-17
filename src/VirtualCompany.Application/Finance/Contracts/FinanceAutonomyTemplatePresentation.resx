@@ -1,0 +1,229 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="stale_cash_evidence_monitoring_Name" xml:space="preserve">
+    <value>Stale cash and bank evidence monitoring</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_Description" xml:space="preserve">
+    <value>Checks that cash evidence remains current and routes stale or missing evidence for review.</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_TaskTitle" xml:space="preserve">
+    <value>Review stale cash or bank evidence</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_NextHumanAction" xml:space="preserve">
+    <value>Confirm the latest bank and cash evidence before relying on the balance.</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_StopConditions" xml:space="preserve">
+    <value>cash evidence is current
+review task already exists
+grant or evidence is stale</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_ExpectedTasks" xml:space="preserve">
+    <value>cash evidence review task</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_Approval" xml:space="preserve">
+    <value>No approval is required for reading or task creation.</value>
+  </data>
+  <data name="uncategorized_transaction_review_Name" xml:space="preserve">
+    <value>Uncategorized transaction review preparation</value>
+  </data>
+  <data name="uncategorized_transaction_review_Description" xml:space="preserve">
+    <value>Finds bounded uncategorized transactions and prepares one review queue item.</value>
+  </data>
+  <data name="uncategorized_transaction_review_TaskTitle" xml:space="preserve">
+    <value>Review uncategorized transactions</value>
+  </data>
+  <data name="uncategorized_transaction_review_NextHumanAction" xml:space="preserve">
+    <value>Review the bounded transaction set and decide each category.</value>
+  </data>
+  <data name="uncategorized_transaction_review_StopConditions" xml:space="preserve">
+    <value>no uncategorized transactions
+maximum record limit reached
+source version changed</value>
+  </data>
+  <data name="uncategorized_transaction_review_ExpectedTasks" xml:space="preserve">
+    <value>transaction review task
+non-posting categorization recommendation</value>
+  </data>
+  <data name="uncategorized_transaction_review_Approval" xml:space="preserve">
+    <value>Recommendations remain reviewable; categorization is not executed by this template.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Name" xml:space="preserve">
+    <value>Overdue receivables plan refresh</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Description" xml:space="preserve">
+    <value>Refreshes overdue receivable evidence and prepares internal collections follow-up.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_TaskTitle" xml:space="preserve">
+    <value>Refresh overdue receivables plan</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_NextHumanAction" xml:space="preserve">
+    <value>Confirm priorities and choose the next internal collections action.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_StopConditions" xml:space="preserve">
+    <value>no overdue balance
+invoice version changed
+customer communication would be required</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_ExpectedTasks" xml:space="preserve">
+    <value>collections review task
+internal collections plan draft</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Approval" xml:space="preserve">
+    <value>Any customer communication requires a separate human-approved workflow.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Name" xml:space="preserve">
+    <value>Due payables and cash-reserve review</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Description" xml:space="preserve">
+    <value>Reviews near-term payables against cash constraints without initiating payment.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_TaskTitle" xml:space="preserve">
+    <value>Review due payables and cash reserve</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_NextHumanAction" xml:space="preserve">
+    <value>Confirm the payment priority plan and protected cash reserve.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_StopConditions" xml:space="preserve">
+    <value>no due payables
+cash evidence is stale
+payment initiation would be required</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_ExpectedTasks" xml:space="preserve">
+    <value>payables review task
+non-executing payment priority draft</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Approval" xml:space="preserve">
+    <value>Payment initiation, release, or bank submission always remains human-controlled.</value>
+  </data>
+  <data name="close_blocker_refresh_Name" xml:space="preserve">
+    <value>Close blocker refresh</value>
+  </data>
+  <data name="close_blocker_refresh_Description" xml:space="preserve">
+    <value>Refreshes close readiness and creates one bounded blocker review item.</value>
+  </data>
+  <data name="close_blocker_refresh_TaskTitle" xml:space="preserve">
+    <value>Review current close blockers</value>
+  </data>
+  <data name="close_blocker_refresh_NextHumanAction" xml:space="preserve">
+    <value>Resolve or assign the current blocker using the linked close evidence.</value>
+  </data>
+  <data name="close_blocker_refresh_StopConditions" xml:space="preserve">
+    <value>close is ready
+evidence is stale or missing
+final close authority would be required</value>
+  </data>
+  <data name="close_blocker_refresh_ExpectedTasks" xml:space="preserve">
+    <value>close blocker review task
+non-executing assignment recommendation</value>
+  </data>
+  <data name="close_blocker_refresh_Approval" xml:space="preserve">
+    <value>Final close, lock, reopen, and year-end remain human-only.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Name" xml:space="preserve">
+    <value>Reconciliation and import exception review</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Description" xml:space="preserve">
+    <value>Collects reconciliation or import failures for bounded internal review.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_TaskTitle" xml:space="preserve">
+    <value>Review reconciliation or import exception</value>
+  </data>
+  <data name="reconciliation_import_exception_review_NextHumanAction" xml:space="preserve">
+    <value>Inspect the linked source version and choose a safe reconciliation action.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_StopConditions" xml:space="preserve">
+    <value>no exceptions
+source changed
+provider outcome is ambiguous</value>
+  </data>
+  <data name="reconciliation_import_exception_review_ExpectedTasks" xml:space="preserve">
+    <value>reconciliation exception task
+non-applying review recommendation</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Approval" xml:space="preserve">
+    <value>Ambiguous provider outcomes and reconciliation application require human resolution.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Name" xml:space="preserve">
+    <value>Expiring compliance evidence reminder</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Description" xml:space="preserve">
+    <value>Monitors compliance due dates and prepares evidence follow-up without filing.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_TaskTitle" xml:space="preserve">
+    <value>Review expiring compliance evidence</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_NextHumanAction" xml:space="preserve">
+    <value>Confirm the evidence checklist and assign any missing item.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_StopConditions" xml:space="preserve">
+    <value>no expiring obligation
+evidence is stale or missing
+filing or sign-off would be required</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_ExpectedTasks" xml:space="preserve">
+    <value>compliance evidence task
+non-filing evidence checklist</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Approval" xml:space="preserve">
+    <value>Filing, declaration, professional approval, and sign-off remain human-only.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Name" xml:space="preserve">
+    <value>Failed background Finance work escalation</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Description" xml:space="preserve">
+    <value>Turns a failed durable Finance job into one source-linked operator escalation.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_TaskTitle" xml:space="preserve">
+    <value>Escalate failed Finance background work</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_NextHumanAction" xml:space="preserve">
+    <value>Inspect the failure evidence and decide whether a bounded retry or reconciliation is safe.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_StopConditions" xml:space="preserve">
+    <value>work completed successfully
+duplicate failure version
+unsafe retry or ambiguous outcome</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_ExpectedTasks" xml:space="preserve">
+    <value>failed work escalation task</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Approval" xml:space="preserve">
+    <value>The template does not retry, reconcile, or declare an ambiguous provider result.</value>
+  </data>
+  <data name="PreviewAuthority" xml:space="preserve">
+    <value>This preview creates no grant and activates nothing. A manager may create a separate prospective version; activation remains an explicit reviewed action.</value>
+  </data>
+  <data name="UnsupportedEffect" xml:space="preserve">
+    <value>Requested effect '{0}' is outside the reviewed read/recommend and internal task/draft boundary.</value>
+  </data>
+  <data name="UnavailableTool" xml:space="preserve">
+    <value>The reviewed tool is no longer present in the Finance capability catalogue.</value>
+  </data>
+  <data name="MembershipRequired" xml:space="preserve">
+    <value>Active company membership is required.</value>
+  </data>
+  <data name="ManagerRequired" xml:space="preserve">
+    <value>Company manager access is required.</value>
+  </data>
+  <data name="UnknownTemplate" xml:space="preserve">
+    <value>The reviewed Finance workflow template was not found.</value>
+  </data>
+  <data name="GrantChanged" xml:space="preserve">
+    <value>Finance autonomy grant changed</value>
+  </data>
+  <data name="CreationReason" xml:space="preserve">
+    <value>A reviewed low-risk Finance workflow found evidence that requires human review.</value>
+  </data>
+</root>

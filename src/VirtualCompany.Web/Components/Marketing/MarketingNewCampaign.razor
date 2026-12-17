@@ -1,0 +1,126 @@
+@using VirtualCompany.Application.Marketing
+@inject MarketingApiClient Api
+@inject Microsoft.Extensions.Localization.IStringLocalizer<VirtualCompany.Web.Localization.Marketing.MarketingOutcomeResources> Text
+
+<button type="button" class="btn @(Secondary ? "btn-outline-primary" : "btn-primary")" @onclick="OpenAsync" disabled="@(busy || open)"><MarketingStudioIcon Name="campaign" /> @Text["NewCampaign"]</button>
+@if (open)
+{
+    <section class="campaign-editor vc-panel" aria-label="@Text["NewCampaign"]">
+        <header><h2>@Text["NewCampaign"]</h2><button class="btn btn-link" @onclick="Close" disabled="@busy">@MarketingText["Cancel"]</button></header>
+        @if (error != null) { <p class="text-danger" role="alert">@error</p> }
+        @if (defaults == null)
+        {
+            @if (busy) { <p role="status">@MarketingText["Loading"]</p> }
+            else { <button class="btn btn-outline-primary" @onclick="OpenAsync">@MarketingText["Retry"]</button> }
+        }
+        else
+        {
+            <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                <fieldset disabled="@busy"><legend>@Text["CampaignObjective"]</legend>
+                    <label>@MarketingText["Name"]<input required maxlength="140" @bind="name" /></label>
+                    <label>@Text["GoalDescription"]<input required maxlength="1000" @bind="goal" /></label>
+                    <label>@Text["SuccessMetric"]<select @bind="metric"><option value="sales_accepted_demo">@Text["sales_accepted_demo"]</option><option value="qualified_lead">@Text["qualified_lead"]</option><option value="inquiry">@Text["inquiry"]</option></select></label>
+                    <label>@Text["TargetCount"]<input type="number" min="1" max="1000000000" step="1" required @bind="target" /></label>
+                </fieldset>
+                <fieldset disabled="@busy"><legend>@Text["AudienceOffer"]</legend>
+                    <label>@MarketingText["Audience"]<input required maxlength="1000" @bind="audience" /></label>
+                    <label>@Text["CatalogOffer"]
+                        <select @bind="selection" @bind:after="SelectOffer">
+                            <option value="">@Text["FreeTextOffer"]</option>
+                            <option value="none">@Text["NoOffer"]</option>
+                            @foreach (var item in defaults.Offerings ?? [])
+                            {
+                                <option value="@item.RevisionId">@item.ProductName · @item.Name · v@(item.Revision)</option>
+                            }
+                        </select>
+                    </label>
+                    @if (Selected is { } revision)
+                    {
+                        <MarketingCatalogOffer CompanyId="CompanyId" Offer="revision" />
+                    }
+                    @if (selection != "none")
+                    {
+                        <label>@MarketingText["Offer"]<input required maxlength="200" @bind="offer" /></label>
+                    }
+                    <label>@MarketingText["CallToAction"]<input required maxlength="500" @bind="cta" /></label>
+                    <label>@MarketingText["Channel"]<select @bind="channel"><option value="website">@MarketingText["LandingPage"]</option><option value="email">@MarketingText["ChannelEmail"]</option><option value="social">@MarketingText["SocialPost"]</option></select></label>
+                </fieldset>
+                <fieldset disabled="@busy"><legend>@Text["ScheduleBudget"]</legend>
+                    <label>@Text["LaunchOn"]<input type="date" required @bind="launch" /></label>
+                    <label>@Text["Through"]<input type="date" required @bind="through" /></label>
+                    <label>@Text["BudgetOptional"]<input type="number" min="0" step=".01" @bind="budget" /></label>
+                    <label>@Text["Currency"]<input maxlength="3" required @bind="currency" /></label>
+                    <label>@Text["LanguageTag"]<input maxlength="20" required @bind="language" /></label>
+                    <label>@Text["TimeZone"]<input maxlength="128" required @bind="timeZone" /></label>
+                </fieldset>
+                <button class="btn btn-primary" type="submit" disabled="@busy">@Text["SaveDraft"]</button>
+            </form>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter] public bool Secondary { get; set; }
+    [Parameter] public EventCallback<Guid> OnCreated { get; set; }
+    private Guid ownerCompany, requestId;
+    private bool open, busy;
+    private string selection = "";
+    private VirtualCompany.Shared.Contracts.Products.OfferingRevisionDto? Selected =>
+        defaults?.Offerings?.FirstOrDefault(x => x.RevisionId.ToString() == selection);
+    private void SelectOffer() => offer = Selected?.Name ?? "";
+    private string? error;
+    private MarketingCampaignDefaults? defaults;
+    private string name = "", goal = "", audience = "", offer = "", cta = "", currency = "", language = "", timeZone = "";
+    private string metric = "sales_accepted_demo", channel = "website";
+    private decimal? target, budget;
+    private DateOnly launch, through;
+
+    protected override void OnParametersSet()
+    {
+        if (ownerCompany == CompanyId) return;
+        ownerCompany = CompanyId;
+        Close();
+    }
+
+    private void Close() { open = false; busy = false; error = null; defaults = null; }
+    private async Task OpenAsync()
+    {
+        if (busy) return;
+        var company = CompanyId;
+        open = busy = true;
+        error = null;
+        try
+        {
+            var profile = await Api.GetCampaignDefaultsAsync(company);
+            if (company != CompanyId) return;
+            defaults = profile;
+            currency = profile.Currency ?? ""; language = profile.Language ?? ""; timeZone = profile.TimeZone ?? "";
+            launch = profile.Today; through = launch.AddMonths(1).AddDays(-1);
+            selection = name = goal = audience = offer = cta = ""; target = budget = null;
+            metric = "sales_accepted_demo"; channel = "website"; requestId = Guid.NewGuid();
+        }
+        catch (Exception ex) when (ex is MarketingApiException or HttpRequestException)
+        { if (company == CompanyId) error = Text["CampaignSetupUnavailable"]; }
+        finally { if (company == CompanyId) busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy || target == null) return;
+        var company = CompanyId;
+        busy = true; error = null;
+        try
+        {
+            var saved = await Api.CreateCampaignAsync(company, new(requestId, name, goal, target.Value, metric, audience,
+                offer, cta, budget, currency, language, timeZone, launch, through, channel, Selected?.RevisionId, selection == "none"));
+            if (company != CompanyId) return;
+            Close();
+            await OnCreated.InvokeAsync(saved.CampaignId);
+        }
+        catch (MarketingApiException ex)
+        { if (company == CompanyId) error = Text[ex.Message is "CampaignInvalidDates" or "CampaignInvalidInput" or "CampaignInvalidLocale" or "CampaignRequestChanged" or "CampaignOfferingUnavailable" ? ex.Message : "CampaignSaveFailed"]; }
+        catch (HttpRequestException) { if (company == CompanyId) error = Text["CampaignSaveFailed"]; }
+        finally { if (company == CompanyId) busy = false; }
+    }
+}

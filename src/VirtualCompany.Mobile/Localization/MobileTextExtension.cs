@@ -17,13 +17,16 @@ public sealed class MobileTextExtension : IMarkupExtension<string>
 
     object IMarkupExtension.ProvideValue(IServiceProvider serviceProvider) => ProvideValue(serviceProvider);
 
-    internal static string Get(string key)
+    internal static CultureInfo InterfaceCulture => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
     {
-        var culture = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv"
-            ? CultureInfo.GetCultureInfo("sv-SE")
-            : CultureInfo.InvariantCulture;
-        return Resources.GetString(key, culture) ?? key;
-    }
+        "es" => CultureInfo.GetCultureInfo("es-ES"),
+        "fr" => CultureInfo.GetCultureInfo("fr-FR"),
+        "sv" => CultureInfo.GetCultureInfo("sv-SE"),
+        _ => CultureInfo.GetCultureInfo("en-GB")
+    };
+
+    internal static string Get(string key, string? fallback = null) =>
+        Resources.GetString(key, InterfaceCulture) ?? fallback ?? key;
 
     internal static string Format(string key, params object[] arguments) =>
         string.Format(CultureInfo.CurrentCulture, Get(key), arguments);

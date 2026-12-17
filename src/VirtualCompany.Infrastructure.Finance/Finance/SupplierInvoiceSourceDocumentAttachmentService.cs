@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -51,11 +52,19 @@ public sealed class SupplierInvoiceSourceDocumentAttachmentService : IFinanceSup
             throw new InvalidOperationException($"Source document attachment provider '{providerKey}' is not available.");
         }
 
+        var agentAction = command.OriginatingApprovalId.HasValue;
         var bill = await _dbContext.FinanceBills
             .IgnoreQueryFilters()
             .Include(x => x.Document)
             .SingleOrDefaultAsync(x => x.CompanyId == command.CompanyId && x.Id == command.BillId, cancellationToken)
             ?? throw new KeyNotFoundException("Supplier bill not found.");
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
+        if (agentAction && (command.ExpectedConnectionId is null ||
+            string.IsNullOrEmpty(command.ExpectedProviderInvoiceNumber) || command.ExpectedDocumentId is null ||
+            command.ExpectedDocumentId != bill.DocumentId || bill.Document?.CompanyId != command.CompanyId ||
+            string.IsNullOrEmpty(command.ExpectedDocumentHash) || command.ExpectedDocumentHash !=
+                bill.Document?.Metadata.GetValueOrDefault(SupplierBillIntakeAgentTools.SourceDocumentChecksumKey)?.ToString()))
+            throw new InvalidOperationException("The reviewed provider invoice or source document changed.");
 
         if (!string.Equals(bill.DocumentKind, FinanceDocumentKinds.SupplierInvoice, StringComparison.OrdinalIgnoreCase))
         {
@@ -110,14 +119,48 @@ public sealed class SupplierInvoiceSourceDocumentAttachmentService : IFinanceSup
             return MapAttachment(attachment);
         }
 
-        var connection = await ResolveActiveConnectionAsync(command.CompanyId, providerKey, cancellationToken);
-        var sourceBillNumber = await ResolveProviderSupplierInvoiceNumberAsync(command.CompanyId, bill.Id, providerKey, cancellationToken);
+        var connection = await ResolveActiveConnectionAsync(command.CompanyId, providerKey, cancellationToken, command.ExpectedConnectionId);
+        var sourceBillNumber = await ResolveProviderSupplierInvoiceNumberAsync(command.CompanyId, bill.Id, providerKey,
+            cancellationToken, command.ExpectedConnectionId);
+        if (agentAction && !string.Equals(sourceBillNumber, command.ExpectedProviderInvoiceNumber, StringComparison.Ordinal))
+            throw new InvalidOperationException("The reviewed Fortnox invoice reference changed.");
         await using var content = await _documentStorage.OpenReadAsync(bill.Document.StorageKey, cancellationToken);
+        if (agentAction)
+        {
+            if (attachment.Status == SupplierInvoiceSourceDocumentAttachmentStatuses.Failed)
+                throw new InvalidOperationException("provider_outcome_requires_reconciliation");
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var claim = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                var current = await _dbContext.FinanceBills.IgnoreQueryFilters().AsNoTracking()
+                    .Include(item => item.Document).SingleOrDefaultAsync(item => item.CompanyId == command.CompanyId &&
+                        item.Id == command.BillId, cancellationToken);
+                var currentNumber = await ResolveProviderSupplierInvoiceNumberAsync(command.CompanyId, command.BillId, providerKey,
+                    cancellationToken, command.ExpectedConnectionId);
+                await ResolveActiveConnectionAsync(command.CompanyId, providerKey, cancellationToken, command.ExpectedConnectionId);
+                if (current?.Document?.CompanyId != command.CompanyId || current.DocumentId != command.ExpectedDocumentId ||
+                    current.Document.Metadata.GetValueOrDefault(SupplierBillIntakeAgentTools.SourceDocumentChecksumKey)?.ToString() !=
+                        command.ExpectedDocumentHash || currentNumber != command.ExpectedProviderInvoiceNumber)
+                    throw new InvalidOperationException("The reviewed provider invoice or source document changed.");
+
+                var currentAttachment = await _dbContext.SupplierInvoiceSourceDocumentAttachments.IgnoreQueryFilters().AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.CompanyId == command.CompanyId && item.BillId == command.BillId, cancellationToken);
+                if (currentAttachment?.Status is SupplierInvoiceSourceDocumentAttachmentStatuses.AttachmentRequested or
+                    SupplierInvoiceSourceDocumentAttachmentStatuses.Attached or SupplierInvoiceSourceDocumentAttachmentStatuses.Failed)
+                    throw new InvalidOperationException("provider_outcome_requires_reconciliation");
+
+                attachment.Mark(SupplierInvoiceSourceDocumentAttachmentStatuses.AttachmentRequested, providerKey, connection.Id,
+                    command.ActorUserId, "Source document attachment requested.", AgentAttachmentMetadata(new JsonObject()), now);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                await claim.CommitAsync(cancellationToken);
+            });
+        }
 
         var providerResult = await provider.AttachAsync(
             new SupplierInvoiceSourceDocumentAttachmentProviderRequest(
                 command.CompanyId,
-                attachment.Id,
+                command.OriginatingApprovalId ?? attachment.Id,
                 bill.Id,
                 bill.DocumentId.Value,
                 sourceBillNumber ?? bill.BillNumber,
@@ -136,7 +179,7 @@ public sealed class SupplierInvoiceSourceDocumentAttachmentService : IFinanceSup
             providerResult.ConnectionId ?? connection.Id,
             command.ActorUserId,
             providerResult.ResponseSummary,
-            providerResult.ProviderMetadata,
+            AgentAttachmentMetadata(providerResult.ProviderMetadata),
             now);
 
         AddAuditEvent(
@@ -161,6 +204,16 @@ public sealed class SupplierInvoiceSourceDocumentAttachmentService : IFinanceSup
             attachment.ConnectionId);
 
         return MapAttachment(attachment);
+
+        JsonObject AgentAttachmentMetadata(JsonObject metadata)
+        {
+            if (command.OriginatingApprovalId is Guid approvalId)
+            {
+                metadata[SupplierBillIntakeAgentTools.OriginatingProviderApproval] = approvalId.ToString("D");
+                metadata[SupplierBillIntakeAgentTools.ApprovedProviderAction] = SupplierBillIntakeAgentTools.AttachSource;
+            }
+            return metadata;
+        }
     }
 
     private void EnsureTenant(Guid companyId)
@@ -174,12 +227,14 @@ public sealed class SupplierInvoiceSourceDocumentAttachmentService : IFinanceSup
     private async Task<FinanceIntegrationConnection> ResolveActiveConnectionAsync(
         Guid companyId,
         string providerKey,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        Guid? connectionId = null) =>
         await _dbContext.FinanceIntegrationConnections
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x =>
                 x.CompanyId == companyId &&
+                (connectionId == null || x.Id == connectionId) &&
                 x.ProviderKey == providerKey &&
                 x.Status == FinanceIntegrationConnectionStatuses.Connected)
             .OrderByDescending(x => x.ConnectedUtc ?? x.UpdatedUtc)
@@ -190,16 +245,18 @@ public sealed class SupplierInvoiceSourceDocumentAttachmentService : IFinanceSup
         Guid companyId,
         Guid billId,
         string providerKey,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? connectionId = null)
     {
         var reference = await _dbContext.FinanceExternalReferences
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x =>
                 x.CompanyId == companyId &&
+                (connectionId == null || x.ConnectionId == connectionId) &&
                 x.ProviderKey == providerKey &&
                 x.InternalRecordId == billId &&
-                (x.EntityType == "supplier_invoice" || x.EntityType == "bill"))
+                (x.EntityType == "supplier_invoice" || (connectionId == null && x.EntityType == "bill")))
             .OrderByDescending(x => x.UpdatedUtc)
             .FirstOrDefaultAsync(cancellationToken);
 

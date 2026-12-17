@@ -60,7 +60,7 @@ public sealed record TodayWorkspaceFinanceSectionViewModel(
     int? RunwayDays, string FinancialHealth, int OpenInsightCount,
     IReadOnlyList<TodayWorkspaceFeatureItemViewModel> Items, string DeepLink, TodayWorkspacePlanComparisonViewModel? PlanComparison = null,
     int? OverdueReceivables = null, int? DuePayables = null, int? ReconciliationExceptions = null,
-    IReadOnlyList<string>? CoverageGaps = null, string? WorkingAgent = null);
+    IReadOnlyList<string>? CoverageGaps = null, string? WorkingAgent = null, int? OverduePayables = null);
 public sealed record TodayWorkspaceSalesSectionViewModel(
     bool IsAvailable, string StatusMessage, DateTime ObservedAtUtc, decimal PipelineValue, string Currency,
     int NewLeads, int HotLeads, int DealsNeedingAttention, decimal ForecastRevenue,

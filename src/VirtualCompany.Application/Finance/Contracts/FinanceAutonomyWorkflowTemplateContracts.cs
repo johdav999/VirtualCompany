@@ -30,7 +30,20 @@ public static class FinanceAutonomyWorkflowOutcomeStates
     { Healthy, Exception, Stale, Missing };
 }
 
-public sealed record FinanceAutonomyLocalizedText(string En, string Sv);
+public sealed record FinanceAutonomyLocalizedText(string En, string Sv)
+{
+    public string Fr { get; init; } = string.Empty;
+    public string Es { get; init; } = string.Empty;
+    public string Value { get; init; } = En;
+
+    public string ForLanguage(string language) => language switch
+    {
+        "es" when !string.IsNullOrEmpty(Es) => Es,
+        "fr" when !string.IsNullOrEmpty(Fr) => Fr,
+        "sv" => Sv,
+        _ => En
+    };
+}
 
 public sealed record FinanceAutonomyWorkflowLimits(
     int MaximumRecordsPerRun,

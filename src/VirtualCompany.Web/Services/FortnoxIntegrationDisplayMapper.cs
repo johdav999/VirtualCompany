@@ -11,7 +11,7 @@ public static class FortnoxIntegrationDisplayMapper
             "connected" => "connected",
             "needs_reconnect" or "needs-reconnect" => "needs_reconnect",
             "error" => "error",
-            "revoked" or "disconnected" => "not_connected",
+            "disabled" or "revoked" or "disconnected" => "not_connected",
             _ => "error"
         };
 

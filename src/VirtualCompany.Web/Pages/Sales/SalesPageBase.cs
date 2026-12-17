@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
+using VirtualCompany.Web.Localization.Sales;
 using VirtualCompany.Web.Services;
 
 namespace VirtualCompany.Web.Pages.Sales;
 
 public abstract class SalesPageBase : ComponentBase
 {
+    [Inject] private IStringLocalizer<SalesResources> PageText { get; set; } = default!;
     [Inject] protected OnboardingApiClient OnboardingApiClient { get; set; } = default!;
     [Inject] protected SalesApiClient SalesApiClient { get; set; } = default!;
     [Inject] protected AgentApiClient AgentApiClient { get; set; } = default!;
@@ -34,7 +37,7 @@ public abstract class SalesPageBase : ComponentBase
             ResolvedCompanyId = CompanyId ?? context?.ActiveCompany?.CompanyId ?? context?.Memberships.FirstOrDefault()?.CompanyId;
             if (ResolvedCompanyId is not Guid companyId)
             {
-                ShellErrorMessage = "Choose or create a company before opening the sales workspace.";
+                ShellErrorMessage = PageText["SalesCompanyRequired"].Value;
                 return false;
             }
 

@@ -87,6 +87,58 @@ public sealed class FinanceAgentWorkbenchSurfaceTests
     }
 
     [Fact]
+    public void Workbench_preserves_the_exact_saved_report_or_customer_draft_in_its_company()
+    {
+        var companyId = Guid.NewGuid();
+        var agentId = Guid.NewGuid();
+        var runId = Guid.NewGuid();
+        var draftId = Guid.NewGuid();
+
+        var fromReport = FinanceRoutes.BuildAgentWorkbenchPath(companyId, agentId,
+            $"https://virtual.test{FinanceRoutes.BuildReportRunPath(runId, companyId)}");
+        Assert.Contains("referenceType=report_run", fromReport, StringComparison.Ordinal);
+        Assert.Contains($"referenceValue={runId:D}", fromReport, StringComparison.Ordinal);
+        Assert.Contains("workflow=reports", fromReport, StringComparison.Ordinal);
+
+        var fromDraft = FinanceRoutes.BuildAgentWorkbenchPath(companyId, agentId,
+            $"https://virtual.test{FinanceRoutes.BuildInvoiceDraftPath(draftId, companyId)}");
+        Assert.Contains("referenceType=customer_invoice_draft", fromDraft, StringComparison.Ordinal);
+        Assert.Contains($"referenceValue={draftId:D}", fromDraft, StringComparison.Ordinal);
+        Assert.Contains("workflow=receivables", fromDraft, StringComparison.Ordinal);
+
+        var foreign = FinanceRoutes.BuildAgentWorkbenchPath(companyId, agentId,
+            $"https://virtual.test{FinanceRoutes.BuildReportRunPath(runId, Guid.NewGuid())}");
+        Assert.DoesNotContain("referenceType", foreign, StringComparison.Ordinal);
+        Assert.DoesNotContain(runId.ToString("D"), foreign, StringComparison.Ordinal);
+
+        var ambiguous = FinanceRoutes.BuildAgentWorkbenchPath(companyId, agentId,
+            $"https://virtual.test{FinanceRoutes.BuildReportRunPath(runId, companyId)}&runId={Guid.NewGuid():D}");
+        Assert.DoesNotContain("referenceType", ambiguous, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Workbench_preserves_the_exact_schedule_or_inbox_item_and_rejects_foreign_outcomes()
+    {
+        var company = Guid.NewGuid();
+        var agent = Guid.NewGuid();
+        var reportSchedule = Guid.NewGuid();
+        var inboxItem = Guid.NewGuid();
+        var schedule = FinanceRoutes.BuildReportSchedulePath(reportSchedule, company);
+        var invoice = FinanceRoutes.BuildBillInboxDetailPath(inboxItem, company);
+
+        var fromSchedule = FinanceRoutes.BuildAgentWorkbenchPath(company, agent, $"https://virtual.test{schedule}");
+        Assert.Contains("referenceType=report_schedule", fromSchedule, StringComparison.Ordinal);
+        Assert.Contains($"referenceValue={reportSchedule:D}", fromSchedule, StringComparison.Ordinal);
+        var fromInbox = FinanceRoutes.BuildAgentWorkbenchPath(company, agent, $"https://virtual.test{invoice}");
+        Assert.Contains("referenceType=supplier_bill_inbox", fromInbox, StringComparison.Ordinal);
+        Assert.Contains($"referenceValue={inboxItem:D}", fromInbox, StringComparison.Ordinal);
+        Assert.Equal(schedule, FinanceRoutes.ResolveOutcomePath(schedule, company));
+        Assert.Null(FinanceRoutes.ResolveOutcomePath(schedule, Guid.NewGuid()));
+        Assert.Null(FinanceRoutes.ResolveOutcomePath($"//example.com/finance/reports?companyId={company:D}", company));
+        Assert.Null(FinanceRoutes.ResolveOutcomePath($"{schedule}&companyId={Guid.NewGuid():D}", company));
+    }
+
+    [Fact]
     public void Workbench_retains_its_screenshot_first_design_reference()
     {
         Assert.True(File.Exists(Path.Combine(Root(), "docs", "design", "references", "finance-agent-workbench-reference.png")));
@@ -99,7 +151,7 @@ public sealed class FinanceAgentWorkbenchSurfaceTests
     [InlineData("reconciling", true, true)]
     [InlineData("awaiting_clarification", false, true)]
     [InlineData("awaiting_confirmation", false, true)]
-    [InlineData("awaiting_approval", false, true)]
+    [InlineData("awaiting_approval", true, true)]
     [InlineData("completed", false, false)]
     [InlineData("partially_completed", false, false)]
     [InlineData("cancelled", false, false)]
@@ -129,6 +181,9 @@ public sealed class FinanceAgentWorkbenchSurfaceTests
     private static string Read(params string[] parts) => File.ReadAllText(Path.Combine([Root(), .. parts]));
     private static string Root()
     {
+        var workspace = Environment.GetEnvironmentVariable("VC_TEST_REPOSITORY_ROOT");
+        if (!string.IsNullOrEmpty(workspace) && Directory.Exists(Path.Combine(workspace, "src")))
+            return workspace;
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "src"))) directory = directory.Parent;
         return directory?.FullName ?? throw new DirectoryNotFoundException();

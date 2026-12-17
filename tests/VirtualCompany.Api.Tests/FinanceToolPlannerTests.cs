@@ -44,6 +44,22 @@ public sealed class FinanceToolPlannerTests
     }
 
     [Fact]
+    public async Task Expanded_catalogue_keeps_the_ranked_daily_brief_inside_the_planning_budget()
+    {
+        var tool = FinanceCashOverviewAgentToolIds.ReadDailyBrief;
+        var harness = Harness.For(tool, ToolActionType.Read,
+            Ready(Step("brief", 1, tool, "read", new JsonObject())), fullCatalogue: true);
+
+        var plan = await harness.Planner.PlanAsync(harness.Request("Read the Finance daily briefing"), default);
+
+        Assert.Equal(FinanceToolPlanStates.Ready, plan.State);
+        Assert.Equal(tool, Assert.Single(plan.Steps).ToolName);
+        var sources = harness.Reasoning.LastRequest!.Sources;
+        Assert.InRange(sources.Count, 1, 50);
+        Assert.Contains(sources, source => source.Title == tool);
+    }
+
+    [Fact]
     public async Task Existing_finance_analysis_adapter_can_be_selected_for_analysis_requests()
     {
         var harness = Harness.For(FinanceAgentAnalysisToolIds.Analyze, ToolActionType.Recommend,
@@ -432,7 +448,7 @@ public sealed class FinanceToolPlannerTests
         private Harness(string toolName, ToolActionType action, JsonObject? output, bool actorAllowed,
             bool throwCancellation, int maximumSteps, bool approvalRequired,
             IReadOnlyList<FinanceEntityResolutionCandidate>? entityCandidates,
-            string? providerFailureCode)
+            string? providerFailureCode, bool fullCatalogue)
         {
             CompanyId = Guid.NewGuid();
             AgentId = Guid.NewGuid();
@@ -445,9 +461,13 @@ public sealed class FinanceToolPlannerTests
                 "Available", AgentAuthorityGrantSources.Configured,
                 "test", [], []) { ApprovalBehavior = "not_required", ActorPermission = "finance.view", IntegrationState = "ready" };
             authority = authority with { ApprovalBehavior = approvalRequired ? "required" : "not_required" };
+            var authorities = fullCatalogue
+                ? new StaticCompanyToolRegistry().ListTools().Where(item => item.Scopes.Contains("finance"))
+                    .Select(item => authority with { ToolName = item.ToolName, ActionType = item.SupportedActions.Single().ToStorageValue() }).ToArray()
+                : [authority];
             var effectiveAuthority = new AgentEffectiveAuthorityDto(
                 CompanyId, AgentId, "Laura", "Finance", "active", true, "guided",
-                AgentEffectiveAuthorityVersions.V1, new string('a', 64), [], [], [authority], DateTime.UtcNow);
+                AgentEffectiveAuthorityVersions.V1, new string('a', 64), [], [], authorities, DateTime.UtcNow);
             var authorityResolver = new FakeAuthority(effectiveAuthority);
             var currentUser = new FakeCurrentUser();
             var projector = new FinancePlanningContextProjector(
@@ -455,7 +475,6 @@ public sealed class FinanceToolPlannerTests
                 new FakeActorAuthorization(actorAllowed),
                 new StaticCompanyToolRegistry(),
                 new FakeEntityResolver(entityCandidates ?? []),
-                currentUser,
                 TimeProvider.System);
             Planner = new FinanceToolPlanner(Reasoning, authorityResolver, projector, currentUser, Audit,
                 Options.Create(new FinanceToolPlannerOptions { MaximumSteps = maximumSteps, MaximumToolCalls = Math.Max(8, maximumSteps) }),
@@ -478,9 +497,9 @@ public sealed class FinanceToolPlannerTests
             bool actorAllowed = true, bool throwCancellation = false, int maximumSteps = 8,
             bool approvalRequired = false,
             IReadOnlyList<FinanceEntityResolutionCandidate>? entityCandidates = null,
-            string? providerFailureCode = null) =>
+            string? providerFailureCode = null, bool fullCatalogue = false) =>
             new(toolName, action, output, actorAllowed, throwCancellation, maximumSteps, approvalRequired,
-                entityCandidates, providerFailureCode);
+                entityCandidates, providerFailureCode, fullCatalogue);
     }
 
     private sealed class FakeReasoning(JsonObject? output, bool throwCancellation, string? providerFailureCode) : IAgentReasoningGateway

@@ -11,6 +11,25 @@ namespace VirtualCompany.Api.Tests;
 public sealed class FortnoxApiClientTests
 {
     [Fact]
+    public async Task Invoice_pdf_uses_preview_endpoint_and_does_not_call_print()
+    {
+        var pdf = "%PDF-1.4\n%%EOF"u8.ToArray();
+        var handler = new CapturingHandler(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(pdf)
+        });
+        var client = CreateClient(handler);
+
+        var downloaded = await client.GetInvoicePdfAsync(new(Guid.NewGuid(), Guid.NewGuid()), "2", CancellationToken.None);
+
+        Assert.Equal(pdf, downloaded);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal(new Uri("https://api.fortnox.se/3/invoices/2/preview"), request.RequestUri);
+        Assert.Equal("application/pdf", Assert.Single(request.Headers.Accept).MediaType);
+    }
+
+    [Fact]
     public async Task Requests_use_real_base_url_and_bearer_token()
     {
         var handler = new CapturingHandler(new HttpResponseMessage(HttpStatusCode.OK)

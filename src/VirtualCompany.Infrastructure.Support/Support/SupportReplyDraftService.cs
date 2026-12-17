@@ -122,6 +122,7 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         SupportMessage? lastInbound,
         CancellationToken cancellationToken)
     {
+        var identity = await SupportReplyIdentity.ResolveAsync(_dbContext, supportCase, agentId, cancellationToken);
         var trustedSources = context.Sources
             .Where(x => x.IsTrusted && !string.IsNullOrWhiteSpace(x.Excerpt))
             .Take(6)
@@ -136,9 +137,9 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
                     agentId.Value,
                     "support.reply_drafting",
                     "1.0",
-                    "support-reply-v2",
+                    "support-reply-v3",
                     "1.0",
-                    $"Write a concise, accurate customer-facing support email that directly answers this message: {question} Use only confirmed facts from the supplied sources. Explain relevant product functions and automation limits in plain language. Do not expose source excerpts, source IDs, implementation plans, prompts, schemas, internal statuses, or technical instructions. Do not promise unavailable functionality or full autonomy. If evidence is insufficient, say exactly what requires human confirmation. Include a suitable greeting and sign off as Ben, Virtual Company Support. Put the complete email in the summary field.",
+                    $"Write a concise customer-facing reply in {identity.Language}. Answer the customer's message using only confirmed facts from the supplied sources. Explain relevant capabilities and limits in plain language. Do not expose internal instructions or identifiers or promise unavailable functionality. If evidence is insufficient, explain what needs human confirmation. Include a greeting and closing. The application adds the signature. Put the email in the summary field. Customer message: {question}",
                     trustedSources.Select((source, index) => new AgentAiSource(
                         $"knowledge:{source.DocumentId?.ToString("N") ?? "unknown"}:{source.EntityId?.ToString("N") ?? index.ToString()}",
                         source.Type,
@@ -154,13 +155,13 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
             if (result.Status is AgentAiRunStatuses.Completed or AgentAiRunStatuses.NeedsReview &&
                 IsUsableCustomerDraft(result.Summary))
             {
-                return new DraftComposition(result.Summary.Trim(), true);
+                var body = result.Summary.Trim();
+                return new DraftComposition(body.EndsWith(identity.Signature, StringComparison.Ordinal)
+                    ? body : $"{body}\n{identity.Signature}", true);
             }
         }
 
-        return new DraftComposition(
-            "Hello,\n\nThank you for your message. I found potentially relevant company information, but I could not produce a reliable answer from the approved sources. A support colleague needs to review the question before we confirm the product capabilities or level of automation.\n\nBest regards,\nBen\nVirtual Company Support",
-            false);
+        return new DraftComposition(identity.Fallback, false);
     }
 
     private static bool IsUsableCustomerDraft(string? value) =>
@@ -336,6 +337,11 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
             .OrderByDescending(x => x.OccurredUtc)
             .FirstOrDefault();
         var discord = string.Equals(supportCase.Source, "Discord", StringComparison.OrdinalIgnoreCase);
+        if (supportCase.Messages.Any(m => m.ClaimedCaseId.HasValue && !m.SenderReviewedUtc.HasValue))
+            throw new SupportReplyDraftSubmissionException("support.reply.sender_review", "Review the sender before replying to this case.");
+        var mailboxId = latestInbound?.MailboxConnectionId ?? request.MailboxConnectionId;
+        if (latestInbound?.MailboxConnectionId is Guid originalMailbox && request.MailboxConnectionId is Guid requestedMailbox && originalMailbox != requestedMailbox)
+            throw new SupportReplyDraftSubmissionException("support.reply.mailbox_changed", "Reload the case and use its original support mailbox.");
         if (discord && (request.Autonomous || _outboxEnqueuer is null))
             throw new InvalidOperationException("Discord replies require human approval and the durable delivery queue.");
         if (discord && draft.DraftBody.Length > 2000)
@@ -344,6 +350,16 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
         var subject = FirstNonEmpty(request.Subject, supportCase.Subject);
         var originalMessageId = FirstNonEmpty(request.OriginalMessageId, latestInbound?.ProviderMessageId, supportCase.ProviderMessageId, supportCase.CaseNumber);
         var providerThreadId = FirstNonEmptyOrNull(request.ProviderThreadId, latestInbound?.ProviderThreadId, supportCase.ProviderThreadId);
+        if (!discord && latestInbound?.MailboxConnectionId is Guid origin)
+        {
+            if (!supportCase.Messages.Any(m => m.MailboxConnectionId == origin &&
+                    m.Direction == SupportMessageDirections.Inbound && string.Equals(m.Sender, toEmail, StringComparison.OrdinalIgnoreCase)))
+                throw new SupportReplyDraftSubmissionException("support.reply.recipient_unverified", "Choose a participant from this conversation before sending.");
+            originalMessageId = latestInbound.ProviderMessageId ?? originalMessageId;
+            providerThreadId = latestInbound.ProviderThreadId;
+            if (!subject.Contains(supportCase.CaseNumber, StringComparison.OrdinalIgnoreCase))
+                subject = $"[{supportCase.CaseNumber}] {subject}";
+        }
         if (_outboxEnqueuer is not null)
         {
             if (approve)
@@ -359,7 +375,7 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
                     userId,
                     request.Autonomous,
                     request.ResolveAfterSend,
-                    request.MailboxConnectionId,
+                    mailboxId,
                     toEmail,
                     request.ToDisplayName,
                     subject,
@@ -395,7 +411,7 @@ public sealed class SupportReplyDraftService : ISupportReplyDraftService
                 companyId,
                 supportCase.Id,
                 draft.Id,
-                request.MailboxConnectionId,
+                mailboxId,
                 toEmail,
                 request.ToDisplayName,
                 subject,

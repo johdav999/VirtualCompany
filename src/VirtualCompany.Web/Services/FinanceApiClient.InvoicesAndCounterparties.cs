@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using VirtualCompany.Shared;
@@ -81,6 +82,36 @@ public sealed partial class FinanceApiClient
     public Task<CustomerInvoiceAccountingReferenceDataResponse> GetCustomerInvoiceAccountingReferenceDataAsync(Guid companyId, Guid invoiceId, CancellationToken cancellationToken = default) =>
         GetAsync<CustomerInvoiceAccountingReferenceDataResponse>(companyId,
             $"internal/companies/{companyId}/finance/invoices/{invoiceId}/accounting/reference-data", allowNotFound: false, cancellationToken)!;
+
+    public Task ImportCustomerInvoicePdfAsync(Guid companyId, Guid invoiceId, CancellationToken cancellationToken = default) =>
+        SendInvoiceSourcePdfAsync(companyId, invoiceId, "import", null, cancellationToken);
+
+    public async Task UploadCustomerInvoicePdfAsync(Guid companyId, Guid invoiceId, Stream file, bool testCopy,
+        CancellationToken cancellationToken = default)
+    {
+        using var form = new MultipartFormDataContent();
+        using var pdf = new StreamContent(file);
+        pdf.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(pdf, "file", "invoice-source.pdf");
+        form.Add(new StringContent(testCopy ? "true" : "false"), "testCopy");
+        await SendInvoiceSourcePdfAsync(companyId, invoiceId, "upload", form, cancellationToken);
+    }
+
+    private async Task SendInvoiceSourcePdfAsync(Guid companyId, Guid invoiceId, string action, HttpContent? content,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await _transport.SendAsync(companyId, HttpMethod.Post,
+                $"internal/companies/{companyId:D}/finance/invoices/{invoiceId:D}/source-document/{action}", content, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                throw await CreateExceptionAsync(response, cancellationToken);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw CreateNetworkException(ex);
+        }
+    }
 
     public Task<CustomerInvoiceAccountingPreviewResponse> PreviewCustomerInvoiceAccountingAsync(Guid companyId, Guid invoiceId,
         CustomerInvoiceAccountingApiRequest request, CancellationToken cancellationToken = default) =>

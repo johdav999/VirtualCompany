@@ -118,6 +118,8 @@ internal sealed class FinanceIntegrationApplicationManagementService :
             : command.ClientSecret.Trim();
         var redirectUri = NormalizeRedirectUri(command.RedirectUri);
         var scopes = NormalizeScopes(definition, command.Scopes);
+        if (definition.RequireSecureCallback && !IsRedirectValid(definition, redirectUri))
+            throw new ArgumentException($"Use HTTPS (or loopback HTTP) with callback path {definition.CallbackPath}.", nameof(command));
 
         if (command.Enabled && (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret)))
         {
@@ -291,13 +293,11 @@ internal sealed class FinanceIntegrationApplicationManagementService :
     {
         var definition = GetDefinition(providerKey);
         var effective = await LoadEffectiveAsync(definition, cancellationToken);
-        var supportedScopes = definition.SupportedScopes.ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!effective.Enabled ||
             string.IsNullOrWhiteSpace(effective.ClientId) ||
             string.IsNullOrWhiteSpace(effective.ClientSecret) ||
             !IsRedirectValid(definition, effective.RedirectUri) ||
-            effective.Scopes.Count == 0 ||
-            !effective.Scopes.All(supportedScopes.Contains))
+            !definition.PermitsScopes(effective.Scopes))
         {
             throw new FinanceIntegrationApplicationUnavailableException(definition.DisplayName);
         }
@@ -366,8 +366,7 @@ internal sealed class FinanceIntegrationApplicationManagementService :
         var clientIdConfigured = !string.IsNullOrWhiteSpace(effective.ClientId);
         var clientSecretConfigured = !string.IsNullOrWhiteSpace(effective.ClientSecret);
         var redirectValid = IsRedirectValid(definition, effective.RedirectUri);
-        var supportedScopes = definition.SupportedScopes.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var scopesValid = effective.Scopes.Count > 0 && effective.Scopes.All(supportedScopes.Contains);
+        var scopesValid = definition.PermitsScopes(effective.Scopes);
         var complete = clientIdConfigured && clientSecretConfigured && redirectValid && scopesValid;
         var status = !effective.Enabled
             ? FinanceIntegrationApplicationConfigurationStatuses.Disabled
@@ -417,8 +416,7 @@ internal sealed class FinanceIntegrationApplicationManagementService :
         EffectiveConfiguration effective)
     {
         var redirectValid = IsRedirectValid(definition, effective.RedirectUri);
-        var supportedScopes = definition.SupportedScopes.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var scopesValid = effective.Scopes.Count > 0 && effective.Scopes.All(supportedScopes.Contains);
+        var scopesValid = definition.PermitsScopes(effective.Scopes);
 
         return
         [
@@ -469,6 +467,8 @@ internal sealed class FinanceIntegrationApplicationManagementService :
         string redirectUri) =>
         Uri.TryCreate(redirectUri, UriKind.Absolute, out var redirect) &&
         redirect.Scheme is "http" or "https" &&
+        (!definition.RequireSecureCallback || ((redirect.Scheme == "https" || redirect.IsLoopback)
+            && redirect.Fragment.Length == 0 && redirect.UserInfo.Length == 0 && redirect.Query.Length == 0)) &&
         redirect.AbsolutePath.Equals(definition.CallbackPath, StringComparison.OrdinalIgnoreCase);
 
     private static OAuthApplicationCredentials? DeserializeCredentials(string? json)
@@ -524,6 +524,9 @@ internal sealed class FinanceIntegrationApplicationManagementService :
                 $"Unsupported provider permissions: {string.Join(", ", unsupported)}.",
                 nameof(requestedScopes));
         }
+
+        if (!definition.PermitsScopes(normalized))
+            throw new ArgumentException($"Required provider permissions: {string.Join(", ", definition.RequiredScopes ?? [])}.", nameof(requestedScopes));
 
         return normalized;
     }

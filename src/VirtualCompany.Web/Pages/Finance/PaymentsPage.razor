@@ -13,25 +13,19 @@
     Description="@FinanceText["PaymentsDescription"]"
     LoadingMessage="@FinanceText["LoadingPayments"]"
     ShowShellHeader="false"
-    ShowShellNavigation="false">
+    ShowShellNavigation="false"
+    ShowShellJourney="false">
     <section class="payments-dashboard" aria-labelledby="payments-heading">
-        <div class="finance-overview-header">
-            <div>
-                <span class="finance-overview-kicker">@FinanceText["FinanceModule"]</span>
-                <h1 id="payments-heading" class="finance-overview-title">@FinanceText["Payments"]</h1>
-                <p class="finance-overview-subtitle">@FinanceText["PaymentsDescription"]</p>
-            </div>
-            <div class="finance-overview-header__actions">
-                <a class="btn finance-overview-button finance-overview-button--primary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.PaymentBatches, AccessState.CompanyId))">@FinanceText["PaymentBatches"]</a>
-                <a class="btn finance-overview-button finance-overview-button--primary" href="@BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, AccessState.CompanyId))">@FinanceText["FinanceOverview"]</a>
-                <a class="btn finance-overview-button finance-overview-button--secondary" href="@DashboardHref">@FinanceText["CompanyDashboard"]</a>
-            </div>
-        </div>
+        <PaymentWorkspaceHeader CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole"
+                                HeadingId="payments-heading" Title="@FinanceText["Payments"]">
+            <a class="btn btn-sm btn-primary" href="@BuildFinancePath(FinanceRoutes.PaymentBatches)">@FinanceText["PaymentBatches"]</a>
+        </PaymentWorkspaceHeader>
 
-        <FinanceSectionNav CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole" />
-
-        <form method="get" class="payments-filter-bar">
-            <input type="hidden" name="@FinanceRoutes.CompanyIdQueryKey" value="@AccessState.CompanyId" />
+        <form method="get" action="@FinanceRoutes.Payments" class="payments-filter-bar">
+            @foreach (var field in Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(ClearFiltersHref).Query))
+            {
+                <input type="hidden" name="@field.Key" value="@field.Value.ToString()" />
+            }
             <div class="payments-filter-bar__field">
                 <label for="payment-filter-type">@FinanceText["Type"]</label>
                 <select id="payment-filter-type" name="type">
@@ -41,18 +35,15 @@
                 </select>
             </div>
             <div class="payments-filter-bar__actions">
-                <button class="btn payments-button payments-button--primary" type="submit">@FinanceText["ApplyFilters"]</button>
-                <a class="btn payments-button payments-button--secondary" href="@ClearFiltersHref">@FinanceText["Clear"]</a>
+                <button class="btn btn-sm btn-primary" type="submit">@FinanceText["ApplyFilters"]</button>
+                <a class="btn btn-sm btn-outline-secondary" href="@ClearFiltersHref">@FinanceText["Clear"]</a>
             </div>
         </form>
 
         <div class="payments-layout">
-            <article class="payment-list-card">
+            <article class="payment-list-card" aria-label="@FinanceText["PaymentListDescription"]">
                 <div class="payment-list-card__header">
-                    <div>
-                        <h2>@FinanceText["Payments"]</h2>
-                        <p>@FinanceText["PaymentListDescription"]</p>
-                    </div>
+                    <h2>@FinanceText["Payments"]</h2>
                     <span>@CommonText[Payments.Count == 1 ? "ItemCountOne" : "ItemCountMany", Payments.Count]</span>
                 </div>
 
@@ -62,14 +53,16 @@
                     ErrorMessage="@ListErrorMessage"
                     LoadingTitle="@FinanceText["LoadingPayments"]"
                     LoadingMessage="@FinanceText["FetchingPayments"]"
-                    EmptyTitle="@FinanceText["NoPaymentsMatched"]"
-                    EmptyMessage="@FinanceText["NoPaymentsMatchedDescription"]"
+                    EmptyTitle="@FinanceText[TypeFilterValue is null ? "NoPaymentsRecorded" : "NoPaymentsMatched"]"
+                    EmptyMessage="@FinanceText[TypeFilterValue is null ? "NoPaymentsRecordedDescription" : "NoPaymentsMatchedDescription"]"
                     OnRetry="@ReloadAsync">
                     <div class="payment-list">
                         @foreach (var payment in PaymentItems)
                         {
-                            <a class="@($"payment-list-item {(payment.IsSelected ? "is-selected" : string.Empty)}")" href="@BuildPaymentHref(payment.Id)">
+                            <a class="@($"payment-list-item {(payment.IsSelected ? "is-selected" : string.Empty)}")" href="@BuildPaymentHref(payment.Id)"
+                               aria-current="@(payment.IsSelected ? "page" : null)">
                                 <span class="@($"payment-list-item__icon payment-tone--{payment.IconTone}")" aria-hidden="true">@payment.IconText</span>
+                                <span class="visually-hidden">@payment.TypeLabel</span>
                                 <span class="payment-list-item__main">
                                     <strong>@payment.Reference</strong>
                                     <span>@payment.MethodLabel <span aria-hidden="true">&middot;</span> @payment.DisplayDate</span>
@@ -85,8 +78,9 @@
                 </FinanceDataState>
             </article>
 
-            <aside class="payments-side-stack">
-                <div class="payment-detail-card">
+            @if (PaymentId is not null || Payments.Count > 0)
+            {
+                <aside class="payment-detail-card @(PaymentId.HasValue ? "has-selection" : "")">
                     @if (IsDetailLoading)
                     {
                         <FinanceLoadingState Title="@FinanceText["LoadingPaymentDetail"]" Message="@FinanceText["OpeningPayment"]" />
@@ -98,7 +92,7 @@
                     else if (SelectedPayment is null)
                     {
                         <div class="payment-detail-empty">
-                            <div class="payment-detail-empty__icon" aria-hidden="true">pay</div>
+                            <i class="bi bi-receipt" aria-hidden="true"></i>
                             <h2>@FinanceText["NoPaymentSelected"]</h2>
                             <p>@FinanceText["SelectPayment"]</p>
                         </div>
@@ -117,34 +111,28 @@
                             <div class="payment-detail-panel__amount">@detail.DisplayAmount</div>
 
                             <dl class="payment-detail-list">
-                                <div><dt>@FinanceText["PaymentType"]</dt><dd>@detail.PaymentTypeLabel</dd></div>
-                                <div><dt>@FinanceText["Amount"]</dt><dd>@detail.DisplayAmount</dd></div>
-                                <div><dt>@FinanceText["Status"]</dt><dd>@detail.StatusLabel</dd></div>
-                                <div><dt>@FinanceText["RelatedInvoiceBill"]</dt><dd>@detail.Reference</dd></div>
                                 <div><dt>@FinanceText["PaymentMethod"]</dt><dd>@detail.MethodLabel</dd></div>
                                 <div><dt>@FinanceText["Date"]</dt><dd>@detail.DisplayDate</dd></div>
+                                <div><dt>@FinanceText["RelatedInvoiceBill"]</dt><dd>@detail.Reference</dd></div>
                             </dl>
 
-                            <AgentInsightsPanel
-                                Title="@FinanceText["AgentInsights"]"
-                                Subtitle="@FinanceText["PaymentAgentInsightsSubtitle"]"
-                                EmptyMessage="@FinanceText["NoPaymentAgentInsights"]"
-                                TestId="payment-agent-insights-panel"
-                                Items="@SelectedPayment.AgentInsights" />
+                            @if (SelectedPayment.AgentInsights.Count > 0)
+                            {
+                                <AgentInsightsPanel
+                                    Title="@FinanceText["AgentInsights"]"
+                                    Subtitle="@FinanceText["PaymentAgentInsightsSubtitle"]"
+                                    EmptyMessage="@FinanceText["NoPaymentAgentInsights"]"
+                                    TestId="payment-agent-insights-panel"
+                                    Items="@SelectedPayment.AgentInsights" />
+                            }
                         </div>
                     }
-                </div>
-
-                <section class="payments-laura-card" aria-label="@FinanceText["FinanceManager"]">
-                    <div class="payments-laura-card__avatar" aria-hidden="true">L</div>
-                    <div>
-                        <h2>Laura</h2>
-                        <p class="payments-laura-card__role">@FinanceText["FinanceManager"]</p>
-                    </div>
-                    <p class="payments-laura-card__message">@FinanceText["LauraFinanceMessage"]</p>
-                    <a class="btn payments-button payments-button--primary" href="@LauraHref">@FinanceText["MessageLaura"]</a>
-                </section>
-            </aside>
+                </aside>
+            }
         </div>
+        <footer class="payment-links">
+            <a href="@BuildFinancePath(FinanceRoutes.SupplierBills)">@FinanceText["SupplierBills"]</a>
+            <a href="@LauraHref">@FinanceText["MessageLaura"]</a>
+        </footer>
     </section>
 </FinancePageLayout>

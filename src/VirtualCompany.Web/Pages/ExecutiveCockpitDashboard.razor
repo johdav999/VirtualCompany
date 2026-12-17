@@ -1,3 +1,5 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using System.Diagnostics
 @using System.Diagnostics.Metrics
 @inject ExecutiveCockpitApiClient ApiClient
@@ -9,22 +11,22 @@
     @if (isLoading)
     {
         <div class="wizard-card wizard-card--compact cockpit-card cockpit-card--wide">
-            <h2 class="h5">Executive cockpit</h2>
-            <p class="text-body-secondary mb-0">Loading company-wide dashboard...</p>
+            <h2 class="h5">@OpsText["ExecutiveCockpit"]</h2>
+            <p class="text-body-secondary mb-0">@OpsText["LoadingCompanyWideDashboard"]</p>
         </div>
     }
     else if (!string.IsNullOrWhiteSpace(errorMessage))
     {
         <div class="wizard-card wizard-card--compact cockpit-card cockpit-card--wide">
-            <h2 class="h5">Executive cockpit</h2>
+            <h2 class="h5">@OpsText["ExecutiveCockpit"]</h2>
             <div class="alert alert-danger mb-0">@errorMessage</div>
         </div>
     }
     else if (dashboard is null)
     {
         <div class="wizard-card wizard-card--compact cockpit-card cockpit-card--wide">
-            <h2 class="h5">Executive cockpit</h2>
-            <p class="text-body-secondary mb-0">Dashboard access is not available for this company.</p>
+            <h2 class="h5">@OpsText["ExecutiveCockpit"]</h2>
+            <p class="text-body-secondary mb-0">@OpsText["DashboardAccessIsNotAvailableForThisCompany"]</p>
         </div>
     }
     else
@@ -33,14 +35,14 @@
             <article class="wizard-card wizard-card--compact cockpit-card dashboard-snapshot-panel" data-testid="executive-cockpit-finance-widget">
                 <div class="cockpit-card__header">
                     <div>
-                        <h2 class="h5 mb-1">Finance snapshot</h2>
-                        <p class="text-body-secondary mb-0">Cash balance plus receivable and payable signals for the active company.</p>
+                        <h2 class="h5 mb-1">@FinanceText["FinanceSnapshot"]</h2>
+                        <p class="text-body-secondary mb-0">@OpsText["CashBalancePlusReceivableAndPayableSignalsForThe"]</p>
                     </div>
                     <div class="cockpit-toolbar">
-                        <button class="btn btn-outline-secondary btn-sm" @onclick="RefreshFinanceSnapshotAsync" disabled="@IsWidgetLoading("finance-snapshot")">Refresh snapshot</button>
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="RefreshFinanceSnapshotAsync" disabled="@IsWidgetLoading("finance-snapshot")">@OpsText["RefreshSnapshot"]</button>
                         @if (dashboard.Finance is not null)
                         {
-                            <button class="btn btn-outline-secondary btn-sm" @onclick="RefreshFinanceWidgetAsync" disabled="@IsWidgetLoading("finance")">Refresh finance</button>
+                            <button class="btn btn-outline-secondary btn-sm" @onclick="RefreshFinanceWidgetAsync" disabled="@IsWidgetLoading("finance")">@OpsText["RefreshFinance"]</button>
                         }
                     </div>
                 </div>
@@ -61,14 +63,14 @@
                             <div class="cockpit-card__header">
                                 <div>
                                     <span class="@SeverityBadgeClass(dashboard.Finance.LowCashAlert.Severity)">@dashboard.Finance.LowCashAlert.Severity</span>
-                                    <h4 class="h6 mt-2 mb-1">Low-cash alert</h4>
+                                    <h4 class="h6 mt-2 mb-1">@FinanceText["LowCashAlert"]</h4>
                                     <p class="mb-0">@dashboard.Finance.LowCashAlert.Summary</p>
                                 </div>
                                 <a class="btn btn-outline-secondary btn-sm"
                                    href="@ResolveRoute(dashboard.Finance.LowCashAlert.Route, FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, CompanyId))"
                                    data-testid="executive-cockpit-low-cash-alert-open-detail"
                                    @onclick='() => NavigateToAsync(dashboard.Finance.LowCashAlert.Route, FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, CompanyId), "finance", "low-cash-alert")'
-                                   @onclick:preventDefault="true">Open detail</a>
+                                   @onclick:preventDefault="true">@WorkspaceText["ExecutiveCockpitDashboardOpenDetail"]</a>
                             </div>
                             @if (dashboard.Finance.LowCashAlert.ContributingFactors.Count > 0)
                             {
@@ -85,7 +87,7 @@
                     <section class="wizard-card mt-3 finance-dashboard-section" data-testid="executive-cockpit-financial-health">
                         <div class="d-flex justify-content-between align-items-start gap-3">
                             <div>
-                                <span class="dashboard-kicker">Financial health</span>
+                                <span class="dashboard-kicker">@OpsText["FinancialHealth"]</span>
                                 <h4 class="h6 mt-2 mb-1">@dashboard.Finance.FinancialHealth.Title</h4>
                                 <p class="mb-0 text-body-secondary">@dashboard.Finance.FinancialHealth.Summary</p>
                             </div>
@@ -95,19 +97,19 @@
                         </div>
                         <dl class="cockpit-kpi-list mb-0 mt-3">
                             <div>
-                                <dt>Active insights</dt>
+                                <dt>@OpsText["ActiveInsights"]</dt>
                                 <dd>@dashboard.Finance.FinancialHealth.ActiveInsightCount</dd>
                             </div>
                             <div>
-                                <dt>Critical</dt>
+                                <dt>@OpsText["CompanyOperationPriorityCritical"]</dt>
                                 <dd>@dashboard.Finance.FinancialHealth.CriticalInsightCount</dd>
                             </div>
                             <div>
-                                <dt>High</dt>
+                                <dt>@OpsText["CompanyOperationPriorityHigh"]</dt>
                                 <dd>@dashboard.Finance.FinancialHealth.HighInsightCount</dd>
                             </div>
                             <div>
-                                <dt>Last updated</dt>
+                                <dt>@FinanceText["LastUpdated"]</dt>
                                 <dd>@FormatOptionalDateTime(dashboard.Finance.FinancialHealth.LastUpdatedUtc)</dd>
                             </div>
                         </dl>
@@ -116,14 +118,14 @@
                     <section class="wizard-card mt-3 finance-dashboard-section" data-testid="executive-cockpit-top-finance-actions">
                         <div class="cockpit-card__header">
                             <div>
-                                <span class="dashboard-kicker">Top-3 actions</span>
-                                <h4 class="h6 mt-2 mb-1">Top finance actions</h4>
-                                <p class="mb-0 text-body-secondary">Highest-severity persisted finance insights ordered for follow-up.</p>
+                                <span class="dashboard-kicker">@OpsText["Top3Actions"]</span>
+                                <h4 class="h6 mt-2 mb-1">@OpsText["TopFinanceActions"]</h4>
+                                <p class="mb-0 text-body-secondary">@OpsText["HighestSeverityPersistedFinanceInsightsOrderedForFollowUp"]</p>
                             </div>
                         </div>
                         @if (dashboard.Finance.TopActions.Count == 0)
                         {
-                            <p class="text-body-secondary mt-3 mb-0">No persisted finance actions need attention right now.</p>
+                            <p class="text-body-secondary mt-3 mb-0">@OpsText["NoPersistedFinanceActionsNeedAttentionRightNow"]</p>
                         }
                         else
                         {
@@ -143,9 +145,9 @@
                                                 <strong class="d-block mt-2">@item.Title</strong>
                                                 <div class="text-body-secondary mt-1">@item.Summary</div>
                                                 <div class="small mt-2">@item.Recommendation</div>
-                                                <small class="text-body-secondary d-block mt-2">@item.EntitySummary | @item.LatestUpdatedUtc.ToLocalTime():g</small>
+                                                <small class="text-body-secondary d-block mt-2">@item.EntitySummary | @item.LatestUpdatedUtc.ToLocalTime().ToString("g")</small>
                                             </div>
-                                            <a class="btn btn-sm btn-outline-primary" href="@ResolveRoute(item.Route, FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, CompanyId))">Open</a>
+                                            <a class="btn btn-sm btn-outline-primary" href="@ResolveRoute(item.Route, FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, CompanyId))">@OpsText["AuditOpen"]</a>
                                         </div>
                                     </article>
                                 }
@@ -198,14 +200,14 @@
                     <section class="wizard-card mt-3 finance-dashboard-section" data-testid="executive-cockpit-finance-insights-feed">
                         <div class="cockpit-card__header">
                             <div>
-                                <span class="dashboard-kicker">Insights feed</span>
-                                <h4 class="h6 mt-2 mb-1">Persisted finance insights</h4>
-                                <p class="mb-0 text-body-secondary">Duplicate conditions are grouped and rendered once with an occurrence count.</p>
+                                <span class="dashboard-kicker">@OpsText["InsightsFeed"]</span>
+                                <h4 class="h6 mt-2 mb-1">@OpsText["PersistedFinanceInsights"]</h4>
+                                <p class="mb-0 text-body-secondary">@OpsText["DuplicateConditionsAreGroupedAndRenderedOnceWithAn"]</p>
                             </div>
                         </div>
                         @if (dashboard.Finance.InsightsFeed.Count == 0)
                         {
-                            <p class="text-body-secondary mt-3 mb-0">No persisted finance insights are available for this company.</p>
+                            <p class="text-body-secondary mt-3 mb-0">@OpsText["NoPersistedFinanceInsightsAreAvailableForThisCompany"]</p>
                         }
                         else
                         {
@@ -225,9 +227,9 @@
                                                 <strong class="d-block mt-2">@item.Title</strong>
                                                 <div class="text-body-secondary mt-1">@item.Summary</div>
                                                 <div class="small mt-2">@item.Recommendation</div>
-                                                <small class="text-body-secondary d-block mt-2">@item.EntitySummary | @item.LatestUpdatedUtc.ToLocalTime():g</small>
+                                                <small class="text-body-secondary d-block mt-2">@item.EntitySummary | @item.LatestUpdatedUtc.ToLocalTime().ToString("g")</small>
                                             </div>
-                                            <a class="btn btn-sm btn-outline-secondary" href="@ResolveRoute(item.Route, FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, CompanyId))">Open</a>
+                                            <a class="btn btn-sm btn-outline-secondary" href="@ResolveRoute(item.Route, FinanceRoutes.WithCompanyContext(FinanceRoutes.Home, CompanyId))">@OpsText["AuditOpen"]</a>
                                         </div>
                                     </article>
                                 }
@@ -250,15 +252,15 @@
             <article class="wizard-card wizard-card--compact cockpit-card dashboard-snapshot-panel" data-testid="operations-snapshot-panel">
                 <div class="cockpit-card__header">
                     <div>
-                        <h2 class="h5 mb-1">Operations snapshot</h2>
-                        <p class="text-body-secondary mb-0">Actionable operating counts and threshold-based business signals.</p>
+                        <h2 class="h5 mb-1">@OpsText["OperationsSnapshot"]</h2>
+                        <p class="text-body-secondary mb-0">@OpsText["ActionableOperatingCountsAndThresholdBasedBusinessSignals"]</p>
                     </div>
                     <div class="cockpit-toolbar">
-                        <button class="btn btn-outline-secondary btn-sm" @onclick="RefreshBusinessSignalsAsync" disabled="@IsWidgetLoading("business-signals")">Refresh operations</button>
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="RefreshBusinessSignalsAsync" disabled="@IsWidgetLoading("business-signals")">@OpsText["RefreshOperations"]</button>
                         <a class="btn btn-outline-primary btn-sm"
                            href="@QueuePath"
                            @onclick='() => NavigateToAsync(QueuePath, QueuePath, "operations-snapshot", "open-queue", "Open queue")'
-                           @onclick:preventDefault="true">Open queue</a>
+                           @onclick:preventDefault="true">@WorkspaceText["ExecutiveCockpitDashboardOpenQueue"]</a>
                     </div>
                 </div>
                 @WidgetStatus("business-signals")
@@ -290,18 +292,18 @@
         <article class="wizard-card wizard-card--compact cockpit-card" data-testid="agent-activity-panel">
             <div class="cockpit-card__header">
                 <div>
-                    <h2 class="h5 mb-1">Agent activity</h2>
-                    <p class="text-body-secondary mb-0">Recent dashboard-visible activity from agents, workflows, and operating systems.</p>
+                    <h2 class="h5 mb-1">@OpsText["AgentActivity"]</h2>
+                    <p class="text-body-secondary mb-0">@OpsText["RecentDashboardVisibleActivityFromAgentsWorkflowsAndOperating"]</p>
                 </div>
                 <a class="btn btn-outline-primary btn-sm"
                    href="@ActivityFeedPath"
                    @onclick='() => NavigateToAsync(ActivityFeedPath, ActivityFeedPath, "agent-activity", "open-activity-feed", "Activity feed")'
-                   @onclick:preventDefault="true">Open activity feed</a>
+                   @onclick:preventDefault="true">@WorkspaceText["ExecutiveCockpitDashboardOpenActivityFeed"]</a>
             </div>
 
             @if (dashboard.RecentActivity.Count == 0)
             {
-                <p class="text-body-secondary mt-3 mb-0">No recent activity has been captured for this dashboard session yet.</p>
+                <p class="text-body-secondary mt-3 mb-0">@OpsText["NoRecentActivityHasBeenCapturedForThisDashboard"]</p>
             }
             else
             {
@@ -313,12 +315,12 @@
                                 <div>
                                     <strong>@item.Title</strong>
                                     <div class="text-body-secondary mt-1">@item.Summary</div>
-                                    <small class="text-body-secondary">@item.ActivityType | @item.OccurredUtc.ToLocalTime():g</small>
+                                    <small class="text-body-secondary">@item.ActivityType | @item.OccurredUtc.ToLocalTime().ToString("g")</small>
                                 </div>
                                 <a class="btn btn-sm btn-outline-secondary"
                                    href="@ResolveRoute(item.Route, ActivityFeedPath)"
                                     @onclick='() => NavigateToAsync(item.Route, ActivityFeedPath, "agent-activity", NormalizeCssToken(item.ActivityType), item.Title)'
-                                   @onclick:preventDefault="true">Open</a>
+                                   @onclick:preventDefault="true">@CommonText["Open"]</a>
                             </div>
                         </article>
                     }
@@ -329,8 +331,8 @@
         <article class="wizard-card wizard-card--compact cockpit-card" data-testid="department-cards-panel">
             <div class="cockpit-card__header">
                 <div>
-                    <h2 class="h5 mb-1">Department cards</h2>
-                    <p class="text-body-secondary mb-0">Department dashboards remain compact, showing only the most meaningful non-zero signals.</p>
+                    <h2 class="h5 mb-1">@OpsText["DepartmentCards"]</h2>
+                    <p class="text-body-secondary mb-0">@OpsText["DepartmentDashboardsRemainCompactShowingOnlyTheMostMeaningful"]</p>
                 </div>
             </div>
             <div class="cockpit-kpi-grid mt-3">
@@ -430,7 +432,7 @@
     private string ActivityFeedPath => DashboardRoutes.EnsureCompanyContext("/activity-feed", CompanyId, "/activity-feed");
     private string ResolvedCompanyName => !string.IsNullOrWhiteSpace(CompanyName)
         ? CompanyName!
-        : dashboard?.CompanyName ?? "Workspace dashboard";
+        : dashboard?.CompanyName ?? CommonText["DashboardWorkspace"].Value;
     private bool IsAnyWidgetLoading => loadingWidgets.Count > 0;
     private IReadOnlyList<BusinessSignalViewModel> VisibleBusinessSignals =>
         dashboard?.BusinessSignals
@@ -533,9 +535,9 @@
 
         return
         [
-            new("Pending approvals", dashboard.PendingApprovals.TotalCount, "Approvals still waiting on a decision.", ApprovalsPath, "open-approvals", "Review approvals"),
-            new("Recent alerts", dashboard.Alerts.Count, "Alert volume currently visible to this role.", dashboard.Alerts.FirstOrDefault()?.Route is string alertRoute && !string.IsNullOrWhiteSpace(alertRoute) ? ResolveRoute(alertRoute, ActivityFeedPath) : ActivityFeedPath, "open-alerts", "Review alerts"),
-            new("Active agents", dashboard.SetupState.AgentCount, "Agents configured for this company.", AgentsPath, "open-agents", "Open agents")
+            new("Pending approvals", dashboard.PendingApprovals.TotalCount, OperationsResources.Text("ApprovalsStillWaitingOnADecision"), ApprovalsPath, "open-approvals", OperationsResources.Text("ReviewApprovals")),
+            new(OperationsResources.Text("RecentAlerts"), dashboard.Alerts.Count, OperationsResources.Text("AlertVolumeCurrentlyVisibleToThisRole"), dashboard.Alerts.FirstOrDefault()?.Route is string alertRoute && !string.IsNullOrWhiteSpace(alertRoute) ? ResolveRoute(alertRoute, ActivityFeedPath) : ActivityFeedPath, "open-alerts", OperationsResources.Text("ReviewAlerts")),
+            new(OperationsResources.Text("ActiveAgents"), dashboard.SetupState.AgentCount, OperationsResources.Text("AgentsConfiguredForThisCompany"), AgentsPath, "open-agents", OperationsResources.Text("OpenAgents"))
         ];
     }
 
@@ -569,7 +571,7 @@
             builder.AddAttribute(sequence++, "class", "text-body-secondary mt-2 mb-0");
             builder.AddAttribute(sequence++, "role", "status");
             builder.AddAttribute(sequence++, "aria-live", "polite");
-            builder.AddContent(sequence++, "Refreshing this widget...");
+            builder.AddContent(sequence++, OperationsResources.Text("RefreshingThisWidget"));
             builder.CloseElement();
         }
         else if (widgetErrors.TryGetValue(widgetKey, out var message))
@@ -585,7 +587,7 @@
             builder.OpenElement(sequence++, "p");
             builder.AddAttribute(sequence++, "class", "text-body-secondary mt-2 mb-0");
             builder.AddAttribute(sequence++, "aria-live", "polite");
-            builder.AddContent(sequence++, $"Updated {refreshedUtc.ToLocalTime():g}");
+            builder.AddContent(sequence++, WorkspaceText["WeeklyUpdatedAt", refreshedUtc.ToLocalTime().ToString("g")].Value);
             builder.CloseElement();
         }
     };
@@ -717,7 +719,7 @@
         };
 
     private static string FormatOccurrenceCount(int count) =>
-        count == 1 ? "1 occurrence" : $"{count} occurrences";
+        count == 1 ? OperationsResources.Text("1Occurrence") : $"{count} occurrences";
 
     private static string FormatOptionalDateTime(DateTime? value) =>
         value.HasValue
@@ -760,7 +762,7 @@
         builder.AddContent(sequence++, item.Summary);
         builder.CloseElement();
         builder.OpenElement(sequence++, "small");
-        builder.AddContent(sequence++, $"{item.ActivityType} | {item.OccurredUtc.ToLocalTime():g}");
+        builder.AddContent(sequence++, $"{item.ActivityType} | {item.OccurredUtc.ToLocalTime().ToString("g")}");
         builder.CloseElement();
     };
 
@@ -808,15 +810,15 @@
             {
                 case "review_invoice" when action.TargetId is Guid invoiceId:
                     await FinanceApiClient.StartInvoiceReviewWorkflowAsync(CompanyId, invoiceId);
-                    financeActionStatusMessage = "Invoice review started.";
+                    financeActionStatusMessage = WorkspaceText["InvoiceReviewStarted"].Value;
                     break;
                 case "inspect_anomaly" when action.TargetId is Guid transactionId:
                     await FinanceApiClient.EvaluateTransactionAnomalyAsync(CompanyId, transactionId);
-                    financeActionStatusMessage = "Anomaly inspection submitted.";
+                    financeActionStatusMessage = OperationsResources.Text("AnomalyInspectionSubmitted");
                     break;
                 case "view_cash_position":
                     await FinanceApiClient.EvaluateCashPositionAsync(CompanyId);
-                    financeActionStatusMessage = "Cash position refreshed.";
+                    financeActionStatusMessage = WorkspaceText["CashPositionRefreshed"].Value;
                     break;
                 case "open_finance_summary":
                     break;

@@ -318,7 +318,8 @@ public sealed class FinanceBillReviewState : ICompanyOwnedEntity
     public DetectedBill DetectedBill { get; private set; } = null!;
     public IReadOnlyCollection<FinanceBillReviewAction> Actions => _actions;
 
-    public FinanceBillReviewAction Approve(Guid? actorUserId, string actorDisplayName, string rationale, DateTime occurredUtc, bool hasUnresolvedValidationFailures)
+    public FinanceBillReviewAction Approve(Guid? actorUserId, string actorDisplayName, string rationale, DateTime occurredUtc,
+        bool hasUnresolvedValidationFailures, Guid? historyId = null)
     {
         if (hasUnresolvedValidationFailures)
         {
@@ -326,7 +327,7 @@ public sealed class FinanceBillReviewState : ICompanyOwnedEntity
         }
 
         EnsureActiveReviewStatus("approve");
-        return Transition("approve", FinanceBillInboxStatuses.Approved, actorUserId, actorDisplayName, rationale, occurredUtc);
+        return Transition("approve", FinanceBillInboxStatuses.Approved, actorUserId, actorDisplayName, rationale, occurredUtc, historyId);
     }
 
     public FinanceBillReviewAction Reject(Guid? actorUserId, string actorDisplayName, string rationale, DateTime occurredUtc)
@@ -361,12 +362,14 @@ public sealed class FinanceBillReviewState : ICompanyOwnedEntity
             occurredUtc);
     }
 
-    private FinanceBillReviewAction Transition(string action, string newStatus, Guid? actorUserId, string actorDisplayName, string rationale, DateTime occurredUtc)
+    private FinanceBillReviewAction Transition(string action, string newStatus, Guid? actorUserId,
+        string actorDisplayName, string rationale, DateTime occurredUtc, Guid? historyId = null)
     {
         var priorStatus = FinanceBillInboxStatuses.Normalize(Status);
         Status = FinanceBillInboxStatuses.Normalize(newStatus);
         UpdatedUtc = EntityTimestampNormalizer.NormalizeUtc(occurredUtc, nameof(occurredUtc));
-        var history = new FinanceBillReviewAction(Guid.NewGuid(), CompanyId, Id, DetectedBillId, action, actorUserId, actorDisplayName, priorStatus, Status, rationale, UpdatedUtc);
+        var history = new FinanceBillReviewAction(historyId ?? Guid.NewGuid(), CompanyId, Id, DetectedBillId,
+            action, actorUserId, actorDisplayName, priorStatus, Status, rationale, UpdatedUtc);
         _actions.Add(history);
         return history;
     }

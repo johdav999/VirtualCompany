@@ -1,76 +1,72 @@
+using System.Net;
 using System.Net.Http.Json;
 
 namespace VirtualCompany.Web.Services;
 
-public sealed class SalesAutomationApiClient
+public sealed class SalesAutomationApiClient(ICompanyApiTransport transport, bool offlineMode)
 {
-    private readonly HttpClient _httpClient;
-    private readonly bool _offlineMode;
+    private const string PolicyPath = "api/automation/outbound-policy";
+    private const string QueuePath = "api/review-queue/outbound";
 
-    public SalesAutomationApiClient(HttpClient httpClient, bool offlineMode)
+    public async Task<OutboundAutomationPolicyViewModel> GetPolicyAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
-        _httpClient = httpClient;
-        _offlineMode = offlineMode;
-    }
-
-    public async Task<OutboundAutomationPolicyViewModel> GetPolicyAsync(CancellationToken cancellationToken = default)
-    {
-        if (_offlineMode)
+        if (offlineMode)
         {
             return new OutboundAutomationPolicyViewModel();
         }
 
-        return await _httpClient.GetFromJsonAsync<OutboundAutomationPolicyViewModel>("api/automation/outbound-policy", cancellationToken)
+        return await SendAsync<OutboundAutomationPolicyViewModel>(companyId, HttpMethod.Get, PolicyPath, null, cancellationToken)
             ?? new OutboundAutomationPolicyViewModel();
     }
 
-    public async Task<OutboundAutomationPolicyViewModel> UpdatePolicyAsync(UpdateOutboundAutomationPolicyRequest request, CancellationToken cancellationToken = default)
+    public async Task<OutboundAutomationPolicyViewModel> UpdatePolicyAsync(Guid companyId, UpdateOutboundAutomationPolicyRequest request, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.PutAsJsonAsync("api/automation/outbound-policy", request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<OutboundAutomationPolicyViewModel>(cancellationToken: cancellationToken)
+        return await SendAsync<OutboundAutomationPolicyViewModel>(companyId, HttpMethod.Put, PolicyPath, JsonContent.Create(request), cancellationToken)
             ?? new OutboundAutomationPolicyViewModel();
     }
 
-    public async Task<IReadOnlyList<OutboundReviewQueueItemViewModel>> ListReviewQueueAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<OutboundReviewQueueItemViewModel>> ListReviewQueueAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
-        if (_offlineMode)
+        if (offlineMode)
         {
             return [];
         }
 
-        return await _httpClient.GetFromJsonAsync<IReadOnlyList<OutboundReviewQueueItemViewModel>>("api/review-queue/outbound", cancellationToken)
+        return await SendAsync<IReadOnlyList<OutboundReviewQueueItemViewModel>>(companyId, HttpMethod.Get, QueuePath, null, cancellationToken)
             ?? [];
     }
 
-    public async Task<OutboundReviewQueueDetailViewModel?> GetReviewAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<OutboundReviewQueueDetailViewModel?> GetReviewAsync(Guid companyId, Guid id, CancellationToken cancellationToken = default)
     {
-        if (_offlineMode)
+        if (offlineMode)
         {
             return null;
         }
 
-        return await _httpClient.GetFromJsonAsync<OutboundReviewQueueDetailViewModel>($"api/review-queue/outbound/{id:D}", cancellationToken);
+        return await SendAsync<OutboundReviewQueueDetailViewModel>(companyId, HttpMethod.Get, $"{QueuePath}/{id:D}", null, cancellationToken, allowNotFound: true);
     }
 
-    public Task<OutboundReviewQueueDetailViewModel?> ApproveAsync(Guid id, string? comment, CancellationToken cancellationToken = default) =>
-        DecideAsync(id, "approve", new OutboundReviewDecisionRequest(comment), cancellationToken);
+    public Task<OutboundReviewQueueDetailViewModel?> ApproveAsync(Guid companyId, Guid id, string? comment, CancellationToken cancellationToken = default) =>
+        SendAsync<OutboundReviewQueueDetailViewModel>(companyId, HttpMethod.Post, $"{QueuePath}/{id:D}/approve", JsonContent.Create(new OutboundReviewDecisionRequest(comment)), cancellationToken);
 
-    public Task<OutboundReviewQueueDetailViewModel?> RejectAsync(Guid id, string? comment, CancellationToken cancellationToken = default) =>
-        DecideAsync(id, "reject", new OutboundReviewDecisionRequest(comment), cancellationToken);
+    public Task<OutboundReviewQueueDetailViewModel?> RejectAsync(Guid companyId, Guid id, string? comment, CancellationToken cancellationToken = default) =>
+        SendAsync<OutboundReviewQueueDetailViewModel>(companyId, HttpMethod.Post, $"{QueuePath}/{id:D}/reject", JsonContent.Create(new OutboundReviewDecisionRequest(comment)), cancellationToken);
 
-    public async Task<OutboundReviewQueueDetailViewModel?> EditAndApproveAsync(Guid id, OutboundEditAndApproveRequest request, CancellationToken cancellationToken = default)
+    public Task<OutboundReviewQueueDetailViewModel?> EditAndApproveAsync(Guid companyId, Guid id, OutboundEditAndApproveRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<OutboundReviewQueueDetailViewModel>(companyId, HttpMethod.Post, $"{QueuePath}/{id:D}/edit-and-approve", JsonContent.Create(request), cancellationToken);
+
+    private async Task<T?> SendAsync<T>(Guid companyId, HttpMethod method, string path, HttpContent? content,
+        CancellationToken cancellationToken, bool allowNotFound = false)
     {
-        var response = await _httpClient.PostAsJsonAsync($"api/review-queue/outbound/{id:D}/edit-and-approve", request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<OutboundReviewQueueDetailViewModel>(cancellationToken: cancellationToken);
-    }
+        using var requestContent = content;
+        using var response = await transport.SendAsync(companyId, method, path, requestContent, cancellationToken);
+        if (allowNotFound && response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return default;
+        }
 
-    private async Task<OutboundReviewQueueDetailViewModel?> DecideAsync(Guid id, string action, OutboundReviewDecisionRequest request, CancellationToken cancellationToken)
-    {
-        var response = await _httpClient.PostAsJsonAsync($"api/review-queue/outbound/{id:D}/{action}", request, cancellationToken);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<OutboundReviewQueueDetailViewModel>(cancellationToken: cancellationToken);
+        return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
     }
 }
 

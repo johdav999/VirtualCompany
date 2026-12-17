@@ -12,6 +12,29 @@ namespace VirtualCompany.Api.Tests;
 
 public sealed class FinanceIntegrationSettingsPageTests
 {
+    [Fact]
+    public void Spiris_settings_imports_through_the_selected_company_and_provider()
+    {
+        var companyId = Guid.NewGuid();
+        using var harness = CreateHarness(companyId, ConnectedStatus(), includeSpiris: true);
+        harness.Navigation.NavigateTo($"http://localhost/finance/settings/integrations/spiris?companyId={companyId:D}");
+        var cut = harness.Context.RenderComponent<SettingsPage>(parameters => parameters
+            .Add(x => x.CompanyId, companyId).Add(x => x.ProviderKey, "spiris"));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Spiris", cut.Find(".finance-integration-card h3").TextContent);
+            Assert.DoesNotContain("Approval-gated writes", cut.Markup);
+        });
+        cut.FindAll("button").Single(button => button.TextContent.Trim() == "Sync data").Click();
+        cut.WaitForAssertion(() =>
+        {
+            var request = Assert.Single(harness.Requests.Where(r => r.Method == HttpMethod.Post));
+            Assert.Equal($"/api/companies/{companyId:D}/finance/integrations/spiris/sync", request.RequestUri!.AbsolutePath);
+            Assert.Equal(companyId.ToString(), request.Headers.GetValues("X-Company-Id").Single());
+        });
+    }
+
     [Theory]
     [InlineData(null, "Not connected", "Connect accounting system")]
     [InlineData("pending", "Connecting", "Hide sync history")]
@@ -347,7 +370,8 @@ public sealed class FinanceIntegrationSettingsPageTests
         string historyStatus = "succeeded",
         int historyErrors = 0,
         bool historyEmpty = false,
-        string? historyFailureDetail = null)
+        string? historyFailureDetail = null,
+        bool includeSpiris = false)
     {
         var context = new TestContext().AddVirtualCompanyWebPresentationServices();
         var requests = new List<HttpRequestMessage>();
@@ -372,7 +396,7 @@ public sealed class FinanceIntegrationSettingsPageTests
             var path = request.RequestUri!.AbsolutePath;
             if (path.EndsWith("/finance/integrations", StringComparison.OrdinalIgnoreCase))
             {
-                return Task.FromResult(CreateJsonResponse(new List<FinanceIntegrationProviderResponse>
+                var providers = new List<FinanceIntegrationProviderResponse>
                 {
                     new()
                     {
@@ -381,7 +405,16 @@ public sealed class FinanceIntegrationSettingsPageTests
                         Capabilities = ["invoices", "payments", "write"],
                         Status = status
                     }
-                }));
+                };
+                if (includeSpiris)
+                    providers.Add(new()
+                    {
+                        ProviderKey = "spiris",
+                        DisplayName = "Spiris Bokföring & Fakturering",
+                        Capabilities = ["customers", "suppliers", "invoices", "bills"],
+                        Status = new() { ProviderKey = "spiris", ConnectionId = Guid.NewGuid(), ConnectionStatus = "connected", IsConnected = true }
+                    });
+                return Task.FromResult(CreateJsonResponse(providers));
             }
 
             if (path.EndsWith("/finance/integrations/fortnox/status", StringComparison.OrdinalIgnoreCase))
@@ -399,7 +432,8 @@ public sealed class FinanceIntegrationSettingsPageTests
                 }));
             }
 
-            if (path.EndsWith("/finance/integrations/fortnox/sync", StringComparison.OrdinalIgnoreCase))
+            if (path.EndsWith("/finance/integrations/fortnox/sync", StringComparison.OrdinalIgnoreCase) ||
+                includeSpiris && path.EndsWith("/finance/integrations/spiris/sync", StringComparison.OrdinalIgnoreCase))
             {
                 if (!string.IsNullOrWhiteSpace(syncFailureDetail))
                 {
@@ -408,7 +442,7 @@ public sealed class FinanceIntegrationSettingsPageTests
 
                 return Task.FromResult(CreateJsonResponse(new FinanceIntegrationSyncResultResponse
                 {
-                    ProviderKey = "fortnox",
+                    ProviderKey = includeSpiris ? "spiris" : "fortnox",
                     CompanyId = companyId,
                     ConnectionId = status.ConnectionId ?? Guid.NewGuid(),
                     StartedUtc = new DateTime(2026, 4, 30, 10, 0, 0, DateTimeKind.Utc),
@@ -420,7 +454,8 @@ public sealed class FinanceIntegrationSettingsPageTests
                 }));
             }
 
-            if (path.EndsWith("/finance/integrations/fortnox/sync-history", StringComparison.OrdinalIgnoreCase))
+            if (path.EndsWith("/finance/integrations/fortnox/sync-history", StringComparison.OrdinalIgnoreCase) ||
+                includeSpiris && path.EndsWith("/finance/integrations/spiris/sync-history", StringComparison.OrdinalIgnoreCase))
             {
                 if (!string.IsNullOrWhiteSpace(historyFailureDetail))
                 {

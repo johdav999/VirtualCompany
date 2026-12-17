@@ -15,6 +15,11 @@ public sealed class ApprovalReviewMaterialHasher(IServiceProvider services)
     {
         var handler = services.GetKeyedService<IApprovalTargetHandler>(ApprovalTargetEntityTypeValues.Parse(approval.TargetEntityType));
         var material = handler is null ? null : await handler.GetReviewMaterialAsync(approval, cancellationToken);
+        return ComputeHash(approval, material);
+    }
+
+    internal static string ComputeHash(ApprovalRequest approval, object? material)
+    {
         var node = JsonSerializer.SerializeToNode(new { approval.CompanyId, approval.TargetEntityId, approval.TargetEntityType, approval.ApprovalType, approval.RequiredRole, approval.RequiredUserId, approval.ThresholdContext, material });
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonical(node))));
     }

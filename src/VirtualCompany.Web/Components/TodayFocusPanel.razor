@@ -1,3 +1,5 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @implements IDisposable
 @inject TodayFocusApiClient TodayFocusApiClient
 @inject NavigationManager Navigation
@@ -7,8 +9,8 @@
 @if (CompanyId == Guid.Empty)
 {
     <section class="wizard-card dashboard-summary">
-        <span class="dashboard-kicker">Today's focus</span>
-        <p class="text-body-secondary mb-0">Select a company context to load focus items.</p>
+        <span class="dashboard-kicker">@OpsText["TodaySFocus"]</span>
+        <p class="text-body-secondary mb-0">@OpsText["SelectACompanyContextToLoadFocusItems"]</p>
     </section>
 }
 else if (isLoading)
@@ -16,11 +18,11 @@ else if (isLoading)
     <section class="wizard-card dashboard-summary" aria-busy="true" data-testid="today-focus-loading">
         <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
             <div>
-                <span class="dashboard-kicker">Today's focus</span>
+                <span class="dashboard-kicker">@OpsText["TodaySFocus"]</span>
                 <h2 class="h4 mb-1">@DisplayTitle</h2>
-                <p class="text-body-secondary mb-0">Loading prioritized work for the current workspace.</p>
+                <p class="text-body-secondary mb-0">@OpsText["LoadingPrioritizedWorkForTheCurrentWorkspace"]</p>
             </div>
-            <span class="badge text-bg-light">Loading</span>
+            <span class="badge text-bg-light">@OpsText["Loading"]</span>
         </div>
 
         <div class="row g-3">
@@ -45,15 +47,15 @@ else if (isLoading)
 else if (!string.IsNullOrWhiteSpace(errorMessage))
 {
     <section class="wizard-card dashboard-summary">
-        <span class="dashboard-kicker">Today's focus</span>
+        <span class="dashboard-kicker">@OpsText["TodaySFocus"]</span>
         <div class="alert alert-danger mb-0">@errorMessage</div>
     </section>
 }
 else if (items.Count == 0)
 {
     <section class="wizard-card dashboard-summary" data-testid="today-focus-empty">
-        <span class="dashboard-kicker">Today's focus</span>
-        <p class="text-body-secondary mb-0">No focus items are ready for this workspace yet.</p>
+        <span class="dashboard-kicker">@OpsText["TodaySFocus"]</span>
+        <p class="text-body-secondary mb-0">@OpsText["NoFocusItemsAreReadyForThisWorkspaceYet"]</p>
     </section>
 }
 else
@@ -61,11 +63,11 @@ else
     <section class="wizard-card dashboard-summary" data-testid="today-focus-panel">
         <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
             <div>
-                <span class="dashboard-kicker">Today's focus</span>
+                <span class="dashboard-kicker">@OpsText["TodaySFocus"]</span>
                 <h2 class="h4 mb-1">@DisplayTitle</h2>
-                <p class="text-body-secondary mb-0">Cross-domain work ranked into one queue for the current tenant.</p>
+                <p class="text-body-secondary mb-0">@OpsText["CrossDomainWorkRankedIntoOneQueueForThe"]</p>
             </div>
-            <span class="badge text-bg-light" data-testid="today-focus-count">@items.Count item@(items.Count == 1 ? string.Empty : "s")</span>
+            <span class="badge text-bg-light" data-testid="today-focus-count">@WorkspaceText[items.Count == 1 ? "TodayFocusCountOne" : "TodayFocusCountMany", items.Count]</span>
         </div>
         <div class="row g-3">
             @for (var index = 0; index < items.Count; index++)
@@ -108,7 +110,7 @@ else
     private IReadOnlyList<FocusItemViewModel> items = Array.Empty<FocusItemViewModel>();
     private string DisplayTitle =>
         Title.Contains("focus", StringComparison.OrdinalIgnoreCase) || Title.Contains('\u00e2')
-            ? "Top operational priorities"
+            ? OperationsResources.Text("TopOperationalPriorities")
             : Title;
 
     protected override async Task OnParametersSetAsync()
@@ -146,7 +148,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Unexpected error while loading today's focus items for company {CompanyId}.", CompanyId);
-            errorMessage = "Today's focus is temporarily unavailable.";
+            errorMessage = OperationsResources.Text("TodaySFocusIsTemporarilyUnavailable");
         }
         finally
         {

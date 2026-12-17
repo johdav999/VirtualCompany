@@ -1,0 +1,201 @@
+@inject IStringLocalizer<SharedAgentChatResources> Text
+@inject NavigationManager Navigation
+
+<aside id="vc-agent-chat" class="shared-agent-chat" aria-labelledby="vc-agent-chat-title"
+       @ref="panel" @onkeydown="HandleKeyAsync">
+    <header class="shared-agent-chat__header">
+        <div class="shared-agent-chat__heading">
+            <h2 id="vc-agent-chat-title">@Text["Title"]</h2>
+            <button type="button" class="chat-icon-button" data-chat-close
+                    title="@Text["Close"]" aria-label="@Text["Close"]" @onclick="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6" /></svg>
+            </button>
+        </div>
+        @if (loaded && !forbidden)
+        {
+            <label for="vc-chat-recipient" class="visually-hidden">@Text["Recipient"]</label>
+            <select id="vc-chat-recipient" @ref="recipientSelect" value="@RecipientValue"
+                    @onchange="SelectRecipient" disabled="@sending">
+                @if (RecipientUnavailable)
+                {
+                    <option value="@RecipientValue" selected disabled>@Text["Recipient"]</option>
+                }
+                <option value="" selected="@(selectedRecipient is null)">@Text["AllAgents"]</option>
+                @foreach (var agent in agents.Values.Where(agent => agent.CanReceive).OrderBy(agent => agent.DisplayName))
+                {
+                    <option value="@agent.Id.ToString("D")" selected="@(selectedRecipient == agent.Id)">@agent.DisplayName</option>
+                }
+            </select>
+            <label class="form-check form-switch shared-agent-chat__auto-open">
+                <input type="checkbox" class="form-check-input" role="switch"
+                       checked="@autoOpenPages" disabled="@(!navigationPreferenceReady)" @onchange="SetAutoOpenPagesAsync" />
+                <span class="form-check-label">@Text["AutoOpenPages"]</span>
+            </label>
+        }
+    </header>
+
+    <div @ref="scrollport" class="shared-agent-chat__scroll" tabindex="0" aria-label="@Text["Title"]">
+        @if (forbidden)
+        {
+            <p class="shared-agent-chat__notice" role="status">@Text["Forbidden"]</p>
+        }
+        else if (!loaded && !readFailed)
+        {
+            <p class="shared-agent-chat__notice" role="status">
+                @Text["Loading"]
+                <a class="shared-agent-chat__reload" href="@Navigation.Uri" data-enhance-nav="false">@CommonText["ReloadPage"]</a>
+            </p>
+        }
+        @if (!forbidden && readFailed)
+        {
+            <div class="shared-agent-chat__notice" role="status">
+                @Text["ReadFailed"]
+                <button class="btn btn-link btn-sm" type="button" @onclick="RefreshAsync">@Text["Retry"]</button>
+            </div>
+        }
+        @if (loaded && activityFailed)
+        {
+            <p class="shared-agent-chat__notice" role="status">@Text["ActivityFailed"]</p>
+        }
+        @if (loaded && hasOlder)
+        {
+            <button type="button" class="btn btn-link btn-sm chat-load-older" @onclick="LoadOlderAsync" disabled="@loadingOlder">
+                @Text[loadingOlder ? "LoadingOlder" : "LoadOlder"]
+            </button>
+        }
+        @if (olderFailed)
+        {
+            <p class="shared-agent-chat__notice" role="status">@Text["OlderFailed"]</p>
+        }
+        <div role="log" aria-label="@Text["Title"]" aria-relevant="additions text" class="shared-agent-chat__timeline">
+            @if (loaded && messages.Count == 0 && activity.Count == 0 && awaitingReplies.Count == 0)
+            {
+                <p class="shared-agent-chat__notice">@Text["Empty"]</p>
+            }
+            @foreach (var day in Transcript.GroupBy(entry => DateOnly.FromDateTime(InCompanyZone(entry.OccurredAt).DateTime)))
+            {
+                <div @key="day.Key" class="shared-agent-chat__day">
+                    <div class="chat-day-divider">
+                        @(day.Key == DateOnly.FromDateTime(InCompanyZone(DateTimeOffset.UtcNow).DateTime)
+                            ? Text["Today"].Value : LocalDateTime.Date(day.Key))
+                    </div>
+                    @foreach (var entry in day)
+                    {
+                        var agent = entry.AgentId is Guid id ? agents.GetValueOrDefault(id) : null;
+                        var sender = entry.IsOwn ? Text["You"].Value : agent?.DisplayName ?? entry.SenderName
+                            ?? Text[entry.AgentId.HasValue ? "Agent" : entry.IsSystem ? "System" : "TeamMember"].Value;
+                        var isPreview = entry.Message is { } preview && previews.ContainsKey(preview.Id) && !messages.ContainsKey(preview.Id);
+                        <article @key="entry.Id" class="chat-entry @(entry.IsOwn ? "chat-entry--mine" : entry.IsSystem ? "chat-entry--system" : null)"
+                                 data-chat-entry="@entry.Id" aria-busy="@(isPreview ? "true" : null)">
+                            @if (entry.AgentId.HasValue)
+                            {
+                                <AgentPortrait AvatarUrl="@agent?.AvatarUrl" DisplayName="@sender" Department="@(agent?.Department ?? "")" Compact="true" />
+                            }
+                            <div class="chat-entry__content">
+                                <div class="chat-entry__meta">
+                                    <span>
+                                        <strong>@sender</strong>
+                                        @if (!string.IsNullOrWhiteSpace(agent?.RoleName))
+                                        {
+                                            <span class="chat-entry__role"> · @agent.RoleName</span>
+                                        }
+                                    </span>
+                                    <time datetime="@entry.OccurredAt.ToString("O")" title="@LocalDateTime.DateTime(entry.OccurredAt)">
+                                        @LocalDateTime.Time(TimeOnly.FromDateTime(InCompanyZone(entry.OccurredAt).DateTime))
+                                    </time>
+                                </div>
+                                <div class="chat-entry__bubble @(entry.Message?.SenderType == "user" ? null : "chat-entry__bubble--response")">
+                                    @if (entry.Work is { } work)
+                                    {
+                                        <SharedAgentChatReply Body="@work.Body" Kind="activity">
+                                            <span class="chat-entry__activity-status" data-status="@work.Status" title="@work.Title">
+                                                @ActivityStatus(work)
+                                            </span>
+                                            @if (AgentWorkRoutes.Local(work.WorkUrl, CompanyId) is { } workRoute)
+                                            {
+                                                <a class="chat-work-link" href="@workRoute">
+                                                    @ActivityLinkText(workRoute)
+                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7m-8 0h8v8" /></svg>
+                                                </a>
+                                            }
+                                        </SharedAgentChatReply>
+                                    }
+                                    else if (entry.Message is { } message)
+                                    {
+                                        @if (message.SenderType == "user")
+                                        {
+                                            var recipient = message.AgentId is Guid recipientId
+                                                ? agents.GetValueOrDefault(recipientId)?.DisplayName ?? Text["Agent"].Value
+                                                : Text["AllAgents"].Value;
+                                            <small class="chat-entry__recipient">@Text["AddressedTo", recipient]</small>
+                                            <p>@message.Body</p>
+                                        }
+                                        else if (message.InvoiceFollowUp is { } invoiceFollowUp)
+                                        {
+                                            <SharedAgentChatInvoiceFollowUpCard Result="invoiceFollowUp" CompanyId="CompanyId" Reply="@message.Body" />
+                                        }
+                                        else if (message.OverdueInvoices is { } overdueInvoices)
+                                        {
+                                            <SharedAgentChatInvoiceCard Result="overdueInvoices" CompanyId="CompanyId" />
+                                        }
+                                        else if (message.ApprovalId is Guid approvalId)
+                                        {
+                                            <SharedAgentChatReply Body="@message.Body" Kind="approval">
+                                                <a class="chat-work-link" href="@ApprovalPath(message, approvalId)">
+                                                    @Text["ReviewApproval"]
+                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-5-5 5 5-5 5" /></svg>
+                                                </a>
+                                            </SharedAgentChatReply>
+                                        }
+                                        else
+                                        {
+                                            <SharedAgentChatReply Body="@message.Body" Kind="@(entry.IsSystem ? "system" : "agent")" />
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+        @foreach (var (requestId, pending) in awaitingReplies)
+        {
+            <div @key="requestId" class="shared-agent-chat__waiting" role="status" data-testid="agent-chat-awaiting-reply">
+                <span class="shared-agent-chat__waiting-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                @DescribeProgress(pending)
+            </div>
+        }
+    </div>
+
+    @if (loaded && !forbidden)
+    {
+        <footer class="shared-agent-chat__footer">
+            @if (RecipientUnavailable)
+            {
+                <p class="shared-agent-chat__composer-status" role="status">@Text["RecipientUnavailable"]</p>
+            }
+            else if (!AnyRecipients)
+            {
+                <p class="shared-agent-chat__composer-status" role="status">@Text["NoRecipients"]</p>
+            }
+            @if (sendFailed)
+            {
+                <p class="shared-agent-chat__composer-status" role="status">@Text["SendFailed"]</p>
+            }
+            <form class="shared-agent-chat__composer" @onsubmit="SendAsync" @onsubmit:preventDefault>
+                <label for="vc-agent-chat-message" class="visually-hidden">@Text["Composer"]</label>
+                <textarea id="vc-agent-chat-message" rows="2" maxlength="4000" @bind="draft" @bind:event="oninput"
+                          placeholder="@ComposerPlaceholder" disabled="@(sending || !AnyRecipients)"></textarea>
+                <div class="shared-agent-chat__compose-actions">
+                    <button class="chat-icon-button" type="button" title="@Text["ChooseAgent"]" aria-label="@Text["ChooseAgent"]"
+                            disabled="@(!AnyRecipients || sending)" @onclick="FocusRecipientAsync">@@</button>
+                    <button class="chat-icon-button chat-send" type="submit" title="@Text["Send"]" aria-label="@Text["Send"]"
+                            disabled="@(!CanSend)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 4 16 8-16 8 3-8-3-8Zm3 8h13" /></svg>
+                    </button>
+                </div>
+            </form>
+        </footer>
+    }
+</aside>

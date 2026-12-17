@@ -242,7 +242,17 @@ public static class FinanceAgentCoverageCatalogue
         {
             Capability(FinanceAgentCoverageCapabilityIds.DailyCash, "Daily cash and liquidity",
                 "Inspect current cash facts used by daily Finance operations.",
-                Read("get_cash_balance", "Read cash balance", ["cash_account", "cash_balance"])),
+                Read("get_cash_balance", "Read cash balance", ["cash_account", "cash_balance"]),
+                Read(FinanceCashOverviewAgentToolIds.ReadDailyBrief, "Read the daily Finance briefing", ["cash_balance", "open_obligation", "finance_work"]),
+                Read(FinanceCashOverviewAgentToolIds.ReadCashForecast, "Read the cash forecast and timing scenarios",
+                    ["cash_balance", "cash_forecast", "coverage"]),
+                Read(FinanceCashOverviewAgentToolIds.ReviewFollowUp, "Review an obligation and optional forecast timing change",
+                    ["open_obligation", "cash_forecast", "finance_work"]),
+                Read(FinanceCashOverviewAgentToolIds.ReadFollowUp, "Read a tracked Finance follow-up", ["finance_work"]),
+                Execute(FinanceCashOverviewAgentToolIds.CreateFollowUp, "Track a Finance follow-up",
+                    ["open_obligation", "cash_forecast", "finance_work"], "/work"),
+                Execute(FinanceCashOverviewAgentToolIds.UpdateFollowUp, "Assign or complete a tracked Finance follow-up",
+                    ["finance_work"], "/work")),
 
             Capability(FinanceAgentCoverageCapabilityIds.TransactionReview, "Transaction review and categorization",
                 "Inspect transactions, identify review needs, recommend categorization, and apply a supervised category change.",
@@ -253,6 +263,35 @@ public static class FinanceAgentCoverageCatalogue
                 Execute("categorize_transaction", "Categorize transaction", ["finance_transaction"], "/finance/transactions"),
                 Execute(FinanceGuardedCommandToolIds.CategorizeTransactions, "Categorize a bounded transaction batch",
                     ["finance_transaction", "expected_category", "per_item_decision"], "/finance/transactions")),
+
+            Capability("finance.subscriptions", "Supplier subscriptions and recurring costs",
+                "Inspect supplier agreements, trace charges to source records, and prepare evidence-backed changes.",
+                SupplierSubscriptionAgentToolIds.Reads.Select(tool =>
+                    Read(tool, Humanize(tool), ["supplier_agreement", "receipt_evidence", "supplier_bill", "cash_forecast"]))
+                    .Concat(SupplierSubscriptionAgentToolIds.Recommendations.Select(tool =>
+                        Recommend(tool, Humanize(tool), ["supplier_agreement", "agreement_version", "proposed_change"])))
+                    .Concat(SupplierSubscriptionAgentToolIds.Commands.Select(tool =>
+                        Execute(tool, Humanize(tool), ["supplier_agreement", "supplier_bill", "receipt_evidence", "review_hash"],
+                            "/finance/supplier-subscriptions")))
+                    .ToArray()),
+
+            Capability("finance.payments", "Payment preparation and settlement",
+                "Validate payment instructions, coordinate review, and reconcile confirmed settlement evidence.",
+                FinancePaymentsAgentTools.Reads.Select(tool => Read(tool, Humanize(tool),
+                    ["payment_batch", "provider_outcome", "confirmed_bank_evidence"]))
+                    .Concat(FinancePaymentsAgentTools.Recommendations.Select(tool =>
+                        Recommend(tool, Humanize(tool), ["open_obligation", "beneficiary_state", "duplicate_payment_validation"])))
+                    .Concat(FinancePaymentsAgentTools.Commands.Select(tool => Execute(tool, Humanize(tool),
+                        ["reviewed_payment_batch", "current_beneficiary_state", "approved_settlement_evidence"], "/finance/payments/batches")))
+                    .ToArray()),
+
+            Capability("finance.issues", "Finance issues and follow-ups",
+                "Prioritize source-backed exceptions and follow their decisions and verified resolution.",
+                FinanceIssueAgentToolIds.Reads.Select(tool => Read(tool, Humanize(tool),
+                    ["bank_statement_import", "source_document", "invoice_delivery", "approval", "cash_forecast", "bank_transaction"]))
+                    .Concat(FinanceIssueAgentToolIds.Commands.Select(tool =>
+                        Execute(tool, Humanize(tool), ["finance_issue_source", "review_hash", "assigned_work_task"], "/work")))
+                    .ToArray()),
 
             Capability(FinanceAgentCoverageCapabilityIds.InvoiceReview, "Invoice review",
                 "Inspect invoice-review queues, prepare a decision, and invoke the governed approval-status command.",
@@ -288,17 +327,50 @@ public static class FinanceAgentCoverageCatalogue
 
             Capability(FinanceAgentCoverageCapabilityIds.PayablesOperations, "Payables, bills, and subscriptions",
                 "Inspect and coordinate the full supplier-bill, payable, allocation, and subscription lifecycle.",
-                Gap("payables_full_lifecycle", "Full payables lifecycle agent coverage", FinanceAgentCoverageSupportStates.Unsupported,
-                    "Broad payables tools are scheduled for a later P2 slice.", "Use the Bills, Payments, and Supplier subscriptions workspaces.", "/finance/bills")),
+                Read(SupplierBillAccountingAgentToolIds.ReadPostingState, "Read supplier-bill accounting status",
+                    ["supplier_bill", "supplier_bill_accounting"]),
+                Recommend(SupplierBillAccountingAgentToolIds.PrepareAccounting, "Prepare a supplier-bill accounting preview",
+                    ["supplier_bill", "source_document", "accounting_preview"]),
+                Execute(SupplierBillAccountingAgentToolIds.SubmitAccounting, "Submit supplier-bill accounting for approval",
+                    ["supplier_bill", "accounting_preview", "approval"], "/finance/supplier-bills"),
+                Execute(SupplierBillAccountingAgentToolIds.RequestPaymentProposal, "Request supplier bill payment proposal approval",
+                    ["supplier_bill", "payment_proposal", "approval"], "/finance/supplier-bills"),
+                Execute(SupplierBillAccountingAgentToolIds.PostApproved, "Post approved supplier-bill accounting",
+                    ["supplier_bill", "supplier_bill_accounting", "approval"], "/finance/supplier-bills"),
+                Read(SupplierBillIntakeAgentTools.ListInbox, "List supplier bill inbox items", ["finance_inbox", "source_document"]),
+                Read(SupplierBillIntakeAgentTools.ReadInboxItem, "Review one supplier bill inbox item",
+                    ["finance_inbox", "source_document", "supplier_match", "duplicate_review"]),
+                Execute(SupplierBillIntakeAgentTools.ScanMailbox, "Queue the Finance mailbox scan",
+                    ["finance_mailbox"], "/finance/mailbox"),
+                Execute(SupplierBillIntakeAgentTools.ApplyBusinessReview, "Apply a reviewed supplier bill business decision",
+                    ["finance_inbox", "approval", "source_document"], "/finance/bill-inbox"),
+                Execute(SupplierBillIntakeAgentTools.LinkSourcePdf, "Link the verified supplier bill source PDF",
+                    ["finance_inbox", "mailbox_attachment", "source_document"], "/finance/bill-inbox"),
+                Execute(SupplierBillIntakeAgentTools.RequestFortnoxRegistration, "Request registration of a reviewed supplier bill in Fortnox",
+                    ["finance_inbox", "fortnox_supplier_invoice", "approval"], "/finance/bill-inbox"),
+                Execute(SupplierBillIntakeAgentTools.ApplyFortnoxDraftAction, "Apply a reviewed Fortnox supplier bill action",
+                    ["supplier_bill", "fortnox_supplier_invoice", "source_document", "approval"], "/finance/supplier-bills"),
+                Gap("supplier_subscription_administration", "Manage supplier subscriptions", FinanceAgentCoverageSupportStates.Unsupported,
+                    "Supplier subscriptions are managed in their owning workflow.", "Open Supplier subscriptions.", "/finance/supplier-subscriptions")),
 
             Capability(FinanceAgentCoverageCapabilityIds.CustomerBillingAndReceivables, "Customer billing and receivables",
                 "Inspect and coordinate customer drafts, delivery, collections, allocations, and corrections.",
-                Gap("customer_billing_full_lifecycle", "Full billing and receivables agent coverage", FinanceAgentCoverageSupportStates.Unsupported,
-                    "Broad customer billing and receivables tools are not registered yet.", "Use the Invoices and Receivables workspaces.", "/finance/invoices")),
+                [
+                    .. CustomerInvoiceWorkflowAgentTools.Reads.Select(tool =>
+                        Read(tool, Humanize(tool), ["customer_invoice", "draft", "collection", "delivery"])),
+                    .. CustomerInvoiceWorkflowAgentTools.Recommendations.Select(tool =>
+                        tool is CustomerInvoiceWorkflowAgentTools.PrepareDraft or CustomerInvoiceWorkflowAgentTools.PrepareReminder or
+                            CustomerInvoiceWorkflowAgentTools.PrepareSchedule
+                            ? AccountingDraftRecommend(tool, Humanize(tool), ["customer_invoice", "version", "billing_policy"])
+                            : Recommend(tool, Humanize(tool), ["customer_invoice", "payment_evidence", "accounting_policy"])),
+                    .. CustomerInvoiceWorkflowAgentTools.Commands.Select(tool =>
+                        Execute(tool, Humanize(tool), ["customer_invoice", "version", "approval", "delivery"], "/finance/invoices"))
+                ]),
 
             Capability(FinanceAgentCoverageCapabilityIds.LedgerAndFinancialReporting, "Ledger, periods, and financial reporting",
                 "Inspect journals, accounts, periods, trial balance, statements, report definitions, and immutable snapshots.",
-                FinanceLedgerAgentReadToolIds.All.Concat(VirtualCompany.Application.Reporting.ReportAgentToolIds.All).Select(tool => Read(tool, Humanize(tool), tool switch
+                FinanceLedgerAgentReadToolIds.All.Concat(VirtualCompany.Application.Reporting.ReportAgentToolIds.All)
+                    .Concat(VirtualCompany.Application.Reporting.ReportAgentToolIds.SupplementalReads).Select(tool => Read(tool, Humanize(tool), tool switch
                 {
                     FinanceLedgerAgentReadToolIds.LookupAccounts => ["accounting_chart", "finance_account"],
                     FinanceLedgerAgentReadToolIds.ReadFiscalPeriods => ["fiscal_period"],
@@ -310,7 +382,11 @@ public static class FinanceAgentCoverageCatalogue
                     FinanceLedgerAgentReadToolIds.ReadReportSnapshot => ["immutable_report_snapshot", "checksum"],
                     FinanceLedgerAgentReadToolIds.ReadSourceDrilldown => ["report_line", "posted_journal", "source_evidence"],
                     _ => ["authoritative_finance_records"]
-                })).ToArray()),
+                })).Append(Execute(VirtualCompany.Application.Reporting.ReportAgentToolIds.Generate,
+                    "Generate a retained Finance report", ["report_definition", "report_parameters", "source_evidence"],
+                    "/finance/reports")).Concat(VirtualCompany.Application.Reporting.ReportAgentToolIds.ScheduleWrites
+                        .Select(tool => Execute(tool, Humanize(tool), ["report_definition", "report_schedule", "company_actor"],
+                            "/finance/reports"))).ToArray()),
 
             Capability(FinanceAgentCoverageCapabilityIds.BankAndReconciliation, "Banking, statement imports, and reconciliation",
                 "Inspect bank connectivity and reconcile imported statement evidence.",
@@ -333,6 +409,14 @@ public static class FinanceAgentCoverageCatalogue
                         FinancePermissions.Approve))
                     .Append(AccountingDraftRecommend(FinanceAccountingDraftAgentToolIds.CreateReconciliationDecisionDraft,
                         "Create reconciliation decision draft", ["reconciliation_record_version", "reconciliation_rule", "source_evidence"]))
+                    .Concat(FinanceTransactionsAgentToolIds.All.Select(tool => FinanceTransactionsAgentToolIds.ActionFor(tool) switch
+                    {
+                        ToolActionType.Read => Read(tool, Humanize(tool), ["statement_import_job", "statement_row"]),
+                        ToolActionType.Recommend => Recommend(tool, Humanize(tool), ["reconciliation_rule", "versioned_bank_evidence"]),
+                        _ => Execute(tool, Humanize(tool), ["reconciliation_rule", "versioned_import_or_reconciliation"],
+                            tool == FinanceTransactionsAgentToolIds.DecideImportConflict
+                                ? "/finance/transactions/imports" : "/finance/accounting/reconciliation")
+                    }))
                     .ToArray()),
 
             Capability(FinanceAgentCoverageCapabilityIds.AdvancedAccounting, "Advanced accounting",
@@ -357,6 +441,9 @@ public static class FinanceAgentCoverageCatalogue
                         "Submit reviewed accounting draft for approval",
                         ["manual_journal_draft", "source_record_version", "approval_policy"],
                         "/finance/accounting/manual-journals"))
+                    .Append(Read(FinanceAccountingDraftAgentToolIds.ReadPostingEvidence,
+                        "Verify a posted voucher against its draft and approval",
+                        ["manual_journal_draft", "posted_journal", "approval", "source_record_version"]))
                     .Concat(FinanceOperationalProposalAgentToolIds.RecommendationTools
                         .Where(tool => tool is FinanceOperationalProposalAgentToolIds.ProposeAccountingSchedule or
                             FinanceOperationalProposalAgentToolIds.PreviewCurrencyRevaluation or

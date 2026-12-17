@@ -15,6 +15,7 @@ public sealed class CompanySettings
 {
     public string? Locale { get; set; }
     public string? TemplateId { get; set; }
+    public string? DocumentationRefreshMode { get; set; }
     public CompanyOnboardingSettings Onboarding { get; set; } = new();
     public IDictionary<string, bool> FeatureFlags { get; set; } = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
     public IDictionary<string, JsonNode?> Extensions { get; set; } = new Dictionary<string, JsonNode?>(StringComparer.OrdinalIgnoreCase);

@@ -1,3 +1,4 @@
+@using VirtualCompany.Web.Localization.Operations
 @page "/dashboard/planning/scenarios"
 @rendermode InteractiveServer
 @using VirtualCompany.Web.Services
@@ -23,7 +24,7 @@ else { <p role="status">@message</p> }
         try { var user = await Onboarding.GetCurrentUserContextAsync(requested); if (location != Navigation.Uri) return;
             var selected = requested ?? user?.ActiveCompany?.CompanyId;
             if (selected.HasValue && user?.Memberships.Any(x => x.CompanyId == selected && x.Status == "active") == true) { company = selected; if (!requested.HasValue) Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("companyId", selected), replace: true); }
-            else message = "Choose an authorized company before planning."; }
+            else message = OperationsResources.Text("ChooseAnAuthorizedCompanyBeforePlanning"); }
         catch (Exception ex) when (ex is OnboardingApiException or HttpRequestException) { if (location == Navigation.Uri) message = ex.Message; }
     }
 }

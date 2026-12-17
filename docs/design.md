@@ -92,7 +92,7 @@ Sections:
 Structure:
 
 - Label
-- Value, large
+- Value, with compact amount sizing for currency totals
 - Trend, color-coded
 
 ---
@@ -149,6 +149,11 @@ Laura, Finance Manager
 - Headings: 600 weight
 - Body: 400 weight
 
+Use the shared `--vc-amount-size` and `--vc-amount-size-compact` tokens
+for prominent monetary values in summaries, reports, and detail panels.
+Both sizes follow the root text size. Use tabular numerals and allow long
+amounts to wrap within the card. Use regular body typography for money in tables.
+
 ---
 
 ## Interaction Principles
@@ -188,6 +193,7 @@ The production app shell uses these primary destinations:
 - **Agent team**: the operational Kanban with Finance, Sales, and Support agent rows and the stages Planned, In progress, Waiting for human approval, and Completed.
 - **Finance**: daily finance work organized as Overview, Cash, Customer invoices, Supplier bills, Payments, Transactions, and Issues.
 - **Sales**: daily sales work organized around Overview, Prospects, Pipeline, Campaigns, and customer or deal detail.
+- **Products**: the overview shows current offers, customer feedback, and the next open action for a selected product. Feedback includes manual entries, linked Sales timeline notes, and linked Support cases, with links back to the original records. The catalog retains offering versions and approval history, and campaigns and deals link to the exact offering revision. The optional product roadmap groups actions under Now, Next, and Later, with product and owner filters and links to existing tracker issues.
 - **Support**: case queue and case details, with Knowledge as the secondary support workspace.
 - **Work**: the shared action center for Tasks, Approvals, Messages, and Notifications.
 
@@ -218,20 +224,30 @@ The current consolidation references are stored in `docs/design/references/`:
 
 - `app-shell-navigation-reference.png`
 - `executive-overview-reference.png`
+- [Dashboard priorities across periods and areas](design/references/dashboard-priority-panels-reference.png)
 - `agent-team-kanban-reference.png`
 - `work-center-reference.png`
 - `agent-settings-reference.png`
 - `agent-authority-approval-reference.png`
 - `finance-consolidated-overview-reference.png`
+- `finance-overview-metrics-reference.png`
+- [Compact amount typography](design/references/compact-amount-typography-reference.png)
 - `finance-supplier-bills-reference.png`
+- [Finance approvals in the bill and invoice workflows](design/references/finance-in-flow-approvals-reference.png)
 - `sales-overview-reference.png`
 - `sales-prospects-reference.png`
+- `product-offerings-catalog.png`
+- `product-planning-reference.png`
+- `product-feedback-sources-reference.png`
+- `product-offerings-marketing.png`
+- `product-offerings-sales.png`
 - `support-cases-reference.png`
 - `support-knowledge-reference.png`
 - `settings-hub-reference.png`
 - `swedish-accounting-setup-reference.png`
 - `swedish-vat-statutory-reporting-reference.png`
 - `native-invoice-editor-issue-reference.png`
+- `customer-invoice-workflow-compact-reference.png`
 - `native-receivables-collections-reference.png`
 - `native-receivables-operations-reference.png`
 - `finance-agent-coverage-reference.png`
@@ -239,6 +255,21 @@ The current consolidation references are stored in `docs/design/references/`:
 - `responsibility-assignments-settings-reference.png`
 - `responsibility-driven-monthly-workspace-reference.png`
 - `microsoft-365-guided-connection-reference.png`
+
+Dashboard priorities use a compact list with area icons. The first view shows
+the recorded finding, its urgency when known, and a link to the underlying
+record. Expand a row for the next action, owner, dates, and evidence context.
+Show the five highest priorities first and keep remaining items available.
+Day, week, and month follow their selected area. Planning views use the
+objectives, blockers, and modeled consequences available for that period.
+
+The compact customer invoice reference places invoice identity, payment state, totals,
+due date, and the next available action above supporting evidence. The draft editor
+keeps its five steps and calculated summary together. Reviews use the approval
+linked to the selected record, with policy and history available on demand.
+The finance approval reference places the selected request alongside the owning
+supplier bill or customer invoice. Work links to that record with the exact approval
+selected. A retained request can be reviewed there after the workflow has moved on.
 
 The responsibility settings reference was generated from
 `responsibility-assignments-settings-reference-prompt.md`. It defines the stacked

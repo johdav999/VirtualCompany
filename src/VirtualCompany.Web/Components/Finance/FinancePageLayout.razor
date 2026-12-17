@@ -30,6 +30,7 @@ else
         Area="@Area"
         ShowHeader="@ShowShellHeader"
         ShowNavigation="@ShowShellNavigation"
+        ShowJourney="@ShowShellJourney"
         ReportStyle="@ReportStyle">
         @ChildContent
     </FinanceModuleShell>
@@ -50,6 +51,7 @@ else
     [Parameter] public string Area { get; set; } = "Finance";
     [Parameter] public bool ShowShellHeader { get; set; } = true;
     [Parameter] public bool ShowShellNavigation { get; set; } = true;
+    [Parameter] public bool ShowShellJourney { get; set; } = true;
     [Parameter] public bool ReportStyle { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

@@ -34,6 +34,19 @@ public sealed class FinanceAutonomyWorkflowTemplateTests
             Assert.NotEmpty(template.ApprovalBehavior);
             Assert.NotEmpty(template.Name.En);
             Assert.NotEmpty(template.Name.Sv);
+            var spanish = FinanceAutonomyTemplatePresentation.ForCulture(template, System.Globalization.CultureInfo.GetCultureInfo("es-ES"));
+            Assert.All(new[] { spanish.Name, spanish.Description, spanish.TaskTitle, spanish.NextHumanAction }, field =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(field.Es));
+                Assert.Equal(field.Es, field.Value);
+                Assert.NotEqual(field.En, field.Es);
+            });
+            Assert.Equal(template.Code, spanish.Code);
+            Assert.Equal(template.RequestPayload, spanish.RequestPayload);
+            Assert.NotEqual(template.ApprovalBehavior, spanish.ApprovalBehavior);
+            Assert.Equal(template.StopConditions.Count, spanish.StopConditions.Count);
+            Assert.Equal(template.ExpectedTasksOrDrafts.Count, spanish.ExpectedTasksOrDrafts.Count);
+            Assert.All(spanish.StopConditions.Concat(spanish.ExpectedTasksOrDrafts), text => Assert.False(string.IsNullOrWhiteSpace(text)));
             Assert.NotEmpty(template.TaskTitle.En);
             Assert.NotEmpty(template.TaskTitle.Sv);
             Assert.NotEmpty(template.NextHumanAction.En);
@@ -47,6 +60,41 @@ public sealed class FinanceAutonomyWorkflowTemplateTests
             Assert.Contains("provider_or_credential_change", template.UnsupportedEffects);
             Assert.Contains("external_communication", template.UnsupportedEffects);
         });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Spanish_internal_task_presentation_handles_legacy_and_recorded_labels_without_rewriting_history(bool hasRecordedSpanish)
+    {
+        var template = FinanceAutonomyWorkflowTemplateCatalogue.Find(FinanceAutonomyWorkflowTemplateCodes.StaleCashEvidence)!;
+        var payload = new Dictionary<string, JsonNode?>
+        {
+            ["templateCode"] = template.Code,
+            ["templateVersion"] = template.Version,
+            ["nextHumanAction"] = template.NextHumanAction.En
+        };
+        if (hasRecordedSpanish) payload["localizedTitleEs"] = "Título registrado al crear la tarea";
+        var task = new VirtualCompany.Domain.Entities.WorkTask(Guid.NewGuid(), Guid.NewGuid(),
+            "finance.autonomy.workflow." + template.Code, template.TaskTitle.En, template.Description.En,
+            VirtualCompany.Domain.Enums.WorkTaskPriority.Normal, null, null, "system", null,
+            payload, triggerSource: "finance_autonomy_workflow_template");
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+            Assert.Equal(hasRecordedSpanish ? "Título registrado al crear la tarea" : template.TaskTitle.Es,
+                FinanceAutonomyTaskPresentation.Title(task));
+            Assert.Equal(template.Description.Es, FinanceAutonomyTaskPresentation.Description(task));
+            var display = FinanceAutonomyTaskPresentation.Input(task, new Dictionary<string, JsonNode?>(payload));
+            Assert.Equal(template.NextHumanAction.Es, display["nextHumanAction"]!.GetValue<string>());
+            Assert.Equal(template.TaskTitle.En, task.Title);
+            Assert.Equal(template.NextHumanAction.En, task.InputPayload["nextHumanAction"]!.GetValue<string>());
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Theory]

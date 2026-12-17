@@ -9,6 +9,9 @@ public sealed class MarketingPlansState
     public MarketingDailyReviewViewModel? DailyReview { get; set; }
     public MarketingCampaignPortfolioProposalViewModel? PortfolioProposal { get; set; }
     public PrepareMarketingCampaignPortfolioViewModel? PendingPortfolio { get; set; }
+    public string PortfolioOffer { get; set; } = "";
+    public string PortfolioCallToAction { get; set; } = "";
+    public string PortfolioChannel { get; set; } = "email";
     public string? PlanActionMessage { get; set; }
     public bool ShowPlanForm { get; set; } = false;
     public GuidedWorkSessionViewModel? PlanWorkshopDraft { get; set; }

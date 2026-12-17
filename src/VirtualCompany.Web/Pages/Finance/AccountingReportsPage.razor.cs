@@ -41,7 +41,6 @@ public partial class AccountingReportsPage : FinancePageBase
     private GeneralLedgerAccountResponse? SelectedLedgerAccount { get; set; }
     private string View { get; set; } = "trial";
     private bool IsStatementView => View is "profit-loss" or "balance-sheet";
-    private static string StatementLabel(string sv, string en) => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv" ? sv : en;
     private bool IsReportLoading { get; set; }
     private bool IsActing { get; set; }
     private string CloseReason { get; set; } = string.Empty;
@@ -84,7 +83,7 @@ public partial class AccountingReportsPage : FinancePageBase
             IsUnitedKingdomVat = setup?.Configuration?.PolicyPackKey == "uk-domestic-vat-candidate";
             Periods = years.SelectMany(x => x.Periods).OrderByDescending(x => x.StartDate).ToList();
             if (RequestedPeriodId is Guid invalid && !Periods.Any(p => p.Id == invalid))
-            { ClearReports(); SelectedPeriodId = Guid.Empty; ActionError = "The requested period is unavailable in this company. Select a period to continue."; return; }
+            { ClearReports(); SelectedPeriodId = Guid.Empty; ActionError = FinanceText["TheRequestedPeriodIsUnavailableInThisCompanySelectAPeriodToContinue"].Value; return; }
             SelectedPeriodId = RequestedPeriodId is Guid requested && Periods.Any(p => p.Id == requested) ? requested :
                 Periods.Any(p => p.Id == SelectedPeriodId) ? SelectedPeriodId :
                 Periods.FirstOrDefault(x => !x.IsClosed)?.Id ?? Periods.FirstOrDefault()?.Id ?? Guid.Empty;

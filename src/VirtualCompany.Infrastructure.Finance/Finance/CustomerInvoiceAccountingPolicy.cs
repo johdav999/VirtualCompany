@@ -283,15 +283,19 @@ public sealed class CustomerInvoiceAccountingPolicy : ICustomerInvoiceAccounting
         }
 
         var evidence = new List<ProposedAccountingEvidence>();
+        var hasTestCopy = false;
         if (invoice.DocumentId.HasValue)
         {
             var document = await _dbContext.CompanyKnowledgeDocuments.IgnoreQueryFilters().AsNoTracking()
                 .SingleOrDefaultAsync(x => x.CompanyId == query.CompanyId && x.Id == invoice.DocumentId.Value, cancellationToken);
-            var checksum = document?.Metadata.TryGetValue("checksum_sha256", out var checksumNode) == true ? checksumNode?.ToString() : null;
+            hasTestCopy = document is not null && CustomerInvoicePdf.IsTestCopy(document.Metadata);
+            var checksum = CustomerInvoicePdf.AccountingChecksum(document);
             if (document is not null && !string.IsNullOrWhiteSpace(checksum))
                 evidence.Add(new(document.Id, checksum, document.Title));
         }
-        if (pack?.Definition.RetentionAndLockPolicy.RequiresEvidenceForPosting == true && evidence.Count == 0)
+        if (hasTestCopy)
+            Add(issues, CustomerInvoiceAccountingReasonCodes.OriginalEvidenceRequired, CustomerInvoicePdf.OriginalEvidenceMessage);
+        else if (pack?.Definition.RetentionAndLockPolicy.RequiresEvidenceForPosting == true && evidence.Count == 0)
             Add(issues, CustomerInvoiceAccountingReasonCodes.EvidenceRequired, "Attach the source invoice document before posting.");
 
         if (existing?.Status == CustomerInvoiceAccountingStatuses.Posted)

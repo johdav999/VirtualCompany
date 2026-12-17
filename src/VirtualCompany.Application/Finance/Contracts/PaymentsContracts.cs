@@ -31,6 +31,34 @@ public sealed record ExportSupplierInvoicePaymentInstructionCommand(
     string ExportMode = "register_payment",
     string ProviderKey = FinanceIntegrationProviderKeys.Fortnox);
 
+public sealed record ReadSupplierBillPaymentReviewQuery(Guid CompanyId, Guid BillId);
+public sealed record RequestReviewedSupplierBillPaymentProposalCommand(Guid CompanyId, Guid BillId, Guid ActorUserId, string ExpectedPaymentHash);
+
+public sealed record SupplierBillPaymentReviewDto(Guid BillId, decimal OutstandingAmount, string Currency, DateTime DueUtc,
+    string SettlementStatus, Guid? ProposalId, Guid? ProposalApprovalId, string? ProposalStatus, string? ExportStatus,
+    string? ReviewHash, string? BlockingReason, IReadOnlyList<SupplierBillReconciliationEvidenceDto> Reconciliation,
+    IReadOnlyList<SupplierBillAllocationEvidenceDto> Allocations);
+
+public sealed record SupplierBillReconciliationEvidenceDto(Guid GroupId, string Status, Guid? BankTransactionId, DateTime UpdatedUtc);
+public sealed record SupplierBillAllocationEvidenceDto(Guid PaymentId, decimal Amount, string Currency, string Status);
+
+public sealed class SupplierBillPaymentReviewException(string reasonCode) : Exception(reasonCode)
+{
+    public string ReasonCode { get; } = reasonCode;
+}
+
+public static class SupplierBillPaymentReviewReasons
+{
+    public const string BillNotFound = "supplier_bill_not_found";
+    public const string NotPosted = "supplier_bill_payment_requires_posting";
+    public const string AuthorityUnavailable = "supplier_bill_payment_authority_unavailable";
+    public const string NotPayable = "supplier_bill_payment_not_payable";
+    public const string ExistingProposal = "supplier_bill_payment_existing_proposal";
+    public const string ReconcileExport = "supplier_bill_payment_reconcile_export";
+    public const string StaleReview = "supplier_bill_payment_review_stale";
+    public const string ActorRequired = "supplier_bill_payment_actor_required";
+}
+
 public interface IFinanceSupplierPaymentProposalService
 {
     Task<SupplierInvoicePaymentProposalDto> RequestPaymentProposalAsync(
@@ -40,5 +68,9 @@ public interface IFinanceSupplierPaymentProposalService
     Task<SupplierInvoicePaymentProposalDto> ExportPaymentInstructionAsync(
         ExportSupplierInvoicePaymentInstructionCommand command,
         CancellationToken cancellationToken);
+
+    Task<SupplierBillPaymentReviewDto> ReadReviewAsync(ReadSupplierBillPaymentReviewQuery query, CancellationToken cancellationToken);
+    Task<SupplierInvoicePaymentProposalDto> RequestReviewedProposalAsync(
+        RequestReviewedSupplierBillPaymentProposalCommand command, CancellationToken cancellationToken);
 }
 

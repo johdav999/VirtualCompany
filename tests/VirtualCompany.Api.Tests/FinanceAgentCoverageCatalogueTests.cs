@@ -30,9 +30,9 @@ public sealed class FinanceAgentCoverageCatalogueTests
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        Assert.Equal(18, manifests.Count);
-        Assert.Equal(110, operations.Length);
-        Assert.Equal(100, toolOperations.Length);
+        Assert.Equal(21, manifests.Count);
+        Assert.Equal(188, operations.Length);
+        Assert.Equal(179, toolOperations.Length);
         Assert.Equal(registeredFinanceTools, toolOperations.Select(operation => operation.ToolName!)
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase));
         Assert.Equal(toolOperations.Length, toolOperations.Select(operation => operation.ToolName)
@@ -84,18 +84,18 @@ public sealed class FinanceAgentCoverageCatalogueTests
         Assert.Equal(FinanceAgentCoverageVersions.V1, result.CatalogueVersion);
         Assert.Equal(authority.AuthorityVersion, result.AuthorityVersion);
         Assert.Equal(authority.AuthorityHash, result.AuthorityHash);
-        Assert.Equal(18, result.Counts.TotalCapabilities);
-        Assert.Equal(110, result.Counts.TotalOperations);
-        Assert.Equal(100, result.Counts.RegisteredTools);
-        Assert.Equal(48, result.Counts.ImplementedRead);
-        Assert.Equal(34, result.Counts.ImplementedRecommendDraft);
-        Assert.Equal(18, result.Counts.ImplementedExecute);
+        Assert.Equal(21, result.Counts.TotalCapabilities);
+        Assert.Equal(188, result.Counts.TotalOperations);
+        Assert.Equal(179, result.Counts.RegisteredTools);
+        Assert.Equal(83, result.Counts.ImplementedRead);
+        Assert.Equal(43, result.Counts.ImplementedRecommendDraft);
+        Assert.Equal(53, result.Counts.ImplementedExecute);
         Assert.Equal(2, result.Counts.ConfigurationDependent);
-        Assert.Equal(2, result.Counts.Unsupported);
+        Assert.Equal(1, result.Counts.Unsupported);
         Assert.Equal(6, result.Counts.HumanOnly);
-        Assert.Equal(82, result.Counts.EffectiveAvailable);
-        Assert.Equal(18, result.Counts.EffectiveApprovalRequired);
-        Assert.Equal(10, result.Counts.EffectiveGaps);
+        Assert.Equal(126, result.Counts.EffectiveAvailable);
+        Assert.Equal(53, result.Counts.EffectiveApprovalRequired);
+        Assert.Equal(9, result.Counts.EffectiveGaps);
 
         var selfApproval = result.Capabilities.SelectMany(capability => capability.Operations)
             .Single(operation => operation.Id == "self_approval");

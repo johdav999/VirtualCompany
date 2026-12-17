@@ -50,7 +50,8 @@ public sealed class FortnoxOutboundActionExecutor : IFortnoxOutboundActionExecut
         CancellationToken cancellationToken)
     {
         var command = await _dbContext.FinanceIntegrationWriteCommands
-            .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == writeRequestId, cancellationToken)
+            .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == writeRequestId &&
+                (x.ConnectionId == null || x.Connection!.CompanyId == companyId && x.Connection.ProviderKey == FinanceIntegrationProviderKeys.Fortnox), cancellationToken)
             ?? throw new KeyNotFoundException("Accounting-system action was not found.");
         if (_testAccountingQueue is not null && !TestCompanyAccountingWorkerContext.IsDispatching(companyId, writeRequestId) &&
             await _testAccountingQueue.TryQueueAsync(companyId, writeRequestId, cancellationToken))

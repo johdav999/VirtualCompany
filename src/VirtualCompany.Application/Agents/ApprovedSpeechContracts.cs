@@ -6,7 +6,8 @@ public sealed record ApprovedSpeechProfile(bool Available, string Model, string 
     public bool SupportsVoice(string voice) => (AvailableVoices ?? [Voice]).Contains(voice, StringComparer.Ordinal);
 }
 public sealed record ApprovedSpeechRequest(Guid CompanyId, Guid UserId, Guid AgentId, string Text,
-    string Language, string Voice, string ConfigurationVersion, string OperationId);
+    string Language, string Voice, string ConfigurationVersion, string OperationId,
+    string Purpose = "approved_sales_narration");
 public sealed record ApprovedSpeechResult(byte[] Pcm, string Transcript, string Model, string ProviderResponseId,
     int InputTokens, int OutputTokens, string UsageJson, bool ContentMatches, string? FailureCode = null);
 

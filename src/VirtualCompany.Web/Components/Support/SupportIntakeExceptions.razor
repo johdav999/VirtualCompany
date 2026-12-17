@@ -1,0 +1,66 @@
+@using VirtualCompany.Shared.Contracts.Support
+@inject SupportApiClient Api
+@inject IStringLocalizer<SupportIntakeResources> Text
+@implements IDisposable
+
+@if (error)
+{
+    <p role="alert">@Text["QueueError"] <button class="btn btn-link" type="button" @onclick="Read">@Text["Reload"]</button></p>
+}
+@if (data is { } queue && queue.ReviewsTotal + queue.FailuresTotal > 0)
+{
+    <details class="intake-attention">
+        <summary><SupportCaseIcon Name="flag" /> @Text["Attention", queue.ReviewsTotal + queue.FailuresTotal]</summary>
+        @foreach (var r in queue.SenderReviews)
+        {
+            <p><a href="@($"/support/cases/{r.CaseId:D}?companyId={CompanyId:D}")">@r.CaseNumber · @Text["ReviewTitle"]</a> <span>@r.Sender</span></p>
+        }
+        @foreach (var failure in queue.Failures)
+        {
+            <p><strong>@(failure.Subject ?? Text["MailboxMessage"].Value)</strong>
+                <span>@Text[failure.Stage == "draft" ? "DraftFailed" : "IntakeFailed"]</span>
+                <span>@Text[failure.RetryUtc.HasValue ? "RetryScheduled" : "NeedsRetry"]</span>
+                <button type="button" disabled="@(busy || failure.Attempts == 0)" class="btn btn-link" @onclick="() => Retry(failure.Id)">@Text["Retry"]</button>
+            </p>
+        }
+    </details>
+}
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public int RefreshVersion { get; set; }
+    private (Guid, int) active;
+    private SupportIntakeQueue? data;
+    private bool busy, error;
+    private CancellationTokenSource lifetime = new();
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (active == (CompanyId, RefreshVersion)) return Task.CompletedTask;
+        active = (CompanyId, RefreshVersion);
+        lifetime.Cancel(); lifetime.Dispose(); lifetime = new();
+        data = null; error = false; busy = false;
+        return CompanyId == Guid.Empty ? Task.CompletedTask : Read();
+    }
+    private async Task Read()
+    {
+        var ct = lifetime.Token;
+        try
+        {
+            var loaded = await Api.IntakeQueueAsync(CompanyId, ct);
+            if (!ct.IsCancellationRequested) { data = loaded; error = false; }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (SupportApiException) { if (!ct.IsCancellationRequested) { data = null; error = true; } }
+    }
+    private async Task Retry(Guid id)
+    {
+        if (busy) return;
+        var ct = lifetime.Token; busy = true;
+        try { await Api.RetryIntakeAsync(CompanyId, id, ct); if (!ct.IsCancellationRequested) await Read(); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (SupportApiException) { if (!ct.IsCancellationRequested) error = true; }
+        finally { if (!ct.IsCancellationRequested) busy = false; }
+    }
+    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+}

@@ -31,7 +31,8 @@ public sealed partial class LocalizationQualityGateTests
     public void SupportedCultures_HaveValidUniqueSelectorMetadata()
     {
         Assert.Equal("en-GB", SupportedWebCultures.Default);
-        Assert.Equal(2, SupportedWebCultures.All.Count);
+        Assert.Contains(SupportedWebCultures.All, item => item.Name == "es-ES" && item.DisplayName == "Español (España)");
+        Assert.Contains(SupportedWebCultures.All, value => value.Name == "fr-FR" && value.DisplayName == "Français (France)");
         Assert.Equal(SupportedWebCultures.All.Count, SupportedWebCultures.All.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(SupportedWebCultures.All, item =>
         {
@@ -56,6 +57,33 @@ public sealed partial class LocalizationQualityGateTests
     }
 
     [Fact]
+    public void EveryWebCatalogHasExplicitSwedishKeysAndMatchingFormatArguments()
+    {
+        var root = Path.Combine(RepositoryRoot(), "src", "VirtualCompany.Web", "Localization");
+        foreach (var sourcePath in Directory.EnumerateFiles(root, "*.resx", SearchOption.AllDirectories)
+                     .Where(path => !Path.GetFileNameWithoutExtension(path).Contains('.')))
+        {
+            var swedishPath = Path.ChangeExtension(sourcePath, "sv-SE.resx");
+            Assert.True(File.Exists(swedishPath), $"Missing Swedish catalog for {sourcePath}");
+            var source = Entries(sourcePath);
+            var swedish = Entries(swedishPath);
+            Assert.Equal(source.Keys.Order(StringComparer.Ordinal), swedish.Keys.Order(StringComparer.Ordinal));
+            foreach (var (key, value) in source)
+            {
+                var translated = swedish[key];
+                Assert.False(string.IsNullOrWhiteSpace(translated), $"{swedishPath}: {key}");
+                Assert.Equal(Arguments(value), Arguments(translated));
+            }
+        }
+
+        static Dictionary<string, string> Entries(string path) => XDocument.Load(path).Root!.Elements("data")
+            .ToDictionary(node => (string)node.Attribute("name")!, node => node.Element("value")!.Value);
+
+        static string[] Arguments(string value) => Regex.Matches(value, @"(?<!\{)\{(\d+)(?:[,}:])")
+            .Select(match => match.Groups[1].Value).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
     public void EverySupportedCulture_HasEveryResourceFamilyWithValidFormats()
     {
         foreach (var family in RequiredResourceFamilies)
@@ -74,6 +102,66 @@ public sealed partial class LocalizationQualityGateTests
             }
         }
     }
+
+    [Theory]
+    [InlineData("fr-FR")]
+    [InlineData("es-ES")]
+    public void WebAndMobileCatalogs_ContainEveryKeyAndPreserveFormatArguments(string culture)
+    {
+        var src = Path.Combine(RepositoryRoot(), "src");
+        foreach (var project in new[] { "VirtualCompany.Web", "VirtualCompany.Mobile" })
+        {
+            var directory = Path.Combine(src, project, "Localization");
+            foreach (var source in Directory.EnumerateFiles(directory, "*.resx", SearchOption.AllDirectories)
+                .Where(path => !Path.GetFileNameWithoutExtension(path).Contains('.')))
+            {
+                var satellite = Path.ChangeExtension(source, culture + ".resx");
+                Assert.True(File.Exists(satellite), $"Missing {culture} catalog for {source}.");
+                var neutral = Entries(source);
+                var localized = Entries(satellite);
+                Assert.Equal(neutral.Keys.Order(StringComparer.Ordinal), localized.Keys.Order(StringComparer.Ordinal));
+                foreach (var (key, value) in localized)
+                {
+                    Assert.False(string.IsNullOrWhiteSpace(value), $"{satellite}/{key}");
+                    Assert.Equal(Arguments(neutral[key]), Arguments(value));
+                }
+            }
+        }
+
+        static Dictionary<string, string> Entries(string path) => XDocument.Load(path).Root!.Elements("data")
+            .ToDictionary(node => (string)node.Attribute("name")!, node => (string)node.Element("value")!);
+        static string[] Arguments(string value) => Regex.Matches(value, @"\{\d+[^{}]*\}")
+            .Select(match => match.Value).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public void SpanishSatellite_HasEveryWebResourceAndItsFormatArguments()
+    {
+        var assembly = typeof(CommonResources).Assembly;
+        var spanish = CultureInfo.GetCultureInfo("es-ES");
+        foreach (var name in assembly.GetManifestResourceNames()
+                     .Where(name => name.EndsWith(".resources", StringComparison.Ordinal)))
+        {
+            var manager = new ResourceManager(name[..^".resources".Length], assembly);
+            var source = Read(manager, CultureInfo.InvariantCulture);
+            // Disable parent lookup so missing satellites cannot pass using English.
+            var satellite = manager.GetResourceSet(spanish, createIfNotExists: true, tryParents: false);
+            Assert.True(satellite is not null, $"Missing Spanish satellite for {name}");
+            var entries = satellite.Cast<DictionaryEntry>().ToDictionary(x => (string)x.Key, x => (string)x.Value!);
+            Assert.Equal(source.Keys.Order(), entries.Keys.Order());
+            foreach (var (key, original) in source)
+            {
+                var value = entries[key];
+                Assert.False(string.IsNullOrWhiteSpace(value), $"{name}/{key} is empty.");
+                Assert.Equal(FormatArguments(original), FormatArguments(value));
+                AssertValidCompositeFormat(name, spanish.Name, key, value);
+            }
+        }
+    }
+
+    private static string[] FormatArguments(string value) =>
+        Regex.Matches(value, @"(?<!\{)\{\d+(?:,[^}:]+)?(?::[^}]+)?\}")
+            .Select(match => match.Value).Order(StringComparer.Ordinal).ToArray();
 
     [Fact]
     public void UnsupportedCulture_FallsBackToCompleteSourceResources()
@@ -131,13 +219,9 @@ public sealed partial class LocalizationQualityGateTests
 
     private static void AssertValidCompositeFormat(string family, string culture, string key, string value)
     {
-        var indexes = Regex.Matches(value, "\\{([0-9]+)(?:[^}]*)?\\}")
-            .Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture))
-            .ToArray();
-        var arguments = Enumerable.Repeat<object>(1, indexes.Length == 0 ? 0 : indexes.Max() + 1).ToArray();
         try
         {
-            _ = string.Format(CultureInfo.GetCultureInfo(culture.Length == 0 ? SupportedWebCultures.Default : culture), value, arguments);
+            _ = System.Text.CompositeFormat.Parse(value);
         }
         catch (FormatException exception)
         {

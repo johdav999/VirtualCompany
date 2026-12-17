@@ -2,16 +2,16 @@
     <div class="d-flex align-items-center gap-3">
         <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
         <div>
-            <h2 class="h5 mb-2">@Title</h2>
-            <p class="text-body-secondary mb-0">@Message</p>
+            <h2 class="h5 mb-2">@(Title ?? FinanceText["LoadingFinanceSummary"].Value)</h2>
+            <p class="text-body-secondary mb-0">@(Message ?? FinanceText["FetchingTheLatestFinanceData"].Value)</p>
         </div>
     </div>
 </section>
 
 @code {
     [Parameter]
-    public string Title { get; set; } = "Loading finance summary";
+    public string? Title { get; set; }
 
     [Parameter]
-    public string Message { get; set; } = "Fetching the latest finance data.";
+    public string? Message { get; set; }
 }

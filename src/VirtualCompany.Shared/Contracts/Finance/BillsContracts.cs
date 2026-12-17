@@ -34,12 +34,40 @@ public sealed record FinanceBillDetailDto(Guid Id, Guid CounterpartyId, string C
     public SupplierInvoiceEnrichmentActionDto? EnrichmentAction { get; set; } = EnrichmentAction;
     public PaidSupplierBillExpenseAvailabilityDto? PaidExpensePostingAvailability { get; set; } = PaidExpensePostingAvailability;
     public SupplierBillAccountingStateDto? Accounting { get; set; } = Accounting;
+    public SupplierBillPostingApprovalDto? PostingApproval { get; set; }
+    public IReadOnlyDictionary<string, SupplierBillCompletionActorDto>? CompletionActors { get; set; }
     public string Source { get; set; } = Source;
 
     public FinanceBillDetailDto() : this(default !, default !, string.Empty, string.Empty, default !, default !, default !, string.Empty, string.Empty, new(), new(), [], string.Empty, string.Empty, string.Empty, string.Empty, default !, string.Empty, default !, [], default !, default !, default !, [], default !, default !, default !, string.Empty)
     {
     }
 }
+
+public sealed record SupplierBillCompletionActorDto(string Kind, string? DisplayName);
+
+public static class SupplierBillProgressKeys
+{
+    public const string Received = "received";
+    public const string Checked = "checked";
+    public const string Supplier = "supplier";
+    public const string BillApproval = "bill_approval";
+    public const string Fortnox = "fortnox";
+    public const string AccountingPreparation = "accounting_preparation";
+    public const string AccountingApproval = "accounting_approval";
+    public const string LedgerPosting = "ledger_posting";
+    public const string PaymentApproval = "payment_approval";
+    public const string PaymentRegistration = "payment_registration";
+    public const string Settled = "settled";
+}
+
+public static class SupplierBillCompletionActorKinds
+{
+    public const string Agent = "agent";
+    public const string User = "user";
+    public const string System = "system";
+}
+
+public sealed record SupplierBillPostingApprovalDto(Guid Id, string Status, bool IsCurrent);
 
 public sealed record FinanceBillDto(Guid Id, Guid CounterpartyId, string CounterpartyName, string BillNumber, DateTime ReceivedUtc, DateTime DueUtc, decimal Amount, string Currency, string Status, FinanceLinkedDocumentDto? LinkedDocument, string Source = "simulation", string PostingStatus = "booked", string SettlementStatus = "unpaid", string DueStatus = "not_due", string DocumentKind = "supplier_invoice", string? ProviderStatus = null, string ProcessingStatus = "none", FinanceTransactionPaymentContextDto? PaymentContext = null, SupplierInvoicePaymentProposalDto? PaymentProposal = null, SupplierInvoiceSourceDocumentAttachmentDto? SourceDocumentAttachment = null, SupplierInvoiceDraftActionDto? DraftAction = null, IReadOnlyList<SupplierInvoiceCorrectionActionDto>? CorrectionActions = null, SupplierInvoiceEnrichmentActionDto? EnrichmentAction = null)
 {

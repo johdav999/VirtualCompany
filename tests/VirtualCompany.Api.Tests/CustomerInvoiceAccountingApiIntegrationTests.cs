@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -124,7 +125,80 @@ public sealed class CustomerInvoiceAccountingApiIntegrationTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
     }
 
-    private async Task<Seed> SeedAsync()
+    [Fact]
+    public async Task Upload_can_replace_test_copy_and_leaves_existing_invoice_approval_in_place()
+    {
+        var seed = await SeedAsync(testCopy: true);
+        using var owner = Client(seed.OwnerSubject, seed.OwnerEmail);
+        using var employee = Client(seed.EmployeeSubject, seed.EmployeeEmail);
+        var accounting = new
+        {
+            fiscalPeriodId = seed.PeriodId, voucherSeriesCode = "G",
+            lines = new[] { new { description = "Consulting", amount = 100m, taxRuleKey = "generic-exempt" } }
+        };
+        var previewPath = Route(seed, "accounting/preview");
+        using var before = await owner.PostAsJsonAsync(previewPath, accounting);
+        using var blocked = JsonDocument.Parse(await before.Content.ReadAsStringAsync());
+        Assert.False(blocked.RootElement.GetProperty("isReady").GetBoolean());
+        var blockingIssue = Assert.Single(blocked.RootElement.GetProperty("issues").EnumerateArray(),
+            issue => issue.GetProperty("isBlocking").GetBoolean());
+        Assert.Equal(CustomerInvoiceAccountingReasonCodes.OriginalEvidenceRequired, blockingIssue.GetProperty("reasonCode").GetString());
+        Assert.Contains("The test copy is attached.", blockingIssue.GetProperty("explanation").GetString());
+
+        using var rejected = await owner.PostAsJsonAsync(Route(seed, "accounting/submit"), new
+        {
+            accounting.fiscalPeriodId, accounting.voucherSeriesCode, accounting.lines,
+            idempotencyKey = "test-copy-cannot-be-submitted"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Contains(CustomerInvoiceAccountingReasonCodes.OriginalEvidenceRequired, await rejected.Content.ReadAsStringAsync());
+        Assert.False(await _factory.ExecuteDbContextAsync(db => db.CustomerInvoiceAccountingProfiles.IgnoreQueryFilters()
+            .AnyAsync(item => item.CompanyId == seed.CompanyId && item.InvoiceId == seed.InvoiceId)));
+
+        var pdf = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Documents", "example-customer-invoice.pdf"));
+        MultipartFormDataContent Pdf()
+        {
+            var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(pdf);
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            form.Add(file, "file", "invoice.pdf");
+            return form;
+        }
+
+        var uploadPath = Route(seed, "source-document/upload");
+        using var denied = await employee.PostAsync(uploadPath, Pdf());
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var foreign = await owner.PostAsync(uploadPath.Replace(seed.CompanyId.ToString("D"), seed.OtherCompanyId.ToString("D")), Pdf());
+        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        using var uploaded = await owner.PostAsync(uploadPath, Pdf());
+        Assert.True(uploaded.StatusCode == HttpStatusCode.NoContent, await uploaded.Content.ReadAsStringAsync());
+        using var replayed = await owner.PostAsync(uploadPath, Pdf());
+        Assert.Equal(HttpStatusCode.NoContent, replayed.StatusCode);
+
+        var contentPath = Route(seed, "source-document/content");
+        using var content = await owner.GetAsync(contentPath);
+        Assert.Equal(HttpStatusCode.OK, content.StatusCode);
+        Assert.Equal("application/pdf", content.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(pdf, await content.Content.ReadAsByteArrayAsync());
+        using var contentDenied = await employee.GetAsync(contentPath);
+        Assert.Equal(HttpStatusCode.Forbidden, contentDenied.StatusCode);
+
+        using var after = await owner.PostAsJsonAsync(previewPath, accounting);
+        using var ready = JsonDocument.Parse(await after.Content.ReadAsStringAsync());
+        Assert.True(ready.RootElement.GetProperty("isReady").GetBoolean(), ready.RootElement.GetRawText());
+        var invoice = await _factory.ExecuteDbContextAsync(db => db.FinanceInvoices.IgnoreQueryFilters()
+            .Include(item => item.Document).SingleAsync(item => item.CompanyId == seed.CompanyId && item.Id == seed.InvoiceId));
+        Assert.Equal("approved", invoice.Status);
+        Assert.NotEqual(seed.DocumentId, invoice.DocumentId);
+        Assert.NotNull(invoice.Document);
+        Assert.True(invoice.Document.Metadata.ContainsKey("checksum_sha256"));
+        Assert.False(invoice.Document.Metadata[CustomerInvoiceSourceDocumentEvidence.TestCopyMetadataKey]!.GetValue<bool>());
+        Assert.Equal(1, await _factory.ExecuteDbContextAsync(db => db.FinanceIntegrationAuditEvents.IgnoreQueryFilters()
+            .CountAsync(item => item.CompanyId == seed.CompanyId && item.InternalRecordId == seed.InvoiceId &&
+                item.EventType == "customer_invoice_source_document")));
+    }
+
+    private async Task<Seed> SeedAsync(bool testCopy = false)
     {
         var seed = new Seed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "invoice-owner", "invoice-owner@example.com",
@@ -157,7 +231,11 @@ public sealed class CustomerInvoiceAccountingApiIntegrationTests : IDisposable
             db.VoucherSeries.Add(new VoucherSeries(Guid.NewGuid(), seed.CompanyId, "G", "General", "G", true, now));
             db.CompanyKnowledgeDocuments.Add(new CompanyKnowledgeDocument(seed.DocumentId, seed.CompanyId, "Invoice evidence",
                 CompanyKnowledgeDocumentType.Reference, "invoices/inv-1001.pdf", null, "inv-1001.pdf", "application/pdf", ".pdf", 512,
-                new Dictionary<string, JsonNode?> { ["checksum_sha256"] = JsonValue.Create(new string('c', 64)) },
+                new Dictionary<string, JsonNode?>
+                {
+                    ["checksum_sha256"] = JsonValue.Create(new string('c', 64)),
+                    [CustomerInvoiceSourceDocumentEvidence.TestCopyMetadataKey] = testCopy
+                },
                 new CompanyKnowledgeDocumentAccessScope(seed.CompanyId, CompanyKnowledgeDocumentAccessScope.CompanyVisibility)));
             db.FinanceInvoices.Add(new FinanceInvoice(seed.InvoiceId, seed.CompanyId, seed.CustomerId, "INV-1001", now, now.AddDays(30),
                 100m, "USD", "approved", seed.DocumentId, now, now));

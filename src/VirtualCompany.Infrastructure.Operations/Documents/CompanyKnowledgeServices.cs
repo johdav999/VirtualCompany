@@ -501,6 +501,7 @@ public sealed class CompanyKnowledgeIndexingProcessor : ICompanyKnowledgeIndexin
     private readonly IBackgroundJobExecutor _backgroundJobExecutor;
     private readonly KnowledgeIndexingOptions _options;
     private readonly ILogger<CompanyKnowledgeIndexingProcessor> _logger;
+    private readonly VirtualCompany.Application.Companies.ICompanyOutboxEnqueuer? _outbox;
     private readonly ICompanyExecutionScopeFactory _companyExecutionScopeFactory;
 
     public CompanyKnowledgeIndexingProcessor(
@@ -511,7 +512,8 @@ public sealed class CompanyKnowledgeIndexingProcessor : ICompanyKnowledgeIndexin
         IBackgroundJobExecutor backgroundJobExecutor,
         IOptions<KnowledgeIndexingOptions> options,
         ICompanyExecutionScopeFactory companyExecutionScopeFactory,
-        ILogger<CompanyKnowledgeIndexingProcessor> logger)
+        ILogger<CompanyKnowledgeIndexingProcessor> logger,
+        VirtualCompany.Application.Companies.ICompanyOutboxEnqueuer? outbox = null)
     {
         _dbContext = dbContext;
         _textExtractor = textExtractor;
@@ -520,6 +522,7 @@ public sealed class CompanyKnowledgeIndexingProcessor : ICompanyKnowledgeIndexin
         _backgroundJobExecutor = backgroundJobExecutor;
         _options = options.Value;
         _logger = logger;
+        _outbox = outbox;
         _companyExecutionScopeFactory = companyExecutionScopeFactory;
     }
 
@@ -787,6 +790,14 @@ public sealed class CompanyKnowledgeIndexingProcessor : ICompanyKnowledgeIndexin
 
                     indexedChunkSetVersion = nextVersion;
                     indexedChunkCount = chunkDrafts.Count;
+                    var sourceRef = transactionDocument.SourceRef;
+                    if (sourceRef is null || (!sourceRef.StartsWith(DocumentOnboardingWriter.SourcePrefix, StringComparison.Ordinal) &&
+                        !sourceRef.StartsWith("guided-onboarding:", StringComparison.Ordinal)))
+                    {
+                        _outbox?.Enqueue(companyId, DocumentationSourceIndexed.Topic,
+                            new DocumentationSourceIndexed(companyId, documentId, nextVersion),
+                            idempotencyKey: $"documentation-source:{documentId:N}:{nextVersion}");
+                    }
                 }
 
                 await _dbContext.SaveChangesAsync(cancellationToken);

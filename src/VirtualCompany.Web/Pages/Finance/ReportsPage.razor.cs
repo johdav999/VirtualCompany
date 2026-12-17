@@ -12,6 +12,7 @@ public partial class ReportsPage : IDisposable
     [Inject] private ReportingApiClient Reports { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "runId")] public Guid? RequestedRunId { get; set; }
+    [SupplyParameterFromQuery(Name = "scheduleId")] public Guid? RequestedScheduleId { get; set; }
     private CancellationTokenSource reads = new();
     private CancellationTokenSource? polling;
     private Guid company;
@@ -65,7 +66,17 @@ public partial class ReportsPage : IDisposable
         if (token.IsCancellationRequested || !AccessState.IsAllowed || AccessState.CompanyId is not Guid active) return;
         company = active;
         await RefreshAsync();
-        if (!token.IsCancellationRequested && RequestedRunId is Guid id) await OpenRunAsync(id);
+        if (token.IsCancellationRequested) return;
+        if (RequestedRunId is Guid id)
+            await OpenRunAsync(id);
+        else if (RequestedScheduleId is Guid requestedSchedule)
+        {
+            tab = "Schedules";
+            if (schedules.SingleOrDefault(item => item.Id == requestedSchedule) is { } schedule)
+                await EditSchedule(schedule);
+            else if (failure is null)
+                failure = FinanceText["ReportingScheduleUnavailable"];
+        }
     }
 
     private Task RefreshAsync() => ActAsync(async token =>

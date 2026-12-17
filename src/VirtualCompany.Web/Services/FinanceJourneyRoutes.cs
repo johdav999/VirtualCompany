@@ -23,7 +23,7 @@ public static class FinanceJourneyRoutes
         var fragment = result.Contains('#') ? result[result.IndexOf('#')..] : "";
         result = result.Split('#')[0]; var index = result.IndexOf('?');
         var query = HttpUtility.ParseQueryString(index < 0 ? "" : result[(index + 1)..]);
-        if (query["financeSource"] is null && source["financeSource"] is "operational" or "fortnox") query["financeSource"] = source["financeSource"];
+        if (query["financeSource"] is null && source["financeSource"] is "operational" or "fortnox" or "spiris") query["financeSource"] = source["financeSource"];
         var origin = Normalize(source["financeReturnUrl"], company);
         if (origin is null && current.AbsolutePath is "/finance" or "/finance/invoices" or "/finance/supplier-bills" or "/finance/payments" or "/finance/transactions" or "/finance/reviews" or "/finance/accounting/reconciliation")
             origin = Normalize(current.PathAndQuery, company);

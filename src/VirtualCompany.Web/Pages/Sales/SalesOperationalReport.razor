@@ -45,8 +45,36 @@
         <section class="sales-report-totals" aria-label="@SalesText["ReportTotals"]">
             <article class="vc-panel"><span>@SalesText["IncludedOpportunities"]</span><strong>@opportunities.Rows.Count</strong></article>
             @foreach (var total in opportunities.Totals)
-            { <article class="vc-panel"><span>@total.Currency · @SalesText["PipelineValue"]</span><strong>@LocalMoney.Format(total.GrossAmount, total.Currency)</strong><small>@SalesText[IsForecast ? "RiskAdjustedRevenue" : "StageWeightedValue"]: @LocalMoney.Format(total.ExpectedAmount, total.Currency)</small></article> }
+            { <article class="vc-panel"><span>@total.Currency · @SalesText["PipelineValue"]</span><strong class="vc-amount">@LocalMoney.Format(total.GrossAmount, total.Currency)</strong><small>@SalesText[IsForecast ? "RiskAdjustedRevenue" : "StageWeightedValue"]: @LocalMoney.Format(total.ExpectedAmount, total.Currency)</small></article> }
         </section>
+        @if (opportunities.Offerings.Count > 0)
+        {
+            <section class="vc-panel">
+                <h2>@SalesText["OfferReport"]</h2>
+                <select class="form-select" aria-label="@SalesText["OfferPick"]" @bind="offering">
+                    <option value="">@SalesText["OfferAll"]</option>
+                    @foreach (var choice in opportunities.Offerings.Where(x => !x.Overall).DistinctBy(x => x.OfferingId))
+                    {
+                        <option value="@(choice.OfferingId ?? Guid.Empty)">@(choice.Name ?? SalesText["OfferNone"].Value)</option>
+                    }
+                </select>
+                @foreach (var group in opportunities.Offerings.Where(x => offering is null || !x.Overall && (x.OfferingId ?? Guid.Empty) == offering))
+                {
+                    <details class="py-2 border-bottom">
+                        <summary>
+                            <strong>@(group.Overall ? SalesText["OfferTotal"].Value : group.Name ?? SalesText["OfferNone"].Value) (@group.DealCount)</strong>
+                            · @SalesText["PipelineValue"] @LocalMoney.Format(group.OpenAmount, group.Currency)
+                            · @SalesText[IsForecast ? "RiskAdjustedRevenue" : "StageWeightedValue"] @LocalMoney.Format(group.WeightedAmount, group.Currency)
+                            @if (!IsForecast) { <span> · @SalesText["OfferWon"] @LocalMoney.Format(group.WonAmount, group.Currency)</span> }
+                        </summary>
+                        @foreach (var item in group.Deals)
+                        {
+                            <div><a href="@DealPath(item.DealId)">@item.Title</a> · @SalesText[item.Won ? "OfferWon" : "PipelineValue"] @LocalMoney.Format(item.Amount, group.Currency)</div>
+                        }
+                    </details>
+                }
+            </section>
+        }
         <section class="vc-panel">
             <h2>@SalesText["OpportunityEvidence"]</h2>
             @if (opportunities.Rows.Count == 0) { <p role="status">@SalesText["NoMatchingOpportunities"]</p> }
@@ -94,6 +122,7 @@
     [SupplyParameterFromQuery(Name = "stageId")] public Guid? StageId { get; set; }
     [SupplyParameterFromQuery(Name = "status")] public string? Status { get; set; }
     [SupplyParameterFromQuery(Name = "dealId")] public Guid? FilterDealId { get; set; }
+    private Guid? offering;
     private SalesOpportunityReportViewModel? opportunities;
     private SalesActivityReportViewModel? activities;
     private IReadOnlyList<SalesPipelineStageResponse> stages = [];
@@ -106,7 +135,7 @@
     private bool IsActivities => new Uri(Navigation.Uri).AbsolutePath == "/app/sales/activities";
     private bool IsForecast => new Uri(Navigation.Uri).AbsolutePath == "/app/sales/forecast";
     private string Title => SalesText[IsActivities ? "ActivityReport" : IsForecast ? "NearTermForecast" : "PipelineReport"];
-    protected override async Task OnParametersSetAsync() { submitting = false; await LoadAsync(); }
+    protected override async Task OnParametersSetAsync() { submitting = false; offering = null; await LoadAsync(); }
     private async Task LoadAsync()
     {
         var stamp = ++version;
@@ -157,7 +186,7 @@
         var location = Navigation.Uri;
         submitting = true; await LoadAsync();
         if (disposed || Navigation.Uri != location) return;
-        if (error is null && !loading) download = opportunities is not null ? SalesOperationalCsv.Export(opportunities) :
+        if (error is null && !loading) download = opportunities is not null ? SalesOperationalCsv.Export(opportunities, offering) :
             activities is not null ? SalesOperationalCsv.Export(activities) : null;
         submitting = false;
     }

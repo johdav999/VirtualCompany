@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Shared;
@@ -178,6 +179,9 @@ public sealed record FinanceMonthlyProfitAndLossDto(Guid CompanyId, int Year, in
     public decimal Expenses { get; set; } = Expenses;
     public decimal NetResult { get; set; } = NetResult;
     public string Currency { get; set; } = Currency;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RevenueCurrency { get; init; }
 
     public FinanceMonthlyProfitAndLossDto() : this(default !, default !, default !, default !, default !, default !, default !, default !, string.Empty)
     {

@@ -17,6 +17,76 @@ public sealed class SalesOperationalReportTests : IDisposable
     public void Dispose() => factory.Dispose();
 
     [Fact]
+    public async Task Commercial_lines_lock_catalog_price_and_reconcile_by_offering_deal_and_currency()
+    {
+        var seed = await Seed();
+        using var client = Client(seed.Company);
+        var product = new CatalogProduct { Id = Guid.NewGuid(), CompanyId = seed.Company, Code = "game", OwnerId = Guid.NewGuid() };
+        var facts = new CatalogProductRevision { Id = Guid.NewGuid(), CompanyId = seed.Company, ProductId = product.Id,
+            ProductType = "product", Name = "Northern sky", Description = "Game", Capabilities = "Play", Limitations = "PC" };
+        var license = Guid.NewGuid();
+        var extra = Guid.NewGuid();
+        await factory.SeedAsync(db =>
+        {
+            db.AddRange(product, facts);
+            foreach (var (id, name, amount) in new[] { (license, "License", 199m), (extra, "Extra", 1.01m) })
+            {
+                var offer = new CatalogOffering { CompanyId = seed.Company, Id = Guid.NewGuid(), ProductId = product.Id, Code = name };
+                var revision = new CatalogOfferingRevision
+                {
+                    Id = id, CompanyId = seed.Company, ProductId = product.Id, ProductRevisionId = facts.Id, OfferingId = offer.Id,
+                    Name = name, Revision = 1, PriceType = "fixed", Unit = "pc", Amount = amount, Currency = "SEK",
+                    TaxBasis = "exclusive", Summary = "PC", Conditions = "One device", CreatedUtc = Now, CreatedBy = product.OwnerId
+                };
+                var approval = Guid.NewGuid();
+                revision.Submit(approval);
+                revision.Decide(approval, true);
+                db.AddRange(offer, revision);
+            }
+            return Task.CompletedTask;
+        });
+        var path = $"api/sales/deals/{seed.Deal}/lines";
+        var lines = new ReplaceSalesLines(0, [new(license, 5, 199), new(extra, 1, 1.01m)]);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"api/sales/deals/{seed.Foreign}/lines", lines)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, new ReplaceSalesLines(0, [new(license, 1, 99)]))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, new ReplaceSalesLines(0, [new(license, 1, 199, 10)]))).StatusCode);
+        var response = await client.PutAsJsonAsync(path, lines);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        var deal = await response.Content.ReadFromJsonAsync<SalesDealDetailResponse>();
+        Assert.Equal(996.01m, deal!.Amount);
+        Assert.Equal(2, deal.Lines.Count);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, lines)).StatusCode);
+        var report = await client.GetFromJsonAsync<SalesOpportunityReport>("api/sales/operational/opportunities");
+        var groups = report!.Offerings.Where(x => x.Currency == "SEK").ToArray();
+        var overall = groups.Single(x => x.Overall);
+        Assert.Equal(1, overall.Deals.Count(x => x.DealId == seed.Deal));
+        Assert.Equal(995m, groups.Single(x => x.Name == "License").OpenAmount);
+        Assert.Equal(800m, groups.Single(x => !x.Overall && x.OfferingId == null).WonAmount);
+        Assert.Equal(overall.OpenAmount, groups.Where(x => !x.Overall).Sum(x => x.OpenAmount));
+        Assert.Equal(report.Totals.Single(x => x.Currency == "SEK").ExpectedAmount, groups.Where(x => !x.Overall).Sum(x => x.WeightedAmount));
+        Assert.Contains(report.Offerings, x => x.Currency == "USD" && x.Overall && x.DealCount == 1);
+
+        var lead = new Lead(Guid.NewGuid(), seed.Company, "Interested buyer", SalesPipelineStage.QualifiedStageId);
+        lead.Qualify();
+        var contact = new Contact(Guid.NewGuid(), seed.Company, "Customer", "buyer@example.com");
+        var source = new WebsiteLeadSubmission(Guid.NewGuid(), seed.Company, "buyer@example.com", null, null,
+            null, null, null, offeringRevisionId: extra);
+        source.LinkLead(lead.Id, contact.Id);
+        await factory.SeedAsync(db =>
+        {
+            db.AddRange(contact, lead, source);
+            return Task.CompletedTask;
+        });
+        var conversion = await client.PostAsJsonAsync($"api/sales/leads/{lead.Id}/convert",
+            new ConvertLeadRequest(12345m, "SEK", null, null) { InquiryId = source.Id, Lines = [new(license, 5, 199)] });
+        conversion.EnsureSuccessStatusCode();
+        var converted = await conversion.Content.ReadFromJsonAsync<SalesDealDetailResponse>();
+        Assert.Equal(995m, converted!.Amount);
+        Assert.Equal(extra, converted.SourceInquiry?.RevisionId);
+        Assert.Equal(license, Assert.Single(converted.Lines).RevisionId);
+    }
+
+    [Fact]
     public async Task Forecast_filters_boundaries_currency_evidence_and_read_only_state_reconcile()
     {
         var seed = await Seed(); using var client = Client(seed.Company);
@@ -82,6 +152,8 @@ public sealed class SalesOperationalReportTests : IDisposable
     public async Task Report_and_commands_require_sales_responsibility_and_company_membership()
     {
         var seed = await Seed(); using var member = Client(seed.Company, "p04-member"); using var owner = Client(seed.Company);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PutAsJsonAsync($"api/sales/deals/{seed.Deal}/lines",
+            new ReplaceSalesLines(0, [new(Guid.NewGuid(), 1, 1)]))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("api/sales/operational/opportunities")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("api/sales/operational/activities")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync($"api/sales/operational/deals/{seed.Deal}/commitments", new RecordSalesCommitment(Guid.NewGuid(), "No", Now))).StatusCode);

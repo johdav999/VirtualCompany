@@ -1,3 +1,4 @@
+using static VirtualCompany.Infrastructure.Sales.MarketingDraftContext;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Sales;
 
-public sealed class MarketingOperatingLoopService(
+public sealed partial class MarketingOperatingLoopService(
     VirtualCompanyDbContext db,
     IMarketingAgentAccessGuard accessGuard,
     IMarketingAgentAnalysisService analysis,
@@ -257,6 +258,11 @@ public sealed class MarketingOperatingLoopService(
                         artifact.Value.EvidenceJson, plannedAction.EstimatedCost);
                     await db.SaveChangesAsync(ct);
                 }
+                catch (MarketingDraftContextException missing)
+                {
+                    plannedAction.Block(workerId, missing.Code, missing.Message, retryable: false);
+                    await db.SaveChangesAsync(ct);
+                }
                 catch (Exception actionException) when (actionException is InvalidOperationException or ArgumentException or KeyNotFoundException)
                 {
                     plannedAction.Block(workerId, "policy_or_prerequisite_blocked",
@@ -339,25 +345,27 @@ public sealed class MarketingOperatingLoopService(
         {
             case MarketingToolIds.PreparePlan:
             {
+                var context = await ResolvePlanningWindowAsync(companyId, AffectedId(action), assignment, starts, ct);
                 var request = new CreateMarketingPlanRequest(action.Title, actionResult?.Summary ?? operatingResult.Summary,
-                    starts, starts.AddDays(90), run.BudgetLimit, "SEK");
+                    context.Start, context.End, run.BudgetLimit, context.Currency);
                 var proposal = await marketingOperations.PreparePlanProposalAsync(companyId, request, ct);
                 return ("marketing_plan_proposal", null, JsonSerializer.Serialize(new { proposal.ProposalKey, disposition = "recommendation_only" }));
             }
             case MarketingToolIds.CreatePlanDraft:
             {
+                var context = await ResolvePlanningWindowAsync(companyId, AffectedId(action), assignment, starts, ct);
                 var strategy = await db.MarketingStrategies.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId &&
-                    (x.Status == MarketingStrategicStatuses.Active || x.Status == MarketingStrategicStatuses.Approved) && x.ValidFromUtc <= starts && x.ValidToUtc >= starts.AddDays(90))
+                    (x.Status == MarketingStrategicStatuses.Active || x.Status == MarketingStrategicStatuses.Approved) && x.ValidFromUtc <= context.Start && x.ValidToUtc >= context.End)
                     .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct) ?? throw new InvalidOperationException("strategy_missing: No approved strategy covers the plan horizon.");
                 var segmentIds = await db.MarketingStrategySegments.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId && x.MarketingStrategyId == strategy.Id)
                     .Select(x => x.MarketingCustomerSegmentVersionId).ToArrayAsync(ct);
                 var segments = await db.MarketingCustomerSegmentVersions.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId && segmentIds.Contains(x.Id) &&
                     (x.Status == MarketingStrategicStatuses.Active || x.Status == MarketingStrategicStatuses.Approved)).ToArrayAsync(ct);
-                var objectives = await db.MarketingObjectives.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == MarketingStatuses.Active && x.PeriodStartUtc < starts.AddDays(90) && x.PeriodEndUtc > starts).ToArrayAsync(ct);
+                var objectives = await db.MarketingObjectives.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == MarketingStatuses.Active && x.PeriodStartUtc < context.End && x.PeriodEndUtc > context.Start && (context.ObjectiveId == null || x.Id == context.ObjectiveId)).ToArrayAsync(ct);
                 if (segments.Length == 0 || objectives.Length == 0) throw new InvalidOperationException("evidence_missing: Approved audiences and active objectives are required.");
                 var evidence = new[] { $"marketing-strategy:{strategy.Id:N}:v{strategy.Version}" }.Concat(segments.Select(x => $"marketing-segment-version:{x.Id:N}:v{x.VersionNumber}")).ToArray();
                 var request = new CreateGroundedMarketingPlanRequest(action.Title, actionResult?.Summary ?? operatingResult.Summary,
-                    strategy.Id, strategy.Version, starts, starts.AddDays(90), run.BudgetLimit, "SEK", objectives.Select(x => x.Id).ToArray(),
+                    strategy.Id, strategy.Version, context.Start, context.End, run.BudgetLimit, context.Currency, objectives.Select(x => x.Id).ToArray(),
                     segments.Select((x, i) => new MarketingPlanSegmentSelection(x.Id, i == 0 ? MarketingPlanSegmentRoles.Primary : MarketingPlanSegmentRoles.Secondary,
                         i + 1, "Selected from the approved strategy.", "Contribute to the active Marketing objectives.")).ToArray(),
                     operatingResult.Summary, evidence, [], [], [], action.IdempotencyKey, agentId);
@@ -366,31 +374,22 @@ public sealed class MarketingOperatingLoopService(
             }
             case MarketingToolIds.CreateCampaignDrafts:
             {
-                var planId = await db.MarketingPlans.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId &&
-                    (x.Status == MarketingStatuses.Draft || x.Status == MarketingStatuses.Active) &&
-                    !db.MarketingPlanCampaigns.IgnoreQueryFilters().Any(c => c.CompanyId == companyId && c.MarketingPlanId == x.Id))
-                    .OrderBy(x => x.EndsUtc).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct)
-                    ?? throw new InvalidOperationException("plan_missing: No plan needs a campaign portfolio.");
-                var plan = await marketingOperations.GetPlanPortfolioAsync(companyId, planId, ct) ?? throw new InvalidOperationException("plan_missing: The plan is unavailable.");
-                var objective = plan.Objectives.FirstOrDefault() ?? throw new InvalidOperationException("objective_missing: The plan has no objective.");
-                if (plan.Segments.Count == 0) throw new InvalidOperationException("segment_missing: The plan has no approved target segment.");
-                var launch = starts.AddDays(14); if (launch >= plan.Summary.EndsUtc) launch = starts.AddDays(1);
-                var item = new MarketingCampaignPortfolioItemRequest($"{plan.Summary.Name} · {objective.Name}", actionResult?.Summary ?? action.Title,
-                    objective.Id, $"Contribute to {objective.Name}.", plan.Segments.Select(x => x.SegmentVersionId).ToArray(), plan.Summary.RemainingBudget,
-                    plan.Summary.BudgetCurrency, plan.Campaigns.Count + 1, CampaignTypes.LeadGeneration, "marketing_segment", 1, "result",
-                    plan.Summary.EndsUtc, starts, launch, plan.Summary.EndsUtc.AddDays(-1), plan.Summary.EndsUtc, "UTC", "en", ["internal"],
-                    "Grounded in the approved plan evidence", ["Prepare campaign assets", "Review campaign readiness"], ["Campaign message brief"],
-                    string.Join("; ", plan.Segments.Select(x => x.SegmentName)), "Measure the linked objective before and after launch.", plan.EvidenceReferences, plan.MissingEvidence);
-                var request = new PrepareMarketingCampaignPortfolioRequest(planId, plan.Summary.Version, [item], action.IdempotencyKey, agentId);
+                var planId = AffectedId(action) ?? throw Missing("choose_plan");
+                var request = await marketingOperations.SuggestCampaignDraftAsync(companyId, planId,
+                    new MarketingCampaignDraftInputs(agentId, null, null, null), action.IdempotencyKey, starts, ct);
                 var result = await marketingOperations.CommitCampaignPortfolioAsync(companyId, agentId, new CommitMarketingCampaignPortfolioRequest(request), ct);
                 return ("marketing_campaign_portfolio", planId, JsonSerializer.Serialize(new { result.Outcome, campaignIds = result.Campaigns.Select(x => x.CampaignId) }));
             }
             case MarketingToolIds.PopulateCampaignDraft:
             {
                 var campaignId = AffectedId(action) ?? throw new InvalidOperationException("campaign_missing: The work need has no campaign reference.");
-                var summary = actionResult?.Summary ?? operatingResult.Summary;
-                var steps = Enumerable.Range(1, 4).Select(index => new SalesCampaignDraftStepCommand(index, index == 1 ? 0 : (index - 1) * 3,
-                    $"Draft touch {index}", $"Internal draft for review — {summary}")).ToArray();
+                var variant = await (from brief in db.MarketingContentBriefs.IgnoreQueryFilters().AsNoTracking()
+                    join copy in db.MarketingContentVariants.IgnoreQueryFilters().AsNoTracking() on brief.Id equals copy.MarketingContentBriefId
+                    where brief.CompanyId == companyId && copy.CompanyId == companyId && brief.SalesCampaignId == campaignId &&
+                          brief.Status == MarketingStatuses.Approved && copy.Status == MarketingStatuses.Approved && copy.ContentFormat == "email"
+                    orderby brief.UpdatedUtc descending, copy.VersionNumber descending, copy.Id
+                    select new { copy.Name, copy.Body }).FirstOrDefaultAsync(ct) ?? throw Missing("approve_email");
+                var steps = new[] { new SalesCampaignDraftStepCommand(1, 0, variant.Name, variant.Body) };
                 var result = await salesCampaignDrafts.PopulateDraftAsync(new PopulateSalesCampaignDraftCommand(companyId,
                     campaignId, agentId, agentId, steps, action.IdempotencyKey), ct);
                 return ("sales_campaign", result.CampaignId, JsonSerializer.Serialize(new { result.SequenceId, stepCount = steps.Length, disposition = "draft_only" }));
@@ -406,14 +405,8 @@ public sealed class MarketingOperatingLoopService(
             }
             case MarketingToolIds.PrepareContentBrief:
             {
-                var artifact = await marketingOperations.CreateContentBriefAsync(companyId, agentId,
-                    new CreateMarketingContentBriefRequest(null, null, action.Title,
-                        actionResult?.Summary ?? operatingResult.Summary, "Approved company target audience",
-                        "internal_draft", "en", "company_brand", "Review and approve the next step",
-                        DateTime.UtcNow.AddDays(7), MeasurableObjective: assignment?.DesiredOutcome ?? "Support the assigned company outcome",
-                        CustomerInsight: operatingResult.Summary, KeyMessage: actionResult?.Summary ?? action.Title,
-                        EvidenceRequirementsJson: JsonSerializer.Serialize(new { sourceVersion = action.SourceVersion }),
-                        ApprovalPolicyJson: JsonSerializer.Serialize(new { externalPublicationRequiresApproval = true })), ct);
+                var request = await ResolveCampaignBriefAsync(companyId, AffectedId(action), action.Title, action.SourceVersion, ct);
+                var artifact = await marketingOperations.CreateContentBriefAsync(companyId, agentId, request, ct);
                 return ("marketing_content_brief", artifact.Id, JsonSerializer.Serialize(new { artifact.Version, artifact.Status }));
             }
             case MarketingToolIds.PrepareExperiment:

@@ -46,8 +46,7 @@
             </section>
         </div>
         <p class="text-body-secondary mt-3 mb-0">
-            As of @LocalDateTime.DateTime(Snapshot.AsOfUtc).
-            Upcoming window: next @Snapshot.UpcomingWindowDays day(s).
+            @FinanceText["SnapshotUpcomingWindow", LocalDateTime.DateTime(Snapshot.AsOfUtc), Snapshot.UpcomingWindowDays]
         </p>
         <div class="dashboard-actions mt-3">
             <a class="btn btn-sm btn-outline-primary"

@@ -1,36 +1,43 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/outbound-review-queue"
 @rendermode InteractiveServer
 @inject SalesAutomationApiClient AutomationClient
+@inject OnboardingApiClient Onboarding
 
-<PageTitle>Message review queue</PageTitle>
+<PageTitle>@OpsText["MessageReviewQueue"]</PageTitle>
 
 <section class="py-4 dashboard-hero">
     <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-end mb-4">
         <div>
-            <span class="dashboard-kicker">APPROVALS</span>
-            <h1 class="mb-2">Outbound message review</h1>
-            <p class="text-body-secondary mb-0">Review outbound emails that need approval before Alex sends them.</p>
+            <span class="dashboard-kicker">@OpsText["APPROVALS"]</span>
+            <h1 class="mb-2">@OpsText["OutboundMessageReview"]</h1>
+            <p class="text-body-secondary mb-0">@OpsText["ReviewOutboundEmailsThatNeedApprovalBeforeAlexSends"]</p>
         </div>
-        <a class="btn btn-outline-primary" href="/agents/automation">Automation settings</a>
+        <a class="btn btn-outline-primary" href="@DashboardRoutes.WithQuery("/agents/automation", ("companyId", companyId?.ToString("D")))">@OpsText["AutomationSettings"]</a>
     </div>
 
     <div class="row g-4">
         <div class="col-lg-5">
             <div class="wizard-card">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h4 mb-0">Waiting for review</h2>
+                    <h2 class="h4 mb-0">@OpsText["CompanyOperationWaitingForReview"]</h2>
                     <span class="badge text-bg-light">@items.Count</span>
                 </div>
 
                 @if (isLoading)
                 {
-                    <p class="text-body-secondary mb-0">Loading review queue...</p>
+                    <p class="text-body-secondary mb-0">@OpsText["LoadingReviewQueue"]</p>
+                }
+                else if (loadError is not null)
+                {
+                    <p class="alert alert-danger" role="alert">@loadError</p>
                 }
                 else if (items.Count == 0)
                 {
                     <div class="text-center py-5">
-                        <h3 class="h5">No messages need review</h3>
-                        <p class="text-body-secondary mb-0">Messages that need approval will appear here.</p>
+                        <h3 class="h5">@OpsText["NoMessagesNeedReview"]</h3>
+                        <p class="text-body-secondary mb-0">@OpsText["MessagesThatNeedApprovalWillAppearHere"]</p>
                     </div>
                 }
                 else
@@ -57,15 +64,15 @@
                 @if (selected is null)
                 {
                     <div class="text-center py-5">
-                        <h2 class="h4">No message selected</h2>
-                        <p class="text-body-secondary mb-0">Select a message to see the policy reason and take action.</p>
+                        <h2 class="h4">@FinanceText["NoMessageSelected"]</h2>
+                        <p class="text-body-secondary mb-0">@OpsText["SelectAMessageToSeeThePolicyReasonAnd"]</p>
                     </div>
                 }
                 else
                 {
                     <div class="d-flex justify-content-between gap-3 mb-3">
                         <div>
-                            <span class="dashboard-kicker">MESSAGE DETAIL</span>
+                            <span class="dashboard-kicker">@OpsText["MESSAGEDETAIL"]</span>
                             <h2 class="h4 mb-1">@selected.ContactName</h2>
                             <p class="text-body-secondary mb-0">@selected.ContactEmail</p>
                         </div>
@@ -73,7 +80,7 @@
                     </div>
 
                     <div class="alert alert-info">
-                        <strong>Why review is needed:</strong> @selected.Reason
+                        <strong>@OpsText["WhyReviewIsNeeded"]</strong> @selected.Reason
                     </div>
 
                     @if (!string.IsNullOrWhiteSpace(actionMessage))
@@ -86,22 +93,22 @@
                     }
 
                     <div class="mb-3">
-                        <label class="form-label" for="subject">Subject</label>
+                        <label class="form-label" for="subject">@FinanceText["Subject"]</label>
                         <input id="subject" class="form-control" @bind="subject" />
                     </div>
                     <div class="mb-3">
-                        <label class="form-label" for="body">Message</label>
+                        <label class="form-label" for="body">@OpsText["PublicInquiryMessage"]</label>
                         <textarea id="body" class="form-control" rows="12" @bind="body"></textarea>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label" for="comment">Decision note</label>
+                        <label class="form-label" for="comment">@FinanceText["ReportDesignerDecisionNote"]</label>
                         <textarea id="comment" class="form-control" rows="3" @bind="comment"></textarea>
                     </div>
 
                     <div class="dashboard-actions">
-                        <button class="btn btn-primary" type="button" disabled="@isActing" @onclick="EditAndApproveAsync">Edit and approve</button>
-                        <button class="btn btn-outline-primary" type="button" disabled="@isActing" @onclick="ApproveAsync">Approve original</button>
-                        <button class="btn btn-outline-danger" type="button" disabled="@isActing" @onclick="RejectAsync">Reject</button>
+                        <button class="btn btn-primary" type="button" disabled="@isActing" @onclick="EditAndApproveAsync">@OpsText["EditAndApprove"]</button>
+                        <button class="btn btn-outline-primary" type="button" disabled="@isActing" @onclick="ApproveAsync">@OpsText["ApproveOriginal"]</button>
+                        <button class="btn btn-outline-danger" type="button" disabled="@isActing" @onclick="RejectAsync">@OpsText["CompanyOperationReject"]</button>
                     </div>
                 }
             </div>
@@ -110,6 +117,9 @@
 </section>
 
 @code {
+    [SupplyParameterFromQuery] public Guid? CompanyId { get; set; }
+
+    private Guid? companyId;
     private IReadOnlyList<OutboundReviewQueueItemViewModel> items = [];
     private OutboundReviewQueueDetailViewModel? selected;
     private bool isLoading = true;
@@ -119,22 +129,49 @@
     private string? comment;
     private string? actionMessage;
     private string? errorMessage;
+    private string? loadError;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        await RefreshAsync();
+        companyId = null;
+        selected = null;
+        items = [];
+        actionMessage = null;
+        try
+        {
+            companyId = CompanyId ?? (await Onboarding.GetCurrentUserContextAsync())?.ActiveCompany?.CompanyId;
+            await RefreshAsync();
+        }
+        catch (OnboardingApiException)
+        {
+            loadError = CommonText["ProblemUnknown"];
+            isLoading = false;
+        }
     }
 
     private async Task RefreshAsync()
     {
         isLoading = true;
+        loadError = null;
         try
         {
-            items = await AutomationClient.ListReviewQueueAsync();
+            if (companyId is not Guid activeCompany)
+            {
+                loadError = CommonText["ProblemCompanyContextRequired"];
+                return;
+            }
+
+            items = await AutomationClient.ListReviewQueueAsync(activeCompany);
             if (selected is not null && items.All(x => x.Id != selected.Id))
             {
                 selected = null;
             }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            items = [];
+            selected = null;
+            loadError = CommonText["ProblemUnknown"];
         }
         finally
         {
@@ -144,9 +181,10 @@
 
     private async Task SelectAsync(Guid id)
     {
+        if (companyId is not Guid activeCompany) return;
         actionMessage = null;
         errorMessage = null;
-        selected = await AutomationClient.GetReviewAsync(id);
+        selected = await AutomationClient.GetReviewAsync(activeCompany, id);
         subject = selected?.EditedSubject ?? selected?.Subject;
         body = selected?.EditedBody ?? selected?.Body;
         comment = selected?.DecisionComment;
@@ -154,23 +192,23 @@
 
     private async Task ApproveAsync() => await ActAsync(async () =>
     {
-        if (selected is null) return;
-        await AutomationClient.ApproveAsync(selected.Id, comment);
-        actionMessage = "Message was approved.";
+        if (selected is null || companyId is not Guid activeCompany) return;
+        await AutomationClient.ApproveAsync(activeCompany, selected.Id, comment);
+        actionMessage = OperationsResources.Text("MessageWasApproved");
     });
 
     private async Task RejectAsync() => await ActAsync(async () =>
     {
-        if (selected is null) return;
-        await AutomationClient.RejectAsync(selected.Id, comment);
-        actionMessage = "Message was rejected.";
+        if (selected is null || companyId is not Guid activeCompany) return;
+        await AutomationClient.RejectAsync(activeCompany, selected.Id, comment);
+        actionMessage = OperationsResources.Text("MessageWasRejected");
     });
 
     private async Task EditAndApproveAsync() => await ActAsync(async () =>
     {
-        if (selected is null) return;
-        selected = await AutomationClient.EditAndApproveAsync(selected.Id, new OutboundEditAndApproveRequest(subject ?? string.Empty, body ?? string.Empty, comment));
-        actionMessage = "Edited message was approved.";
+        if (selected is null || companyId is not Guid activeCompany) return;
+        selected = await AutomationClient.EditAndApproveAsync(activeCompany, selected.Id, new OutboundEditAndApproveRequest(subject ?? string.Empty, body ?? string.Empty, comment));
+        actionMessage = OperationsResources.Text("EditedMessageWasApproved");
     });
 
     private async Task ActAsync(Func<Task> action)

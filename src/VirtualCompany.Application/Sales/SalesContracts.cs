@@ -29,6 +29,7 @@ public interface ISalesOperationsService
     Task<SalesLeadDetailResponse?> RejectLeadAsync(Guid companyId, Guid userId, Guid leadId, SalesActionRequest request, CancellationToken cancellationToken);
     Task<SalesDealDetailResponse?> ConvertLeadAsync(Guid companyId, Guid userId, Guid leadId, ConvertLeadRequest request, CancellationToken cancellationToken);
     Task<SalesPipelineResponse> GetPipelineAsync(Guid companyId, CancellationToken cancellationToken);
+    Task<SalesDealDetailResponse?> ReplaceLinesAsync(Guid companyId, Guid userId, Guid dealId, ReplaceSalesLines request, CancellationToken cancellationToken);
     Task<SalesDealDetailResponse?> GetDealAsync(Guid companyId, Guid dealId, CancellationToken cancellationToken);
     Task<SalesDealDetailResponse?> LinkDealCustomerCompanyAsync(Guid companyId, Guid userId, Guid dealId, LinkDealCustomerCompanyRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SalesActivityResponse>> ListDealActivitiesAsync(Guid companyId, Guid dealId, CancellationToken cancellationToken);

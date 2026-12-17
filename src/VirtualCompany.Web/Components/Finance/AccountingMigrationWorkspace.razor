@@ -495,7 +495,7 @@
         : Rehearsal?.Checks.Select(x => new EvidenceCheck(x.CheckKey, $"{x.ObservedValue} / {x.ExpectedValue}", IsPassed(x.Result) || x.HasCurrentManualEvidence)).ToArray() ?? [];
     private string GuidanceFreshness => Guidance is null ? FinanceText["Unavailable"] : IsStale ? FinanceText["RefreshRequired"] : FinanceText["CurrentEvidence"];
     private string MessageLauraHref => Switch.ResponsibleAgentId is Guid agentId
-        ? $"/agents/{agentId:D}/chat?companyId={CompanyId:D}"
+        ? VirtualCompany.Web.Features.Agents.AgentIdentityPresentation.BuildChatUri(CompanyId, agentId)
         : $"/agents?companyId={CompanyId:D}";
     private string AccountingSetupHref => FinanceRoutes.WithCompanyContext(FinanceRoutes.AccountingSetup, CompanyId);
     private string ProviderSettingsHref => $"/settings/integrations?companyId={CompanyId:D}";

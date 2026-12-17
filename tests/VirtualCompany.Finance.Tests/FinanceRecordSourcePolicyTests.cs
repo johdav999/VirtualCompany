@@ -8,6 +8,8 @@ public sealed class FinanceRecordSourcePolicyTests
 {
     [Theory]
     [InlineData(FinanceRecordSourceTypes.Fortnox, null, false, FinanceDataSources.Fortnox)]
+    [InlineData(FinanceRecordSourceTypes.Integration, "spiris", false, FinanceDataSources.Spiris)]
+    [InlineData(FinanceRecordSourceTypes.Integration, "spiris", true, FinanceDataSources.Spiris)]
     [InlineData(FinanceRecordSourceTypes.Manual, "fortnox", false, FinanceDataSources.Fortnox)]
     [InlineData(FinanceRecordSourceTypes.Manual, null, true, FinanceDataSources.Fortnox)]
     [InlineData(FinanceRecordSourceTypes.Simulation, null, false, FinanceDataSources.Simulation)]

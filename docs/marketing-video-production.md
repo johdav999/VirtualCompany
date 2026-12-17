@@ -2,6 +2,18 @@
 
 Marketing content briefs can create a real video through the independent VideoAIAgent service, follow persisted progress, cancel work and preview/download the resulting draft creative asset. No Node/Python dependencies were added to the VC application.
 
+## Cinetic 2
+
+For multitrack Windows capture, the company-scoped outbound bridge, media library, version 2 timeline and export review, see [Flerspårig Windows-inspelning](marketing-multitrack.md).
+
+New videos in both the local template and AI image animation modes use typography and motion from [Cinetic 2.0.0](https://github.com/Leonxlnx/cinetic/releases/tag/v2.0.0) in VideoAIAgent. The renderer records the exact version and upstream revision as `cineticKit` in the production QA result. The AI mode continues to animate still images and supports the existing optional narration and music providers.
+
+Use the updated VideoAIAgent installation and restart that service to load the new renderer. The Virtual Company API and database need no migration for this upgrade. A repeat submission for the same brief version and settings still opens the existing video. Use **Request changes** or change the render settings to create a new version.
+
+Windows acceptance on 2026-11-30 used a disposable Virtual Company database and an isolated VideoAIAgent copy. The template job imported a six-second 1280 × 720 H.264/AAC MP4 at 30 fps. The renderer, Virtual Company record, and downloaded file reported the same SHA-256. Both automated QA checks passed, and a repeated submission returned the same video ID. VideoAIAgent passed 57 tests and the focused Virtual Company API suite passed 79 tests.
+
+The AI image-animation composition rendered a 12-second 720 × 1280 fixture with local test images and music. Automated checks passed with visual and audio warnings recorded for review. Provider calls and creative approval were outside this verification. The Windows renderer requires 2 GiB of free space on the volumes used for the job store and render project.
+
 ## Local Windows setup
 
 The development API configuration enables local template video production at port 4310; paid AI remains disabled. Other environments default to disabled. Start VideoAIAgent with `npm.cmd start` in its repository after its Windows prerequisites are installed. The normal local address is `http://127.0.0.1:4310/`. Set these environment variables **on the VC API process**, then use the existing API startup procedure:

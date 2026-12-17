@@ -9,16 +9,16 @@ public sealed class CustomerInvoiceAccountingSurfaceTests
         var code = Read("src", "VirtualCompany.Web", "Pages", "Finance", "InvoicesPage.razor.cs");
         var css = Read("src", "VirtualCompany.Web", "wwwroot", "css", "app.css");
 
-        Assert.Contains("Accounting:", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"InvoiceAccountingStatus\"", page, StringComparison.Ordinal);
         Assert.Contains("PaymentStatus", page, StringComparison.Ordinal);
-        Assert.Contains("Delivery and provider status", page, StringComparison.Ordinal);
-        Assert.Contains("Preview journal", page, StringComparison.Ordinal);
-        Assert.Contains("Submit for approval", page, StringComparison.Ordinal);
-        Assert.Contains("Post to ledger", page, StringComparison.Ordinal);
-        Assert.Contains("Create credit note", page, StringComparison.Ordinal);
-        Assert.Contains("Open journal", page, StringComparison.Ordinal);
-        Assert.Contains("Posted journal facts", page, StringComparison.Ordinal);
-        Assert.Contains("Open original invoice", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"DeliveryAndProviderStatus\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"FinanceScreenPreviewJournal\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"ReportDesignerSubmit\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"PostToLedger\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"CreateCreditNote\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"OpenJournal\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"PostedJournalFacts\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"OpenOriginalInvoice\"", page, StringComparison.Ordinal);
         Assert.Contains("role=\"alert\"", page, StringComparison.Ordinal);
         Assert.Contains("CustomerInvoiceAccountingApiRequest", code, StringComparison.Ordinal);
         Assert.Contains("PostCustomerInvoiceAccountingAsync", code, StringComparison.Ordinal);

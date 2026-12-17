@@ -1,4 +1,6 @@
 using VirtualCompany.Application.Approvals;
+using VirtualCompany.Application.Products;
+using VirtualCompany.Infrastructure.Products;
 using VirtualCompany.Domain.Enums;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +22,13 @@ public static class SalesModuleRegistration
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        services.AddScoped<IProductCatalogQuery, ProductCatalogService>();
+        services.AddScoped<IProductPlanningService, ProductPlanningService>();
+        services.AddScoped<IProductFeedbackSourceService, ProductFeedbackSourceService>();
+        services.AddScoped<ProductCatalogCommands>();
+        services.AddScoped<IProductCatalogCommands>(service => service.GetRequiredService<ProductCatalogCommands>());
+        services.AddScoped<ICatalogFileImportService, CatalogFileImportService>();
+        services.AddKeyedScoped<IApprovalTargetHandler, CatalogApprovalHandler>(ApprovalTargetEntityType.CatalogOfferingRevision);
         services.AddKeyedScoped<IApprovalTargetHandler, MarketingChannelActionApprovalTargetHandler>(ApprovalTargetEntityType.MarketingChannelAction);
         services.AddKeyedScoped<IApprovalTargetHandler, SalesMeetingInvitationApprovalTargetHandler>(ApprovalTargetEntityType.SalesMeetingInvitation);
         services.AddKeyedScoped<IApprovalTargetHandler, SalesMeetingChangeRequestApprovalTargetHandler>(ApprovalTargetEntityType.SalesMeetingChangeRequest);
@@ -31,6 +40,8 @@ public static class SalesModuleRegistration
         services.AddScoped<MarketingVideoPublicationGuard>();
         services.AddScoped<IMarketingVideoPublicationService, MarketingVideoPublicationService>();
         services.AddKeyedScoped<IApprovalTargetHandler, MarketingVideoApprovalTargetHandler>(ApprovalTargetEntityType.MarketingVideoReview);
+        services.AddKeyedScoped<IApprovalTargetHandler, MarketingOfferApprovalHandler>(ApprovalTargetEntityType.MarketingPublicOffer);
+        services.AddKeyedScoped<IApprovalTargetHandler, MarketingLifecycleApprovalHandler>(ApprovalTargetEntityType.MarketingLifecycleJourney);
         services.AddScoped<IMarketingVideoService, MarketingVideoService>();
         services.AddScoped<IMarketingVideoPackageService, MarketingVideoPackageService>();
         services.AddScoped<MarketingVideoWorker>();
@@ -79,7 +90,10 @@ public static class SalesModuleRegistration
         services.AddScoped<IPipelineRiskScoringJobRunner>(provider => provider.GetRequiredService<RevenueForecastService>());
         services.AddScoped<IOutboundAutomationEnforcementService, OutboundAutomationEnforcementService>();
         services.AddScoped<IOutboundReviewQueueService, OutboundReviewQueueService>();
-        services.AddScoped<IWebsiteLeadCaptureService, WebsiteLeadCaptureService>();
+        services.AddScoped<WebsiteLeadCaptureService>();
+        services.AddScoped<IWebsiteLeadCaptureService>(sp => sp.GetRequiredService<WebsiteLeadCaptureService>());
+        services.AddScoped<ICampaignInquiryCapture>(sp => sp.GetRequiredService<WebsiteLeadCaptureService>());
+        services.AddScoped<ICampaignAcquisitionService, CampaignAcquisitionService>();
         services.AddScoped<IOutboundEmailSender, MailboxOutboundEmailSender>();
         services.AddScoped<ISalesEmailIngestionService, SalesEmailIngestionService>();
         services.AddScoped<ISalesLeadEmailEvidenceService, SalesLeadEmailEvidenceService>();
@@ -293,6 +307,7 @@ public static class SalesModuleRegistration
         services.AddScoped<IMarketingOperatingLoopService, MarketingOperatingLoopService>();
         services.AddScoped<IMarketingWorkNeedAssessment, MarketingWorkNeedAssessment>();
         services.AddScoped<IMarketingDeliveryService, MarketingDeliveryService>();
+        services.AddScoped<IMarketingPublishingCalendar, MarketingPublishingCalendar>();
         services.AddScoped<IMarketingPolicyService, MarketingPolicyService>();
         services.AddSingleton<IMarketingChannelOAuthStateProtector, DataProtectionMarketingChannelOAuthStateProtector>();
         services.AddScoped<IMarketingChannelConnectionService, MarketingChannelConnectionService>();
@@ -355,6 +370,12 @@ public static class SalesModuleRegistration
         services.AddSingleton<IMarketingChannelAdapter, XMarketingChannelAdapter>();
         services.AddScoped<IMarketingAgentAccessGuard, MarketingAgentAccessGuard>();
         services.AddScoped<IMarketingAgentAnalysisService, MarketingAgentAnalysisService>();
+        services.AddScoped<IMarketingRecordingAdviceService, MarketingRecordingAdviceService>();
+        services.AddOptions<MarketingRecordingNarrationOptions>().Bind(configuration.GetSection(MarketingRecordingNarrationOptions.SectionName));
+        services.AddScoped<IMarketingRecordingNarrationService, MarketingRecordingNarrationService>();
+        services.AddScoped<IMarketingCaptureAudit, MarketingCaptureAudit>();
+        services.AddOptions<RecordingProcessingOptions>().Bind(configuration.GetSection(RecordingProcessingOptions.Section));
+        services.AddMarketingRecordingProcessing();
         services.AddScoped<IMarketingCompanyOrchestrationService, MarketingCompanyOrchestrationService>();
         services.AddScoped<ICompanyOperatingSnapshotContributor, SalesOperatingSnapshotContributor>();
         services.AddScoped<ICompanyOperatingSnapshotContributor, MarketingOperatingSnapshotContributor>();

@@ -7,7 +7,7 @@ public sealed class SupportSlaPolicy : ICompanyOwnedEntity
     {
     }
 
-    public SupportSlaPolicy(Guid id, Guid companyId, string name, string category, string priority, int firstResponseMinutes, int resolutionMinutes, string? customerTier = null, bool isActive = true, string timeBasis = "elapsed", int riskThresholdMinutes = 240, string escalationRecipientRole = "support_supervisor")
+    public SupportSlaPolicy(Guid id, Guid companyId, string name, string category, string priority, int firstResponseMinutes, int resolutionMinutes, string? customerTier = null, bool isActive = true, string timeBasis = "elapsed", int riskThresholdMinutes = 240, string escalationRecipientRole = "support_supervisor", int? nextResponseMinutes = null)
     {
         SupportEntityText.EnsureCompany(companyId);
         Id = id == Guid.Empty ? Guid.NewGuid() : id;
@@ -17,6 +17,7 @@ public sealed class SupportSlaPolicy : ICompanyOwnedEntity
         Priority = SupportPriorities.Normalize(priority);
         CustomerTier = SupportEntityText.NormalizeOptional(customerTier, nameof(customerTier), 80);
         FirstResponseMinutes = firstResponseMinutes <= 0 ? throw new ArgumentOutOfRangeException(nameof(firstResponseMinutes)) : firstResponseMinutes;
+        NextResponseMinutes = nextResponseMinutes is <= 0 ? throw new ArgumentOutOfRangeException(nameof(nextResponseMinutes)) : nextResponseMinutes;
         ResolutionMinutes = resolutionMinutes <= 0 ? throw new ArgumentOutOfRangeException(nameof(resolutionMinutes)) : resolutionMinutes;
         IsActive = isActive;
         TimeBasis = NormalizeTimeBasis(timeBasis);
@@ -33,6 +34,7 @@ public sealed class SupportSlaPolicy : ICompanyOwnedEntity
     public string Priority { get; private set; } = null!;
     public string? CustomerTier { get; private set; }
     public int FirstResponseMinutes { get; private set; }
+    public int? NextResponseMinutes { get; private set; }
     public int ResolutionMinutes { get; private set; }
     public bool IsActive { get; private set; }
     public string TimeBasis { get; private set; } = "elapsed";
@@ -41,13 +43,14 @@ public sealed class SupportSlaPolicy : ICompanyOwnedEntity
     public DateTime CreatedUtc { get; private set; }
     public DateTime UpdatedUtc { get; private set; }
 
-    public void Update(string name, string category, string priority, int firstResponseMinutes, int resolutionMinutes, string? customerTier, bool isActive, string timeBasis = "elapsed", int riskThresholdMinutes = 240, string escalationRecipientRole = "support_supervisor")
+    public void Update(string name, string category, string priority, int firstResponseMinutes, int resolutionMinutes, string? customerTier, bool isActive, string timeBasis = "elapsed", int riskThresholdMinutes = 240, string escalationRecipientRole = "support_supervisor", int? nextResponseMinutes = null)
     {
         Name = SupportEntityText.NormalizeRequired(name, nameof(name), 160);
         Category = SupportCaseCategories.Normalize(category);
         Priority = SupportPriorities.Normalize(priority);
         CustomerTier = SupportEntityText.NormalizeOptional(customerTier, nameof(customerTier), 80);
         FirstResponseMinutes = firstResponseMinutes > 0 ? firstResponseMinutes : throw new ArgumentOutOfRangeException(nameof(firstResponseMinutes));
+        NextResponseMinutes = nextResponseMinutes is <= 0 ? throw new ArgumentOutOfRangeException(nameof(nextResponseMinutes)) : nextResponseMinutes;
         ResolutionMinutes = resolutionMinutes > 0 ? resolutionMinutes : throw new ArgumentOutOfRangeException(nameof(resolutionMinutes));
         IsActive = isActive;
         TimeBasis = NormalizeTimeBasis(timeBasis);

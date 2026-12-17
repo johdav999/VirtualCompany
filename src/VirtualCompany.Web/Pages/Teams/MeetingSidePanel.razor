@@ -86,8 +86,8 @@
         </div>
 
         <div class="meeting-panel__signals" aria-label="@TeamsText["MeetingStatus"]">
-            <span>@TeamsText["Meeting"] <strong>@snapshot.Stage.SessionStatus</strong></span>
-            <span>@TeamsText["PresenterAudio"] <strong>@(voiceStatus?.State ?? TeamsText["TypedAlternative"].Value)</strong></span>
+            <span>@TeamsText["Meeting"] <strong>@StateLabel(snapshot.Stage.SessionStatus)</strong></span>
+            <span>@TeamsText["PresenterAudio"] <strong>@(voiceStatus?.State is { } state ? StateLabel(state) : TeamsText["TypedAlternative"].Value)</strong></span>
         </div>
 
         <section class="meeting-panel__section">
@@ -178,8 +178,16 @@
         SalesPresentationConnectionState.Connected => TeamsText["Synced"].Value,
         SalesPresentationConnectionState.Reconnecting => TeamsText["Reconnecting"].Value,
         SalesPresentationConnectionState.Degraded => TeamsText["Degraded"].Value,
-        _ => Presentation.State.ToString()
+        SalesPresentationConnectionState.Connecting => TeamsText["Connecting"].Value,
+        SalesPresentationConnectionState.Offline => TeamsText["State_offline"].Value,
+        _ => TeamsText["State_disconnected"].Value
     };
+    private string StateLabel(string state)
+    {
+        var label = TeamsText[$"State_{state}"];
+        return label.ResourceNotFound ? state : label.Value;
+    }
+
     private string StageStatus => teamsContext?.InTeams != true
         ? TeamsText["BrowserDiagnostic"].Value
         : teamsContext?.CanShareToStage == true ? TeamsText["ReadyToShare"].Value : TeamsText["PermissionDenied"].Value;
@@ -277,7 +285,13 @@
                 $"teams/meetings/{MeetingSessionId:D}/stage",
                 new Dictionary<string, object?> { ["stageToken"] = stageGrant.AccessToken });
             var result = await Teams.ShareToMeetingAsync(stageUrl);
-            message = result.Succeeded ? TeamsText["StageShareAccepted"].Value : result.Message;
+            message = result.Succeeded ? TeamsText["StageShareAccepted"].Value : result.ReasonCode switch
+            {
+                "not_in_teams" => TeamsText["OpenInsideTeams"].Value,
+                "meeting_stage_permission_missing" => TeamsText["SharePermissionMissing"].Value,
+                "teams_share_denied" => TeamsText["ShareDeclined"].Value,
+                _ => TeamsText["ShareUnavailable"].Value
+            };
         }
         catch (Exception exception) { message = exception.Message; }
         finally { busy = false; }

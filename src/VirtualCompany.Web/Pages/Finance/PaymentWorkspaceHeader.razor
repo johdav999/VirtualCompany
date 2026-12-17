@@ -1,0 +1,37 @@
+@inject NavigationManager Navigation
+
+<header class="payment-header">
+    @if (IncludeWorkReturn)
+    {
+        <VirtualCompany.Web.Components.Work.AgentWorkReturnLink CompanyId="@CompanyId" />
+    }
+    @if (!IncludeWorkReturn || !string.Equals(AgentWorkRoutes.Back(Navigation.Uri, CompanyId), FinanceBackHref, StringComparison.OrdinalIgnoreCase))
+    {
+        <a class="payment-header__back" aria-label="@FinanceText["FinanceJourneyBack"]" href="@FinanceBackHref">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> @FinanceText["Back"]
+        </a>
+    }
+    <h1 id="@HeadingId">@Title</h1>
+    <details class="payment-navigation">
+        <summary class="btn btn-sm btn-outline-secondary">@FinanceText["ContextWorkflowFinance"] <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+        <div class="payment-navigation__panel">
+            <FinanceSectionNav CompanyId="@CompanyId" MembershipRole="@MembershipRole" />
+            <FinanceJourneyNavigation CompanyId="@CompanyId" ReportStyle="true" />
+            <a href="@DashboardHref">@FinanceText["CompanyDashboard"]</a>
+        </div>
+    </details>
+    @ChildContent
+</header>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter] public string? MembershipRole { get; set; }
+    [Parameter, EditorRequired] public string HeadingId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool IncludeWorkReturn { get; set; }
+
+    private string FinanceBackHref => FinanceJourneyRoutes.Back(Navigation.Uri, CompanyId);
+    private string DashboardHref => DashboardRoutes.OverviewPathFromLocation(Navigation.Uri, CompanyId)
+        ?? DashboardRoutes.BuildTodayPath(CompanyId, "finance");
+}

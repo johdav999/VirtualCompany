@@ -293,7 +293,14 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
                 MailboxConnectionDefaults.NormalizeFolders(connection.ConfiguredFolders, connection.Provider)),
             cancellationToken);
 
-        foreach (var summary in messages)
+        var held = connection.Purpose == MailboxPurpose.Support
+            ? await _dbContext.Set<SupportIntakeFailure>().Where(f => f.CompanyId == connection.CompanyId &&
+                f.ConnectionId == connection.Id && f.Stage == "scan" && f.ProviderMessageId != null)
+                .ToDictionaryAsync(f => f.ProviderMessageId!, cancellationToken)
+            : new Dictionary<string, SupportIntakeFailure>();
+        var retryMessages = held.Values.Where(f => f.RetryUtc <= now).Select(f =>
+            new MailboxMessageSummary(f.ProviderMessageId!, f.Subject, null, null, []));
+        foreach (var summary in messages.Concat(retryMessages).DistinctBy(m => m.ProviderMessageId))
         {
             if (connection.Purpose == MailboxPurpose.Sales)
             {
@@ -307,50 +314,37 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
                 continue;
             }
 
-            var message = await provider.GetMessageAsync(
-                accessToken,
-                new MailboxMessageFetchRequest(summary.ProviderMessageId),
-                cancellationToken);
-            if (string.IsNullOrWhiteSpace(message.Sender.Email))
-            {
+            if (held.TryGetValue(summary.ProviderMessageId, out var previous) && (previous.RetryUtc is null || previous.RetryUtc > now))
                 continue;
-            }
-
-            var classification = await _emailClassifier.ClassifyAsync(
-                new EmailClassificationRequest(
-                    connection.CompanyId,
-                    MailboxPurpose.Support,
-                    connection.Provider.ToStorageValue(),
-                    connection.Id,
-                    summary,
-                    [message]),
-                cancellationToken);
-            if (classification.RecommendedAction == EmailClassificationActions.Ignore && classification.Confidence >= 0.85m)
+            try
             {
-                _logger.LogInformation(
-                    "Connected Support mailbox scan ignored a high-confidence non-support message. CompanyId: {CompanyId}. ConnectionId: {ConnectionId}. MessageId: {MessageId}. Intent: {Intent}. Evidence: {Evidence}.",
-                    connection.CompanyId,
-                    connection.Id,
-                    summary.ProviderMessageId,
-                    classification.Intent,
-                    classification.EvidenceSummary);
-                continue;
+                await IngestSupportAsync(connection, provider, accessToken, summary, now, cancellationToken);
+                if (previous != null)
+                {
+                    _dbContext.Remove(previous);
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                }
             }
-
-            await _supportIngestion.IngestMessageAsync(
-                connection.CompanyId,
-                new SupportMailboxMessageInput(
-                    connection.Id,
-                    null,
-                    message.Sender.Email,
-                    message.Sender.DisplayName,
-                    message.Recipients.FirstOrDefault()?.Email,
-                    message.Subject ?? "Support request",
-                    message.PlainTextBody ?? message.Subject ?? "Support request",
-                    message.ProviderMessageId,
-                    message.ProviderThreadId,
-                    message.ReceivedUtc ?? now),
-                cancellationToken);
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Commit the failed provider identity before allowing the folder cursor to advance.
+                // The next eligible poll can retrieve it even after it leaves the normal scan window.
+                _dbContext.ChangeTracker.Clear();
+                previous = await _dbContext.Set<SupportIntakeFailure>().SingleOrDefaultAsync(f =>
+                    f.CompanyId == connection.CompanyId && f.ConnectionId == connection.Id &&
+                    f.Stage == "scan" && f.ProviderMessageId == summary.ProviderMessageId, cancellationToken);
+                if (previous == null)
+                {
+                    var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(connection.Id.ToString("N") + "/" + summary.ProviderMessageId));
+                    previous = new SupportIntakeFailure(connection.CompanyId, new Guid(bytes.AsSpan(0, 16)), "scan",
+                        connection.Id, summary.ProviderMessageId, summary.Subject);
+                    _dbContext.Add(previous);
+                }
+                previous.Record(now);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                _logger.LogWarning("Support message processing failed on connection {Connection}. Error {ErrorType}; attempt {Attempt}.",
+                    connection.Id, ex.GetType().Name, previous.Attempts);
+            }
         }
 
         if (connection.Provider == MailboxProvider.StandardEmail)
@@ -358,6 +352,7 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
             await AdvanceStandardMailboxCursorsAsync(connection, messages, now, cancellationToken);
         }
 
+        if (_dbContext.Entry(connection).State == EntityState.Detached) _dbContext.Attach(connection);
         connection.MarkScanSucceeded(now);
         await _dbContext.SaveChangesAsync(cancellationToken);
         _logger.LogInformation(
@@ -366,6 +361,62 @@ public sealed class CompanyConnectedMailboxInboxScanOrchestrator : IConnectedMai
             connection.Purpose,
             connection.Id,
             messages.Count);
+    }
+
+    private async Task IngestSupportAsync(MailboxConnection connection, IMailboxProviderClient provider,
+        string accessToken, MailboxMessageSummary summary, DateTime now, CancellationToken cancellationToken)
+    {
+        if (await _dbContext.SupportMessages.AsNoTracking().AnyAsync(m => m.CompanyId == connection.CompanyId &&
+            m.MailboxConnectionId == connection.Id && m.ProviderMessageId == summary.ProviderMessageId &&
+            m.Direction == SupportMessageDirections.Inbound &&
+            !_dbContext.Set<SupportMailAttachment>().Any(f => f.CompanyId == connection.CompanyId && f.MessageId == m.Id && f.ContentSha256 == null),
+            cancellationToken)) return;
+        var message = await provider.GetMessageAsync(
+            accessToken,
+            new MailboxMessageFetchRequest(summary.ProviderMessageId),
+            cancellationToken);
+        if (string.IsNullOrWhiteSpace(message.Sender.Email))
+        {
+            return;
+        }
+
+        var classification = await _emailClassifier!.ClassifyAsync(
+            new EmailClassificationRequest(
+                connection.CompanyId,
+                MailboxPurpose.Support,
+                connection.Provider.ToStorageValue(),
+                connection.Id,
+                summary,
+                [message]),
+            cancellationToken);
+        if (classification.RecommendedAction == EmailClassificationActions.Ignore && classification.Confidence >= 0.85m)
+        {
+            _logger.LogInformation(
+                "Connected Support mailbox scan ignored a high-confidence non-support message. CompanyId: {CompanyId}. ConnectionId: {ConnectionId}. MessageId: {MessageId}. Intent: {Intent}. Evidence: {Evidence}.",
+                connection.CompanyId,
+                connection.Id,
+                summary.ProviderMessageId,
+                classification.Intent,
+                classification.EvidenceSummary);
+            return;
+        }
+
+        await _supportIngestion!.IngestMessageAsync(
+            connection.CompanyId,
+            new SupportMailboxMessageInput(
+                connection.Id,
+                null,
+                message.Sender.Email,
+                message.Sender.DisplayName,
+                message.Recipients.FirstOrDefault()?.Email ?? connection.EmailAddress,
+                message.Subject ?? "Support request",
+                SupportInboundText.Body(message),
+                message.ProviderMessageId,
+                SupportInboundText.Thread(connection.Provider, message),
+                message.ReceivedUtc ?? now,
+                (message.Attachments.Count > 0 ? message.Attachments : summary.AttachmentSummaries)
+                    .Select(a => new SupportMailboxAttachmentInput(a.ExternalAttachmentId, a.FileName ?? "attachment", a.SizeBytes)).ToArray()),
+            cancellationToken);
     }
 
     private async Task AdvanceStandardMailboxCursorsAsync(

@@ -30,7 +30,7 @@ public sealed class AccountingReportsSurfaceTests
         Assert.Contains("ReopenAccountingPeriodAsync", code, StringComparison.Ordinal);
         Assert.Contains("Idempotency", client, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("@media(max-width:800px)", css, StringComparison.Ordinal);
-        Assert.Contains("20260825-swedish-statutory-reporting", app, StringComparison.Ordinal);
+        Assert.Matches(@"href=""css/app\.css\?v=\d{8}-[a-z0-9-]+""", app);
         Assert.Contains("grid-template-columns: minmax(0, 1fr);", globalCss, StringComparison.Ordinal);
         Assert.Contains(".finance-module-shell__content > *", globalCss, StringComparison.Ordinal);
         Assert.DoesNotContain("tenant", page, StringComparison.OrdinalIgnoreCase);

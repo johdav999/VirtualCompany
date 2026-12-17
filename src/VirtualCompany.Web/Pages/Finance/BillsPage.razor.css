@@ -1,17 +1,182 @@
+.bills-dashboard {
+    container: supplier-bills / inline-size;
+    min-width: 0;
+    gap: .75rem;
+    padding-inline: clamp(.65rem, 1.3vw, 1.25rem);
+    font-size: .8125rem;
+    color: #0f172a;
+}
+
+.bills-dashboard > ::deep .supplier-workflow-header { margin-bottom: 0; }
+
+.bills-layout {
+    grid-template-columns: minmax(14rem, .75fr) minmax(0, 1.25fr);
+    gap: .75rem;
+}
+
+.bill-list-card,
+.bill-detail-card {
+    padding: .75rem;
+    border-color: #dce4ef;
+    border-radius: .65rem;
+    box-shadow: none;
+}
+
+.bill-list-card { container: bill-list / inline-size; }
+.bill-detail-card { min-height: 15rem; }
+.bill-list-card__header { gap: .45rem; margin-bottom: .6rem; }
+.bill-list-card__header h2 { margin: 0; font-size: .92rem; font-weight: 650; }
+.bill-list-card__header span { color: #475569; font-size: .75rem; white-space: nowrap; }
+.bill-filter-bar { gap: .25rem; margin-bottom: .55rem; }
+.bill-filter-pill { min-height: 1.75rem; padding: .2rem .48rem; gap: .3rem; font-size: .73rem; font-weight: 600; }
+.bill-filter-pill strong { font-size: .7rem; }
+.bill-list { max-height: 34rem; overflow: auto; border-radius: .5rem; }
+
+.bill-list-item {
+    grid-template-columns: 1.35rem minmax(0, 1fr) auto;
+    gap: .4rem;
+    align-items: start;
+    padding: .5rem .55rem;
+}
+
+.bill-list-item__icon { width: 1.3rem; height: 1.3rem; border-radius: .25rem; }
+.bill-list-item__icon ::deep svg { width: .87rem; height: .87rem; }
+.bill-list-item__chevron { display: none; }
+.bill-list-item__main, .bill-list-item__meta { gap: .15rem; min-width: 0; }
+.bill-list-item__main strong { font-size: .81rem; overflow-wrap: anywhere; }
+.bill-list-item__main span, .bill-list-item__main small { font-size: .73rem; color: #475569; overflow-wrap: anywhere; }
+.bill-list-item__meta strong { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.bill-status-badge { padding: .24rem .42rem; font-size: .7rem; line-height: 1.15; white-space: normal; }
+.bill-detail-panel__header h2 { margin: 0; font-size: 1.08rem; font-weight: 650; }
+.bill-detail-panel__header p { margin: .15rem 0 0; font-size: .81rem; color: #475569; }
+.bill-detail-panel__badges { display: flex; flex-wrap: wrap; gap: .25rem; justify-content: flex-end; }
+
+.bill-summary-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+    gap: .45rem .65rem;
+    margin: .65rem 0 0;
+    padding-top: .55rem;
+    border-top: 1px solid #e3eaf3;
+}
+
+.bill-summary-facts dt { color: #475569; font-size: .73rem; font-weight: 600; }
+.bill-summary-facts dd { margin: .12rem 0 0; font-size: .815rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bill-summary-facts .bill-detail-panel__amount { font-size: 1rem; line-height: 1.25; }
+
+.bill-detail-disclosure {
+    min-width: 0;
+    padding: .4rem .55rem;
+    border: 1px solid #dce4ef;
+    border-radius: .48rem;
+    background: #fff;
+}
+
+.bill-detail-disclosure > summary { cursor: pointer; color: #334155; font-size: .8rem; font-weight: 650; }
+.bill-detail-disclosure[open] > summary { margin-bottom: .4rem; }
+.bill-detail-panel > .bill-detail-disclosure { margin-top: .4rem; }
+.bill-detail-panel ::deep .btn { font-size: .8rem; }
+.bill-detail-panel ::deep h3 { font-size: .92rem; font-weight: 650; }
+.bill-detail-panel ::deep h4 { font-size: .84rem; font-weight: 650; }
+.bill-detail-panel .bill-detail-section { padding-block: .7rem; }
+.bill-detail-panel .bill-detail-section h3 { font-size: .92rem; }
+.bill-detail-panel .bill-detail-section p { font-size: .8rem; }
+.bill-detail-panel .bill-detail-section__message { overflow-wrap: anywhere; }
+
+@container bill-list (max-width: 18rem) {
+    .bill-list-item { grid-template-columns: minmax(0, 1fr) auto; }
+    .bill-list-item__icon { display: none; }
+}
+
+@container supplier-bills (max-width: 35rem) {
+    .bills-layout { grid-template-columns: minmax(0, 1fr); }
+    .bill-list { max-height: 13rem; }
+}
+
 .native-bill-accounting {
-    border: 1px solid #bfdbfe;
-    background: #f8fbff;
-    box-shadow: 0 8px 24px rgb(37 99 235 / 7%);
+    border: 1px solid #dfe7f1;
+    background: #fff;
+    box-shadow: 0 6px 18px rgb(15 23 42 / 5%);
+    container: bill-accounting / inline-size;
 }
 
 .native-bill-accounting .bill-detail-section__header {
     align-items: flex-start;
-    gap: 1rem;
+    gap: .75rem;
 }
 
 .native-bill-accounting .bill-detail-section__header p {
     margin: .25rem 0 0;
-    color: #64748b;
+    color: #52647e;
+    font-size: .85rem;
+}
+
+.native-accounting-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    min-width: 0;
+}
+
+.native-accounting-heading__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: .55rem;
+    background: #eaf2ff;
+    color: #2857a1;
+}
+
+.native-accounting-outcome {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+    gap: .55rem;
+    margin-top: .8rem;
+    padding: .7rem;
+    border: 1px solid;
+    border-radius: .65rem;
+    font-size: .86rem;
+    line-height: 1.38;
+}
+
+.native-accounting-outcome--warning {
+    border-color: #ebd5ab;
+    background: #fff8e9;
+    color: #744709;
+}
+
+.native-accounting-outcome--success {
+    border-color: #bdddc7;
+    background: #f0faf3;
+    color: #1b542c;
+}
+
+.native-accounting-outcome p {
+    margin: .18rem 0 0;
+    color: #334155;
+    overflow-wrap: anywhere;
+}
+
+.native-accounting-outcome__link {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    margin-top: .35rem;
+    font-weight: 600;
+    text-underline-offset: .15em;
+}
+
+#bill-linked-document {
+    scroll-margin-top: 5rem;
+}
+
+#supplier-bill-posting-approval {
+    padding: .65rem;
+    border: 1px solid #d5e4fa;
+    border-radius: .6rem;
+    scroll-margin-top: .75rem;
 }
 
 .native-accounting-state,
@@ -73,6 +238,7 @@
 .native-accounting-form-grid label,
 .native-accounting-exchange-rate {
     display: grid;
+    align-content: start;
     gap: .35rem;
     color: #334155;
     font-size: .82rem;
@@ -90,10 +256,29 @@
 }
 
 .native-accounting-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: .625rem;
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    gap: .5rem;
     margin-top: 1rem;
+}
+
+.native-accounting-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-height: 2.5rem;
+    padding: .45rem .55rem;
+    font-size: .82rem;
+    line-height: 1.25;
+}
+
+.native-accounting-actions ::deep svg,
+.native-accounting-evidence-grid ::deep svg,
+.native-accounting-outcome__link ::deep svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
 }
 
 .native-accounting-preview {
@@ -123,13 +308,16 @@
 }
 
 .native-accounting-evidence-grid div {
-    padding: .75rem;
+    padding: .55rem .65rem;
     border-radius: .65rem;
-    background: #fff;
+    background: #f7f9fc;
     border: 1px solid #e2e8f0;
 }
 
 .native-accounting-evidence-grid dt {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
     color: #64748b;
     font-size: .75rem;
 }
@@ -174,6 +362,30 @@
 .bill-detail-panel {
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
+    gap: .55rem;
+}
+
+@media (width > 1100px) {
+    .bill-detail-card[tabindex="0"] {
+        --bill-detail-top: 4.25rem;
+        position: sticky;
+        inset-block-start: var(--bill-detail-top);
+        min-block-size: 0;
+        max-block-size: calc(100dvh - var(--bill-detail-top) - .75rem);
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scrollbar-gutter: stable;
+        scroll-padding-block-start: .75rem;
+    }
+
+    .bill-detail-card #bill-linked-document {
+        scroll-margin-top: 0;
+    }
+}
+
+.bill-detail-card:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
 }
 
 .bill-detail-panel__header {
@@ -185,12 +397,15 @@
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 900px) {
+@container bill-accounting (max-width: 17rem) {
     .native-accounting-form-grid,
-    .native-accounting-evidence-grid {
+    .native-accounting-evidence-grid,
+    .native-accounting-actions {
         grid-template-columns: 1fr;
     }
+}
 
+@media (max-width: 900px) {
     .native-accounting-readiness,
     .native-accounting-posted,
     .native-accounting-alert {

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VirtualCompany.Application.Companies;
+using VirtualCompany.Application.Chat;
 using VirtualCompany.Application.Cockpit;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Application.Briefings;
@@ -19,6 +20,7 @@ using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Documents;
+using VirtualCompany.Application.Mailbox;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Application.Support;
 using VirtualCompany.Application.Workflows;
@@ -204,6 +206,7 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
     private readonly ICustomerInvoiceDeliveryDispatcher? _customerInvoiceDelivery;
     private readonly ICustomerReminderDeliveryDispatcher? _customerReminderDelivery;
     private readonly IHmrcSandboxDispatcher? _hmrcSandbox;
+    private readonly IXeroInvoiceExportService? _xeroInvoices;
     private readonly ISalesMeetingInvitationDeliveryDispatcher? _salesMeetingInvitationDelivery;
     private readonly ISalesMeetingChangeDeliveryDispatcher? _salesMeetingChangeDelivery;
     private readonly ISalesMeetingConfirmationDeliveryDispatcher? _salesMeetingConfirmationDelivery;
@@ -217,6 +220,7 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
     private readonly ITestCompanyCustomerInvoiceDispatcher? _testInvoices;
     private readonly ITestCompanyCustomerScenarioDispatcher? _testCustomerScenarios;
     private readonly ICompanyOnboardingDocumentGenerationService? _onboardingDocuments;
+    private readonly IDocumentOnboardingService? _documentOnboarding;
     private readonly IPaymentBatchExecutionDispatcher? _paymentExecutionDispatcher;
     private readonly IFinanceAutonomyTriggerService? _financeAutonomyTriggers;
     private readonly IFinanceAutonomyBudgetService? _financeAutonomyBudgets;
@@ -229,6 +233,8 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
     private readonly ITestCompanyExternalActionGuard? _testCompanyPolicy;
     private readonly ITestCompanyExecutionBoundary? _testExecution;
     private readonly ITestCompanyAccountingDispatcher? _testAccounting;
+    private readonly ISharedAgentChatReplyDispatcher? _sharedAgentChatReplies;
+    private readonly IAgentEmailDeliveryDispatcher? _agentEmailDelivery;
 
     public CompanyOutboxProcessor(
         VirtualCompanyDbContext dbContext,
@@ -267,10 +273,17 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
         ICompanyDocumentPublicationService? documentPublication = null,
         ISalesRoomWorkDispatcher? salesRoomWork = null, IAgentExecutionControlGate? executionControls = null,CompanyApprovalRequestService? reviewedTaskPolicies=null, IBriefingCadenceService? briefingCadence = null,
         ITestCompanyExternalActionGuard? testCompanyPolicy = null, ITestCompanyPopulationDispatcher? testPopulation = null,
-        ITestCompanySupplierBillDispatcher? testSupplier = null, ITestCompanyCustomerInvoiceDispatcher? testInvoices = null, ITestCompanyExecutionBoundary? testExecution = null, ITestCompanyAccountingDispatcher? testAccounting = null, ITestCompanyCustomerScenarioDispatcher? testCustomerScenarios = null, IHmrcSandboxDispatcher? hmrcSandbox = null)
+        ITestCompanySupplierBillDispatcher? testSupplier = null, ITestCompanyCustomerInvoiceDispatcher? testInvoices = null, ITestCompanyExecutionBoundary? testExecution = null, ITestCompanyAccountingDispatcher? testAccounting = null, ITestCompanyCustomerScenarioDispatcher? testCustomerScenarios = null, IHmrcSandboxDispatcher? hmrcSandbox = null, IXeroInvoiceExportService? xeroInvoices = null,
+        IDocumentOnboardingService? documentOnboarding = null,
+        ISharedAgentChatReplyDispatcher? sharedAgentChatReplies = null,
+        IAgentEmailDeliveryDispatcher? agentEmailDelivery = null)
     {
+        _sharedAgentChatReplies = sharedAgentChatReplies;
+        _agentEmailDelivery = agentEmailDelivery;
         _briefingCadence = briefingCadence;
+        _documentOnboarding = documentOnboarding;
         _hmrcSandbox = hmrcSandbox;
+        _xeroInvoices = xeroInvoices;
         _testCompanyPolicy = testCompanyPolicy;
         _testExecution = testExecution;
         _testAccounting = testAccounting;
@@ -373,6 +386,24 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
                     try { controlAdmission = await _executionControls.AdmitAsync(message.CompanyId,agentId,"support_delivery",delivery.IdempotencyKey,cancellationToken); }
                     catch (ExecutionPausedException) { message.DeferForExecutionPause(DateTime.UtcNow.AddMinutes(1)); await _dbContext.SaveChangesAsync(cancellationToken); continue; }
                     catch (ExecutionControlConflictException) { message.MarkDiscarded("This delivery was already admitted. Reconcile the owning Support draft/provider outcome before retrying."); await _dbContext.SaveChangesAsync(cancellationToken); continue; }
+                }
+            }
+            if (_executionControls is not null && message.Topic == AgentMailboxEmailTools.DeliveryRequested)
+            {
+                var delivery = Deserialize<AgentEmailDeliveryRequested>(message);
+                EnsureTenant(delivery.CompanyId, message.CompanyId, "Agent email delivery");
+                var agentId = await (from approval in _dbContext.ApprovalRequests.IgnoreQueryFilters().AsNoTracking()
+                    join tool in _dbContext.ToolExecutionAttempts.IgnoreQueryFilters().AsNoTracking()
+                        on approval.TargetEntityId equals tool.Id
+                    where approval.CompanyId == message.CompanyId && approval.Id == delivery.ApprovalRequestId &&
+                          approval.TargetEntityType == "action" && tool.CompanyId == message.CompanyId &&
+                          tool.ToolName == AgentMailboxEmailTools.SendDraft
+                    select (Guid?)tool.AgentId).SingleOrDefaultAsync(cancellationToken);
+                if (agentId.HasValue && await _executionControls.IsPausedAsync(message.CompanyId, agentId, cancellationToken))
+                {
+                    message.DeferForExecutionPause(DateTime.UtcNow.AddMinutes(1));
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    continue;
                 }
             }
             }
@@ -773,6 +804,31 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
 
         switch (message.Topic)
         {
+            case AgentMailboxEmailTools.DeliveryRequested:
+            {
+                var payload = Deserialize<AgentEmailDeliveryRequested>(message);
+                EnsureTenant(payload.CompanyId, message.CompanyId, "Agent email delivery");
+                if (_agentEmailDelivery is null)
+                    throw new CompanyOutboxPermanentException("Agent email delivery is unavailable.");
+                await _agentEmailDelivery.DispatchAsync(payload, cancellationToken);
+                break;
+            }
+            case SharedAgentChatReplyRequested.Topic:
+            {
+                var payload = Deserialize<SharedAgentChatReplyRequested>(message);
+                EnsureTenant(payload.CompanyId, message.CompanyId, "Shared agent reply");
+                if (_sharedAgentChatReplies is null)
+                    throw new CompanyOutboxPermanentException("Shared agent reply processing is unavailable.");
+                await _sharedAgentChatReplies.DispatchAsync(payload, cancellationToken);
+                break;
+            }
+            case LegacyAgentChatActivityNarrationRequested.Topic:
+            {
+                var payload = Deserialize<LegacyAgentChatActivityNarrationRequested>(message);
+                EnsureTenant(payload.CompanyId, message.CompanyId, "Shared agent activity update");
+                // Older deployments queued narration. The feed now formats the current work record on read.
+                break;
+            }
             case TestCompanyCustomerScenarioRequestedMessage.Topic:
                 var customerScenario = Deserialize<TestCompanyCustomerScenarioRequestedMessage>(message);
                 if (_testCustomerScenarios is null || customerScenario.CompanyId != message.CompanyId || customerScenario.Generation != message.ExecutionGeneration)
@@ -819,6 +875,24 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
                     throw new CompanyOutboxPermanentException("Document publication payload tenant does not match the outbox message tenant.");
                 if (_documentPublication is null) throw new InvalidOperationException("Document publication delivery is not configured.");
                 await _documentPublication.DispatchAsync(payload.CompanyId, payload.PublicationRequestId, cancellationToken);
+                break;
+            }
+            case ApprovedSupplierBillPosting.Topic:
+            {
+                var payload = Deserialize<ApprovedSupplierBillPosting>(message);
+                EnsureTenant(payload.CompanyId, message.CompanyId, "Supplier bill posting");
+                if (_reviewedTaskPolicies is null)
+                    throw new CompanyOutboxPermanentException("Approved supplier bill posting is unavailable.");
+                await _reviewedTaskPolicies.DispatchSupplierBillPostingAsync(payload, cancellationToken);
+                break;
+            }
+            case ApprovedFinanceWorkflowCommand.Topic:
+            {
+                var payload = Deserialize<ApprovedFinanceWorkflowCommand>(message);
+                EnsureTenant(payload.CompanyId, message.CompanyId, "Finance workflow");
+                if (_reviewedTaskPolicies is null)
+                    throw new CompanyOutboxPermanentException("The approved Finance workflow is unavailable.");
+                await _reviewedTaskPolicies.DispatchFinanceWorkflowAsync(payload, cancellationToken);
                 break;
             }
             case CompanyOutboxTopics.PaymentBatchSubmissionRequested:
@@ -926,6 +1000,14 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
                 if (payload.CompanyId != message.CompanyId) throw new CompanyOutboxPermanentException("Invoice rendering payload tenant does not match the outbox message tenant.");
                 if (_customerInvoiceDelivery is null) throw new InvalidOperationException("Customer invoice rendering is not configured.");
                 await _customerInvoiceDelivery.RenderAsync(payload.CompanyId, payload.ArtifactId, cancellationToken);
+                break;
+            }
+            case XeroDraftExportMessage.Topic:
+            {
+                var payload = Deserialize<XeroDraftExportMessage>(message);
+                if (payload.CompanyId != message.CompanyId) throw new CompanyOutboxPermanentException("Xero export company mismatch.");
+                if (_xeroInvoices is null) throw new InvalidOperationException("Xero invoice export dispatcher is unavailable.");
+                await _xeroInvoices.DispatchAsync(payload.CompanyId, payload.WriteId, payload.ApprovalId, cancellationToken);
                 break;
             }
             case HmrcSandboxSubmissionMessage.Topic:
@@ -1159,6 +1241,22 @@ public sealed class CompanyOutboxProcessor : ICompanyOutboxProcessor
                 if(payload.CompanyId!=message.CompanyId)throw new CompanyOutboxPermanentException("Onboarding document payload tenant does not match the outbox message tenant.");
                 if(_onboardingDocuments is null)throw new CompanyOutboxPermanentException("Onboarding document generation is not configured.");
                 await _onboardingDocuments.ProcessAsync(payload with { CorrelationId=string.IsNullOrWhiteSpace(payload.CorrelationId)?message.CorrelationId:payload.CorrelationId },cancellationToken);
+                break;
+            }
+            case ClassifyOnboardingDocument.Topic:
+            {
+                var payload = Deserialize<ClassifyOnboardingDocument>(message);
+                if (payload.CompanyId != message.CompanyId || _documentOnboarding is null)
+                    throw new CompanyOutboxPermanentException("Invalid document onboarding dispatch.");
+                await _documentOnboarding.ProcessAsync(payload, cancellationToken);
+                break;
+            }
+            case DocumentationSourceIndexed.Topic:
+            {
+                var payload = Deserialize<DocumentationSourceIndexed>(message);
+                if (payload.CompanyId != message.CompanyId || _documentOnboarding is null)
+                    throw new CompanyOutboxPermanentException("Invalid documentation refresh dispatch.");
+                await _documentOnboarding.SourceIndexedAsync(payload, cancellationToken);
                 break;
             }
             case CompanyOutboxTopics.InvitationCreated:

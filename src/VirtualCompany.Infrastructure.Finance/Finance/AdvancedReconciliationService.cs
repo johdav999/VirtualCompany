@@ -101,6 +101,25 @@ internal sealed class AdvancedReconciliationService : IAdvancedReconciliationRea
             .Where(x => x.CompanyId == companyId).OrderByDescending(x => x.Version).Select(x => MapRule(x)).ToListAsync(cancellationToken);
     }
 
+    public async Task<AdvancedReconciliationProposalPreview> PreviewGroupAsync(
+        CreateAdvancedReconciliationGroupCommand command, CancellationToken cancellationToken)
+    {
+        EnsureTenant(command.CompanyId);
+        await EnsureActorAsync(command.CompanyId, command.ActorUserId, cancellationToken);
+        ValidateProposalIdentities(command);
+        var current = await CurrentRuleAsync(command.CompanyId, cancellationToken);
+        var rule = current ?? DefaultRule(command.CompanyId, command.ActorUserId);
+        var proposal = await EvaluateProposalAsync(command, rule, current is not null, cancellationToken);
+        var result = proposal.Evaluation;
+        return new(proposal.EvidenceHash, rule.Version, result.ExpectedBankTotal, result.AllocatedAmount,
+            result.FeeAmount, result.RoundingAmount, result.ResidualAmount, Variance(result), proposal.Confidence,
+            result.IsBalanced, proposal.Confidence >= rule.RecommendationThreshold,
+            result.ExpectedBankTotal >= rule.MaterialityThreshold || proposal.Confidence < rule.LowConfidenceThreshold,
+            result.Cardinality, proposal.Graph.Nodes.Select(node => new AdvancedReconciliationNodeDto(node.Id,
+                node.NodeType, node.RecordId, node.Label, node.Reference, node.Currency, node.Amount, node.Direction,
+                node.AdjustmentKind, node.DebitAmount, node.CreditAmount, node.ExpectedRecordVersion, node.Sequence)).ToArray());
+    }
+
     public Task<AdvancedReconciliationRuleDto> CreateRuleVersionAsync(CreateAdvancedReconciliationRuleCommand command, CancellationToken cancellationToken) =>
         ExecuteInTransactionAsync(async () =>
         {
@@ -143,15 +162,11 @@ internal sealed class AdvancedReconciliationService : IAdvancedReconciliationRea
                     return (await GetAsync(new(command.CompanyId, replay.Id), cancellationToken))!;
                 }
             }
-            if (command.Nodes is not { Count: > 0 }) throw Validation(nameof(command.Nodes), "At least one reconciliation node is required.");
-            if (command.Edges is null) throw Validation(nameof(command.Edges), "Reconciliation edges are required.");
-            if (command.Nodes.Select(x => x.NodeId).Any(x => x == Guid.Empty) || command.Nodes.GroupBy(x => x.NodeId).Any(x => x.Count() > 1))
-                throw Validation(nameof(command.Nodes), "Every node must have a unique identity.");
-            if (command.Edges.Select(x => x.EdgeId).Any(x => x == Guid.Empty) || command.Edges.GroupBy(x => x.EdgeId).Any(x => x.Count() > 1))
-                throw Validation(nameof(command.Edges), "Every edge must have a unique identity.");
-
-            var rule = await ResolveRuleAsync(command.CompanyId, command.RuleVersion, cancellationToken)
-                ?? await CreateDefaultRuleAsync(command.CompanyId, command.ActorUserId, cancellationToken);
+            ValidateProposalIdentities(command);
+            var storedRule = command.ExpectedEvidenceHash is null
+                ? await ResolveRuleAsync(command.CompanyId, command.RuleVersion, cancellationToken)
+                : await CurrentRuleAsync(command.CompanyId, cancellationToken);
+            var rule = storedRule ?? DefaultRule(command.CompanyId, command.ActorUserId);
             if (command.CorrectionOfGroupId.HasValue)
             {
                 var correctedExists = await _dbContext.AdvancedReconciliationGroups.IgnoreQueryFilters().AsNoTracking()
@@ -160,16 +175,15 @@ internal sealed class AdvancedReconciliationService : IAdvancedReconciliationRea
                 if (!correctedExists) throw Validation(nameof(command.CorrectionOfGroupId), "A correction must link to an accepted or reversed reconciliation group.");
             }
 
-            var hydrated = await HydrateNodesAsync(command, cancellationToken);
-            var graphNodes = hydrated.Nodes.Select(ToGraphNode).ToArray();
-            var graphEdges = command.Edges.Select(x => new AdvancedReconciliationGraphEdge(x.EdgeId, x.SourceNodeId, x.TargetNodeId, x.EdgeType, x.Amount)).ToArray();
-            var evaluation = AdvancedReconciliationGraphPolicy.Evaluate(graphNodes, graphEdges, rule.AmountTolerance);
+            var proposal = await EvaluateProposalAsync(command, rule, storedRule is not null, cancellationToken);
+            var (hydrated, evaluation, contributions, confidence, evidenceHash) = proposal;
+            if (command.ExpectedEvidenceHash is { } reviewed &&
+                !string.Equals(reviewed, evidenceHash, StringComparison.OrdinalIgnoreCase))
+                throw Validation(nameof(command.ExpectedEvidenceHash), AdvancedReconciliationReasonCodes.RecordVersionConflict);
             if (!evaluation.IsBalanced) throw Validation(nameof(command.Nodes), $"{AdvancedReconciliationReasonCodes.UnbalancedGroup}: {string.Join(" ", evaluation.Errors)}");
-
-            var contributions = EvaluateReasons(rule, hydrated, evaluation);
-            var confidence = Score(contributions.Sum(x => x.Contribution), "ConfidenceScore");
             if (confidence < rule.RecommendationThreshold)
                 throw Validation(nameof(command.Nodes), "The deterministic evidence does not meet the configured recommendation threshold.");
+            if (storedRule is null) _dbContext.AdvancedReconciliationRules.Add(rule);
             var requiresApproval = evaluation.ExpectedBankTotal >= rule.MaterialityThreshold || confidence < rule.LowConfidenceThreshold;
             var now = UtcNow();
             var group = new AdvancedReconciliationGroup(Guid.NewGuid(), command.CompanyId, rule.Id, rule.Version,
@@ -212,7 +226,44 @@ internal sealed class AdvancedReconciliationService : IAdvancedReconciliationRea
                 x.EdgeId, x.SourceNodeId, x.TargetNodeId, x.EdgeType, x.Amount
             })
         });
+        if (command.ExpectedEvidenceHash is { } reviewed)
+            canonical += $"|reviewed:{reviewed.ToLowerInvariant()}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+    }
+
+    private static void ValidateProposalIdentities(CreateAdvancedReconciliationGroupCommand command)
+    {
+        if (command.Nodes is not { Count: > 0 }) throw Validation(nameof(command.Nodes), "At least one reconciliation node is required.");
+        if (command.Edges is null) throw Validation(nameof(command.Edges), "Reconciliation edges are required.");
+        if (command.Nodes.Select(x => x.NodeId).Any(x => x == Guid.Empty) || command.Nodes.GroupBy(x => x.NodeId).Any(x => x.Count() > 1))
+            throw Validation(nameof(command.Nodes), "Every node must have a unique identity.");
+        if (command.Edges.Select(x => x.EdgeId).Any(x => x == Guid.Empty) || command.Edges.GroupBy(x => x.EdgeId).Any(x => x.Count() > 1))
+            throw Validation(nameof(command.Edges), "Every edge must have a unique identity.");
+    }
+
+    private async Task<EvaluatedProposal> EvaluateProposalAsync(CreateAdvancedReconciliationGroupCommand command,
+        AdvancedReconciliationRule rule, bool persistedRule, CancellationToken ct)
+    {
+        var graph = await HydrateNodesAsync(command, ct);
+        var edges = command.Edges.Select(x => new AdvancedReconciliationGraphEdge(x.EdgeId, x.SourceNodeId, x.TargetNodeId, x.EdgeType, x.Amount)).ToArray();
+        var evaluation = AdvancedReconciliationGraphPolicy.Evaluate(graph.Nodes.Select(ToGraphNode).ToArray(), edges, rule.AmountTolerance);
+        var contributions = EvaluateReasons(rule, graph, evaluation);
+        var confidence = Score(contributions.Sum(x => x.Contribution), "ConfidenceScore");
+        var positions = graph.Nodes.Select((node, index) => (node.Id, Index: index)).ToDictionary(x => x.Id, x => x.Index);
+        var canonical = JsonSerializer.Serialize(new
+        {
+            command.CompanyId, command.Reference, command.Counterparty, command.Currency, command.CorrectionOfGroupId,
+            PersistedRuleId = persistedRule ? rule.Id : (Guid?)null,
+            rule.Version, rule.ReferenceNormalizationPattern, rule.CounterpartyNormalizationPattern, rule.ProviderPattern,
+            rule.AmountTolerance, rule.TimingWindowDays, rule.RecommendationThreshold, rule.LowConfidenceThreshold, rule.MaterialityThreshold,
+            Nodes = graph.Nodes.Select(node => new { node.NodeType, node.RecordId, node.Amount, node.Currency, node.Direction,
+                node.AdjustmentKind, node.DebitAmount, node.CreditAmount, node.ExpectedRecordVersion, node.Label, node.Reference }),
+            Edges = edges.Select(edge => new { Source = positions.GetValueOrDefault(edge.SourceNodeId, -1),
+                Target = positions.GetValueOrDefault(edge.TargetNodeId, -1), edge.EdgeType, edge.Amount })
+                .OrderBy(edge => edge.Source).ThenBy(edge => edge.Target).ThenBy(edge => edge.EdgeType, StringComparer.Ordinal).ThenBy(edge => edge.Amount)
+        });
+        return new(graph, evaluation, contributions, confidence,
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant());
     }
 
     public Task<AdvancedReconciliationGroupDetailDto> AcceptAsync(AcceptAdvancedReconciliationGroupCommand command, CancellationToken cancellationToken) =>
@@ -514,13 +565,9 @@ internal sealed class AdvancedReconciliationService : IAdvancedReconciliationRea
         version.HasValue
             ? await _dbContext.AdvancedReconciliationRules.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Version == version.Value, cancellationToken)
             : await CurrentRuleAsync(companyId, cancellationToken);
-    private async Task<AdvancedReconciliationRule> CreateDefaultRuleAsync(Guid companyId, Guid actorUserId, CancellationToken cancellationToken)
-    {
-        var now = UtcNow();
-        var rule = new AdvancedReconciliationRule(Guid.NewGuid(), companyId, 1, "Standard deterministic settlement matching",
-            @"[\s\-_/]+", @"[\s\-_/.,]+", ".*", .01m, 7, .30m, .75m, 10000m, actorUserId, now);
-        _dbContext.AdvancedReconciliationRules.Add(rule); await _dbContext.SaveChangesAsync(cancellationToken); return rule;
-    }
+    private AdvancedReconciliationRule DefaultRule(Guid companyId, Guid actorUserId) =>
+        new(Guid.NewGuid(), companyId, 1, "Standard deterministic settlement matching",
+            @"[\s\-_/]+", @"[\s\-_/.,]+", ".*", .01m, 7, .30m, .75m, 10000m, actorUserId, UtcNow());
 
     private async Task EnsureActorAsync(Guid companyId, Guid actorUserId, CancellationToken cancellationToken)
     {
@@ -541,6 +588,8 @@ internal sealed class AdvancedReconciliationService : IAdvancedReconciliationRea
 
     private static AdvancedReconciliationGraphEvaluation Evaluate(AdvancedReconciliationGroup group, decimal tolerance) =>
         AdvancedReconciliationGraphPolicy.Evaluate(group.Nodes.Select(ToGraphNode).ToArray(), group.Edges.Select(x => new AdvancedReconciliationGraphEdge(x.Id, x.SourceNodeId, x.TargetNodeId, x.EdgeType, x.Amount)).ToArray(), tolerance);
+    private static decimal Variance(AdvancedReconciliationGraphEvaluation evaluation) =>
+        evaluation.IsBalanced ? 0m : decimal.Round(evaluation.ExpectedBankTotal - evaluation.AllocatedAmount, 2, MidpointRounding.AwayFromZero);
     private static AdvancedReconciliationGraphNode ToGraphNode(AdvancedReconciliationNode node) => new(node.Id, node.NodeType, node.Amount, node.Currency, node.Direction, node.AdjustmentKind, node.DebitAmount, node.CreditAmount);
     private static AdvancedReconciliationGraphNode ToGraphNode(HydratedNode node) => new(node.Id, node.NodeType, node.Amount, node.Currency, node.Direction, node.AdjustmentKind, node.DebitAmount, node.CreditAmount);
     private static AdvancedReconciliationGroupSummaryDto MapSummary(AdvancedReconciliationGroup group, int? currentRuleVersion)
@@ -601,5 +650,7 @@ internal sealed class AdvancedReconciliationService : IAdvancedReconciliationRea
         decimal CreditAmount, string? ExpectedRecordVersion, int Sequence);
     private sealed record HydratedGraph(IReadOnlyList<HydratedNode> Nodes, IReadOnlyList<DateTime> Dates, IReadOnlyList<string> Providers);
     private sealed record Reason(string FeatureKey, decimal Contribution, string Explanation, string Evidence);
+    private sealed record EvaluatedProposal(HydratedGraph Graph, AdvancedReconciliationGraphEvaluation Evaluation,
+        IReadOnlyList<Reason> Contributions, decimal Confidence, string EvidenceHash);
     private sealed record RecordVersionRow(Guid Id, long? SourceVersion, DateTime? UpdatedUtc);
 }

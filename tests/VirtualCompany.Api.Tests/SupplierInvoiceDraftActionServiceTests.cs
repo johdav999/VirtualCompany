@@ -34,6 +34,47 @@ public sealed class SupplierInvoiceDraftActionServiceTests
     }
 
     [Fact]
+    public async Task Spiris_bill_is_readable_as_Spiris_and_cannot_reach_the_Fortnox_adapter()
+    {
+        var provider = new QueueingDraftActionProvider();
+        await using var fixture = await DraftActionFixture.CreateAsync(provider);
+        var bill = await fixture.AddSupplierBillAsync(FinanceDocumentPostingStatuses.Draft);
+        fixture.Db.Entry(bill).Property("SourceType").CurrentValue = FinanceRecordSourceTypes.Integration;
+        fixture.Db.Entry(bill).Property("ProviderKey").CurrentValue = FinanceDataSources.Spiris;
+        await fixture.Db.SaveChangesAsync();
+        fixture.Db.ChangeTracker.Clear();
+
+        var reads = new CompanyFinanceReadService(fixture.Db);
+        var imported = await reads.GetBillsAsync(new(fixture.CompanyId, SourceFilter: FinanceDataSources.Spiris), CancellationToken.None);
+        Assert.Equal(FinanceDataSources.Spiris, Assert.Single(imported).Source);
+        var operational = await reads.GetBillsAsync(new(fixture.CompanyId), CancellationToken.None);
+        Assert.Equal(bill.Id, Assert.Single(operational).Id);
+        var otherProvider = await reads.GetBillsAsync(new(fixture.CompanyId, SourceFilter: FinanceDataSources.Fortnox), CancellationToken.None);
+        Assert.Empty(otherProvider);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Service.UpdateDraftAsync(
+            new(fixture.CompanyId, bill.Id, fixture.ActorUserId, "Alice Admin"), CancellationToken.None));
+        Assert.Equal(0, provider.UpdateCallCount);
+        Assert.Empty(await fixture.Db.SupplierInvoiceDraftActions.IgnoreQueryFilters().ToListAsync());
+    }
+
+    [Fact]
+    public async Task Successful_empty_Spiris_import_exposes_empty_operational_lists_without_seed_data()
+    {
+        await using var fixture = await DraftActionFixture.CreateAsync(new QueueingDraftActionProvider());
+        var company = Guid.NewGuid();
+        fixture.Db.Companies.Add(new Company(company, "Empty accounting company"));
+        var connection = new FinanceIntegrationConnection(Guid.NewGuid(), company, "spiris",
+            FinanceIntegrationConnectionStatuses.Connected, null, DateTime.UtcNow);
+        connection.MarkSyncSucceeded(DateTime.UtcNow);
+        fixture.Db.FinanceIntegrationConnections.Add(connection);
+        await fixture.Db.SaveChangesAsync();
+        var reads = new CompanyFinanceReadService(fixture.Db, null, null, null,
+            financeSeedingStateService: new CompanyFinanceSeedingStateResolver(fixture.Db));
+        Assert.Empty(await reads.GetBillsAsync(new(company), CancellationToken.None));
+        Assert.Empty(await reads.GetInvoicesAsync(new(company), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task UpdateDraftAsync_blocks_booked_invoice()
     {
         var provider = new QueueingDraftActionProvider(SupplierInvoiceDraftActionStatuses.Updated);
@@ -79,6 +120,50 @@ public sealed class SupplierInvoiceDraftActionServiceTests
         Assert.Equal(SupplierInvoiceDraftActionStatuses.Failed, result.Status);
         Assert.Equal(1, provider.BookkeepCallCount);
         Assert.Equal(1, await fixture.Db.FinanceIntegrationAuditEvents.IgnoreQueryFilters().CountAsync(x => x.Outcome == FinanceIntegrationAuditOutcomes.Failed));
+    }
+
+    [Fact]
+    public async Task Agent_draft_update_requires_exact_company_and_evidence_and_never_resends_a_failed_approved_action()
+    {
+        var provider = new QueueingDraftActionProvider(updateStatus: SupplierInvoiceDraftActionStatuses.Failed);
+        await using var fixture = await DraftActionFixture.CreateAsync(provider, supplierExpenseAccount: "5400");
+        var service = new SupplierInvoiceDraftActionService(fixture.Db, TimeProvider.System, providers: [provider],
+            accountingAuthority: new FortnoxAuthority());
+        var bill = await fixture.AddSupplierBillAsync(FinanceDocumentPostingStatuses.Draft, withSourceDocument: true);
+        var review = await service.ReadAgentReviewAsync(fixture.CompanyId, bill.Id, default);
+        Assert.NotNull(review);
+        Assert.Null(review.UpdateBlocker);
+        Assert.Equal("provider_source_attachment_required", review.BookingBlocker);
+        Assert.Null(await service.ReadAgentReviewAsync(Guid.NewGuid(), bill.Id, default));
+        var command = new ApplySupplierBillFortnoxAgentActionCommand(fixture.CompanyId, bill.Id, Guid.NewGuid(),
+            fixture.ActorUserId, "Finance approver", SupplierBillIntakeAgentTools.UpdateDraft, review.ReviewHash);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.ApplyAgentActionAsync(command with
+        {
+            CompanyId = Guid.NewGuid()
+        }, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAgentActionAsync(command with
+        {
+            ExpectedReviewHash = new string('A', 64)
+        }, default));
+        Assert.Equal(0, provider.UpdateCallCount);
+
+        var result = await service.ApplyAgentActionAsync(command, default);
+        Assert.Equal(SupplierInvoiceDraftActionStatuses.Failed, result.Status);
+        Assert.True(result.RequiresReconciliation);
+        Assert.Equal(command.OriginatingApprovalId, provider.LastRequest?.ActionId);
+        Assert.Equal("3", provider.LastRequest?.SourceBillNumber);
+
+        var replay = await service.ApplyAgentActionAsync(command, default);
+        Assert.Equal(result, replay);
+        var refreshed = await service.ReadAgentReviewAsync(fixture.CompanyId, bill.Id, default);
+        Assert.NotNull(refreshed);
+        Assert.Equal("provider_outcome_requires_reconciliation", refreshed.UpdateBlocker);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAgentActionAsync(command with
+        {
+            OriginatingApprovalId = Guid.NewGuid(), ExpectedReviewHash = refreshed.ReviewHash
+        }, default));
+        Assert.Equal(1, provider.UpdateCallCount);
+        Assert.Equal(0, provider.BookkeepCallCount);
     }
 
     [Fact]
@@ -144,7 +229,8 @@ public sealed class SupplierInvoiceDraftActionServiceTests
         public VirtualCompanyDbContext Db { get; }
         public SupplierInvoiceDraftActionService Service { get; }
 
-        public static async Task<DraftActionFixture> CreateAsync(ISupplierInvoiceDraftActionProvider provider)
+        public static async Task<DraftActionFixture> CreateAsync(ISupplierInvoiceDraftActionProvider provider,
+            string supplierExpenseAccount = "1012")
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
@@ -162,7 +248,7 @@ public sealed class SupplierInvoiceDraftActionServiceTests
                 fixture.CompanyId,
                 "OpenAI",
                 FinanceCounterpartyTypes.Supplier,
-                defaultAccountMapping: "1012"));
+                defaultAccountMapping: supplierExpenseAccount));
             db.FinanceIntegrationConnections.Add(new FinanceIntegrationConnection(
                 fixture.ConnectionId,
                 fixture.CompanyId,
@@ -186,9 +272,15 @@ public sealed class SupplierInvoiceDraftActionServiceTests
             return fixture;
         }
 
-        public async Task<FinanceBill> AddSupplierBillAsync(string postingStatus)
+        public async Task<FinanceBill> AddSupplierBillAsync(string postingStatus, bool withSourceDocument = false)
         {
             var now = new DateTime(2026, 5, 24, 8, 0, 0, DateTimeKind.Utc);
+            Guid? documentId = withSourceDocument ? Guid.NewGuid() : null;
+            if (documentId is Guid id)
+                Db.CompanyKnowledgeDocuments.Add(new CompanyKnowledgeDocument(id, CompanyId, "Source bill",
+                    CompanyKnowledgeDocumentType.Reference, "fixture/bill.pdf", null, "bill.pdf", "application/pdf", ".pdf", 1500,
+                    new() { [SupplierBillIntakeAgentTools.SourceDocumentChecksumKey] = JsonValue.Create(new string('F', 64)) },
+                    new CompanyKnowledgeDocumentAccessScope(CompanyId, CompanyKnowledgeDocumentAccessScope.CompanyVisibility)));
             var bill = new FinanceBill(
                 Guid.NewGuid(),
                 CompanyId,
@@ -199,6 +291,7 @@ public sealed class SupplierInvoiceDraftActionServiceTests
                 22000m,
                 "SEK",
                 "approved",
+                documentId: documentId,
                 settlementStatus: FinanceSettlementStatuses.Unpaid,
                 postingStatus: postingStatus,
                 dueStatus: FinanceDocumentDueStatuses.Overdue,
@@ -233,6 +326,14 @@ public sealed class SupplierInvoiceDraftActionServiceTests
             await Db.DisposeAsync();
             await _connection.DisposeAsync();
         }
+    }
+
+    private sealed class FortnoxAuthority : IAccountingAuthorityPolicy
+    {
+        public Task<AccountingAuthorityPolicyDecision> EvaluateAsync(EvaluateAccountingAuthorityQuery query,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new AccountingAuthorityPolicyDecision(query.CompanyId, query.AccountingDate, query.Operation,
+                "external_provider", FinanceIntegrationProviderKeys.Fortnox, null, true, null, "Fixture provider authority"));
     }
 
     private sealed class QueueingDraftActionProvider : ISupplierInvoiceDraftActionProvider

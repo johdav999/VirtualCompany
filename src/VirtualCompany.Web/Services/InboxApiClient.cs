@@ -199,6 +199,7 @@ public sealed class ApprovalInboxItemViewModel
     public Guid CompanyId { get; set; }
     public string ApprovalType { get; set; } = string.Empty;
     public string TargetEntityType { get; set; } = string.Empty;
+    public string? ActionToolName { get; set; }
     public Guid TargetEntityId { get; set; }
     public string Status { get; set; } = string.Empty;
     public string RationaleSummary { get; set; } = string.Empty;

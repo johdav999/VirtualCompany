@@ -17,6 +17,7 @@ using VirtualCompany.Infrastructure.Tenancy;
 namespace VirtualCompany.Api.Controllers;
 
 [ApiController]
+[XeroConnectionProblem]
 public sealed class FinanceIntegrationConnectionsController : ControllerBase
 {
     private readonly ICompanyContextAccessor _companyContextAccessor;
@@ -216,6 +217,10 @@ public sealed class FinanceIntegrationConnectionsController : ControllerBase
                 cancellationToken);
             return Ok(result);
         }
+        catch (SpirisConnectionUnavailableException)
+        {
+            return Conflict(new { code = "spiris_connection_unavailable" });
+        }
         catch (FortnoxApiException exception) when (provider.ProviderKey == FinanceIntegrationProviderKeys.Fortnox)
         {
             return StatusCode(exception.StatusCode.HasValue ? (int)exception.StatusCode.Value : StatusCodes.Status502BadGateway, new { message = exception.SafeMessage });
@@ -397,7 +402,12 @@ public sealed class FinanceIntegrationConnectionsController : ControllerBase
             return UnknownProvider(providerKey);
         }
 
-        var result = await provider.WriteCommands.RequestApprovalAsync(
+        if (provider.WriteCommands is not { } writes)
+        {
+            return Conflict(new { code = "finance_provider_read_only" });
+        }
+
+        var result = await writes.RequestApprovalAsync(
             new FinanceIntegrationWriteCommand(
                 provider.ProviderKey,
                 companyId,
@@ -418,7 +428,7 @@ public sealed class FinanceIntegrationConnectionsController : ControllerBase
         return result.CanExecute ? Ok(result) : Accepted(result);
     }
 
-    [Authorize(Policy = CompanyPolicies.FinanceView)]
+    [Authorize(Policy = CompanyPolicies.CompanyAdmin)]
     [RequireCompanyContext]
     [HttpGet("/finance/integrations/{providerKey}/connect")]
     public async Task<IActionResult> BrowserConnectAsync(
@@ -490,10 +500,8 @@ public sealed class FinanceIntegrationConnectionsController : ControllerBase
         if (!string.IsNullOrWhiteSpace(error))
         {
             _logger.LogWarning(
-                "Finance integration provider returned OAuth error. ProviderKey: {ProviderKey}. Error: {ProviderError}. Description: {ProviderErrorDescription}.",
-                provider.ProviderKey,
-                error,
-                errorDescription);
+                "Finance integration provider returned an OAuth error. ProviderKey: {ProviderKey}.",
+                provider.ProviderKey);
         }
 
         try
@@ -590,6 +598,11 @@ public sealed class FinanceIntegrationConnectionsController : ControllerBase
                 Detail = ex is FortnoxOAuthException oauthException ? oauthException.SafeMessage : "Finance integration authorization was invalid.",
                 Status = StatusCodes.Status400BadRequest
             });
+        }
+        catch (Exception ex) when (provider.OAuth is SpirisOAuthService &&
+                                   ex is InvalidOperationException or HttpRequestException)
+        {
+            return BadRequest(new { code = "spiris_authorization_failed" });
         }
     }
 
@@ -694,7 +707,10 @@ public sealed class FinanceIntegrationConnectionsController : ControllerBase
 
     private IActionResult RedirectToIntegrationStatus(string providerKey, string status, string? message, Guid? companyId, Uri? returnUri)
     {
-        var target = returnUri ?? new Uri($"{Request.Scheme}://{Request.Host}/finance/integrations/{Uri.EscapeDataString(providerKey)}");
+        var path = string.Equals(providerKey, FinanceIntegrationProviderKeys.Spiris, StringComparison.OrdinalIgnoreCase)
+            ? "/finance/settings/integrations/"
+            : "/finance/integrations/";
+        var target = returnUri ?? new Uri($"{Request.Scheme}://{Request.Host}{path}{Uri.EscapeDataString(providerKey)}");
         var builder = new UriBuilder(target);
         var query = string.IsNullOrWhiteSpace(builder.Query) ? string.Empty : $"{builder.Query.TrimStart('?')}&";
         var statusKey = string.Equals(providerKey, FinanceIntegrationProviderKeys.Fortnox, StringComparison.OrdinalIgnoreCase)
@@ -724,8 +740,15 @@ public sealed class FinanceIntegrationConnectionsController : ControllerBase
         string? state,
         CancellationToken cancellationToken)
     {
-        if (!string.Equals(providerKey, FinanceIntegrationProviderKeys.Fortnox, StringComparison.OrdinalIgnoreCase) ||
-            string.IsNullOrWhiteSpace(state))
+        if (string.IsNullOrWhiteSpace(state))
+        {
+            return (null, null);
+        }
+        if (ResolveProvider(providerKey)?.OAuth is SpirisOAuthService spiris)
+        {
+            return spiris.TryReadRedirectState(state, ResolveCallbackUserId());
+        }
+        if (!string.Equals(providerKey, FinanceIntegrationProviderKeys.Fortnox, StringComparison.OrdinalIgnoreCase))
         {
             return (null, null);
         }

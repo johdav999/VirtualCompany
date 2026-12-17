@@ -46,7 +46,7 @@ public partial class AccountingCloseWorkspacePage : FinancePageBase
         {
             var workspace = await FinanceApi.GetAccountingCloseWorkspaceAsync(companyId, periodId, closeInstanceId);
             if (read != readVersion || location != Navigation.Uri) return;
-            Workspace = workspace ?? throw new InvalidOperationException("Close evidence is unavailable. Retry the read.");
+            Workspace = workspace ?? throw new InvalidOperationException(FinanceText["CloseEvidenceIsUnavailableRetryTheRead"].Value);
             if (RequestedPeriodId is null && Workspace.SelectedPeriod is { } selected)
                 Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("periodId", selected.FiscalPeriodId), replace: true);
         }

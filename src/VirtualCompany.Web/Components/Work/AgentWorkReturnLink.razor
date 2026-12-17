@@ -1,9 +1,9 @@
 @inject NavigationManager Navigation
 @implements IDisposable
 @if (CompanyId is Guid reportCompany && AgentWorkRoutes.SupervisionBack(Navigation.Uri,reportCompany) is { } report)
-{ <a href="@report" data-testid="supervision-return">Back to filtered supervision report</a> }
+{ <a href="@report" data-testid="supervision-return">@WorkspaceText["AgentWorkReturnLinkBackToFilteredSupervisionReport"]</a> }
 @if (CompanyId is Guid company && AgentWorkRoutes.Back(Navigation.Uri,company) is { } origin)
-{ <a href="@origin" data-testid="agent-work-return">@(AgentWorkRoutes.BusinessRecord(origin,company) is not null ? "Back to business record" : "Back to agent work")</a> }
+{ <a href="@origin" data-testid="agent-work-return">@(AgentWorkRoutes.BusinessRecord(origin,company) is not null ? WorkspaceText["BackToBusinessRecord"] : WorkspaceText["BackToAgentWork"])</a> }
 @code {
     [Parameter] public Guid? CompanyId { get; set; }
     protected override void OnInitialized() => Navigation.LocationChanged += LocationChanged;

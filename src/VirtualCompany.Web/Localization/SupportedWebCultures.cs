@@ -11,7 +11,9 @@ public static class SupportedWebCultures
     public static IReadOnlyList<SupportedWebCulture> All { get; } =
     [
         new(Default, "English (United Kingdom)"),
-        new("sv-SE", "Svenska (Sverige)")
+        new("es-ES", "Español (España)"),
+        new("sv-SE", "Svenska (Sverige)"),
+        new("fr-FR", "Français (France)")
     ];
 
     public static IList<CultureInfo> CultureInfos { get; } =

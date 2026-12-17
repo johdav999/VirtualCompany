@@ -53,7 +53,10 @@ public sealed class SalesOperationalApiClient(ICompanyApiTransport transport, bo
 public sealed record SalesOpportunityReportViewModel(Guid CompanyId, DateTime AsOfUtc, bool IsForecast, int Days,
     string? Currency, Guid? StageId, string CalculationVersion, IReadOnlyList<SalesOpportunityEvidenceViewModel> Rows,
     IReadOnlyList<SalesCurrencyTotalViewModel> Totals, IReadOnlyList<string> AvailableCurrencies,
-    IReadOnlyList<SalesForecastCurrencyWindowViewModel>? Windows = null);
+    IReadOnlyList<SalesForecastCurrencyWindowViewModel>? Windows = null)
+{
+    public IReadOnlyList<VirtualCompany.Application.Sales.SalesOfferingGroup> Offerings { get; init; } = [];
+}
 public sealed record SalesForecastCurrencyWindowViewModel(int Days, string Currency, int DealCount, decimal GrossAmount, decimal ExpectedAmount);
 public sealed record SalesOpportunityEvidenceViewModel(Guid DealId, string Title, Guid StageId, string Stage, string Currency,
     decimal Amount, DateTime? ExpectedCloseUtc, DateTime UpdatedUtc, decimal StageProbability, decimal Risk,
@@ -74,11 +77,26 @@ public static class SalesOperationalCsv
         return "\"" + text.Replace("\"", "\"\"") + "\"";
     }
     private static string Row(params object?[] values) => string.Join(",", values.Select(Field)) + "\r\n";
-    public static string Export(SalesOpportunityReportViewModel report) =>
+    public static string Export(SalesOpportunityReportViewModel report, Guid? offering = null)
+    {
+        if (offering.HasValue)
+        {
+            var sv = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+            var header = sv
+                ? Row("Företag", "Tidpunkt UTC", "Erbjudande", "Affär", "Titel", "Vunnen", "Valuta", "Affärsvärde", "Viktat värde")
+                : Row("Company", "As of UTC", "Offering", "Deal", "Title", "Won", "Currency", "Deal value", "Weighted value");
+            return header + string.Concat(report.Offerings.Where(x => !x.Overall && (x.OfferingId ?? Guid.Empty) == offering)
+                .SelectMany(group => group.Deals.Select(deal => Row(report.CompanyId, report.AsOfUtc,
+                    group.Name ?? (sv ? "Ej tilldelat" : "Unassigned"), deal.DealId, deal.Title,
+                    sv ? (deal.Won ? "Ja" : "Nej") : (deal.Won ? "Yes" : "No"), group.Currency, deal.Amount, deal.Weighted))));
+        }
+        return
         Row("Company", "As of UTC", "Calculation", "Horizon days", "Currency filter", "Stage filter") +
         Row(report.CompanyId, report.AsOfUtc, report.CalculationVersion, report.Days, report.Currency, report.StageId) +
         Row("Deal", "Title", "Stage", "Currency", "Gross", "Expected", "Close UTC", "Updated UTC", "Stage probability", "Risk", "Risk calculated UTC") +
         string.Concat(report.Rows.Select(x => Row(x.DealId, x.Title, x.Stage, x.Currency, x.Amount, x.ExpectedAmount, x.ExpectedCloseUtc, x.UpdatedUtc, x.StageProbability, x.Risk, x.RiskCalculatedUtc)));
+    }
+
     public static string Export(SalesActivityReportViewModel report) =>
         Row("Company", "As of UTC", "Status", "Deal filter") + Row(report.CompanyId, report.AsOfUtc, report.Status, report.DealId) +
         Row("Type", "Record", "Opportunity or lead", "Summary", "Status", "Due or start UTC", "Updated UTC") +

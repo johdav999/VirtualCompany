@@ -12,6 +12,30 @@ namespace VirtualCompany.Api.Tests;
 
 public sealed class InvoiceReviewWorkbenchPageTests
 {
+    [Fact]
+    public void Spiris_invoice_detail_keeps_its_provider_balance_when_outside_the_list_page()
+    {
+        var company = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var detail = new FinanceInvoiceDetailResponse
+        {
+            Id = invoiceId, InvoiceNumber = "SP-103", Source = "spiris",
+            Amount = 100m, Currency = "SEK", SettlementStatus = "partially_paid",
+            PaymentContext = new(true, 40m, 100m, 60m, "SEK")
+        };
+        using var harness = CreateInvoicesHarness(company, [], detail);
+        harness.Navigation.NavigateTo($"/finance/invoices/{invoiceId:D}?companyId={company:D}");
+        var page = harness.Context.RenderComponent<InvoicesPage>(p => p.Add(x => x.CompanyId, company).Add(x => x.InvoiceId, invoiceId));
+        page.WaitForAssertion(() =>
+        {
+            var panel = page.Find(".invoice-detail-panel").TextContent;
+            Assert.Contains("Spiris", panel);
+            Assert.Contains("40", panel);
+            Assert.Contains("60", panel);
+            Assert.Empty(page.FindAll(".invoice-detail-form, .invoice-accounting-card"));
+        });
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -569,6 +593,19 @@ public sealed class InvoiceReviewWorkbenchPageTests
         var context = new TestContext().AddVirtualCompanyWebPresentationServices();
 
         context.Services.AddSingleton(new AgentWorkApiClient(new CompanyApiTransport(new HttpClient(new AsyncStubHttpMessageHandler((request, _) => Task.FromResult(CreateNotFoundResponse()))) { BaseAddress = new Uri("http://localhost/") })));
+        context.Services.AddSingleton(new ApprovalApiClient(new HttpClient(new AsyncStubHttpMessageHandler((request, _) =>
+        {
+            if (detail?.RelatedApprovalId is not Guid approvalId ||
+                request.RequestUri?.AbsolutePath != $"/api/companies/{companyId:D}/approvals/{approvalId:D}")
+                return Task.FromResult(CreateNotFoundResponse());
+
+            return Task.FromResult(CreateJsonResponse(new
+            {
+                id = approvalId, companyId, status = "pending", targetEntityType = "task", approvalType = "invoice_review",
+                targetEntityId = Guid.NewGuid(), thresholdContext = new { invoiceId },
+                review = new { canDecide = false }
+            }));
+        })) { BaseAddress = new Uri("http://localhost/") }));
         context.Services.AddSingleton(new FinanceAccessResolver());
         context.Services.AddSingleton(new OnboardingApiClient(new HttpClient(new AsyncStubHttpMessageHandler((request, _) =>
         {

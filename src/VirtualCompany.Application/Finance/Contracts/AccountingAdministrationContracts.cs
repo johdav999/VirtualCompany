@@ -21,6 +21,12 @@ public sealed record CompleteAccountingSetupCommand(
     string? IdempotencyKey = null,
     string? CorrelationId = null);
 
+public sealed record CompleteExistingAccountingSetupCommand(
+    Guid CompanyId,
+    long ExpectedVersion,
+    Guid ActorUserId,
+    string? CorrelationId = null);
+
 public static class AccountingGovernanceReasonCodes
 {
     public const string ReplacementRequired = "accounting_account_replacement_required";
@@ -106,6 +112,7 @@ public interface IAccountingAdministrationService
     Task<IReadOnlyList<AccountingPolicyPackOptionDto>> GetPolicyPacksAsync(CancellationToken cancellationToken);
     Task<AccountingSetupPreviewDto> PreviewSetupAsync(PreviewAccountingSetupQuery query, CancellationToken cancellationToken);
     Task<AccountingSetupCompletionDto> CompleteSetupAsync(CompleteAccountingSetupCommand command, CancellationToken cancellationToken);
+    Task<AccountingSetupCompletionDto> CompleteExistingSetupAsync(CompleteExistingAccountingSetupCommand command, CancellationToken cancellationToken);
     Task<IReadOnlyList<AccountingAccountListItemDto>> GetAccountsAsync(GetAccountingAccountsQuery query, CancellationToken cancellationToken);
     Task<AccountingAccountDetailDto> GetAccountAsync(GetAccountingAccountQuery query, CancellationToken cancellationToken);
     Task<AccountingAccountDetailDto> CreateAccountAsync(CreateAccountingAccountCommand command, CancellationToken cancellationToken);

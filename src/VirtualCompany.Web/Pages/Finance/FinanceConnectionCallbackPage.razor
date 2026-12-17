@@ -1,0 +1,52 @@
+@page "/finance/integrations/xero/callback"
+@page "/finance/integrations/spiris/callback"
+@rendermode InteractiveServer
+@inject FinanceApiClient FinanceApi
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>@FinanceText["ProviderConnection", DisplayName]</PageTitle>
+<section class="wizard-card">
+    <h1>@FinanceText["ProviderConnection", DisplayName]</h1>
+    <p role="status">@(_error ?? FinanceText["ProviderCompleting", DisplayName].Value)</p>
+    <a href="@SettingsHref">@FinanceText["FinancialIntegrations"]</a>
+</section>
+
+@code {
+    private string? _error;
+    private Guid? _companyId;
+    private bool IsSpiris => Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.TrimEnd('/').EndsWith("/spiris/callback", StringComparison.OrdinalIgnoreCase);
+    private string ProviderKey => IsSpiris ? "spiris" : "xero";
+    private string DisplayName => IsSpiris ? "Spiris" : "Xero";
+    private string SettingsHref => FinanceRoutes.BuildFinanceIntegrationSettingsPath(ProviderKey, _companyId);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/finance-connection.js");
+            var callback = await module.InvokeAsync<Callback>("takeCallback", ProviderKey);
+            if (Guid.TryParse(callback.CompanyId, out var companyId) && companyId != Guid.Empty &&
+                !string.IsNullOrWhiteSpace(callback.State) && (callback.Code is not null || callback.Error is not null))
+            {
+                _companyId = companyId;
+                await FinanceApi.CompleteFinanceConnectionAsync(companyId, ProviderKey, new(callback.Code, callback.State, ProviderError: callback.Error));
+                Navigation.NavigateTo(SettingsHref, replace: true);
+                return;
+            }
+        }
+        catch (FinanceApiException ex)
+        {
+            _error = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["ProviderCallbackFailed", DisplayName]);
+        }
+        catch (Exception ex) when (ex is JSException or HttpRequestException)
+        {
+            _error = FinanceText["ProviderCallbackFailed", DisplayName];
+        }
+        _error ??= FinanceText["ProviderCallbackFailed", DisplayName];
+        StateHasChanged();
+    }
+
+    private sealed record Callback(string? CompanyId, string? Code, string? State, string? Error);
+}

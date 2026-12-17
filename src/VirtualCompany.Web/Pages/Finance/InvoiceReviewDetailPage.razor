@@ -10,7 +10,12 @@
     ErrorMessage="@ErrorMessage"
     Title="@FinanceText["InvoiceReviewDetailTitle"]"
     Description="@FinanceText["InvoiceReviewDetailDescription"]"
-    LoadingMessage="@FinanceText["LoadingInvoiceReviewDetail"]">
+    LoadingMessage="@FinanceText["LoadingInvoiceReviewDetail"]"
+    ShowShellHeader="false" ShowShellNavigation="false" ShowShellJourney="false">
+    <div class="customer-invoice-review">
+    <CustomerInvoiceWorkflowHeader CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole"
+                                   Title="@FinanceText["InvoiceReviewDetailTitle"].Value" BackHref="@BackToListHref"
+                                   BackText="@FinanceText["BackReviewList"].Value" ActiveView="review" />
     <InvoiceReviewDetailContent
         ShowAgentWork="true"
         IsLoading="@IsDetailLoading"
@@ -19,11 +24,11 @@
         StatusMessage="@ActionStatusMessage"
         Detail="@ReviewDetail"
         CompanyId="@AccessState.CompanyId"
-        BackToListHref="@BackToListHref"
         SourceInvoiceHref="@SourceInvoiceHref"
-        RelatedApprovalHref="@RelatedApprovalHref"
+        OnApprovalDecision="@(_ => ReloadAsync())"
         OnRetry="@ReloadAsync"
         OnApprove="@ApproveAsync"
         OnReject="@RejectAsync"
         OnSendForFollowUp="@SendForFollowUpAsync" />
+    </div>
 </FinancePageLayout>

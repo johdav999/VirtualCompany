@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VirtualCompany.Infrastructure.Sales.Sales;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
@@ -48,35 +49,35 @@ internal sealed class TeamsOrganizerExperienceService(
             meeting.PresentationControlMode, meeting.PresentationControlUpdatedByUserId,
             meeting.PresentationControlUpdatedUtc, invitation.OnlineMeetingUrl,
             call is null ? null : TeamsCallControlService.Map(call), readiness, rollout, guidance,
-            "The selected presenter is an AI assistant. It can present the approved deck, hear and speak only after meeting consent, and cannot make commitments for your company.",
-            "Revoking consent stops presenter meeting media immediately. Existing notes and artifacts remain governed by this meeting's retention policy until its displayed retention date.");
+            TeamsOrganizerText.Get("AttendeeDisclosure"),
+            TeamsOrganizerText.Get("ConsentDisclosure"));
     }
 
     private static TeamsOrganizerGuidanceDto Guidance(TeamsMeetingCall? call,
         TeamsPresenterRolloutDto rollout, TeamsTenantRegistration? registration, bool isOrganizer)
     {
-        if (!isOrganizer) return new("organizer_required", "Organizer access required",
-            "Only the person who organized this meeting can invite, start, stop, or remove presenter.", [], false);
-        if (!rollout.Allowed) return new(rollout.ReasonCode, "presenter is not ready for this meeting",
-            rollout.Message, ["Use the typed presentation controls while an administrator resolves the rollout gate."], false);
-        if (registration is null) return new("tenant_registration_missing", "Connect the Teams tenant",
-            "A platform administrator must associate and approve this company's Teams tenant.", [], false);
-        if (call is null) return new("request_join", "Invite presenter",
-            "Request presenter to join. Microsoft Teams may place the bot in the lobby according to the meeting policy.",
-            ["Select Request presenter to join.", "Wait for the provider state shown here before starting audio."], false);
-        if (call.State == TeamsMeetingCallStates.WaitingInLobby) return new("native_admission_required", "Admit presenter in Teams",
-            "Teams requires a human organizer to admit presenter. Virtual Company will not automate the Teams participant controls.",
-            ["Open People in the Teams meeting.", "Find the configured Teams bot under Waiting in the lobby and select Admit.", "Return here and wait until the provider state changes to Connected."], true);
+        if (!isOrganizer) return new("organizer_required", TeamsOrganizerText.Get("OrganizerRequired"),
+            TeamsOrganizerText.Get("OrganizerActions"), [], false);
+        if (!rollout.Allowed) return new(rollout.ReasonCode, TeamsOrganizerText.Get("NotReady"),
+            rollout.Message, [TeamsOrganizerText.Get("UseTypedControls")], false);
+        if (registration is null) return new("tenant_registration_missing", TeamsOrganizerText.Get("ConnectTenant"),
+            TeamsOrganizerText.Get("ApproveTenant"), [], false);
+        if (call is null) return new("request_join", TeamsOrganizerText.Get("Invite"),
+            TeamsOrganizerText.Get("LobbyPolicy"),
+            [TeamsOrganizerText.Get("RequestJoin"), TeamsOrganizerText.Get("WaitForProvider")], false);
+        if (call.State == TeamsMeetingCallStates.WaitingInLobby) return new("native_admission_required", TeamsOrganizerText.Get("Admit"),
+            TeamsOrganizerText.Get("ManualAdmission"),
+            [TeamsOrganizerText.Get("OpenPeople"), TeamsOrganizerText.Get("FindBot"), TeamsOrganizerText.Get("WaitUntilConnected")], true);
         if (call.State == TeamsMeetingCallStates.Connected && !call.MediaStartAuthorizedUtc.HasValue)
-            return new("audio_authorization_required", "Start presenter audio when attendees are ready",
-                "presenter is connected but cannot hear or speak until you explicitly start audio.",
-                ["Confirm the consent indicator is Granted.", "Tell attendees presenter is an AI assistant.", "Select Start presenter audio."], false);
+            return new("audio_authorization_required", TeamsOrganizerText.Get("StartWhenReady"),
+                TeamsOrganizerText.Get("ExplicitStart"),
+                [TeamsOrganizerText.Get("ConfirmConsent"), TeamsOrganizerText.Get("InformAttendees"), TeamsOrganizerText.Get("StartAudio")], false);
         if (call.State == TeamsMeetingCallStates.ReconciliationRequired)
-            return new("reconciliation_required", "Confirm the provider state",
-                "The last provider outcome is ambiguous. Reconcile before retrying or reporting success.",
-                ["Select Reconcile state.", "If the state remains ambiguous, use Teams to remove presenter and contact support."], true);
-        return new("native_stage_control", "Use verified Teams controls",
-            "Share the Blazor presentation from this side panel. Teams shows Stop presenting only to the participant who started the share.",
-            ["Select Share to meeting and confirm Start sharing in Teams.", "If Teams blocks sharing, verify the meeting app policy and organizer role.", "Use Teams Stop presenting to end the shared stage."], true);
+            return new("reconciliation_required", TeamsOrganizerText.Get("ConfirmState"),
+                TeamsOrganizerText.Get("UncertainOutcome"),
+                [TeamsOrganizerText.Get("SelectReconcile"), TeamsOrganizerText.Get("StillUncertain")], true);
+        return new("native_stage_control", TeamsOrganizerText.Get("UseControls"),
+            TeamsOrganizerText.Get("ShareFromPanel"),
+            [TeamsOrganizerText.Get("SelectShare"), TeamsOrganizerText.Get("SharingBlocked"), TeamsOrganizerText.Get("EndShare")], true);
     }
 }

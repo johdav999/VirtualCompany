@@ -1,0 +1,60 @@
+@using VirtualCompany.Application.Support
+@inject IStringLocalizer<SupportCustomerResources> Text
+@inject IServiceProvider Services
+
+<section class="vc-panel p-3" aria-label="@Text["CaseAccess"]">
+    <button class="btn btn-link p-0" aria-expanded="@open" @onclick="ToggleAsync"><SupportCaseIcon Name="shield" /> @Text["CaseAccess"]</button>
+    @if (open)
+    {
+        @if (failed) { <p role="alert">@Text["Failed"] <button class="btn btn-link" @onclick="LoadAsync">@Text["Retry"]</button></p> }
+        else if (state is null) { <p role="status">@Text["Loading"]</p> }
+        else
+        {
+            <p class="mt-2 mb-1">@Text[!state.Configured ? "NotConfigured" : state.Revoked ? "Revoked" : !state.Delivered ? "NextReply" : state.ExpiresUtc <= DateTime.UtcNow ? "Expired" : "Delivered"]</p>
+            @if (state.ReceiptPreview is { } preview)
+            {
+                <p class="border-start ps-2 my-2">@preview</p>
+                <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="AcknowledgeAsync">@Text["SendReceipt"]</button>
+            }
+            @if (state.ReceiptQueued) { <p role="status">@Text["ReceiptQueued"]</p> }
+            @if (state.ReceiptProblem is "ReceiptFailed" or "ReceiptUncertain") { <p role="alert">@Text[state.ReceiptProblem]</p> }
+            @if (state.Score is int value) { <p class="my-1">@Text["CaseRating", value]</p> }
+            @if (state.ExpiresUtc.HasValue && !state.Revoked) { <small>@Text["Expires", LocalDateTime.DateTime(state.ExpiresUtc.Value)]</small> }
+            @if (state.ExpiresUtc.HasValue) { <div><button class="btn btn-sm btn-outline-secondary mt-2" disabled="@busy" @onclick="ChangeAsync">@Text[state.Revoked ? "Restore" : "Revoke"]</button></div> }
+        }
+    }
+</section>
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid CaseId { get; set; }
+    private SupportCustomerAccessState? state;
+    private (Guid,Guid) identity;
+    private bool open, busy, failed;
+    private SupportCustomerApiClient Api => Services.GetRequiredService<SupportCustomerApiClient>();
+    protected override void OnParametersSet()
+    {
+        if (identity == (CompanyId, CaseId)) return;
+        identity = (CompanyId, CaseId);
+        state = null; open = false; busy = false; failed = false;
+    }
+    private async Task ToggleAsync() { open = !open; if (open) await LoadAsync(); }
+    private Task LoadAsync() => ReadAsync();
+    private Task ChangeAsync() => ReadAsync(change: true);
+    private Task AcknowledgeAsync() => ReadAsync(receipt: true);
+    private async Task ReadAsync(bool change = false, bool receipt = false)
+    {
+        if (busy) return;
+        busy = true; failed = false;
+        var target = identity;
+        try
+        {
+            var next = receipt ? await Api.AcknowledgeAsync(target.Item1, target.Item2, state!.ReceiptPreview!, default)
+                              : change ? await Api.ChangeAccessAsync(target.Item1, target.Item2, state?.Revoked != true, default)
+                              : await Api.AccessAsync(target.Item1, target.Item2, default);
+            if (identity == target) state = next;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException)
+        { if (identity == target) failed = true; }
+        finally { if (identity == target) busy = false; }
+    }
+}

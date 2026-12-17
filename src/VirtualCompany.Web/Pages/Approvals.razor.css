@@ -1,0 +1,84 @@
+.approval-page {
+    container-type: inline-size;
+    padding-block: 1.25rem 2rem;
+    width: 100%;
+    max-width: 90rem;
+    margin-inline: auto;
+}
+
+.approval-page__header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: .75rem 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.approval-page__header h1 {
+    margin: 0;
+    font-size: clamp(1.65rem, calc(3cqi * var(--vc-text-scale)), 2.1rem);
+    font-weight: 700;
+}
+
+.approval-page__header p {
+    margin: .25rem 0 0;
+    color: var(--vc-text-muted, #475569);
+}
+
+.approval-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .5rem;
+}
+
+.approval-filters__status {
+    flex: 1 1 8rem;
+}
+
+.approval-filters .form-label {
+    font-size: .85rem;
+    font-weight: 600;
+    margin-bottom: .3rem;
+}
+
+.approval-page__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.approval-page__queue,
+.approval-page__review {
+    min-width: 0;
+}
+
+.approval-page__review {
+    background: var(--bs-body-bg, #fff);
+    border: 1px solid var(--bs-border-color, #e2e8f0);
+    border-radius: .875rem;
+    padding: clamp(.85rem, 2.75cqi, 1.5rem);
+}
+
+@container (min-width: 64rem) {
+    .approval-page__grid {
+        grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.6fr);
+    }
+
+    .approval-page__queue ::deep .approval-queue {
+        max-height: min(60vh, 37rem);
+    }
+}
+
+.approval-page--supplier { padding: .45rem clamp(.65rem, 1.3vw, 1.25rem) 2rem; }
+.approval-page--supplier .approval-page__header { gap: .45rem; margin-bottom: .65rem; }
+.approval-page--supplier .approval-page__header h1 { font-size: 1.45rem; }
+.approval-page--supplier .approval-page__header p,
+.approval-page--supplier .approval-filters .form-label { font-size: .79rem; }
+.approval-page--supplier .approval-filters :is(.btn, .form-select) { min-height: 2rem; padding-block: .25rem; font-size: .79rem; }
+.approval-page--supplier .approval-filters { flex-wrap: nowrap; }
+.approval-page--supplier .approval-filters .btn { flex: 0 0 auto; }
+.approval-page--supplier .approval-page__review { padding: .6rem .75rem; }
+.approval-page--supplier .approval-page__review:only-child { grid-column: 1 / -1; }

@@ -1,0 +1,170 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Localization
+@using VirtualCompany.Shared.Contracts.Finance
+@using VirtualCompany.Web.Localization.Finance
+@inject FinanceApiClient Api
+@inject IStringLocalizer<FinanceResources> Text
+
+<div class="bill-source-actions">
+    <button class="btn btn-sm btn-outline-primary bill-source-actions__toggle" type="button"
+            aria-expanded="@IsOpen.ToString().ToLowerInvariant()" aria-controls="bill-source-options"
+            disabled="@IsBusy" @onclick="Toggle">
+        <DocumentImportIcon Name="paperclip" /> @Text["BillSourceAdd"]
+    </button>
+    <div id="bill-source-options" class="bill-source-actions__options" hidden="@(!IsOpen)">
+        @if (IsOpen)
+        {
+            <div class="bill-source-actions__group">
+                <label for="bill-source-file" class="form-label">@Text["BillSourceFromComputer"]</label>
+                <InputFile id="bill-source-file" class="form-control form-control-sm" OnChange="SelectFile"
+                           accept=".pdf,application/pdf" aria-describedby="bill-source-file-help" disabled="@IsBusy" />
+                <small id="bill-source-file-help">@Text["BillSourcePdfHint"]</small>
+                <button class="btn btn-sm btn-primary" type="button" disabled="@(File is null || IsBusy)"
+                        @onclick="UploadAsync">@Text["BillSourceUploadAndLink"]</button>
+            </div>
+            <div class="bill-source-actions__group">
+                <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@IsBusy"
+                        aria-expanded="@ShowLibrary.ToString().ToLowerInvariant()" aria-controls="bill-source-library"
+                        @onclick="ToggleLibraryAsync">
+                    @Text["BillSourceFromLibrary"]
+                </button>
+                <div id="bill-source-library" class="bill-source-actions__group" hidden="@(!ShowLibrary)">
+                    @if (ShowLibrary && Choices is { Count: 0 })
+                    {
+                        <small>@Text["BillSourceLibraryEmpty"]</small>
+                    }
+                    else if (ShowLibrary && Choices is not null)
+                    {
+                        <label for="bill-source-search" class="visually-hidden">@Text["BillSourceSearch"]</label>
+                        <input id="bill-source-search" type="search" class="form-control form-control-sm"
+                               placeholder="@Text["BillSourceSearch"]" value="@Search" disabled="@IsBusy" @oninput="FilterChoices" />
+                        <label for="bill-source-choice" class="visually-hidden">@Text["BillSourceSelect"]</label>
+                        <select id="bill-source-choice" class="form-select form-select-sm" @bind="SelectedDocumentId" disabled="@IsBusy">
+                            <option value="">@Text["BillSourceSelect"]</option>
+                            @foreach (var choice in FilteredChoices)
+                            {
+                                <option value="@choice.Id">@(choice.Title == choice.FileName ? choice.Title : $"{choice.Title} · {choice.FileName}")</option>
+                            }
+                        </select>
+                        <button class="btn btn-sm btn-primary" type="button" disabled="@(SelectedDocumentId is null || IsBusy)"
+                                @onclick="LinkAsync">@Text["BillSourceLinkSelected"]</button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+    @if (IsBusy)
+    {
+        <p class="bill-source-actions__message" role="status">@Text["Working"]</p>
+    }
+    @if (ErrorKey is not null)
+    {
+        <p class="bill-source-actions__message text-danger" role="alert">@Text[ErrorKey]</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public Guid BillId { get; set; }
+    [Parameter] public EventCallback OnLinked { get; set; }
+
+    private bool IsOpen { get; set; }
+    private bool ShowLibrary { get; set; }
+    private bool IsBusy { get; set; }
+    private string? ErrorKey { get; set; }
+    private string Search { get; set; } = string.Empty;
+    private Guid? SelectedDocumentId { get; set; }
+    private IBrowserFile? File { get; set; }
+    private IReadOnlyList<SupplierBillSourceDocumentChoice>? Choices { get; set; }
+    private IEnumerable<SupplierBillSourceDocumentChoice> FilteredChoices => (Choices ?? [])
+        .Where(choice => choice.Title.Contains(Search, StringComparison.CurrentCultureIgnoreCase) ||
+                         choice.FileName.Contains(Search, StringComparison.CurrentCultureIgnoreCase));
+
+    private void Toggle()
+    {
+        IsOpen = !IsOpen;
+        if (!IsOpen)
+        {
+            File = null;
+            ErrorKey = null;
+        }
+    }
+
+    private async Task ToggleLibraryAsync()
+    {
+        ShowLibrary = !ShowLibrary;
+        ErrorKey = null;
+        if (!ShowLibrary) return;
+
+        IsBusy = true;
+        try
+        {
+            Choices = await Api.GetSupplierBillSourceDocumentChoicesAsync(CompanyId, BillId);
+            SelectedDocumentId = null;
+        }
+        catch (FinanceApiException)
+        {
+            ShowLibrary = false;
+            ErrorKey = "BillSourceLibraryFailed";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void FilterChoices(ChangeEventArgs args)
+    {
+        Search = args.Value?.ToString()?.Trim() ?? string.Empty;
+        SelectedDocumentId = null;
+    }
+
+    private void SelectFile(InputFileChangeEventArgs selection)
+    {
+        ErrorKey = selection.File.Size > SupplierBillSourceDocumentRules.MaximumPdfBytes ? "BillSourceTooLarge" : null;
+        File = ErrorKey is null ? selection.File : null;
+    }
+
+    private Task UploadAsync() => File is not { } chosen ? Task.CompletedTask : SaveAsync(async () =>
+    {
+        await using var stream = chosen.OpenReadStream(SupplierBillSourceDocumentRules.MaximumPdfBytes);
+        await Api.UploadSupplierBillSourceDocumentAsync(CompanyId, BillId, chosen.Name, stream);
+    });
+
+    private Task LinkAsync() => SelectedDocumentId is not Guid documentId ? Task.CompletedTask : SaveAsync(
+        () => Api.LinkSupplierBillSourceDocumentAsync(CompanyId, BillId, documentId));
+
+    private async Task SaveAsync(Func<Task> save)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        ErrorKey = null;
+        try
+        {
+            await save();
+            await OnLinked.InvokeAsync();
+        }
+        catch (FinanceApiException ex)
+        {
+            ErrorKey = ex.ReasonCode switch
+            {
+                "bill_source_too_large" => "BillSourceTooLarge",
+                "bill_source_invalid_pdf" => "BillSourceInvalidPdf",
+                "bill_source_document_not_found" or "bill_source_document_unavailable" => "BillSourceFileUnavailable",
+                "bill_source_not_ready" => "BillSourceScanRequired",
+                "bill_source_already_linked" => "BillSourceAlreadyLinked",
+                "bill_source_accounting_locked" => "BillSourceAccountingLocked",
+                "bill_source_busy" => "BillSourceBusy",
+                _ => "BillSourceLinkFailed"
+            };
+        }
+        catch (IOException)
+        {
+            ErrorKey = "BillSourceFileUnavailable";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

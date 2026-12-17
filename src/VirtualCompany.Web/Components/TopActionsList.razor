@@ -1,3 +1,5 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @implements IDisposable
 @inject ActionInsightApiClient ActionInsightApiClient
 @inject NavigationManager Navigation
@@ -10,7 +12,7 @@
         {
             <span class="dashboard-kicker">@Kicker</span>
         }
-        <p class="text-body-secondary mb-0">Select a company context to load prioritized actions.</p>
+        <p class="text-body-secondary mb-0">@OpsText["SelectACompanyContextToLoadPrioritizedActions"]</p>
     </section>
 }
 else if (isLoading)
@@ -33,7 +35,7 @@ else if (isLoading)
                tabindex="-1"
                href="@QueuePath">@QueueLinkLabel</a>
         </div>
-        <p class="text-body-secondary mb-0">Loading actions...</p>
+        <p class="text-body-secondary mb-0">@OpsText["LoadingActions"]</p>
     </section>
 }
 else if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -80,7 +82,7 @@ else
 
         @if (items.Count == 0)
         {
-            <p class="text-body-secondary mb-0">No actionable insights need attention right now.</p>
+            <p class="text-body-secondary mb-0">@OpsText["NoActionableInsightsNeedAttentionRightNow"]</p>
         }
         else
         {
@@ -107,9 +109,9 @@ else
     [Parameter] public int Count { get; set; } = 5;
     [Parameter] public EventCallback<DashboardActionTelemetryContext> OnActionClick { get; set; }
     [Parameter] public string? Kicker { get; set; } = "Action queue";
-    [Parameter] public string Title { get; set; } = "Top prioritized actions";
-    [Parameter] public string? Subtitle { get; set; } = "The five highest-priority actions across approvals, tasks, workflows, and alerts.";
-    [Parameter] public string QueueLinkLabel { get; set; } = "View full queue";
+    [Parameter] public string Title { get; set; } = OperationsResources.Text("TopPrioritizedActions");
+    [Parameter] public string? Subtitle { get; set; } = OperationsResources.Text("TheFiveHighestPriorityActionsAcrossApprovalsTasksWorkflows");
+    [Parameter] public string QueueLinkLabel { get; set; } = OperationsResources.Text("ViewFullQueue");
 
     private const int MaxVisibleActions = 5;
     private CancellationTokenSource? loadCancellationTokenSource;
@@ -229,9 +231,9 @@ else
 
         var timing = item.SlaState.Trim().ToLowerInvariant() switch
         {
-            "breached" => "Already overdue",
-            "due_soon" => "Needs attention soon",
-            "on_track" => "On track",
+            "breached" => OperationsResources.Text("AlreadyOverdue"),
+            "due_soon" => OperationsResources.Text("NeedsAttentionSoon"),
+            "on_track" => OperationsResources.Text("OnTrack"),
             _ => null
         };
 
@@ -242,7 +244,7 @@ else
 
         if (item.ImpactScore >= 85)
         {
-            parts.Add("High impact");
+            parts.Add(OperationsResources.Text("HighImpact"));
         }
 
         return string.Join(" | ", parts);

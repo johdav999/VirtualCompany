@@ -27,10 +27,10 @@ public sealed class MarketingContentState
         [Required, StringLength(1000)] public string Audience { get; set; } = "";
         [Required, StringLength(40)] public string Channel { get; set; } = "email";
         [Required, StringLength(20)] public string Language { get; set; } = "English";
-        [Required, StringLength(1000)] public string MeasurableObjective { get; set; } = "Increase qualified engagement";
+        [Required, StringLength(1000)] public string MeasurableObjective { get; set; } = MarketingResources.Get("IncreaseQualifiedEngagement");
         public string FunnelStage { get; set; } = "awareness";
         [StringLength(2000)] public string KeyMessage { get; set; } = "";
-        [StringLength(2000)] public string Offer { get; set; } = "Not specified";
+        [StringLength(2000)] public string Offer { get; set; } = MarketingResources.Get("NotSpecified");
         [Required, StringLength(500)] public string CallToAction { get; set; } = "";
     }
     public sealed class ContentGenerationFormModel
@@ -38,6 +38,6 @@ public sealed class MarketingContentState
         public Guid BriefId { get; set; }
         public string ContentFormat { get; set; } = "social_post";
         public int VariantCount { get; set; } = 3;
-        public string Instructions { get; set; } = "Create distinct angles while preserving the brief's language, tone, evidence, and call to action.";
+        public string Instructions { get; set; } = MarketingResources.Get("CreateDistinctAnglesWhilePreservingTheBriefSLanguage");
     }
 }

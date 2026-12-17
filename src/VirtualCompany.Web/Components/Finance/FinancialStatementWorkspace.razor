@@ -1,3 +1,4 @@
+@inject IStringLocalizer<StatementResources> StatementText
 @using Microsoft.JSInterop
 @using VirtualCompany.Shared
 @implements IAsyncDisposable
@@ -59,12 +60,12 @@
         SelectedRow = null; SelectedAccount = null; Loading = true; Error = null; Report = null;
         try
         {
-            if (period == Guid.Empty) { Error = Text("Inga räkenskapsperioder finns för företaget.", "No fiscal periods exist for this company."); return; }
+            if (period == Guid.Empty) { Error = StatementText["NoFiscalPeriodsExistForThisCompany"].Value; return; }
             if (ComparisonId is Guid comparison && (comparison == period || !Periods.Any(p => p.Id == comparison)))
-                throw new InvalidOperationException(Text("Jämförelseperioden är inte tillgänglig.", "The comparison period is unavailable in this company."));
+                throw new InvalidOperationException(StatementText["TheComparisonPeriodIsUnavailableInThisCompany"].Value);
             var report = await Client.GetStatementWorkspaceAsync(company, period, kind, ComparisonId, SnapshotId, ComparisonSnapshotId, request.Token);
             if (request.IsCancellationRequested) return;
-            Report = report ?? throw new InvalidOperationException(Text("Rapporten kunde inte hämtas.", "The report could not be loaded."));
+            Report = report ?? throw new InvalidOperationException(StatementText["TheReportCouldNotBeLoaded"].Value);
             // Pin baseline evidence for subsequent reloads of retained versions.
             ComparisonSnapshotId = Report.ComparisonSnapshot?.Id;
             SnapshotId = Report.Snapshot?.Id ?? SnapshotId;
@@ -104,9 +105,9 @@
         Persist(account.Code);
         try
         {
-            if (Report.IsClosed && Report.Snapshot is null) { EvidenceError = Text("Exakt verifikationsunderlag saknas för denna äldre rapportversion.", "Exact journal evidence is unavailable for this legacy report version."); return; }
+            if (Report.IsClosed && Report.Snapshot is null) { EvidenceError = StatementText["ExactJournalEvidenceIsUnavailableForThisLegacy"].Value; return; }
             var evidence = await Client.GetStatementEvidenceAsync(CompanyId, PeriodId, ReportKind, account.Code, Report.Snapshot?.Id, request.Token);
-            if (!request.IsCancellationRequested) Evidence = evidence ?? throw new InvalidOperationException(Text("Verifikationsunderlaget kunde inte hämtas.", "Journal evidence could not be loaded."));
+            if (!request.IsCancellationRequested) Evidence = evidence ?? throw new InvalidOperationException(StatementText["JournalEvidenceCouldNotBeLoaded"].Value);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception e) when (e is FinanceApiException or InvalidOperationException or HttpRequestException) { if (!request.IsCancellationRequested) EvidenceError = e.Message; }
@@ -116,7 +117,7 @@
     private async Task PrintAsync()
     {
         try { await (await GetModuleAsync()).InvokeVoidAsync("printReport"); }
-        catch (JSException) { Error = Text("Utskrift kunde inte öppnas. Försök igen.", "Could not open printing. Please retry."); }
+        catch (JSException) { Error = StatementText["CouldNotOpenPrintingPleaseRetry"].Value; }
     }
     private async Task ExportAsync()
     {
@@ -130,7 +131,7 @@
             await (await GetModuleAsync()).InvokeVoidAsync("downloadReport", $"{kind}-{period:N}.csv", fresh.CsvContent);
         }
         catch (Exception e) when (e is FinanceApiException or HttpRequestException or InvalidOperationException) { Error = e.Message; }
-        catch (JSException) { Error = Text("Exporten kunde inte laddas ned. Försök igen.", "Could not download the export. Please retry."); }
+        catch (JSException) { Error = StatementText["CouldNotDownloadTheExportPleaseRetry"].Value; }
     }
     private void Persist(string? account = null)
     {
@@ -142,7 +143,6 @@
         if (!string.Equals(path, Navigation.Uri, StringComparison.Ordinal)) Navigation.NavigateTo(path, replace: true);
         LoadedContext = (CompanyId, ReportKind, InitialPeriodId, Navigation.Uri);
     }
-    private static string Text(string sv, string en) => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv" ? sv : en;
     public async ValueTask DisposeAsync()
     {
         Request?.Cancel(); Request?.Dispose(); EvidenceRequest?.Cancel(); EvidenceRequest?.Dispose();

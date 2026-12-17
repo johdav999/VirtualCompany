@@ -4,7 +4,12 @@
 @using System.Globalization
 @using System.Text.Json.Nodes
 @using VirtualCompany.Web.Components.Support
+@using VirtualCompany.Shared.Contracts.Products
+@using VirtualCompany.Web.Pages.Products
 @inject IStringLocalizer<SupportDiscordResources> DiscordText
+@inject IStringLocalizer<SupportDeskResources> DeskText
+@inject IStringLocalizer<SupportIntakeResources> IntakeText
+@inject IStringLocalizer<SupportCustomerResources> CustomerText
 
 <PageTitle>@SupportText["SupportCase"]</PageTitle>
 
@@ -40,18 +45,18 @@
                         <SupportCaseIcon Name="@(IsDiscordCase ? "discord" : "conversation")" />
                         @if (IsDiscordCase)
                         {
-                            <span>Discord</span><span class="case-identity-divider" aria-hidden="true"></span>
+                            <span>@SupportText["QueueSourceDiscord"]</span><span class="case-identity-divider" aria-hidden="true"></span>
                         }
                         <span>@currentCase.CaseNumber</span>
                     </div>
                     <h1>@currentCase.Subject</h1>
                     @if (inbound is not null && !string.Equals(inbound.Body.Trim(), currentCase.Subject.Trim(), StringComparison.Ordinal))
                     {
-                        <p class="case-summary">@inbound.Body</p>
+                        <p class="case-summary">@Preview(inbound.Body)</p>
                     }
                     else if (!string.IsNullOrWhiteSpace(currentCase.Summary) && !string.Equals(currentCase.Summary.Trim(), currentCase.Subject.Trim(), StringComparison.Ordinal))
                     {
-                        <p class="case-summary">@currentCase.Summary</p>
+                        <p class="case-summary">@Preview(currentCase.Summary)</p>
                     }
                     <div class="case-tags">
                         <span class="case-chip case-chip--status">@SupportStatusPresenter.Present(currentCase.Status, SupportText)</span>
@@ -62,10 +67,39 @@
                         }
                     </div>
                 </div>
-                <button type="button" class="btn btn-primary case-ask" @onclick="PrepareReplyAsync" disabled="@isBusy">
-                    <SupportCaseIcon Name="star" /> @SupportText["AskBenPrepareReply"]
-                </button>
+                <div class="case-next-action">
+                    <span class="case-owner"><SupportCaseIcon Name="person" /> @SupportText["Owner"] <strong>@CaseOwner(currentCase)</strong></span>
+                    <SupportCommitment Status="@currentCase.Status" FirstResponseDueUtc="currentCase.FirstResponseDueUtc" FirstResponseSentUtc="currentCase.FirstResponseSentUtc" NextResponseDueUtc="currentCase.NextResponseDueUtc" ResolutionDueUtc="currentCase.ResolutionDueUtc" />
+                    @if (currentCase.RequiresSenderReview)
+                    {
+                        <a class="btn btn-primary case-ask" href="#case-mail-evidence"><SupportCaseIcon Name="person" /> @IntakeText["ReviewTitle"]</a>
+                    }
+                    else if (latestDraft is not null && (latestDraft.SentUtc is DateTime delivered
+                        ? inbound is null || inbound.OccurredUtc <= delivered
+                        : latestDraft.DeliveryRequested))
+                    {
+                        <a class="btn btn-outline-primary case-ask" href="#case-reply-title" @onclick="() => activeSection = CaseSection.Reply"><SupportCaseIcon Name="send" /> @DeskText["ViewDelivery"]</a>
+                    }
+                    else if (currentCase.Status is "resolved" or "closed")
+                    {
+                        <button type="button" class="btn btn-outline-primary case-ask" @onclick="() => activeSection = CaseSection.Conversation"><SupportCaseIcon Name="conversation" /> @SupportText["CaseConversation"]</button>
+                    }
+                    else if (latestDraft is { SentUtc: null } && (DraftEditable(latestDraft) || latestDraft.Status == "approved"))
+                    {
+                        <a class="btn btn-primary case-ask" href="#case-reply-title" @onclick="() => activeSection = CaseSection.Reply"><SupportCaseIcon Name="review" /> @DeskText["ReviewReply"]</a>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary case-ask" @onclick="PrepareReplyAsync" disabled="@isBusy"><SupportCaseIcon Name="edit" /> @DeskText["PrepareReply"]</button>
+                    }
+                </div>
             </header>
+
+            @if (ResolvedCompanyId is Guid feedbackCompany)
+            {
+                <ProductFeedbackLink @key="(feedbackCompany, CaseId)" CompanyId="feedbackCompany" Kind="ProductFeedbackSourceKind.SupportCase"
+                                     SourceId="CaseId" LoadOnStart="true" />
+            }
 
             <nav class="case-sections" aria-label="@SupportText["CaseSections"]">
                 @foreach (var item in CaseSections)
@@ -78,6 +112,10 @@
 
             <div class="case-layout">
                 <div class="case-main" id="case-section-content">
+                    @if (!IsDiscordCase && ResolvedCompanyId is Guid evidenceCompany)
+                    {
+                        <div id="case-mail-evidence"><SupportIntakeEvidence CompanyId="evidenceCompany" CaseId="CaseId" OnConfirmed="LoadAsync" /></div>
+                    }
                     @if (activeSection == CaseSection.Reply)
                     {
                         <section class="case-card case-reply" aria-labelledby="case-reply-title">
@@ -147,7 +185,7 @@
                             <summary><SupportCaseIcon Name="person" /> @SupportText["CustomerContext"]<SupportCaseIcon Name="chevron" Class="case-chevron" /></summary>
                             <div class="case-disclosure-body case-customer-context">
                                 @if (supportCase.ContactId is Guid contactId) { <a href="@RecordPath($"/support/reports?view=all&contactId={contactId:D}")">@SupportText["CaseCustomerHistory"]</a> }
-                                @foreach(var item in customerHistory) { <p><a href="@RecordPath($"/support/cases/{item.Case.Id:D}")">@item.Case.CaseNumber · @item.Case.Subject</a> · @item.Case.StatusLabel</p> }
+                                @foreach(var item in customerHistory) { <p><a href="@RecordPath($"/support/cases/{item.Case.Id:D}")">@item.Case.CaseNumber · @item.Case.Subject</a> · @SupportStatusPresenter.Present(item.Case.Status, SupportText)</p> }
                                 <dl class="mb-0">
                                     <dt>@SupportText["Customer"]</dt>
                                     <dd>@(supportCase.CustomerName ?? SupportText["NotLinked"].Value)</dd>
@@ -263,7 +301,7 @@
                                     {
                                         <div class="list-group-item px-0">
                                             <strong>@evt.EventLabel</strong>
-                                            <div>@evt.Summary</div>
+                                            <div>@SupportCustomerResources.PresentEvent(evt.Summary, CustomerText)</div>
                                             <small class="text-body-secondary">@LocalDateTime.DateTime(evt.OccurredUtc)</small>
                                         </div>
                                     }
@@ -281,7 +319,7 @@
                             <div><dt><SupportCaseIcon Name="flag" /> @SupportText["Priority"]</dt><dd>@SupportStatusPresenter.Present(currentCase.Priority, SupportText)</dd></div>
                             <div><dt><SupportCaseIcon Name="person" /> @SupportText["Owner"]</dt><dd>@CaseOwner(currentCase)</dd></div>
                             <div><dt><SupportCaseIcon Name="tag" /> @SupportText["Category"]</dt><dd>@SupportStatusPresenter.Present(currentCase.Category, SupportText)</dd></div>
-                            <div><dt><SupportCaseIcon Name="clock" /> @SupportText["CaseReplyDue"]</dt><dd>@CaseTime(currentCase.FirstResponseDueUtc)</dd></div>
+                            <div><dt><SupportCaseIcon Name="clock" /> @SupportText["CaseReplyDue"]</dt><dd>@CaseTime(currentCase.NextResponseDueUtc ?? (currentCase.FirstResponseSentUtc is null ? currentCase.FirstResponseDueUtc : null))</dd></div>
                             <div><dt><SupportCaseIcon Name="calendar" /> @SupportText["CaseResolutionDue"]</dt><dd>@CaseTime(currentCase.ResolutionDueUtc)</dd></div>
                         </dl>
                         <details class="case-inline-disclosure">
@@ -319,6 +357,10 @@
                     @if (IsDiscordCase && ResolvedCompanyId is Guid discordCompanyId)
                     {
                         <VirtualCompany.Web.Components.Support.SupportDiscordCasePanel CompanyId="discordCompanyId" CaseId="CaseId" OnRecovered="LoadAsync" />
+                    }
+                    @if (!IsDiscordCase && ResolvedCompanyId is Guid customerAccessCompany)
+                    {
+                        <SupportCustomerAccessPanel CompanyId="customerAccessCompany" CaseId="CaseId" />
                     }
                     @if (currentCase.AllowedActions.Any(action => action is "resolve" or "wait_for_customer" or "wait_internally" or "escalate" or "reopen" or "close"))
                     {
@@ -395,7 +437,7 @@
                                     <h2 id="support-refund-title" class="h5 mb-1">@SupportText["RefundOrCredit"]</h2>
                                     <p class="text-body-secondary mb-0">@RefundStatusMessage(refund)</p>
                                 </div>
-                                <span class="@RefundStatusBadge(refund.Status)">@refund.StatusLabel</span>
+                                <span class="@RefundStatusBadge(refund.Status)">@RefundLabel(refund)</span>
                             </div>
 
                             <dl class="support-refund-facts">
@@ -406,11 +448,11 @@
                             </dl>
 
             <ol class="support-refund-progress" aria-label="@SupportText["RefundProgress"]">
-                                @RefundStep("Requested", true)
-                                @RefundStep("Support approved", RefundAtLeast(refund, 1))
-                                @RefundStep("Finance approval", RefundAtLeast(refund, 2))
+                                @RefundStep(SupportText["Requested"].Value, true)
+                                @RefundStep(SupportText["RefundSupportApproved"].Value, RefundAtLeast(refund, 1))
+                                @RefundStep(SupportText["RefundFinanceApproval"].Value, RefundAtLeast(refund, 2))
                                 @RefundStep("Fortnox", RefundAtLeast(refund, 3))
-                                @RefundStep("Completed", refund.Status == "completed")
+                                @RefundStep(SupportText["Completed"].Value, refund.Status == "completed")
                             </ol>
 
                             @if (!string.IsNullOrWhiteSpace(refund.LastFailureSummary))
@@ -438,7 +480,7 @@
                                     @if (refund.AllowedActions.Contains("request_execution") || refund.AllowedActions.Contains("retry"))
                                     {
                                         <button class="btn btn-sm btn-primary" @onclick="() => RequestRefundExecutionAsync(refund.Id)" disabled="@isBusy">
-                                            @(refund.AllowedActions.Contains("retry") ? "Retry safely" : "Request finance execution")
+                                            @(refund.AllowedActions.Contains("retry") ? SupportText["RetrySafely"].Value : SupportText["RequestFinanceExecution"].Value)
                                         </button>
                                     }
                                     @if (refund.AllowedActions.Contains("reconcile"))
@@ -474,6 +516,8 @@
     ];
 
     private CaseSection activeSection;
+
+    private static string Preview(string value) => value.Length <= 180 ? value : value[..180].TrimEnd() + "…";
 
     private RenderFragment<SupportReplyDraftDto> ReplyDraftCard => draft => @<article class="case-draft" @key="draft.Id" data-testid="case-reply-draft">
         <div class="case-draft-meta">
@@ -863,27 +907,40 @@
             ? refund.ProviderApprovalRequestId ?? refund.ApprovalRequestId
             : refund.ApprovalRequestId;
 
-    private static string RefundStatusMessage(SupportRefundRequestDto refund) => refund.Status switch
+    private string RefundLabel(SupportRefundRequestDto refund) => refund.Status switch
     {
-        "pending_approval" => "Support approval is required before finance can validate this request.",
-        "queued" => "Support approved this request. The customer credit is ready for finance execution.",
-        "pending_finance_approval" => "The customer credit is waiting for finance approval before Fortnox receives it.",
-        "executing" => "The approved customer credit is being sent to Fortnox.",
-        "completed" => "The customer credit was completed in Fortnox.",
-        "failed" => "The accounting-system action failed safely and can be retried after review.",
-        "reconciliation_required" => "Confirm the Fortnox outcome before attempting another export.",
-        "rejected" or "expired" or "cancelled" => "This request will not continue without a new review.",
-        _ => "Review the refund or credit details and next action."
+        "pending_approval" => SupportText["RefundWaitingSupport"].Value,
+        "queued" => SupportText["RefundQueuedForProcessing"].Value,
+        "pending_finance_approval" => SupportText["RefundWaitingFinance"].Value,
+        "executing" => SupportText["RefundProcessing"].Value,
+        "reconciliation_required" => SupportText["RefundReconciliation"].Value,
+        "completed" or "executed" => SupportText["Completed"].Value,
+        "cancelled" => SupportText["RefundCancelled"].Value,
+        "rejected" or "approved" or "expired" or "failed" => SupportStatusPresenter.Present(refund.Status, SupportText),
+        _ => refund.StatusLabel
     };
 
-    private static string ProviderStepLabel(SupportRefundRequestDto refund) => refund.Status switch
+    private string RefundStatusMessage(SupportRefundRequestDto refund) => refund.Status switch
     {
-        "completed" => "Completed",
-        "executing" => "Sending",
-        "failed" => "Needs attention",
-        "reconciliation_required" => "Needs reconciliation",
-        _ when refund.ProviderWriteRequestId.HasValue => "Waiting",
-        _ => "Not requested"
+        "pending_approval" => SupportText["RefundPendingSupportApproval"].Value,
+        "queued" => SupportText["RefundReadyForFinance"].Value,
+        "pending_finance_approval" => SupportText["RefundPendingFinanceApproval"].Value,
+        "executing" => SupportText["RefundSendingToFortnox"].Value,
+        "completed" => SupportText["RefundCompletedInFortnox"].Value,
+        "failed" => SupportText["RefundAccountingFailed"].Value,
+        "reconciliation_required" => SupportText["RefundVerifyProviderOutcome"].Value,
+        "rejected" or "expired" or "cancelled" => SupportText["RefundRequiresNewReview"].Value,
+        _ => SupportText["RefundReviewNextAction"].Value
+    };
+
+    private string ProviderStepLabel(SupportRefundRequestDto refund) => refund.Status switch
+    {
+        "completed" => SupportText["Completed"].Value,
+        "executing" => SupportText["RefundSending"].Value,
+        "failed" => SupportText["RefundNeedsAttention"].Value,
+        "reconciliation_required" => SupportText["RefundNeedsReconciliation"].Value,
+        _ when refund.ProviderWriteRequestId.HasValue => SupportText["CommitmentsWaiting"].Value,
+        _ => SupportText["NotRequested"].Value
     };
 
     private static string RefundStatusBadge(string status) => status switch

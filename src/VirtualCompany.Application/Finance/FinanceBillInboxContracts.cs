@@ -9,7 +9,10 @@ public sealed record ApproveFinanceBillCommand(
     Guid BillId,
     Guid? ActorUserId,
     string ActorDisplayName,
-    string Rationale);
+    string Rationale)
+{
+    public Guid? RetainedReviewActionId { get; init; }
+}
 
 public sealed record RejectFinanceBillCommand(
     Guid CompanyId,
@@ -30,7 +33,10 @@ public sealed record RequestFinanceBillFortnoxRegistrationCommand(
     Guid BillId,
     Guid? ActorUserId,
     string ActorDisplayName,
-    string Rationale);
+    string Rationale)
+{
+    public string? ExpectedReviewHash { get; init; }
+}
 
 public sealed record ExecuteFinanceBillFortnoxRegistrationCommand(
     Guid CompanyId,
@@ -51,6 +57,9 @@ public interface IFinanceBillInboxService
 {
     Task<IReadOnlyList<FinanceBillInboxRowDto>> GetInboxAsync(GetFinanceBillInboxQuery query, CancellationToken cancellationToken);
     Task<FinanceBillInboxDetailDto?> GetDetailAsync(GetFinanceBillInboxDetailQuery query, CancellationToken cancellationToken);
+    Task<SupplierBillInboxAgentReview?> ReadAgentReviewAsync(GetFinanceBillInboxDetailQuery query, CancellationToken cancellationToken);
+    Task<SupplierBillInboxAgentReviewReceipt> ApplyAgentReviewAsync(ApplySupplierBillInboxAgentReviewCommand command, CancellationToken cancellationToken);
+    Task<SupplierBillMailboxPdfLinkReceipt> LinkAgentSourcePdfAsync(LinkSupplierBillMailboxPdfCommand command, CancellationToken cancellationToken);
     Task<FinanceBillReviewActionResultDto> ApproveAsync(ApproveFinanceBillCommand command, CancellationToken cancellationToken);
     Task<FinanceBillReviewActionResultDto> RejectAsync(RejectFinanceBillCommand command, CancellationToken cancellationToken);
     Task<FinanceBillReviewActionResultDto> RequestClarificationAsync(RequestFinanceBillClarificationCommand command, CancellationToken cancellationToken);

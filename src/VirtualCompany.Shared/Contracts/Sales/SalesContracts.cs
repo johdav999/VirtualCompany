@@ -38,7 +38,10 @@ public sealed record SalesLeadDetailResponse(
     DateTime? QualifiedUtc,
     Guid? QualifiedByUserId,
     IReadOnlyList<SalesActivityResponse> Activities,
-    IReadOnlyList<SalesRecommendationResponse> Recommendations);
+    IReadOnlyList<SalesRecommendationResponse> Recommendations)
+{
+    public IReadOnlyList<SalesInquiry> Inquiries { get; init; } = [];
+}
 
 
 public sealed record SalesLeadSummaryResponse(
@@ -113,7 +116,12 @@ public sealed record SalesDealDetailResponse(
     SalesFinanceHandoffResponse? FinanceHandoff,
     CustomerMemoryContext? CustomerMemory = null,
     Guid? SourceLeadId = null,
-    IReadOnlyList<SalesDealMeetingResponse>? Meetings = null);
+    IReadOnlyList<SalesDealMeetingResponse>? Meetings = null)
+{
+    public SalesInquiry? SourceInquiry { get; init; }
+    public IReadOnlyList<SalesLine> Lines { get; init; } = [];
+    public int TermsVersion { get; init; }
+}
 
 
 public sealed record SalesPipelineResponse(IReadOnlyList<SalesPipelineStageResponse> Stages);
@@ -198,7 +206,18 @@ public sealed record SalesEmailTimelineResponse(
     Guid? LeadId,
     Guid? DealId);
 
-public sealed record ConvertLeadRequest(decimal Amount, string Currency, DateTime? ExpectedCloseUtc, string? Note);
+public sealed record ConvertLeadRequest(decimal Amount, string Currency, DateTime? ExpectedCloseUtc, string? Note)
+{
+    public Guid? InquiryId { get; init; }
+    public IReadOnlyList<SalesLineInput>? Lines { get; init; }
+}
+
+public sealed record SalesInquiry(Guid Id, Guid? CampaignId, string? Campaign, DateTime ReceivedUtc,
+    Guid? VariantId, int? BriefVersion, Guid? RevisionId, string? Name, int? Revision, string? ArtworkUrl);
+public sealed record SalesLineInput(Guid RevisionId, int Quantity, decimal UnitPrice, decimal Discount = 0);
+public sealed record SalesLine(Guid OfferingId, Guid RevisionId, int Revision, string Name, string ProductName,
+    string Unit, int Quantity, decimal UnitPrice, decimal Discount, decimal Amount, string Currency, string? TaxBasis);
+public sealed record ReplaceSalesLines(int TermsVersion, IReadOnlyList<SalesLineInput> Lines);
 
 public sealed record SalesPipelineStageResponse(Guid StageId, string Name, int DisplayOrder, decimal TotalValue, int DealCount, IReadOnlyList<SalesDealSummaryResponse> Deals);
 

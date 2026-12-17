@@ -1,42 +1,43 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using System.Text.Json
 
 @if (Activity is not null)
 {
     <div class="activity-detail-backdrop" @onclick="OnClose"></div>
-    <aside class="activity-detail-drawer" aria-live="polite" aria-label="Activity detail">
+    <aside class="activity-detail-drawer" aria-live="polite" aria-label="@OpsText["ActivityDetail"]">
         <div class="activity-detail-drawer__header">
             <div>
-                <span class="dashboard-kicker">Activity detail</span>
+                <span class="dashboard-kicker">@OpsText["ActivityDetail"]</span>
                 <h2 class="h5 mb-0">@Activity.Summary</h2>
             </div>
-            <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="OnClose">Close</button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" @onclick="OnClose">@CommonText["Close"]</button>
         </div>
 
         <section class="activity-detail-section">
-            <h3 class="h6">Summary</h3>
+            <h3 class="h6">@OpsText["AuditSummary"]</h3>
             <p class="text-body-secondary mb-0">@SummaryText</p>
             <div class="activity-detail-facts">
-                <span>Event: @FormatToken(Activity.EventType)</span>
+                <span>@OpsText["FormatEvent0", FormatToken(Activity.EventType)]</span>
                 <span>Status: @FormatToken(Activity.Status)</span>
-                <span>Occurred: @Activity.OccurredAt.ToLocalTime():g</span>
+                <span>@OpsText["FormatOccurredG0", Activity.OccurredAt.ToLocalTime()]</span>
                 <span>Agent: @(Activity.AgentId?.ToString("N") ?? "system")</span>
                 @if (!string.IsNullOrWhiteSpace(Activity.Department))
                 {
-                    <span>Department: @Activity.Department</span>
+                    <span>@OpsText["FormatDepartment0", Activity.Department]</span>
                 }
                 @if (Activity.TaskId is Guid taskId)
                 {
-                    <span>Task: @taskId</span>
+                    <span>@OpsText["FormatTask0", taskId]</span>
                 }
             </div>
         </section>
 
         <section class="activity-detail-section">
             <div class="activity-detail-section__title">
-                <h3 class="h6 mb-0">Correlation links</h3>
+                <h3 class="h6 mb-0">@OpsText["CorrelationLinks"]</h3>
                 @if (IsLoadingLinks)
                 {
-                    <span class="text-body-secondary">Loading</span>
+                    <span class="text-body-secondary">@OpsText["Loading"]</span>
                 }
             </div>
             @if (!string.IsNullOrWhiteSpace(Activity.CorrelationId))
@@ -49,7 +50,7 @@
             }
             else if (LinkedEntities.Count == 0)
             {
-                <p class="text-body-secondary mb-0">No linked entities were recorded for this activity item.</p>
+                <p class="text-body-secondary mb-0">@OpsText["NoLinkedEntitiesWereRecordedForThisActivityItem"]</p>
             }
             else
             {
@@ -81,24 +82,24 @@
         </section>
 
         <section class="activity-detail-section">
-            <h3 class="h6">Audit deep link</h3>
+            <h3 class="h6">@OpsText["AuditDeepLink"]</h3>
             @if (Activity.AuditLink is null)
             {
-                <p class="text-body-secondary mb-0">No company audit record is linked to this activity item.</p>
+                <p class="text-body-secondary mb-0">@OpsText["NoCompanyAuditRecordIsLinkedToThisActivity"]</p>
             }
             else
             {
                 <a class="btn btn-sm btn-outline-secondary" href="@Activity.AuditLink.Href">
-                    Open audit record
+                    @OpsText["OpenAuditRecord"]
                 </a>
             }
         </section>
 
         <section class="activity-detail-section">
-            <h3 class="h6">Raw payload</h3>
+            <h3 class="h6">@OpsText["RawPayload"]</h3>
             @if (Activity.RawPayload.Count == 0)
             {
-                <p class="text-body-secondary mb-0">No raw payload was recorded.</p>
+                <p class="text-body-secondary mb-0">@OpsText["NoRawPayloadWasRecorded"]</p>
             }
             else
             {

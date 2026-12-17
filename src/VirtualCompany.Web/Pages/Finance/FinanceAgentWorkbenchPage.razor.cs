@@ -6,9 +6,9 @@ namespace VirtualCompany.Web.Pages.Finance;
 public partial class FinanceAgentWorkbenchPage : FinancePageBase
 {
     private static readonly HashSet<string> SupportedReferenceTypes = new(StringComparer.OrdinalIgnoreCase)
-    { "invoice", "bill", "customer", "supplier", "fiscal_period", "migration", "account", "journal", "voucher_series", "report_definition", "report_line" };
+    { "invoice", "customer_invoice_draft", "bill", "customer", "supplier", "fiscal_period", "migration", "account", "journal", "voucher_series", "report_definition", "report_line", "report_run" };
     private static readonly HashSet<string> SupportedWorkflowCodes = new(StringComparer.OrdinalIgnoreCase)
-    { "finance", "coverage", "cash", "transactions", "receivables", "payables", "payments", "ledger", "close", "compliance", "advanced-accounting", "banking", "approvals", "administration" };
+    { "finance", "coverage", "cash", "transactions", "receivables", "payables", "payments", "subscriptions", "issues", "reports", "ledger", "close", "compliance", "advanced-accounting", "banking", "approvals", "administration" };
 
     [Inject] private FinanceApiClient FinanceApi { get; set; } = default!;
     [Inject] private AgentApiClient AgentApi { get; set; } = default!;
@@ -48,7 +48,9 @@ public partial class FinanceAgentWorkbenchPage : FinancePageBase
     protected bool CanCancel => FinanceConversationRunUiState.CanCancel(CurrentRun?.Status);
     protected bool CanSubmit => !IsBusy && CurrentAgent is not null && !string.IsNullOrWhiteSpace(RequestText) && RequestText.Trim().Length <= 8000;
     protected bool HasVisibleReference => SupportedReferenceTypes.Contains(ReferenceType ?? string.Empty) &&
-                                          !string.IsNullOrWhiteSpace(ReferenceValue) && ReferenceValue.Trim().Length <= 200;
+                                          !string.IsNullOrWhiteSpace(ReferenceValue) && ReferenceValue.Trim().Length <= 200 &&
+                                          (ReferenceType?.ToLowerInvariant() is not ("customer_invoice_draft" or "report_run") ||
+                                           Guid.TryParse(ReferenceValue, out var id) && id != Guid.Empty);
     protected bool HasVisibleWorkflow => SupportedWorkflowCodes.Contains(Workflow ?? string.Empty);
 
     protected override async Task OnParametersSetAsync()
@@ -249,15 +251,24 @@ public partial class FinanceAgentWorkbenchPage : FinancePageBase
     private string DefaultReferenceRequest() => ReferenceType?.ToLowerInvariant() switch
     {
         "invoice" => FinanceText["ReferenceRequestInvoice"], "bill" => FinanceText["ReferenceRequestBill"],
+        "customer_invoice_draft" => FinanceText["ReferenceRequestCustomerInvoiceDraft"],
+        "report_run" => FinanceText["ReferenceRequestReportRun"],
         "customer" => FinanceText["ReferenceRequestCustomer"], "supplier" => FinanceText["ReferenceRequestSupplier"],
         "fiscal_period" => FinanceText["ReferenceRequestPeriod"], "migration" => FinanceText["ReferenceRequestMigration"],
         _ => string.Empty
+    };
+    protected string ReferenceLabel() => ReferenceType?.ToLowerInvariant() switch
+    {
+        "customer_invoice_draft" => FinanceText["ReferenceLabelCustomerInvoiceDraft"],
+        "report_run" => FinanceText["ReferenceLabelReportRun"],
+        _ => Humanize(ReferenceType ?? string.Empty)
     };
     protected string WorkflowLabel() => FinanceText[Workflow?.ToLowerInvariant() switch
     {
         "coverage" => "ContextWorkflowCoverage", "cash" => "ContextWorkflowCash", "transactions" => "ContextWorkflowTransactions",
         "receivables" => "ContextWorkflowReceivables", "payables" => "ContextWorkflowPayables", "payments" => "ContextWorkflowPayments",
-        "ledger" => "ContextWorkflowLedger", "close" => "ContextWorkflowClose", "compliance" => "ContextWorkflowCompliance",
+        "subscriptions" => "ContextWorkflowSubscriptions", "issues" => "ContextWorkflowIssues",
+        "reports" => "ContextWorkflowReports", "ledger" => "ContextWorkflowLedger", "close" => "ContextWorkflowClose", "compliance" => "ContextWorkflowCompliance",
         "advanced-accounting" => "ContextWorkflowAdvancedAccounting", "banking" => "ContextWorkflowBanking", "approvals" => "ContextWorkflowApprovals",
         "administration" => "ContextWorkflowAdministration", _ => "ContextWorkflowFinance"
     }];
@@ -265,12 +276,42 @@ public partial class FinanceAgentWorkbenchPage : FinancePageBase
     protected IReadOnlyList<FinancePlanningEvidenceViewModel> EvidenceForStep(FinanceConversationRunStepViewModel step) => Evidence;
     protected string? BuildEvidenceHref(FinancePlanningEvidenceViewModel evidence) => evidence.EntityType.ToLowerInvariant() switch
     {
+        "customer_invoice_draft" when Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildInvoiceDraftPath(id, AccessState.CompanyId),
+        "customer_invoice_schedule" when Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildRecurringSchedulePath(id, AccessState.CompanyId),
+        "report_run" when Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildReportRunPath(id, AccessState.CompanyId),
+        "report_schedule" when Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildReportSchedulePath(id, AccessState.CompanyId),
+        "supplier_bill_inbox" when Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildBillInboxDetailPath(id, AccessState.CompanyId),
+        "supplier_subscription" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/supplier-subscriptions?companyId={AccessState.CompanyId:D}&subscriptionId={id:D}",
+        "supplier_subscription_proposal" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/supplier-subscriptions?companyId={AccessState.CompanyId:D}&proposalId={id:D}",
+        "payment_batch" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/payments/batches/{id:D}?companyId={AccessState.CompanyId:D}",
+        "statement_import" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/transactions/imports?companyId={AccessState.CompanyId:D}&jobId={id:D}",
+        "reconciliation_group" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/accounting/reconciliation?companyId={AccessState.CompanyId:D}&groupId={id:D}",
+        "bank_transaction" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/accounting/reconciliation/{id:D}?companyId={AccessState.CompanyId:D}",
+        "manual_journal_draft" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/accounting/journals/drafts/{id:D}?companyId={AccessState.CompanyId:D}",
+        "close_instance" when Guid.TryParse(evidence.EntityId, out var id) => $"/finance/accounting/close-workspace?companyId={AccessState.CompanyId:D}&closeInstanceId={id:D}",
+        "finance_issue_follow_up" when Guid.TryParse(evidence.EntityId, out var id) => $"/work?companyId={AccessState.CompanyId:D}&tab=tasks&taskId={id:D}",
+        "finance_follow_up" when Guid.TryParse(evidence.EntityId, out var id) =>
+            FinanceRoutes.WithCompanyContext($"/work?tab=tasks&taskId={id:D}", AccessState.CompanyId),
         var type when type.Contains("invoice") && Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildInvoiceDetailPath(id, AccessState.CompanyId),
         var type when type.Contains("bill") && Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildBillDetailPath(id, AccessState.CompanyId),
         var type when type.Contains("customer") && Guid.TryParse(evidence.EntityId, out var id) => FinanceRoutes.BuildCustomerBillingPath(id, AccessState.CompanyId),
         _ => null
     };
-    protected string BuildApprovalHref(Guid approvalId) => $"/work?companyId={AccessState.CompanyId:D}&tab=approvals&approvalId={approvalId:D}";
+    protected string BuildApprovalHref(Guid approvalId) => $"/work?companyId={AccessState.CompanyId:D}&tab=approvals&itemId={approvalId:D}";
+    protected string? BuildOutcomeHref(FinanceConversationRunStepViewModel step)
+    {
+        var summary = step.ResultSummary;
+        if (summary is null || AccessState.CompanyId is not Guid companyId)
+            return null;
+        var payload = summary.GetValueOrDefault("payload") as System.Text.Json.Nodes.JsonObject;
+        var data = payload?["data"] as System.Text.Json.Nodes.JsonObject ?? summary.GetValueOrDefault("data") as System.Text.Json.Nodes.JsonObject;
+        var result = data?["result"] as System.Text.Json.Nodes.JsonObject ?? data?["report"] as System.Text.Json.Nodes.JsonObject;
+        var metadata = summary.GetValueOrDefault("metadata") as System.Text.Json.Nodes.JsonObject;
+        var outcome = summary.GetValueOrDefault("workflowOutcome") as System.Text.Json.Nodes.JsonObject;
+        var path = (outcome?["path"] ?? summary.GetValueOrDefault("outcomeHref") ?? result?["path"] ??
+            result?["href"] ?? result?["url"] ?? metadata?["url"])?.ToString();
+        return FinanceRoutes.ResolveOutcomePath(path, companyId);
+    }
     protected string BuildAuditHref() => $"/history?companyId={AccessState.CompanyId:D}&agentId={CurrentAgent?.Id:D}";
     protected string StatusLabel(string status) => status.ToLowerInvariant() switch
     {

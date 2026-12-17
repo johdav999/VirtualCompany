@@ -2,8 +2,11 @@
 const devicePreferenceKey = 'virtual-company:sales-room:devices:v1';
 const deviceKinds = ['audioinput', 'videoinput', 'audiooutput'];
 export class HumanRoomMedia {
-    constructor(root, bridge, sdk, environment = globalThis) {
+    constructor(root, bridge, sdk, environment = globalThis, labels = {}) {
         this.root = root; this.bridge = bridge; this.sdk = sdk; this.env = environment;
+        this.labels = { systemDefault: 'System default', microphone: 'Microphone', camera: 'Camera', speaker: 'Speaker',
+            participant: 'Participant', salesAgent: 'Sales agent', you: 'you', screen: 'Screen', muted: 'Muted',
+            waiting: 'Waiting to connect', ...labels };
         this.room = null; this.preview = null; this.generation = 0; this.disposed = false;
         this.blockedAgentResponseGeneration = 0;
         this.audience = new Map(); this.attachments = new Map(); this.listeners = [];
@@ -59,10 +62,10 @@ export class HumanRoomMedia {
         for (const kind of deviceKinds) {
             const select = this.root.querySelector(`[data-device="${kind}"]`); if (!select) continue;
             const previous = select.value || preferred[kind]; select.replaceChildren();
-            const fallback = this.env.document.createElement('option'); fallback.value = ''; fallback.textContent = 'System default'; select.append(fallback);
+            const fallback = this.env.document.createElement('option'); fallback.value = ''; fallback.textContent = this.labels.systemDefault; select.append(fallback);
             for (const [i, device] of devices.filter(d => d.kind === kind).entries()) {
                 const option = this.env.document.createElement('option'); option.value = device.deviceId;
-                option.textContent = device.label || `${kind === 'audioinput' ? 'Microphone' : kind === 'videoinput' ? 'Camera' : 'Speaker'} ${i + 1}`; select.append(option);
+                option.textContent = device.label || `${kind === 'audioinput' ? this.labels.microphone : kind === 'videoinput' ? this.labels.camera : this.labels.speaker} ${i + 1}`; select.append(option);
             }
             select.value = [...select.options].some(o => o.value === previous) ? previous : '';
         }
@@ -193,9 +196,9 @@ export class HumanRoomMedia {
                     const label = this.env.document.createElement('span'); label.className = 'room-tile-label'; tile.append(fallback, label); grid.append(tile);
                     entry = { tile, fallback, label, tracks: new Map() }; this.attachments.set(key, entry);
                 }
-                const name = agent ? 'Alex · Sales agent' : this.audience.get(participant.identity) || 'Participant';
+                const name = agent ? `Alex · ${this.labels.salesAgent}` : this.audience.get(participant.identity) || this.labels.participant;
                 entry.fallback.textContent = name.split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase();
-                entry.label.textContent = `${name}${local ? ' (you)' : ''}${screen ? ' · Screen' : participant.isMicrophoneEnabled ? '' : ' · Muted'}`;
+                entry.label.textContent = `${name}${local ? ` (${this.labels.you})` : ''}${screen ? ` · ${this.labels.screen}` : participant.isMicrophoneEnabled ? '' : ` · ${this.labels.muted}`}`;
                 const active = new Set();
                 for (const pub of publications) {
                     const track = pub.track; if (!track || pub.isMuted || (local && track.kind === 'audio') ||
@@ -224,7 +227,7 @@ export class HumanRoomMedia {
             }
             const name = this.agentPresence.name || 'Alex';
             entry.fallback.textContent = name.split(/\s+/).slice(0, 2).map(n => n[0]).join('').toUpperCase();
-            entry.label.textContent = `${name} · Sales agent · ${this.agentPresence.status || 'Waiting to connect'}`;
+            entry.label.textContent = `${name} · ${this.labels.salesAgent} · ${this.agentPresence.status || this.labels.waiting}`;
         }
         for (const [key, entry] of this.attachments) if (!wanted.has(key)) { for (const sid of [...entry.tracks.keys()]) this.detach(entry, sid); entry.tile.remove(); this.attachments.delete(key); }
     }
@@ -261,11 +264,11 @@ export class HumanRoomMedia {
     }
 }
 let controller;
-export async function initialize(root, bridge) {
+export async function initialize(root, bridge, labels) {
     await controller?.dispose();
     const sdk = await import('../lib/livekit/livekit-client-2.22.3.mjs');
     sdk.setLogLevel('silent');
-    controller = new HumanRoomMedia(root, bridge, sdk); await controller.devices();
+    controller = new HumanRoomMedia(root, bridge, sdk, globalThis, labels); await controller.devices();
 }
 export function heartbeat(audience) { controller?.heartbeat(audience); }
 export function setAgentPresence(presence) { controller?.setAgentPresence(presence); }

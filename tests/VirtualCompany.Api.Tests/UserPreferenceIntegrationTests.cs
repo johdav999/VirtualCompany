@@ -17,7 +17,9 @@ public sealed class UserPreferenceIntegrationTests : IDisposable
 
     [Theory]
     [InlineData("en-GB", "en-GB")]
+    [InlineData("eS-es", "es-ES")]
     [InlineData("SV-se", "sv-SE")]
+    [InlineData("FR-fr", "fr-FR")]
     public void SupportedCulturePolicy_NormalizesAllowedBcp47Tags(string input, string expected)
     {
         Assert.True(SupportedUserCultures.TryNormalize(input, out var normalized));
@@ -33,33 +35,36 @@ public sealed class UserPreferenceIntegrationTests : IDisposable
         Assert.False(SupportedUserCultures.TryNormalize(input, out _));
     }
 
-    [Fact]
-    public async Task CurrentUser_CanPersistGlobalPreferenceAndAuditChange()
+    [Theory]
+    [InlineData("sv-SE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    public async Task CurrentUser_CanPersistGlobalPreferenceAndAuditChange(string language)
     {
         using var client = CreateAuthenticatedClient("preference-user");
 
         var update = await client.PutAsJsonAsync("/api/auth/preferences", new
         {
-            uiCulture = "sv-SE",
+            uiCulture = language,
             formattingCulture = "en-GB"
         });
 
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
         var preference = await update.Content.ReadFromJsonAsync<UserPreferenceResponse>();
-        Assert.Equal("sv-SE", preference!.UiCulture);
+        Assert.Equal(language, preference!.UiCulture);
         Assert.Equal("en-GB", preference.FormattingCulture);
 
         var current = await client.GetFromJsonAsync<CurrentUserResponse>("/api/auth/me");
-        Assert.Equal("sv-SE", current!.User.UiCulture);
+        Assert.Equal(language, current!.User.UiCulture);
         Assert.Equal("en-GB", current.User.FormattingCulture);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<VirtualCompanyDbContext>();
         var preferenceRow = await db.UserPreferences.AsNoTracking().SingleAsync(x => x.UserId == current.User.Id);
-        Assert.Equal("sv-SE", preferenceRow.UiCulture);
+        Assert.Equal(language, preferenceRow.UiCulture);
         var change = await db.UserPreferenceChanges.AsNoTracking()
-            .SingleAsync(x => x.UserId == current.User.Id && x.NewUiCulture == "sv-SE");
-        Assert.Equal("sv-SE", change.NewUiCulture);
+            .SingleAsync(x => x.UserId == current.User.Id && x.NewUiCulture == language);
+        Assert.Equal(language, change.NewUiCulture);
     }
 
     [Fact]
@@ -80,7 +85,7 @@ public sealed class UserPreferenceIntegrationTests : IDisposable
     {
         using var client = CreateAuthenticatedClient("invalid-preference-user");
 
-        var response = await client.PutAsJsonAsync("/api/auth/preferences", new { uiCulture = "fr-FR", formattingCulture = (string?)null });
+        var response = await client.PutAsJsonAsync("/api/auth/preferences", new { uiCulture = "de-DE", formattingCulture = (string?)null });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

@@ -36,6 +36,20 @@ public sealed partial class FinanceApiClient
             cancellationToken);
     }
 
+    public Task<AccountingSetupCompletionResponse> CompleteExistingAccountingSetupAsync(
+        Guid companyId,
+        long expectedVersion,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureOnlineMutation();
+        return SendCompanyScopedAsync<object, AccountingSetupCompletionResponse>(
+            companyId,
+            HttpMethod.Post,
+            FormattableString.Invariant($"internal/companies/{companyId}/finance/accounting/setup/complete-existing?expectedVersion={expectedVersion}"),
+            new { },
+            cancellationToken);
+    }
+
     public async Task<IReadOnlyList<AccountingAccountListItemResponse>> GetAccountingAccountsAsync(
         Guid companyId,
         string? search = null,

@@ -167,6 +167,14 @@ public sealed partial class SupportApiClient
     public Task<SupportBusinessCalendarDto> SaveSlaCalendarAsync(Guid companyId, SaveSupportBusinessCalendarRequest request, CancellationToken cancellationToken = default) =>
         SendAsync<SaveSupportBusinessCalendarRequest, SupportBusinessCalendarDto>(companyId, HttpMethod.Post, "api/support/sla/calendar", request, cancellationToken);
 
+    public Task<IReadOnlyList<VirtualCompany.Application.Support.SupportCustomerTierDto>> FindSlaCustomersAsync(Guid companyId, string? search, CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<VirtualCompany.Application.Support.SupportCustomerTierDto>>(companyId,
+            $"api/support/sla/customers?search={Uri.EscapeDataString(search ?? string.Empty)}", allowNotFound: false, cancellationToken)!;
+
+    public Task<VirtualCompany.Application.Support.SupportCustomerTierDto> SetCustomerTierAsync(Guid companyId, Guid customerId, string? tier, CancellationToken cancellationToken = default) =>
+        SendAsync<VirtualCompany.Application.Support.SetSupportCustomerTierRequest, VirtualCompany.Application.Support.SupportCustomerTierDto>(
+            companyId, HttpMethod.Put, $"api/support/sla/customers/{customerId:D}/tier", new(tier), cancellationToken);
+
     public Task<SupportSlaResolutionDto> PreviewSlaPolicyAsync(Guid companyId, string category, string priority, string? customerTier, CancellationToken cancellationToken = default)
     {
         var uri = $"api/support/sla/preview?category={Uri.EscapeDataString(category)}&priority={Uri.EscapeDataString(priority)}";

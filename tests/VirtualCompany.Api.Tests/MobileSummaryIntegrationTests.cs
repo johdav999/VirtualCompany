@@ -36,6 +36,11 @@ public sealed class MobileSummaryIntegrationTests : IDisposable
         Assert.Equal(0, summary.CompanyStatus.OverdueTaskCount);
         Assert.False(summary.HasTaskFollowUps);
         Assert.Empty(summary.TaskFollowUps);
+
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("sv-SE");
+        var swedish = await client.GetFromJsonAsync<MobileHomeSummaryResponse>($"/api/companies/{companyId}/mobile/summary");
+        Assert.Equal("Verksamheten är stabil", swedish!.CompanyStatus.Headline);
+        Assert.Contains(swedish.CompanyStatus.Metrics, metric => metric.Key == "open_tasks" && metric.Label == "Öppna uppgifter");
     }
 
     [Fact]

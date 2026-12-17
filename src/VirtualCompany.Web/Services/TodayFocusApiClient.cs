@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Operations;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -71,8 +72,8 @@ public sealed class TodayFocusApiClient
         new()
         {
             Id = "approval-d0131d5718954b7596249b8b04d8a116",
-            Title = "Approval required for task",
-            Description = "Review the pending threshold approval before the finance workflow can continue.",
+            Title = OperationsResources.Text("FocusApprovalTitle"),
+            Description = OperationsResources.Text("FocusApprovalDescription"),
             ActionType = "review",
             PriorityScore = 100,
             NavigationTarget = $"/approvals?companyId={companyId:D}&approvalId=d0131d57-1895-4b75-9624-9b8b04d8a116",
@@ -81,8 +82,8 @@ public sealed class TodayFocusApiClient
         new()
         {
             Id = "task-21fa1767fd7742d7a4d5c6d50ec8bf5b",
-            Title = "Resolve blocked fulfillment task",
-            Description = "A blocked operations task needs attention to clear downstream work.",
+            Title = OperationsResources.Text("FocusBlockedTask"),
+            Description = OperationsResources.Text("FocusBlockedDescription"),
             ActionType = "open",
             PriorityScore = 82,
             NavigationTarget = $"/tasks?companyId={companyId:D}&taskId=21fa1767-fd77-42d7-a4d5-c6d50ec8bf5b",
@@ -91,8 +92,8 @@ public sealed class TodayFocusApiClient
         new()
         {
             Id = "anomaly-4df1af18bf984d7ea1f074f59b13f7b3",
-            Title = "Investigate finance issue",
-            Description = "A recent finance issue was flagged and should be investigated.",
+            Title = OperationsResources.Text("FocusFinanceIssue"),
+            Description = OperationsResources.Text("FocusFinanceDescription"),
             ActionType = "investigate",
             PriorityScore = 67,
             NavigationTarget = $"/finance/issues/4df1af18-bf98-4d7e-a1f0-74f59b13f7b3?companyId={companyId:D}",

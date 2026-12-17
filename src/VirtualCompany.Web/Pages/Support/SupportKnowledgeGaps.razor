@@ -21,6 +21,10 @@
                 <a class="active" href="@BuildPath("/support/knowledge")">@SupportText["KnowledgeGaps"]</a>
                 <a href="@BuildPath("/support/memory")">@SupportText["MemoryReview"]</a>
             </nav>
+            @if (ResolvedCompanyId is Guid activeCompany)
+            {
+                <VirtualCompany.Web.Components.Support.SupportCustomerArticlesPanel CompanyId="activeCompany" />
+            }
 
             <div class="border rounded bg-white p-3 mt-4">
                 <label class="form-label" for="support-gap-status">@SupportText["Status"]</label>
@@ -54,7 +58,7 @@
                         {
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-top pt-2">
                                 <span class="d-flex flex-wrap align-items-center gap-2">
-                                    <span>@document.Title</span>
+                                    <a href="@($"/company-documents/{document.Id:D}?companyId={ResolvedCompanyId:D}")">@document.Title</a>
                                     <span class="badge text-bg-light">@SourceLabel(document)</span>
                                     @if (SafeSourceLink(document) is { } sourceLink)
                                     {
@@ -93,7 +97,7 @@
                         <article class="border rounded bg-white p-3">
                             <div class="d-flex justify-content-between gap-3">
                                 <div>
-                                    <span class="badge text-bg-light">@gap.CategoryLabel</span>
+                                    <span class="badge text-bg-light">@SupportStatusPresenter.Present(gap.Category, SupportText)</span>
                                     <h2 class="h5 mt-2">@gap.QuestionSummary</h2>
                                 </div>
                                 <span class="badge text-bg-warning">@SupportText["CaseCount", gap.FrequencyCount]</span>

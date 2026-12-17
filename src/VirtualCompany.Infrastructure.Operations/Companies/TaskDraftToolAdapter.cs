@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VirtualCompany.Application.Agents;
+using VirtualCompany.Application.Mailbox;
 using VirtualCompany.Application.Marketing;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Application.Support;
@@ -18,6 +19,13 @@ public sealed class TaskDraftToolAdapter(InternalCompanyToolContract inner,ITask
 {
     public async Task<InternalToolExecutionResponse> ExecuteAsync(InternalToolExecutionRequest request,CancellationToken ct)
     {
+        // The approval transaction records the approved draft and outbox item together.
+        // AgentEmailDeliveryDispatcher admits delivery after that transaction commits.
+        if (request.ToolName == AgentMailboxEmailTools.SendDraft && request.ActionKind == ToolActionType.Execute &&
+            request.Scope == AgentMailboxEmailTools.Scope && request.ApprovedRequestId is { } approvalId &&
+            approvalId != Guid.Empty && db.Database.CurrentTransaction is not null)
+            return await ExecuteCoreAsync(request, ct);
+
         Guid admission;
         try { admission=await controls.AdmitAsync(request.CompanyId,request.AgentId,"tool",request.Context.ExecutionId.ToString("D"),ct,request.TaskId); }
         catch(ExecutionPausedException){return InternalToolExecutionResponse.Failed("denied","execution_paused","New steps for this agent are paused. Review execution controls.");}

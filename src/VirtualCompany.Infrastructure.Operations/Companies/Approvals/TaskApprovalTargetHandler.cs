@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Application.Approvals;
+using VirtualCompany.Application.Finance;
 using VirtualCompany.Application.Support;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
@@ -113,6 +114,11 @@ public sealed class TaskApprovalTargetHandler : IApprovalTargetHandler
         var previousStatus = task.Status.ToStorageValue();
         if (approval.Status == ApprovalRequestStatus.Approved)
         {
+            if (approval.ApprovalType == "invoice_review" &&
+                _serviceProvider.GetService<IInvoiceReviewApprovalOutcome>() is { } invoiceReview &&
+                await invoiceReview.ApplyAsync(approval, task, cancellationToken))
+                return ApprovalTargetStateTransition.ForTask(task.Id, previousStatus, task.Status.ToStorageValue());
+
             var approvalCompletesTask = string.Equals(approval.ApprovalType, SupplierPaymentProposalApprovalType, StringComparison.OrdinalIgnoreCase) && string.Equals(task.Type, SupplierPaymentProposalTaskType, StringComparison.OrdinalIgnoreCase);
             task.UpdateStatus(approvalCompletesTask ? WorkTaskStatus.Completed : WorkTaskStatus.InProgress);
             await UpdateSupplierPaymentProposalAfterTaskApprovalAsync(approval, task, approved: true, cancellationToken);

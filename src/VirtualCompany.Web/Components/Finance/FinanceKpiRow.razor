@@ -1,10 +1,12 @@
 @using VirtualCompany.Web.Services
 
-<div class="finance-summary-grid" aria-label="@FinanceText["FinanceKeyMetrics"]">
-    @foreach (var kpi in Kpis)
-    {
-        <FinanceKpiCard Kpi="@kpi" />
-    }
+<div class="finance-kpi-panel" role="group" aria-label="@FinanceText["FinanceKeyMetrics"]">
+    <div class="finance-kpi-grid">
+        @foreach (var kpi in Kpis)
+        {
+            <FinanceKpiCard Kpi="@kpi" />
+        }
+    </div>
 </div>
 
 @code {

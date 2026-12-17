@@ -5,6 +5,8 @@
 @using System.Globalization
 @using Microsoft.AspNetCore.Components
 @using VirtualCompany.Web.Components.Support
+@inject IStringLocalizer<SupportIntakeResources> IntakeText
+@inject IStringLocalizer<SupportDeskResources> DeskText
 
 <PageTitle>@SupportText["Support"]</PageTitle>
 
@@ -15,7 +17,7 @@
             <p>@SupportText["QueueDescription"]</p>
         </div>
         <div class="queue-header-actions">
-            <a class="btn queue-secondary" href="@RecordPath("/support/knowledge")">@SupportText["Knowledge"]</a>
+            <a class="btn queue-secondary" href="@RecordPath("/support/knowledge")"><SupportCaseIcon Name="book" /> @SupportText["Knowledge"]</a>
             <details class="queue-reports">
                 <summary class="btn queue-secondary queue-disclosure">
                     @SupportText["QueueReports"] <span class="queue-chevron" aria-hidden="true"></span>
@@ -39,7 +41,7 @@
     @if (cases is not null)
     {
         <div class="queue-metrics">
-            @MetricCard(SupportText["Open"], cases.Summary.Open, "open")
+            @MetricCard(SupportText["OpenCases"], cases.Summary.Open, "open")
             @MetricCard(SupportText["SlaRisk"], cases.Summary.SlaRisk, "sla-risk")
             @MetricCard(SupportText["Breached"], cases.Summary.SlaBreached, "breached")
             @MetricCard(SupportText["Escalated"], cases.Summary.Escalated, "escalated")
@@ -48,11 +50,23 @@
         </div>
     }
 
+    @if (cases is not null && ResolvedCompanyId is Guid intakeCompany)
+    {
+        <SupportIntakeExceptions CompanyId="intakeCompany" RefreshVersion="intakeRefreshVersion" />
+    }
+
     <section class="queue-panel" aria-labelledby="support-queue-title" aria-busy="@(isLoading ? "true" : "false")">
         <div class="queue-tools">
-            <h2 id="support-queue-title">@SupportText["QueueTitle"]</h2>
+            <div class="queue-tools-heading">
+                <h2 id="support-queue-title">@SupportText["QueueTitle"]</h2>
+                <button type="button" class="btn queue-secondary queue-mobile-toggle"
+                        aria-expanded="@(mobileFiltersOpen ? "true" : "false")" aria-controls="queue-filter-form"
+                        @onclick="() => mobileFiltersOpen = !mobileFiltersOpen">
+                    <SupportCaseIcon Name="search" /> @DeskText["SearchAndFilter"]
+                </button>
+            </div>
 
-            <form @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
+            <form id="queue-filter-form" class="@(mobileFiltersOpen ? "queue-filters-open" : null)" @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
                 <div class="queue-toolbar">
                     <div class="queue-field queue-search">
                         <label for="support-search">@SupportText["Search"]</label>
@@ -97,7 +111,7 @@
                             }
                             <span class="queue-chevron" aria-hidden="true"></span>
                         </button>
-                        <button type="submit" class="btn queue-primary" disabled="@isBusy">@SupportText["Apply"]</button>
+                        <button type="submit" class="btn queue-primary" disabled="@isBusy">@SupportText["QueueApplyFilters"]</button>
                     </div>
                 </div>
 
@@ -189,10 +203,9 @@
                         <colgroup>
                             <col class="queue-col-case" />
                             <col class="queue-col-customer" />
-                            <col class="queue-col-category" />
+                            <col class="queue-col-owner" />
                             <col class="queue-col-priority" />
                             <col class="queue-col-status" />
-                            <col class="queue-col-date" />
                             <col class="queue-col-date" />
                             <col class="queue-col-action" />
                         </colgroup>
@@ -200,32 +213,33 @@
                             <tr role="row">
                                 <th scope="col" role="columnheader">@SupportText["Case"]</th>
                                 <th scope="col" role="columnheader">@SupportText["Customer"]</th>
-                                <th scope="col" role="columnheader">@SupportText["Category"]</th>
+                                <th scope="col" role="columnheader">@SupportText["Owner"]</th>
                                 <th scope="col" role="columnheader">@SupportText["Priority"]</th>
                                 <th scope="col" role="columnheader">@SupportText["Status"]</th>
                                 <th scope="col" role="columnheader">@SupportText["Due"]</th>
-                                <th scope="col" role="columnheader" aria-sort="@(SortQuery == "updated" ? "descending" : null)">@SupportText["Updated"]</th>
                                 <th scope="col" role="columnheader"><span class="visually-hidden">@SupportText["QueueCaseActions"]</span></th>
                             </tr>
                         </thead>
                         <tbody role="rowgroup">
                             @foreach (var item in cases.Items)
                             {
-                                var expanded = reviewCaseId == item.Id;
+                                var canReview = CanReviewInQueue(item);
+                                var expanded = canReview && reviewCaseId == item.Id;
                                 var draft = expanded ? ReviewedDraft : null;
                                 var panelId = $"queue-reply-{item.Id:D}";
                                 <tr @key="item.Id" role="row" class="queue-case-row @(expanded ? "queue-case-row--expanded" : null)"
-                                    @onclick="() => ToggleReplyReviewAsync(item.Id)">
+                                    @onclick="() => ActivateCaseAsync(item)">
                                     <td class="queue-case" role="cell">
-                                        <button type="button" class="queue-subject-button queue-disclosure" aria-expanded="@(expanded ? "true" : "false")"
+                                        <button type="button" class="queue-subject-button queue-disclosure" aria-expanded="@(canReview ? (expanded ? "true" : "false") : null)"
                                                 aria-controls="@(expanded ? panelId : null)" disabled="@reviewSending"
-                                                @onclick="() => ToggleReplyReviewAsync(item.Id)" @onclick:stopPropagation>
-                                            <span class="queue-chevron" aria-hidden="true"></span>
+                                                @onclick="() => ActivateCaseAsync(item)" @onclick:stopPropagation>
+                                            @if (canReview) { <span class="queue-chevron" aria-hidden="true"></span> }
                                             <span>
                                                 <span class="queue-case-subject">@item.Subject</span>
                                                 <span class="queue-case-meta">
                                                     <span class="queue-case-number">@item.CaseNumber</span>
                                                     <span class="queue-pill queue-source-badge">@CaseSourceLabel(item.Source)</span>
+                                                    <span>@SupportStatusPresenter.Present(item.Category, SupportText)</span>
                                                 </span>
                                             </span>
                                         </button>
@@ -239,8 +253,8 @@
                                         }
                                     </td>
                                     <td role="cell">
-                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Category"]</span>
-                                        @SupportStatusPresenter.Present(item.Category, SupportText)
+                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Owner"]</span>
+                                        @(item.OwnerDisplayName ?? SupportText[item.AssignedAgentId.HasValue || item.AssignedUserId.HasValue ? "CaseAssigned" : "Unassigned"].Value)
                                     </td>
                                     <td role="cell">
                                         <span class="queue-cell-label" aria-hidden="true">@SupportText["Priority"]</span>
@@ -260,18 +274,15 @@
                                         {
                                             <span class="queue-pill queue-pill--warning">@SupportText["AtRisk"]</span>
                                         }
-                                        else
-                                        {
-                                            @FormatDue(item.ResolutionDueUtc)
-                                        }
-                                    </td>
-                                    <td class="queue-date" role="cell">
-                                        <span class="queue-cell-label" aria-hidden="true">@SupportText["Updated"]</span>
-                                        @LocalDateTime.DateTime(item.UpdatedUtc)
+                                        <SupportCommitment Status="@item.Status" FirstResponseDueUtc="item.FirstResponseDueUtc" FirstResponseSentUtc="item.FirstResponseSentUtc" NextResponseDueUtc="item.NextResponseDueUtc" ResolutionDueUtc="item.ResolutionDueUtc" />
                                     </td>
                                     <td class="queue-row-action" role="cell">
                                         <div class="queue-row-actions">
-                                            @if (!expanded)
+                                            @if (item.RequiresSenderReview)
+                                            {
+                                                <a class="btn queue-primary" href="@CaseActionPath(item)" @onclick:stopPropagation><SupportCaseIcon Name="person" /> @IntakeText["ReviewTitle"]</a>
+                                            }
+                                            else if (!expanded && canReview)
                                             {
                                                 <button type="button" class="btn queue-open" @onclick="() => ToggleReplyReviewAsync(item.Id)"
                                                         @onclick:stopPropagation disabled="@reviewSending"
@@ -284,15 +295,18 @@
                                                     <SupportCaseIcon Name="send" /> @SupportText[draft.Status == "approved" ? "CaseRequestDelivery" : "CaseApproveAndSend"]
                                                 </button>
                                             }
-                                            <a class="btn queue-open" href="@RecordPath($"/support/cases/{item.Id:D}")" @onclick:stopPropagation
-                                               aria-label="@SupportText["QueueOpenCase", item.CaseNumber]">@SupportText["OpenCase"]</a>
+                                            @if (!item.RequiresSenderReview)
+                                            {
+                                                <a class="btn queue-open" href="@CaseActionPath(item)" @onclick:stopPropagation
+                                                   aria-label="@SupportText["QueueOpenCase", item.CaseNumber]">@SupportText["OpenCase"]</a>
+                                            }
                                         </div>
                                     </td>
                                 </tr>
                                 @if (expanded)
                                 {
                                     <tr @key="panelId" class="queue-reply-row" role="row">
-                                        <td colspan="8" role="cell">
+                                        <td colspan="7" role="cell">
                                             <section id="@panelId" class="queue-reply-panel" aria-labelledby="@($"{panelId}-title")"
                                                      aria-busy="@(reviewLoading || reviewSending ? "true" : "false")">
                                                 <div class="queue-reply-heading">
@@ -385,6 +399,7 @@
     private bool isLoading = true;
     private bool isBusy;
     private bool showFilters;
+    private bool mobileFiltersOpen;
     private string? errorMessage;
     private string? search;
     private string? status;
@@ -515,6 +530,7 @@
 
     private async Task ApplyFiltersAsync()
     {
+        mobileFiltersOpen = false;
         pageIndex = 0;
         await NavigateWithStateAsync(replace: false);
     }
@@ -554,9 +570,6 @@
         }
     }
 
-    private string FormatDue(DateTime? value) =>
-        value is DateTime due ? LocalDateTime.DateTime(due) : SupportText["NotSet"];
-
     private static string CaseSourceCode(string? value) => NormalizeKnown(value, CaseSources) ?? "other";
 
     private string SourceFilterLabel(string sourceCode) => SupportText[sourceCode switch
@@ -592,6 +605,18 @@
     };
 
     private void ToggleFilters() => showFilters = !showFilters;
+
+    private static bool CanReviewInQueue(SupportCaseListItem item) => !item.RequiresSenderReview && item.Status is not ("resolved" or "closed");
+
+    private string CaseActionPath(SupportCaseListItem item) =>
+        RecordPath($"/support/cases/{item.Id:D}") + (item.RequiresSenderReview ? "#case-mail-evidence" : "");
+
+    private Task ActivateCaseAsync(SupportCaseListItem item)
+    {
+        if (CanReviewInQueue(item)) return ToggleReplyReviewAsync(item.Id);
+        Navigation.NavigateTo(CaseActionPath(item));
+        return Task.CompletedTask;
+    }
 
     private int AppliedAdvancedFilterCount =>
         (string.IsNullOrWhiteSpace(PriorityQuery) ? 0 : 1)

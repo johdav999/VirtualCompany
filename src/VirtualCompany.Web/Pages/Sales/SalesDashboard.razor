@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @inherits SalesPageBase
 @using System.Globalization
+@using VirtualCompany.Web.Components
 @using VirtualCompany.Web.Components.Sales
 @inject SalesOperationalApiClient Reports
 
@@ -26,8 +27,13 @@
         <a href="@BuildPath("/app/sales/prospects")">@SalesText["Prospects"]</a>
         <a href="@BuildPath("/app/sales/pipeline")">@SalesText["Pipeline"]</a>
         <a href="@BuildPath("/app/sales/campaigns")">@SalesText["Campaigns"]</a>
-        <a href="@BuildPath("/app/sales/presentation-presets")">Presentation presets</a>
+        <a href="@BuildPath("/app/sales/presentation-presets")">@SalesText["PresetTitle"]</a>
     </nav>
+
+    @if (ResolvedCompanyId is Guid documentCompanyId)
+    {
+        <DocumentOnboardingPanel CompanyId="documentCompanyId" Section="sales" LoadOnOpen="true" />
+    }
 
     @if (isLoading)
     {
@@ -46,7 +52,7 @@
         <section class="vc-panel sales-overview-kpis" aria-label="@SalesText["SalesKpis"]">
             <article>
                 <span>@SalesText["PipelineValue"]</span>
-                <strong>@Money(dashboard.PipelineValue, dashboard.Currency)</strong>
+                <strong class="vc-amount">@Money(dashboard.PipelineValue, dashboard.Currency)</strong>
                 <small>@SalesText["AmountsInCurrency", dashboard.Currency]</small>
             </article>
             <article>
@@ -61,7 +67,7 @@
             </article>
             <article>
                 <span>@SalesText["ForecastRevenue"]</span>
-                <strong>@Money(PrimaryForecastValue, PrimaryForecastCurrency)</strong>
+                <strong class="vc-amount">@Money(PrimaryForecastValue, PrimaryForecastCurrency)</strong>
                 <small>@SalesText["ExpectedNext30Days"]</small>
             </article>
         </section>

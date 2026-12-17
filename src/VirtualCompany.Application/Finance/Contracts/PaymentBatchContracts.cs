@@ -83,7 +83,10 @@ public sealed record RemovePaymentBatchObligationCommand(Guid CompanyId, Guid Ba
 public sealed record ValidatePaymentBatchCommand(Guid CompanyId, Guid BatchId, long ExpectedVersion,
     string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
 public sealed record SubmitPaymentBatchCommand(Guid CompanyId, Guid BatchId, long ExpectedVersion,
-    string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
+    string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null)
+{
+    public string? ExpectedAgentReviewHash { get; init; }
+}
 public sealed record DecidePaymentBatchCommand(Guid CompanyId, Guid BatchId, long ExpectedVersion,
     string Comment, string IdempotencyKey, Guid ActorUserId, string? CorrelationId = null);
 public sealed record CancelPaymentBatchCommand(Guid CompanyId, Guid BatchId, long ExpectedVersion,
@@ -98,6 +101,12 @@ public sealed record CheckPaymentBatchSendReadinessQuery(Guid CompanyId, Guid Ba
 
 public interface IPaymentBatchService
 {
+    Task<PaymentBatchAgentSelectionReview> PreviewAgentSelectionAsync(PreviewPaymentBatchAgentSelectionQuery query,
+        CancellationToken cancellationToken);
+    Task<PaymentBatchDetailDto> PrepareAgentBatchAsync(PreparePaymentBatchAgentCommand command,
+        CancellationToken cancellationToken);
+    Task<PaymentBatchAgentSubmissionReview> ReviewAgentSubmissionAsync(GetPaymentBatchQuery query,
+        CancellationToken cancellationToken);
     Task<PaymentBeneficiaryProfileDto> RegisterBeneficiaryAsync(RegisterPaymentBeneficiaryCommand command,
         CancellationToken cancellationToken);
     Task<PaymentBatchListDto> ListAsync(ListPaymentBatchesQuery query, CancellationToken cancellationToken);

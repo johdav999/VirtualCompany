@@ -1,0 +1,57 @@
+.payment-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    position: relative;
+    font-size: .8125rem;
+}
+
+.payment-header__back { color: #334155; text-decoration: none; }
+.payment-header__back:hover { color: #1d4ed8; text-decoration: underline; }
+
+.payment-header h1 {
+    flex: 1 1 11rem;
+    margin: 0;
+    color: #0f172a;
+    font-size: clamp(1.25rem, calc(3cqi * var(--vc-text-scale)), 1.65rem);
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.payment-header ::deep .btn { font-size: .8125rem; min-height: 2rem; }
+.payment-navigation summary { list-style: none; }
+.payment-navigation summary::first-letter { text-transform: uppercase; }
+.payment-navigation summary::-webkit-details-marker { display: none; }
+.payment-navigation summary i { margin-left: .25rem; }
+
+.payment-navigation__panel {
+    position: absolute;
+    z-index: 20;
+    inset-inline-end: 0;
+    top: calc(100% + .35rem);
+    width: min(100%, 28rem);
+    max-height: 65dvh;
+    overflow: auto;
+    display: grid;
+    gap: .6rem;
+    padding: .8rem;
+    background: white;
+    border: 1px solid #dfe6ef;
+    border-radius: .75rem;
+    box-shadow: 0 12px 32px rgb(15 23 42 / 14%);
+}
+
+.payment-navigation__panel ::deep .finance-section-nav,
+.payment-navigation__panel ::deep .finance-journey {
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin: 0;
+}
+
+.payment-navigation__panel ::deep .finance-section-nav__link,
+.payment-navigation__panel ::deep .finance-journey a {
+    border-radius: .4rem;
+    padding: .3rem .5rem;
+    font-size: .8125rem;
+}

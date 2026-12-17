@@ -10,7 +10,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Finance;
 
-public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaymentProposalService
+public sealed partial class SupplierInvoicePaymentProposalService : IFinanceSupplierPaymentProposalService
 {
     private const string ApprovalType = "supplier_invoice_payment_proposal";
     private const string TaskType = "finance.supplier_invoice_payment_proposal";
@@ -18,6 +18,7 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
     private readonly ICompanyContextAccessor? _companyContextAccessor;
     private readonly IApprovalRequestService _approvalRequestService;
     private readonly IReadOnlyDictionary<string, ISupplierInvoicePaymentExportProvider> _exportProviders;
+    private readonly IFinanceOperatingModeService? _operatingMode;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SupplierInvoicePaymentProposalService>? _logger;
 
@@ -27,7 +28,8 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
         TimeProvider timeProvider,
         ICompanyContextAccessor? companyContextAccessor = null,
         ILogger<SupplierInvoicePaymentProposalService>? logger = null,
-        IEnumerable<ISupplierInvoicePaymentExportProvider>? exportProviders = null)
+        IEnumerable<ISupplierInvoicePaymentExportProvider>? exportProviders = null,
+        IFinanceOperatingModeService? operatingMode = null)
     {
         _dbContext = dbContext;
         _approvalRequestService = approvalRequestService;
@@ -37,6 +39,7 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
         _timeProvider = timeProvider;
         _companyContextAccessor = companyContextAccessor;
         _logger = logger;
+        _operatingMode = operatingMode;
     }
 
     public async Task<SupplierInvoicePaymentProposalDto> RequestPaymentProposalAsync(
@@ -44,12 +47,24 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
         CancellationToken cancellationToken)
     {
         EnsureTenant(command.CompanyId);
+        SupplierInvoicePaymentProposalDto? proposal = null;
+        await ExecuteInTransactionAsync(async () =>
+        {
+            await LockPaymentProposalAsync(command.CompanyId, command.BillId, cancellationToken);
+            proposal = await RequestProposalCoreAsync(command, cancellationToken);
+        }, cancellationToken, serializable: true);
+        return proposal!;
+    }
 
+    private async Task<SupplierInvoicePaymentProposalDto> RequestProposalCoreAsync(
+        RequestSupplierInvoicePaymentProposalCommand command, CancellationToken cancellationToken, string? approvedReviewHash = null)
+    {
         var existing = await _dbContext.SupplierInvoicePaymentProposals
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x => x.CompanyId == command.CompanyId && x.BillId == command.BillId)
             .OrderByDescending(x => x.CreatedUtc)
+            .ThenByDescending(x => x.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (existing is not null && !CanCreateFollowUpProposal(existing))
         {
@@ -116,6 +131,9 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
             command.ActorUserId,
             now);
 
+        var taskInput = BuildTaskInput(proposal);
+        if (approvedReviewHash is not null)
+            taskInput[PaymentReviewHashKey] = approvedReviewHash;
         var task = new WorkTask(
             Guid.NewGuid(),
             command.CompanyId,
@@ -127,7 +145,7 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
             parentTaskId: null,
             createdByActorType: "human",
             createdByActorId: actorId,
-            inputPayload: BuildTaskInput(proposal),
+            inputPayload: taskInput,
             rationaleSummary: "Supplier invoice payment proposal requires approval before payment/export.",
             correlationId: BuildCorrelationId(command.CompanyId, bill.Id),
             sourceType: WorkTaskSourceTypes.User,
@@ -193,6 +211,8 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
             .OrderByDescending(x => x.CreatedUtc)
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new KeyNotFoundException("Supplier bill payment proposal was not found.");
+
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(proposal.Bill), providerKey);
 
         _logger?.LogInformation(
             "Supplier invoice payment export requested. CompanyId: {CompanyId}. BillId: {BillId}. ProposalId: {ProposalId}. ProposalStatus: {ProposalStatus}. ExportMode: {ExportMode}. ExportStatus: {ExportStatus}. ProviderKey: {ProviderKey}. Amount: {Amount}.",
@@ -486,7 +506,8 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
 
     private async Task ExecuteInTransactionAsync(
         Func<Task> action,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool serializable = false)
     {
         if (!_dbContext.Database.IsRelational() || _dbContext.Database.CurrentTransaction is not null)
         {
@@ -497,7 +518,9 @@ public sealed class SupplierInvoicePaymentProposalService : IFinanceSupplierPaym
         var strategy = _dbContext.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
-            await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using var transaction = serializable
+                ? await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                : await _dbContext.Database.BeginTransactionAsync(cancellationToken);
             await action();
             await transaction.CommitAsync(cancellationToken);
         });

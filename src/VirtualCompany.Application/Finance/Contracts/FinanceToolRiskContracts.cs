@@ -1,4 +1,5 @@
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Application.Reporting;
 using VirtualCompany.Shared;
 
 namespace VirtualCompany.Application.Finance;
@@ -143,6 +144,102 @@ public static class FinanceToolRiskPolicyCatalog
             "accounting_posting",
             true,
             FinanceToolExternalSideEffects.AccountingPosting);
+        yield return Risk(
+            SupplierBillAccountingAgentToolIds.PostApproved,
+            FinanceToolRiskTiers.Critical,
+            FinanceToolReversibility.Irreversible,
+            FinancePermissions.Approve,
+            FinanceToolApprovalBehaviors.AlwaysReview,
+            "accounting_posting",
+            true,
+            FinanceToolExternalSideEffects.AccountingPosting);
+        yield return Risk(SupplierBillAccountingAgentToolIds.SubmitAccounting,
+            FinanceToolRiskTiers.High, FinanceToolReversibility.Reversible, FinancePermissions.Approve,
+            FinanceToolApprovalBehaviors.AlwaysReview, "supplier_bill_accounting_submission", true,
+            FinanceToolExternalSideEffects.ApprovalStateChange);
+        yield return Risk(SupplierBillAccountingAgentToolIds.RequestPaymentProposal,
+            FinanceToolRiskTiers.High, FinanceToolReversibility.Reversible, FinancePermissions.Approve,
+            FinanceToolApprovalBehaviors.AlwaysReview, "supplier_payment_proposal", true,
+            FinanceToolExternalSideEffects.ApprovalStateChange);
+        yield return Risk(SupplierBillIntakeAgentTools.ScanMailbox, FinanceToolRiskTiers.Low,
+            FinanceToolReversibility.ConditionallyReversible, FinancePermissions.Edit,
+            FinanceToolApprovalBehaviors.AlwaysReview, "finance_mailbox_scan", false, FinanceToolExternalSideEffects.InternalStateChange);
+        foreach (var tool in new[] { SupplierBillIntakeAgentTools.ApplyBusinessReview, SupplierBillIntakeAgentTools.RequestFortnoxRegistration })
+            yield return Risk(tool, FinanceToolRiskTiers.High, FinanceToolReversibility.ConditionallyReversible, FinancePermissions.Approve,
+                FinanceToolApprovalBehaviors.AlwaysReview, "supplier_bill_business_review", true, FinanceToolExternalSideEffects.ApprovalStateChange);
+        yield return Risk(SupplierBillIntakeAgentTools.LinkSourcePdf, FinanceToolRiskTiers.High,
+            FinanceToolReversibility.ConditionallyReversible, FinancePermissions.Approve,
+            FinanceToolApprovalBehaviors.AlwaysReview, "supplier_bill_source_evidence", true, FinanceToolExternalSideEffects.InternalStateChange);
+        yield return Risk(SupplierBillIntakeAgentTools.ApplyFortnoxDraftAction, FinanceToolRiskTiers.Critical,
+            FinanceToolReversibility.ConditionallyReversible, FinancePermissions.Approve,
+            FinanceToolApprovalBehaviors.AlwaysReview, "supplier_bill_provider_action", true, FinanceToolExternalSideEffects.ProviderWrite);
+        yield return Risk(ReportAgentToolIds.Generate,
+            FinanceToolRiskTiers.Low, FinanceToolReversibility.Reversible, FinancePermissions.View,
+            FinanceToolApprovalBehaviors.AlwaysReview, "finance_report_generation", false,
+            FinanceToolExternalSideEffects.InternalStateChange);
+        foreach (var tool in FinanceCashOverviewAgentToolIds.FollowUpCommands)
+            yield return Risk(tool, FinanceToolRiskTiers.Low, FinanceToolReversibility.Reversible, FinancePermissions.Edit,
+                FinanceToolApprovalBehaviors.AlwaysReview, "finance_obligation_follow_up", false,
+                FinanceToolExternalSideEffects.InternalStateChange);
+        foreach (var tool in FinanceIssueAgentToolIds.Commands)
+            yield return Risk(tool, FinanceToolRiskTiers.Low, FinanceToolReversibility.Reversible, FinancePermissions.Edit,
+                FinanceToolApprovalBehaviors.AlwaysReview, "finance_issue_follow_up", false,
+                FinanceToolExternalSideEffects.InternalStateChange);
+        foreach (var tool in SupplierSubscriptionAgentToolIds.Commands)
+            yield return Risk(tool, FinanceToolRiskTiers.High, FinanceToolReversibility.ConditionallyReversible, FinancePermissions.Approve,
+                FinanceToolApprovalBehaviors.AlwaysReview, "supplier_subscription_evidence", true,
+                FinanceToolExternalSideEffects.InternalStateChange);
+        foreach (var tool in FinanceTransactionsAgentToolIds.Commands)
+        {
+            var apply = tool == FinanceTransactionsAgentToolIds.ApplyReconciliation;
+            yield return Risk(tool, apply ? FinanceToolRiskTiers.High : FinanceToolRiskTiers.Low,
+                FinanceToolReversibility.ConditionallyReversible, apply ? FinancePermissions.Approve : FinancePermissions.Edit,
+                FinanceToolApprovalBehaviors.AlwaysReview, "finance_transaction_reconciliation", apply,
+                apply ? FinanceToolExternalSideEffects.AccountingPosting : FinanceToolExternalSideEffects.InternalStateChange);
+        }
+        foreach (var tool in FinancePaymentsAgentTools.Commands)
+        {
+            var settle = tool == FinancePaymentsAgentTools.MatchConfirmedSettlement;
+            yield return Risk(tool, FinanceToolRiskTiers.High, FinanceToolReversibility.ConditionallyReversible,
+                settle ? FinancePermissions.Approve : FinancePermissions.Edit, FinanceToolApprovalBehaviors.AlwaysReview,
+                "finance_payment_batch_preparation", true,
+                settle ? FinanceToolExternalSideEffects.AccountingPosting : FinanceToolExternalSideEffects.ApprovalStateChange);
+        }
+        foreach (var tool in ReportAgentToolIds.ScheduleWrites)
+            yield return Risk(tool, FinanceToolRiskTiers.Low, FinanceToolReversibility.Reversible, FinancePermissions.View,
+                FinanceToolApprovalBehaviors.AlwaysReview, "finance_report_schedule", false,
+                FinanceToolExternalSideEffects.InternalStateChange);
+        foreach (var (tool, sideEffect) in new[]
+        {
+            (CustomerInvoiceWorkflowAgentTools.ManageSchedule, FinanceToolExternalSideEffects.ApprovalStateChange),
+            (CustomerInvoiceWorkflowAgentTools.UpdateCollectionCase, FinanceToolExternalSideEffects.InternalStateChange),
+            (CustomerInvoiceWorkflowAgentTools.SendReminder, FinanceToolExternalSideEffects.ProviderWrite),
+            (CustomerInvoiceWorkflowAgentTools.ExecuteCorrection, FinanceToolExternalSideEffects.AccountingPosting),
+            (CustomerInvoiceWorkflowAgentTools.ApplyAllocation, FinanceToolExternalSideEffects.AccountingPosting)
+        })
+            yield return Risk(tool, FinanceToolRiskTiers.High, FinanceToolReversibility.ConditionallyReversible,
+                FinancePermissions.AccountingAdmin, FinanceToolApprovalBehaviors.AlwaysReview,
+                "customer_invoice_receivables", true, sideEffect);
+        yield return Risk(CustomerInvoiceWorkflowAgentTools.SubmitDraft,
+            FinanceToolRiskTiers.High, FinanceToolReversibility.Reversible, FinancePermissions.AccountingAdmin,
+            FinanceToolApprovalBehaviors.AlwaysReview, "customer_invoice_submission", true,
+            FinanceToolExternalSideEffects.ApprovalStateChange);
+        yield return Risk(CustomerInvoiceWorkflowAgentTools.IssueDraft,
+            FinanceToolRiskTiers.Critical, FinanceToolReversibility.Irreversible, FinancePermissions.AccountingAdmin,
+            FinanceToolApprovalBehaviors.AlwaysReview, "customer_invoice_issue", true,
+            FinanceToolExternalSideEffects.AccountingPosting);
+        yield return Risk(CustomerInvoiceWorkflowAgentTools.PrepareDocument,
+            FinanceToolRiskTiers.Low, FinanceToolReversibility.Reversible, FinancePermissions.AccountingAdmin,
+            FinanceToolApprovalBehaviors.AlwaysReview, "customer_invoice_document", false,
+            FinanceToolExternalSideEffects.InternalStateChange);
+        yield return Risk(CustomerInvoiceWorkflowAgentTools.RequestDelivery,
+            FinanceToolRiskTiers.High, FinanceToolReversibility.Irreversible, FinancePermissions.AccountingAdmin,
+            FinanceToolApprovalBehaviors.AlwaysReview, "customer_invoice_delivery", true,
+            FinanceToolExternalSideEffects.ProviderWrite);
+        yield return Risk(CustomerInvoiceWorkflowAgentTools.RequestCorrection,
+            FinanceToolRiskTiers.High, FinanceToolReversibility.Reversible, FinancePermissions.AccountingAdmin,
+            FinanceToolApprovalBehaviors.AlwaysReview, "customer_invoice_correction_proposal", true,
+            FinanceToolExternalSideEffects.ApprovalStateChange);
         yield return Risk(
             FinanceAccountingDraftAgentToolIds.SubmitForApproval,
             FinanceToolRiskTiers.High,

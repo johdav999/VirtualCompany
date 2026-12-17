@@ -1,16 +1,18 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using VirtualCompany.Web.Services
 
 @if (Approval is null)
 {
-    <h2 class="h5">Approval detail</h2>
-    <p class="text-body-secondary mb-0">Select an approval to review the details and make a decision.</p>
+    <h2 class="h5">@FinanceText["ApprovalDetail"]</h2>
+    <p class="text-body-secondary mb-0">@OpsText["SelectAnApprovalToReviewTheDetailsAndMake"]</p>
 }
 else
 {
-    <h2 class="h5">Approval detail</h2>
+    <h2 class="h5">@FinanceText["ApprovalDetail"]</h2>
 
     <section class="approvals-detail-section">
-        <h3 class="h6">Decision</h3>
+        <h3 class="h6">@FinanceText["Decision"]</h3>
         <p class="text-body-secondary mb-0">@Approval.DisplayDecisionSummary</p>
     </section>
     @if (IsDocumentPublication(Approval))
@@ -18,25 +20,25 @@ else
         <section class="approvals-detail-section" data-testid="document-publication-approval">
             <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
                 <div>
-                    <h3 class="h6 mb-1">@(IsDocumentUpdate(Approval) ? "Replace repository file" : "Create a repository file")</h3>
+                    <h3 class="h6 mb-1">@(IsDocumentUpdate(Approval) ? OperationsResources.Text("ReplaceRepositoryFile") : OperationsResources.Text("CreateARepositoryFile"))</h3>
                     <p class="text-body-secondary mb-0">@(IsDocumentUpdate(Approval)
-                        ? "Compare the original evidence with the immutable replacement. This approval is for a whole-file replacement, not coauthoring."
-                        : "Review the immutable file and destination. Approval creates one new file and never overwrites an existing file.")</p>
+                        ? OperationsResources.Text("CompareTheOriginalEvidenceWithTheImmutableReplacementThis")
+                        : OperationsResources.Text("ReviewTheImmutableFileAndDestinationApprovalCreatesOne"))</p>
                 </div>
-                <span class="badge text-bg-warning">@(IsPending(Approval) ? "Waiting for approval" : HumanizeStatus(Approval.Status))</span>
+                <span class="badge text-bg-warning">@(IsPending(Approval) ? OpsText["AgentWorkStateAwaitingApproval"].Value : HumanizeStatus(Approval.Status))</span>
             </div>
             <dl class="approvals-summary-grid mb-3">
-                <dt>File name</dt><dd><strong>@PublicationText(Approval, "fileName")</strong></dd>
-                <dt>Repository</dt><dd>@PublicationText(Approval, "repositoryName")</dd>
-                <dt>Folder ID</dt><dd><code>@PublicationText(Approval, "targetFolderItemId")</code></dd>
+                <dt>@CommonText["TestFileName"]</dt><dd><strong>@PublicationText(Approval, "fileName")</strong></dd>
+                <dt>@OpsText["Repository"]</dt><dd>@PublicationText(Approval, "repositoryName")</dd>
+                <dt>@OpsText["FolderID"]</dt><dd><code>@PublicationText(Approval, "targetFolderItemId")</code></dd>
                 @if (IsDocumentUpdate(Approval))
                 {
-                    <dt>Target item</dt><dd><code>@PublicationText(Approval, "targetItemId")</code></dd>
-                    <dt>Expected version</dt><dd><code>@PublicationText(Approval, "expectedRemoteVersion")</code></dd>
-                    <dt>Original evidence</dt><dd><code>@PublicationText(Approval, "originalEvidenceVersion")</code></dd>
+                    <dt>@OpsText["TargetItem"]</dt><dd><code>@PublicationText(Approval, "targetItemId")</code></dd>
+                    <dt>@OpsText["ExpectedVersion"]</dt><dd><code>@PublicationText(Approval, "expectedRemoteVersion")</code></dd>
+                    <dt>@OpsText["OriginalEvidence"]</dt><dd><code>@PublicationText(Approval, "originalEvidenceVersion")</code></dd>
                 }
-                <dt>File size</dt><dd>@FormatBytes(PublicationLong(Approval, "sizeBytes"))</dd>
-                <dt>Replacement SHA-256</dt><dd><code class="text-break">@PublicationText(Approval, "contentSha256")</code></dd>
+                <dt>@OpsText["FileSize"]</dt><dd>@FormatBytes(PublicationLong(Approval, "sizeBytes"))</dd>
+                <dt>@OpsText["ReplacementSHA256"]</dt><dd><code class="text-break">@PublicationText(Approval, "contentSha256")</code></dd>
             </dl>
             @if (PublicationGuid(Approval, "publicationRequestId") is Guid publicationId)
             {
@@ -45,46 +47,46 @@ else
                     {
                         <a class="btn btn-outline-secondary btn-sm"
                            href="@($"api/companies/{Approval.CompanyId:D}/document-repositories/publications/{publicationId:D}/original")"
-                           download="@($"original-{PublicationText(Approval, "fileName")}")">Download original</a>
+                           download="@($"original-{PublicationText(Approval, "fileName")}")">@OpsText["DownloadOriginal"]</a>
                         <a class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener noreferrer"
-                           href="@($"api/companies/{Approval.CompanyId:D}/document-repositories/publications/{publicationId:D}/review")">Review text changes</a>
+                           href="@($"api/companies/{Approval.CompanyId:D}/document-repositories/publications/{publicationId:D}/review")">@OpsText["ReviewTextChanges"]</a>
                     }
                     <a class="btn btn-outline-primary btn-sm"
                        href="@($"api/companies/{Approval.CompanyId:D}/document-repositories/publications/{publicationId:D}/content")"
-                       download="@PublicationText(Approval, "fileName")">Download proposed file</a>
+                       download="@PublicationText(Approval, "fileName")">@OpsText["DownloadProposedFile"]</a>
                 </div>
             }
             @if (IsDocumentUpdate(Approval))
             {
                 <div class="alert @(IsPending(Approval) ? "alert-warning" : "alert-danger") mt-3 mb-0" role="note">
                     @(IsPending(Approval)
-                        ? "Microsoft Graph enforces the expected version at upload time. Any intervening human edit stops delivery and requires a new proposal and approval."
-                        : "A newer human edit was detected or this proposal is no longer current. This stale proposal is retained for audit evidence and cannot be approved.")
+                        ? OperationsResources.Text("MicrosoftGraphEnforcesTheExpectedVersionAtUploadTime")
+                        : OperationsResources.Text("ANewerHumanEditWasDetectedOrThisProposal"))
                 </div>
             }
             else
             {
-                <div class="alert alert-info mt-3 mb-0" role="note">The destination and bytes are rechecked immediately before Microsoft Graph receives the upload.</div>
+                <div class="alert alert-info mt-3 mb-0" role="note">@OpsText["TheDestinationAndBytesAreRecheckedImmediatelyBeforeMicrosoft"]</div>
             }
         </section>
     }
 
 
     <section class="approvals-detail-section">
-        <h3 class="h6">Payment details</h3>
+        <h3 class="h6">@FinanceText["PaymentDetails"]</h3>
         <dl class="approvals-summary-grid mb-0">
-            <dt>Type</dt>
+            <dt>@FinanceText["Type"]</dt>
             <dd>@Approval.DisplayType</dd>
-            <dt>Reference</dt>
+            <dt>@FinanceText["Reference"]</dt>
             <dd>@Approval.DisplayReference</dd>
             @if (!string.IsNullOrWhiteSpace(Approval.DisplayAmount))
             {
-                <dt>Amount</dt>
+                <dt>@FinanceText["Amount"]</dt>
                 <dd>@Approval.DisplayAmount</dd>
             }
-            <dt>Date</dt>
-            <dd>@Approval.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")</dd>
-            <dt>Status</dt>
+            <dt>@FinanceText["Date"]</dt>
+            <dd>@Approval.CreatedAt.ToLocalTime().ToString("d")</dd>
+            <dt>@OpsText["ApprovalsStatus"]</dt>
             <dd>@Approval.DisplayStatus</dd>
         </dl>
     </section>
@@ -92,26 +94,26 @@ else
     @if (HasSupportingDetails(Approval))
     {
         <section class="approvals-detail-section">
-            <h3 class="h6">Supporting details</h3>
+            <h3 class="h6">@OpsText["SupportingDetails"]</h3>
             <dl class="approvals-summary-grid mb-0">
             @if (!string.IsNullOrWhiteSpace(Approval.DisplayScenario))
             {
-                <dt>Scenario</dt>
+                <dt>@FinanceText["SandboxScenario"]</dt>
                 <dd>@Approval.DisplayScenario</dd>
             }
             @if (!string.IsNullOrWhiteSpace(Approval.DisplayCounterparty))
             {
-                <dt>Counterparty</dt>
+                <dt>@FinanceText["Counterparty"]</dt>
                 <dd>@Approval.DisplayCounterparty</dd>
             }
             @if (!string.IsNullOrWhiteSpace(Approval.DisplayPaymentActivity))
             {
-                <dt>Payment activity</dt>
+                <dt>@OpsText["PaymentActivity"]</dt>
                 <dd>@Approval.DisplayPaymentActivity</dd>
             }
             @if (!string.IsNullOrWhiteSpace(Approval.DisplayStatusNote))
             {
-                <dt>Related status</dt>
+                <dt>@OpsText["RelatedStatus"]</dt>
                 <dd>@Approval.DisplayStatusNote</dd>
             }
             </dl>
@@ -121,12 +123,12 @@ else
     @if (Approval.Steps.Any(step => step.DecidedAt is not null || !string.Equals(step.Status, "pending", StringComparison.OrdinalIgnoreCase)))
     {
         <section class="approvals-detail-section">
-            <h3 class="h6">Decision history</h3>
+            <h3 class="h6">@OpsText["DecisionHistory"]</h3>
             <ul class="list-unstyled mb-0">
                 @foreach (var step in Approval.Steps.Where(step => step.DecidedAt is not null || !string.Equals(step.Status, "pending", StringComparison.OrdinalIgnoreCase)))
                 {
                     <li class="mb-2">
-                        Step @step.SequenceNo: @HumanizeStatus(step.Status)@if (!string.IsNullOrWhiteSpace(step.Comment)) { <span> - @step.Comment</span> }
+                        @CommonText["OnboardingStepNumber", step.SequenceNo]: @HumanizeStatus(step.Status)@if (!string.IsNullOrWhiteSpace(step.Comment)) { <span> - @step.Comment</span> }
                     </li>
                 }
             </ul>
@@ -137,46 +139,46 @@ else
     {
         <section class="approvals-detail-section">
             <div class="mb-3">
-                <label class="form-label" for="approval-comment">Comment</label>
+                <label class="form-label" for="approval-comment">@FinanceText["Comment"]</label>
                 <textarea id="approval-comment" class="form-control" rows="3" value="@DecisionComment" @oninput="HandleCommentChanged"></textarea>
             </div>
             <div class="dashboard-actions">
-                <button class="btn btn-primary" type="button" @onclick="OnApprove" disabled="@IsDeciding">@(Approval is not null && IsDocumentUpdate(Approval) ? "Approve replacement" : "Approve")</button>
-                <button class="btn btn-outline-secondary" type="button" @onclick="OnReject" disabled="@IsDeciding">Reject</button>
+                <button class="btn btn-primary" type="button" @onclick="OnApprove" disabled="@IsDeciding">@(Approval is not null && IsDocumentUpdate(Approval) ? OperationsResources.Text("ApproveReplacement") : WorkspaceText["DecisionReviewApprove"].Value)</button>
+                <button class="btn btn-outline-secondary" type="button" @onclick="OnReject" disabled="@IsDeciding">@OpsText["CompanyOperationReject"]</button>
             </div>
         </section>
     }
     else if (ShowActions)
     {
-        <p class="text-body-secondary mb-0">This approval is not awaiting a decision.</p>
+        <p class="text-body-secondary mb-0">@OpsText["ThisApprovalIsNotAwaitingADecision"]</p>
     }
 
     <details class="approvals-technical mt-4">
-        <summary>Technical details</summary>
+        <summary>@OpsText["TechnicalDetails"]</summary>
         <dl class="approvals-summary-grid mt-3 mb-0">
-            <dt>Approval ID</dt>
+            <dt>@OpsText["ApprovalID"]</dt>
             <dd>@Approval.Id.ToString("N")</dd>
-            <dt>Target type</dt>
+            <dt>@OpsText["TargetType"]</dt>
             <dd>@Approval.TargetEntityType</dd>
-            <dt>Target ID</dt>
+            <dt>@OpsText["TargetID"]</dt>
             <dd>@Approval.TargetEntityId.ToString("N")</dd>
-            <dt>Requested by</dt>
+            <dt>@OpsText["RequestedBy"]</dt>
             <dd>@Approval.RequestedByActorType @Approval.RequestedByActorId.ToString("N")</dd>
-            <dt>Trigger</dt>
+            <dt>@OpsText["WorkflowsTrigger"]</dt>
             <dd>@Approval.DisplayTrigger</dd>
             @if (!string.IsNullOrWhiteSpace(Approval.DisplayScenario))
             {
-                <dt>Scenario</dt>
+                <dt>@FinanceText["SandboxScenario"]</dt>
                 <dd>@Approval.DisplayScenario</dd>
             }
             @if (!string.IsNullOrWhiteSpace(Approval.RequiredRole))
             {
-                <dt>Approver role</dt>
+                <dt>@OpsText["ApproverRole"]</dt>
                 <dd>@HumanizeApproverRole(Approval.RequiredRole)</dd>
             }
             @if (!string.IsNullOrWhiteSpace(Approval.AffectedDataSummary))
             {
-                <dt>Raw task data</dt>
+                <dt>@OpsText["RawTaskData"]</dt>
                 <dd>@Approval.AffectedDataSummary</dd>
             }
         </dl>
@@ -214,18 +216,18 @@ else
         !string.IsNullOrWhiteSpace(approval.DisplayPaymentActivity) ||
         !string.IsNullOrWhiteSpace(approval.DisplayStatusNote);
 
-    private static bool IsDocumentPublication(ApprovalRequestViewModel approval) =>
+    private bool IsDocumentPublication(ApprovalRequestViewModel approval) =>
         string.Equals(PublicationText(approval, "toolName"), "documents.create", StringComparison.OrdinalIgnoreCase) ||
         IsDocumentUpdate(approval);
 
-    private static bool IsDocumentUpdate(ApprovalRequestViewModel approval) =>
+    private bool IsDocumentUpdate(ApprovalRequestViewModel approval) =>
         string.Equals(PublicationText(approval, "toolName"), "documents.update", StringComparison.OrdinalIgnoreCase);
 
-    private static string PublicationText(ApprovalRequestViewModel approval, string key)
+    private string PublicationText(ApprovalRequestViewModel approval, string key)
     {
         if (!approval.ThresholdContext.TryGetValue(key, out var node) || node is not System.Text.Json.Nodes.JsonValue value)
-            return "Not available";
-        return value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text : "Not available";
+            return CommonText["NotAvailable"].Value;
+        return value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text : CommonText["NotAvailable"].Value;
     }
 
     private static long PublicationLong(ApprovalRequestViewModel approval, string key)
@@ -244,22 +246,23 @@ else
         return value.TryGetValue<string>(out var text) && Guid.TryParse(text, out guid) ? guid : null;
     }
 
-    private static string FormatBytes(long bytes) => bytes switch
+    private string FormatBytes(long bytes) => bytes switch
     {
-        <= 0 => "Not available",
+        <= 0 => CommonText["NotAvailable"].Value,
         < 1024 => $"{bytes} B",
         < 1024 * 1024 => $"{bytes / 1024d:0.#} KB",
         _ => $"{bytes / (1024d * 1024d):0.#} MB"
     };
 
-    private static string HumanizeStatus(string value) =>
-        System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+    private string HumanizeStatus(string value) => SharedStatusPresenter.Resolve(value).IsKnown
+        ? SharedStatusPresenter.Format(value, CommonText)
+        : System.Globalization.CultureInfo.CurrentUICulture.TextInfo.ToTitleCase(
             value.Replace('_', ' ').Replace('-', ' ').ToLowerInvariant());
 
-    private static string HumanizeApproverRole(string role) =>
+    private string HumanizeApproverRole(string role) =>
         role switch
         {
-            "finance_approver" => "Finance manager",
+            "finance_approver" => OperationsResources.Text("FinanceManager"),
             _ => HumanizeStatus(role)
         };
 }

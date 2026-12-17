@@ -17,7 +17,33 @@ public static class FinancePlanningResolutionStates
 public static class FinancePlanningReferenceTypes
 {
     public const string Invoice = "invoice";
+    public const string CustomerInvoiceDraft = "customer_invoice_draft";
+    public const string StatutoryDocumentSeries = "statutory_document_series";
+    public const string CustomerInvoiceArtifact = "customer_invoice_artifact";
+    public const string CustomerInvoiceDelivery = "customer_invoice_delivery";
+    public const string CustomerInvoiceSchedule = "customer_invoice_schedule";
+    public const string CustomerReminderDraft = "customer_reminder_draft";
+    public const string CustomerInvoiceCorrection = "customer_invoice_correction";
+    public const string CustomerPaymentAllocation = "customer_payment_allocation";
+    public const string CustomerCollectionCase = "customer_collection_case";
+    public const string FinanceCollectionOwner = "finance_collection_owner";
+    public const string Payment = "payment";
     public const string Bill = "bill";
+    public const string SupplierBillInbox = "supplier_bill_inbox";
+    public const string SupplierBillAttachment = "supplier_bill_attachment";
+    public const string FinanceMailboxConnection = "finance_mailbox_connection";
+    public const string FinanceFollowUp = "finance_follow_up";
+    public const string FinanceIssueFollowUp = "finance_issue_follow_up";
+    public const string SupplierSubscription = "supplier_subscription";
+    public const string SupplierSubscriptionProposal = "supplier_subscription_proposal";
+    public const string PaymentBatch = "payment_batch";
+    public const string StatementImport = "statement_import";
+    public const string StatementImportRow = "statement_import_row";
+    public const string BankTransaction = "bank_transaction";
+    public const string ReconciliationGroup = "reconciliation_group";
+    public const string ManualJournalDraft = "manual_journal_draft";
+    public const string CloseInstance = "close_instance";
+    public const string AssignedAgent = "assigned_agent";
     public const string Customer = "customer";
     public const string Supplier = "supplier";
     public const string FiscalPeriod = "fiscal_period";
@@ -27,12 +53,19 @@ public static class FinancePlanningReferenceTypes
     public const string VoucherSeries = "voucher_series";
     public const string ReportDefinition = "report_definition";
     public const string ReportLine = "report_line";
+    public const string ReportRun = "report_run";
+    public const string ReportSchedule = "report_schedule";
     public const string ForecastVersion = "forecast_version";
 
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        Invoice, Bill, Customer, Supplier, FiscalPeriod, Migration, Account, Journal, VoucherSeries,
-        ReportDefinition, ReportLine, ForecastVersion
+        Invoice, CustomerInvoiceDraft, StatutoryDocumentSeries, CustomerInvoiceArtifact, CustomerInvoiceDelivery, Payment,
+        CustomerInvoiceSchedule, CustomerReminderDraft, CustomerInvoiceCorrection, CustomerPaymentAllocation,
+        CustomerCollectionCase, FinanceCollectionOwner,
+        Bill, SupplierBillInbox, SupplierBillAttachment, FinanceMailboxConnection, FinanceFollowUp, AssignedAgent, Customer, Supplier, FiscalPeriod, Migration, Account, Journal, VoucherSeries,
+        ReportDefinition, ReportLine, ReportRun, ReportSchedule, ForecastVersion, FinanceIssueFollowUp,
+        SupplierSubscription, SupplierSubscriptionProposal, PaymentBatch, StatementImport, StatementImportRow, BankTransaction, ReconciliationGroup,
+        ManualJournalDraft, CloseInstance
     };
 }
 

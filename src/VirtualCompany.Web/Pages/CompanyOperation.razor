@@ -188,7 +188,7 @@
                     <div><span>@OpsText["CompanyOperationTasksToday"]</span><strong>@TodayTasks <small>@OpsText["CompanyOperationOutOf", configuration?.MaximumTasksPerDay ?? 0]</small></strong></div>
                     <div><span>@OpsText["CompanyOperationModelCalls"]</span><strong>@TodayModelCalls <small>@OpsText["CompanyOperationOutOf", configuration?.MaximumModelCallsPerDay ?? 0]</small></strong></div>
                     <div><span>@OpsText["CompanyOperationToolCalls"]</span><strong>@TodayToolCalls <small>@OpsText["CompanyOperationOutOf", configuration?.MaximumToolCallsPerDay ?? 0]</small></strong></div>
-                    <div><span>@OpsText["CompanyOperationMoneyUsed"]</span><strong>@TodayMoney.ToString("N0") <small>@DailyMoneyLimit</small></strong></div>
+                    <div><span>@OpsText["CompanyOperationMoneyUsed"]</span><strong class="vc-amount">@TodayMoney.ToString("N0") <small>@DailyMoneyLimit</small></strong></div>
                 </div>
                 <div class="operation-actions">
                     @if (configuration?.EmergencyStopped == true) { <button class="button-secondary" disabled="@busy" @onclick="ClearEmergencyStopAsync">@OpsText["CompanyOperationClearStop"]</button> }

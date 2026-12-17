@@ -1,91 +1,312 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @inject ApprovalApiClient Api
 @inject NavigationManager Navigation
 @implements IDisposable
 
-<article class="vc-decision-review" aria-label="Decision review">
+<article class="vc-decision-review @(Inline ? "vc-decision-review--compact" : Workspace ? "vc-decision-review--workspace" : null)" aria-label="@OpsText["DecisionReview"]">
     <div class="vc-decision-header">
-        <div><span class="vc-kicker">@Human(current.Status)</span><h2>@Title</h2></div>
-        <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="RefreshAsync">Refresh review</button>
+        <div class="vc-decision-heading">
+            @if (CatalogWorkspace)
+            {
+                <span class="vc-decision-icon" aria-hidden="true"><ProductCatalogIcon Name="tag" Size="22" /></span>
+            }
+            else if (Inline || Workspace)
+            {
+                <span class="vc-decision-icon"><DocumentImportIcon Name="shield" /></span>
+            }
+            else
+            {
+                <span class="vc-decision-icon bi @(IsEmail ? "bi-envelope" : "bi-file-earmark-check")" aria-hidden="true"></span>
+            }
+            <div class="vc-decision-title-block">
+                <div class="vc-decision-heading-text">
+                    <h2>@Title</h2>
+                    <span class="vc-decision-status" data-status="@current.Status">@Human(current.Status)</span>
+                </div>
+                @if (CatalogWorkspace && !string.IsNullOrWhiteSpace(current.DisplayReference))
+                {
+                    <p class="vc-decision-reference">@current.DisplayReference</p>
+                }
+            </div>
+        </div>
+        <div class="vc-decision-header-actions">
+            @if (CatalogWorkspace)
+            {
+                <a class="btn btn-outline-secondary vc-decision-button" href="@CatalogOfferingHref">
+                    <span class="bi bi-box-arrow-up-right" aria-hidden="true"></span>@WorkspaceText["ApprovalCatalogOpenOffering"]
+                </a>
+            }
+            @if (!Workspace || current.Status == "pending")
+            {
+                <button type="button" class="btn btn-outline-secondary vc-decision-button" disabled="@busy" @onclick="RefreshAsync">
+                    <span class="bi bi-arrow-clockwise" aria-hidden="true"></span> @SalesText["ClosingRefresh"]
+                </button>
+            }
+        </div>
     </div>
     @if (error is not null) { <p class="alert alert-danger" role="alert">@error</p> }
-    @if (recorded) { <p class="alert alert-info" role="status">Decision recorded. The owning workflow determines the next action.</p> }
-    @if (current.Review?.ProposalChanged == true) { <p class="alert alert-warning" role="alert">The proposal changed. A new approval request is required.</p> }
+    @if (PostingExecutionStatus is { } postingStatus)
+    { <p class="vc-decision-notice" role="status"><span class="bi bi-info-circle" aria-hidden="true"></span> @postingStatus</p> }
+    else if (CatalogWorkspace && current.Status is "approved" or "rejected")
+    {
+        <div class="vc-decision-outcome" data-status="@current.Status" role="status">
+            <span class="bi @(current.Status == "approved" ? "bi-check-circle-fill" : "bi-info-circle-fill")" aria-hidden="true"></span>
+            <div><strong>@WorkspaceText["ApprovalDecisionRecordedTitle"]</strong><p>@WorkspaceText[current.Status == "approved"
+                ? "ApprovalCatalogPublicationApproved" : "ApprovalCatalogPublicationRejected"]</p></div>
+        </div>
+    }
+    else if (recorded)
+    {
+        <div class="vc-decision-outcome" data-status="@current.Status" role="status">
+            <span class="bi bi-info-circle" aria-hidden="true"></span>
+            <p>@OpsText["DecisionRecordedTheOwningWorkflowDeterminesTheNextAction"]</p>
+        </div>
+    }
+    @if (Inline && current.Status == "rejected" && !string.IsNullOrWhiteSpace(current.RejectionComment))
+    {
+        <p class="vc-decision-rejection">@current.RejectionComment</p>
+    }
+    @if (current.Review?.ProposalChanged == true) { <p class="alert alert-warning" role="alert">@OpsText["TheProposalChangedANewApprovalRequestIsRequired"]</p> }
     @if (current.Status == "pending" && current.Review?.ExpiresAt <= DateTime.UtcNow)
-    { <p class="alert alert-warning" role="alert">The review period expired. A new approval request is required.</p> }
-    <div class="vc-decision-grid">
-        <section><h3>Proposed action</h3><p>@(current.ApprovalType == "planning_work_review" ? current.ThresholdContext.GetValueOrDefault("authorityNotice")?.ToString() ?? Reason : Reason)</p>
-            <h3>Affected records and recipients</h3><p>@current.AffectedDataSummary</p>
-            @foreach (var entity in current.AffectedEntities) { <p class="vc-decision-evidence">@entity.Label</p> }
-            <h3>Before / Proposed</h3>
-            @if (current.Review?.Comparison.Count > 0)
-            {
-                <div class="table-responsive"><table class="table"><thead><tr><th>Field</th><th>Before</th><th>Proposed</th></tr></thead><tbody>
-                @foreach (var row in current.Review.Comparison) { <tr><th scope="row">@row.Field</th><td>@(row.Before ?? "Not recorded")</td><td>@(row.Proposed ?? "Not recorded")</td></tr> }
-                </tbody></table></div>
-            }
-            else { <p class="text-body-secondary">Before/after evidence was not recorded for this proposal.</p> }
-        </section>
-        <section><h3>Source evidence</h3>
-            @if (current.Review?.Evidence.Count > 0)
-            { @foreach (var evidence in current.Review.Evidence) { <a class="vc-decision-evidence" href="@EvidenceHref(evidence.Href)">@evidence.Label</a> } }
-            else { <p class="text-body-secondary">Source links are unavailable for this proposal.</p> }
-                <div class="vc-decision-policy"><h3>Policy and review scope</h3><p>@(current.ApprovalType == "planning_work_review" ? current.ThresholdContext.GetValueOrDefault("authorityNotice")?.ToString() ?? Reason : current.ThresholdContext.ContainsKey("thresholdKey") ? current.ThresholdSummary ?? Reason : Reason)</p>
-                <dl><dt>Required reviewer</dt><dd>@(current.Review?.Reviewer ?? "Refresh to check reviewer access")</dd>
-                    <dt>Expiry</dt><dd>@(current.Review?.ExpiresAt is DateTime expiry ? LocalDateTime.DateTime(expiry) : "No expiry recorded")</dd>
-                    <dt>Requested</dt><dd>@LocalDateTime.DateTime(current.CreatedAt)</dd></dl>
-                <p class="text-body-secondary">@current.Review?.VersionEvidence</p>
+    { <p class="alert alert-warning" role="alert">@OpsText["TheReviewPeriodExpiredANewApprovalRequestIs"]</p> }
+    @if (IsEmail)
+    {
+        @if (EmailPreview is { } email)
+        {
+            <div class="vc-email-preview">
+                <dl class="vc-email-fields">
+                    <dt>@WorkspaceText["ApprovalEmailFrom"]</dt><dd>@email.Sender</dd>
+                    <dt>@WorkspaceText["ApprovalEmailTo"]</dt><dd>@email.Recipient</dd>
+                    <dt>@WorkspaceText["ApprovalEmailSubject"]</dt><dd class="vc-email-subject">@email.Subject</dd>
+                </dl>
+                <div class="vc-email-body" role="region" aria-label="@WorkspaceText["ApprovalEmailBody"]">@email.Body</div>
             </div>
+        }
+        else
+        {
+            <p class="alert alert-warning" role="alert">@WorkspaceText["ApprovalEmailPreviewUnavailable"]</p>
+        }
+        @if (current.Status == "pending")
+        {
+            <p class="vc-decision-notice"><span class="bi bi-info-circle" aria-hidden="true"></span> @WorkspaceText["ApprovalEmailDeliveryNotice"]</p>
+        }
+        else if (current.Status == "approved" && current.Review?.ExecutionStatus is { Length: > 0 } deliveryStatus)
+        {
+            <p class="vc-decision-notice"><span class="bi bi-info-circle" aria-hidden="true"></span> @deliveryStatus</p>
+        }
+    }
+    else if (CatalogWorkspace)
+    {
+        <section class="vc-decision-catalog" aria-label="@WorkspaceText["ApprovalCatalogOfferingDetails"]">
+            <h3>@WorkspaceText["ApprovalCatalogOfferingDetails"]</h3>
+            @if (current.Review?.Comparison is { Count: > 0 } catalogFields)
+            {
+                var unchanged = catalogFields.Where(IsUnchangedCatalogDetail).ToArray();
+                @CatalogRows(catalogFields.Where(row => !IsUnchangedCatalogDetail(row)))
+                @if (unchanged.Length > 0)
+                {
+                    <details class="vc-decision-catalog-more">
+                        <summary>@WorkspaceText["ApprovalCatalogUnchangedDetails"]</summary>
+                        @CatalogRows(unchanged)
+                    </details>
+                }
+            }
+            else
+            {
+                <p class="vc-decision-catalog-empty">@OpsText["BeforeAfterEvidenceWasNotRecordedForThisProposal"]</p>
+            }
         </section>
-    </div>
+    }
+    else
+    {
+        <section class="vc-decision-proposal">
+            @if (!Inline)
+            {
+                <h3>@OpsText["ProposedAction"]</h3>
+            }
+            <p>@(current.ApprovalType == "planning_work_review" ? current.ThresholdContext.GetValueOrDefault("authorityNotice")?.ToString() ?? Reason : Reason)</p>
+            @if (Inline)
+            {
+                <details class="vc-decision-disclosure">
+                    <summary>@OpsText["BeforeProposed"]</summary>
+                    <div class="vc-decision-disclosure__body">@ProposalEvidence</div>
+                </details>
+            }
+            else
+            {
+                @ProposalEvidence
+            }
+        </section>
+    }
+
     @if (current.ThresholdContext.GetValueOrDefault("toolName")?.ToString() is "documents.update" or "documents.create")
     { <ApprovalDetail Approval="current" ShowActions="false" /> }
     @if (current.Status.Equals("pending", StringComparison.OrdinalIgnoreCase))
     {
-        @if (current.Review?.CanDecide == true)
+        @if (CanDecide)
         {
-            <section class="vc-decision-actions"><h3>Your decision</h3>
-                <label for="decision-review-note">Decision note (required when requesting changes)</label>
-                <textarea id="decision-review-note" class="form-control" rows="3" maxlength="2000" @bind="note" @bind:event="oninput" disabled="@busy"></textarea>
-                <div class="dashboard-actions mt-3">
-                    <button class="btn btn-primary" type="button" disabled="@busy" @onclick='() => DecideAsync("approve")'>Approve</button>
-                    <button class="btn btn-outline-danger" type="button" disabled="@busy" @onclick='() => DecideAsync("reject")'>Reject</button>
-                    <button class="btn btn-outline-secondary" type="button" disabled="@busy" @onclick='() => DecideAsync("request_changes")'>Request changes</button>
+            <section class="vc-decision-actions" aria-label="@OpsText["YourDecision"]">
+                <label for="@NoteId">@OpsText["DecisionNoteRequiredWhenRequestingChanges"]</label>
+                <textarea id="@NoteId" class="form-control" rows="@(Inline ? 2 : 3)" maxlength="2000" @bind="note" @bind:event="oninput" disabled="@busy"></textarea>
+                <div class="vc-decision-buttons">
+                    <button class="btn btn-primary vc-decision-button" type="button" disabled="@busy" @onclick='() => DecideAsync("approve")'><span class="bi @(IsEmail ? "bi-send" : "bi-check2")" aria-hidden="true"></span>@(ApproveText ?? WorkspaceText[IsEmail ? "ApprovalEmailApprove" : "DecisionReviewApprove"].Value)</button>
+                    <button class="btn btn-outline-secondary vc-decision-button" type="button" disabled="@busy" @onclick='() => DecideAsync("request_changes")'><span class="bi bi-pencil" aria-hidden="true"></span>@WorkspaceText["DecisionReviewRequestChanges"]</button>
+                    <button class="btn btn-outline-danger vc-decision-button" type="button" disabled="@busy" @onclick='() => DecideAsync("reject")'><span class="bi bi-x-lg" aria-hidden="true"></span>@WorkspaceText["DecisionReviewReject"]</button>
                 </div>
             </section>
         }
-        else { <p class="alert alert-info">A decision is unavailable. Check the current proposal, expiry and required reviewer.</p> }
+        else if (current.Review?.ProposalChanged != true && !(current.Review?.ExpiresAt <= DateTime.UtcNow) && (!IsEmail || EmailPreview is not null))
+        {
+            <p class="alert alert-info">@OpsText["ADecisionIsUnavailableCheckTheCurrentProposalExpiry"]</p>
+        }
     }
-    <p class="vc-decision-notice">@(current.ApprovalType == "planning_work_review" ? "This reviews internal human follow-up work. It grants no sending, publication or payment authority." : current.TargetEntityType == "annual_plan_version" ? "Annual approval records planning intent and budget governance. It authorizes no execution or payment." : "Approval does not confirm delivery. Execution rechecks policy and the current proposal.")</p>
-    @if (current.Review?.ExecutionStatus is string execution) { <p><strong>Owning workflow:</strong> @Human(execution)</p> }
-    <section><h3>Decision history</h3>
+    @if (!IsEmail && !CatalogWorkspace && (!Workspace || !recorded))
+    {
+        <p class="vc-decision-notice">@(Inline ? FinanceText["SupplierWorkflowApprovalRecheck"].Value
+            : current.ApprovalType == "planning_work_review" ? OperationsResources.Text("ThisReviewsInternalHumanFollowUpWorkItGrants")
+            : current.TargetEntityType == "annual_plan_version" ? OperationsResources.Text("AnnualApprovalRecordsPlanningIntentAndBudgetGovernanceIt")
+            : OperationsResources.Text("ApprovalDoesNotConfirmDeliveryExecutionRechecksPolicyAnd"))</p>
+    }
+    <details class="vc-decision-disclosure">
+        <summary><span class="bi bi-shield-check" aria-hidden="true"></span> @OpsText["PolicyAndReviewScope"]</summary>
+        <div class="vc-decision-disclosure__body">
+            @if (!IsEmail && current.ThresholdContext.ContainsKey("thresholdKey") && current.ThresholdSummary is { } threshold)
+            {
+                <p>@threshold</p>
+            }
+            <dl class="vc-decision-metadata">
+                <dt>@OpsText["RequiredReviewer"]</dt><dd>@(current.Review?.Reviewer ?? OperationsResources.Text("RefreshToCheckReviewerAccess"))</dd>
+                <dt>@OpsText["Expiry"]</dt><dd>@(current.Review?.ExpiresAt is DateTime expiry ? LocalDateTime.DateTime(expiry) : OpsText["AuthorityExplanationPanelNoExpiry"].Value)</dd>
+                <dt>@FinanceText["Requested"]</dt><dd>@LocalDateTime.DateTime(current.CreatedAt)</dd>
+                @if (!IsEmail && PostingExecutionStatus is null && current.Review?.ExecutionStatus is string execution)
+                {
+                    <dt>@OpsText["OwningWorkflow"]</dt><dd>@Human(execution)</dd>
+                }
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(current.Review?.VersionEvidence))
+            {
+                <p class="text-body-secondary">@current.Review.VersionEvidence</p>
+            }
+            @if (!CatalogWorkspace && current.Review?.Evidence is { Count: > 0 } evidenceLinks)
+            {
+                <h3>@FinanceText["PlanningUiSourceEvidence"]</h3>
+                @foreach (var evidence in evidenceLinks)
+                {
+                    <a class="vc-decision-evidence" href="@EvidenceHref(evidence.Href)">@evidence.Label</a>
+                }
+            }
+        </div>
+    </details>
+    <details class="vc-decision-disclosure" open="@(recorded && !Workspace)">
+        <summary><span class="bi bi-clock-history" aria-hidden="true"></span> @OpsText["DecisionHistory"]</summary>
+        <div class="vc-decision-disclosure__body">
         @if (!string.IsNullOrWhiteSpace(current.DecisionSummary)) { <p>@current.DecisionSummary</p> }
-        @if (!current.Steps.Any(x => x.DecidedAt.HasValue)) { <p class="text-body-secondary">No reviewer decision is recorded.</p> }
+        @if (!current.Steps.Any(x => x.DecidedAt.HasValue)) { <p class="text-body-secondary">@OpsText["NoReviewerDecisionIsRecorded"]</p> }
         @foreach (var step in current.Steps.Where(x => x.DecidedAt.HasValue))
         { <div class="vc-decision-evidence"><strong>@Human(step.Status)</strong> · @LocalDateTime.DateTime(step.DecidedAt!.Value)
-            <p>@(step.ReviewerName ?? "Recorded reviewer") · Review step @step.SequenceNo</p><p>@step.Comment</p></div> }
-    </section>
+            <p>@(step.ReviewerName ?? OperationsResources.Text("RecordedReviewer")) · @WorkspaceText["ReviewStepNumber", step.SequenceNo]</p><p>@step.Comment</p></div> }
+        </div>
+    </details>
 </article>
 
 @code {
     [Parameter, EditorRequired] public Guid CompanyId { get; set; }
     [Parameter, EditorRequired] public ApprovalRequestViewModel Approval { get; set; } = new();
     [Parameter] public EventCallback<ApprovalRequestViewModel> OnDecision { get; set; }
+    [Parameter] public EventCallback<ApprovalRequestViewModel> OnRefresh { get; set; }
+    [Parameter] public bool Inline { get; set; }
+    [Parameter] public bool Workspace { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public Func<ApprovalRequestViewModel, bool>? ValidateApproval { get; set; }
+    [Parameter] public Func<ApprovalRequestViewModel, bool>? DecisionAllowed { get; set; }
+    [Parameter] public string? ApproveText { get; set; }
+    private string NoteId => Inline ? $"decision-review-note-{Approval.Id:N}" : "decision-review-note";
+    private RenderFragment ProposalEvidence => @<text>
+        <h3>@OpsText["AffectedRecordsAndRecipients"]</h3>
+        <p>@current.AffectedDataSummary</p>
+        @foreach (var entity in current.AffectedEntities)
+        {
+            <p class="vc-decision-evidence">@entity.Label</p>
+        }
+        <h3>@OpsText["BeforeProposed"]</h3>
+        @if (current.Review?.Comparison is { Count: > 0 } comparisons)
+        {
+            <div class="vc-decision-comparison">
+                @foreach (var row in comparisons)
+                {
+                    <div class="vc-decision-comparison__row">
+                        <strong>@row.Field</strong>
+                        <dl>
+                            <div><dt>@WorkspaceText["ApprovalValueBefore"]</dt><dd>@(row.Before ?? WorkspaceText["SourceNotRecorded"].Value)</dd></div>
+                            <div><dt>@WorkspaceText["ApprovalValueProposed"]</dt><dd>@(row.Proposed ?? WorkspaceText["SourceNotRecorded"].Value)</dd></div>
+                        </dl>
+                    </div>
+                }
+            </div>
+        }
+        else { <p class="text-body-secondary">@OpsText["BeforeAfterEvidenceWasNotRecordedForThisProposal"]</p> }
+    </text>;
+
+    private RenderFragment CatalogRows(IEnumerable<ApprovalComparisonViewModel> rows) => @<dl class="vc-catalog-review-fields">
+        @foreach (var row in rows.Where(row => row.Before is not null || row.Proposed is not null))
+        {
+            <div class="vc-catalog-review-field">
+                <dt>@row.Field</dt>
+                <dd>
+                    @if (row.Before is not null && row.Before != row.Proposed && row.Key != "offering")
+                    {
+                        <div class="vc-catalog-review-value vc-catalog-review-before"><small>@WorkspaceText["ApprovalValueBefore"]</small><span>@row.Before</span></div>
+                        <div class="vc-catalog-review-value"><small>@WorkspaceText["ApprovalValueProposed"]</small><span>@(row.Proposed ?? CommonText["NotAvailable"].Value)</span></div>
+                    }
+                    else
+                    {
+                        <span>@row.Proposed</span>
+                    }
+                </dd>
+            </div>
+        }
+    </dl>;
+
+    private static bool IsUnchangedCatalogDetail(ApprovalComparisonViewModel row) =>
+        row.Before is not null && row.Before == row.Proposed && row.Key is not ("offering" or "price");
+
     private ApprovalRequestViewModel current = new();
     private Guid company;
     private Guid approval;
-    private bool busy, disposed, recorded;
+    private bool busy, disposed, recorded, invalidBinding;
     private string? error, note;
     private Guid? requestId;
     private string? lastDecision, lastNote;
     private ApprovalRequestViewModel? received;
     private int generation;
-    private string Title => current.TargetEntityType == "task" ? current.AffectedEntities.FirstOrDefault()?.Label ?? CommonText["PriorityTaskReview"]
-        : current.TargetEntityType == "sales_meeting_invitation" ? "Review meeting invitation" : current.DisplayTitle;
+    private bool IsEmail => ApprovalPresentationFormatter.IsEmailSend(current);
+    private bool CatalogWorkspace => Workspace && ApprovalPresentationFormatter.IsCatalogPublication(current);
+    private string CatalogOfferingHref => EvidenceHref($"/products?companyId={CompanyId:D}&revisionId={current.TargetEntityId:D}");
+    private string? PostingExecutionStatus => current.Status != "pending" &&
+        ApprovalPresentationFormatter.IsSupplierBillPosting(current) &&
+        current.Review?.ExecutionStatus is { Length: > 0 } execution
+        ? SharedStatusPresenter.Resolve(execution).IsKnown ? Human(execution) : execution
+        : null;
+    private ApprovalPresentationFormatter.ApprovedEmailPreview? EmailPreview => ApprovalPresentationFormatter.ReadEmailPreview(current);
+    private bool CanDecide => !ReadOnly && !invalidBinding && (ValidateApproval?.Invoke(current) ?? true) &&
+        (DecisionAllowed?.Invoke(current) ?? true) &&
+        current.Review is { CanDecide: true } review && !string.IsNullOrWhiteSpace(review.Token) &&
+        current.CurrentStep is not null && (!IsEmail || EmailPreview is not null);
+    private string Title => IsEmail ? WorkspaceText["ApprovalEmailReview"].Value
+        : current.TargetEntityType == "customer_invoice_accounting" ? FinanceText["InvoiceWorkspaceJournalStep"].Value
+        : current.TargetEntityType == "task" ? current.AffectedEntities.FirstOrDefault()?.Label ?? CommonText["PriorityTaskReview"]
+        : current.TargetEntityType == "sales_meeting_invitation" ? OperationsResources.Text("ReviewMeetingInvitation") : current.DisplayTitle;
     private string Reason => current.ThresholdContext.GetValueOrDefault("reason")?.ToString() ??
-        (!string.IsNullOrWhiteSpace(current.RationaleSummary) ? current.RationaleSummary : "Proposal rationale was not recorded.");
+        (current.RationaleSummary switch
+        {
+            "This action exceeded a configured approval threshold." => WorkspaceText["ApprovalExceedsLimit"].Value,
+            { Length: > 0 } rationale when !string.IsNullOrWhiteSpace(rationale) => rationale,
+            _ => OperationsResources.Text("ProposalRationaleWasNotRecorded")
+        });
     protected override void OnParametersSet()
     {
-        if (company != CompanyId || approval != Approval.Id) { generation++; company = CompanyId; approval = Approval.Id; note = error = null; recorded = busy = false; requestId = null; }
+        if (company != CompanyId || approval != Approval.Id) { generation++; company = CompanyId; approval = Approval.Id; note = error = null; recorded = busy = invalidBinding = false; requestId = null; }
         if (!ReferenceEquals(received, Approval)) { current = Approval; received = Approval; }
     }
     private async Task RefreshAsync()
@@ -94,23 +315,26 @@
         busy = true;
         try { var result = await Api.GetAsync(selectedCompany, selectedApproval);
             if (disposed || company != selectedCompany || approval != selectedApproval) return;
-            current = ApprovalPresentationFormatter.Format(result); }
+            if (!TryApplyApproval(result)) return;
+            error = null;
+            await OnRefresh.InvokeAsync(result); }
         catch (Exception ex) { if (!disposed && company == selectedCompany && approval == selectedApproval) error = ex.Message; }
         finally { if (version == generation) busy = false; }
     }
     private async Task DecideAsync(string decision)
     {
-        if (busy || current.Review?.CanDecide != true || current.CurrentStep is null) return;
-        if (decision == "request_changes" && string.IsNullOrWhiteSpace(note)) { error = "Explain the requested changes before submitting."; return; }
+        if (busy || !CanDecide || current is not { CurrentStep: { } step, Review: { } review }) return;
+        if (decision == "request_changes" && string.IsNullOrWhiteSpace(note)) { error = OperationsResources.Text("ExplainTheRequestedChangesBeforeSubmitting"); return; }
         var selectedCompany = company; var selectedApproval = approval; var version = generation;
         if (requestId is null || lastDecision != decision || lastNote != note) { requestId = Guid.NewGuid(); lastDecision = decision; lastNote = note; }
         busy = true; error = null;
         try
         {
             var result = await Api.DecideAsync(selectedCompany, selectedApproval, new ApprovalDecisionRequest { ApprovalId = selectedApproval,
-                StepId = current.CurrentStep.Id, Decision = decision, Comment = note, ClientRequestId = requestId, ReviewToken = current.Review.Token });
+                StepId = step.Id, Decision = decision, Comment = note, ClientRequestId = requestId, ReviewToken = review.Token });
             if (disposed || company != selectedCompany || approval != selectedApproval) return;
-            current = ApprovalPresentationFormatter.Format(result.Approval); recorded = true; note = null; requestId = null;
+            if (!TryApplyApproval(result.Approval)) return;
+            recorded = true; note = null; requestId = null;
             await OnDecision.InvokeAsync(result.Approval);
         }
         catch (Exception ex)
@@ -119,12 +343,29 @@
             error = ex.Message;
             // Show current server status after a stale/conflicting decision; retain the user's note.
             try { var refreshed = await Api.GetAsync(selectedCompany, selectedApproval);
-                if (!disposed && company == selectedCompany && approval == selectedApproval) current = ApprovalPresentationFormatter.Format(refreshed); } catch { }
+                if (!disposed && company == selectedCompany && approval == selectedApproval && TryApplyApproval(refreshed))
+                    await OnRefresh.InvokeAsync(refreshed); } catch { }
         }
         finally { if (version == generation) busy = false; }
     }
+
+    private bool TryApplyApproval(ApprovalRequestViewModel value)
+    {
+        invalidBinding = ValidateApproval?.Invoke(value) == false;
+        if (invalidBinding)
+        {
+            error = FinanceText["ApprovalUnavailable"];
+            return false;
+        }
+
+        current = ApprovalPresentationFormatter.Format(value);
+        return true;
+    }
+
     private string EvidenceHref(string href) => DashboardRoutes.WithQuery(href,
         ("decisionReturnUrl", DecisionReviewRoutes.Local(new Uri(Navigation.Uri).PathAndQuery, company)));
-    private static string Human(string value) => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(value.Replace('_', ' '));
+    private string Human(string value) => SharedStatusPresenter.Resolve(value).IsKnown
+        ? SharedStatusPresenter.Format(value, CommonText)
+        : System.Globalization.CultureInfo.CurrentUICulture.TextInfo.ToTitleCase(value.Replace('_', ' '));
     public void Dispose() => disposed = true;
 }

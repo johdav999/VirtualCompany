@@ -105,7 +105,8 @@ public sealed class AccountingProviderSwitchInternalToolRoutingTests
             Proxy<IFinanceOperationalProposalAgentService>(),
             Proxy<IFinanceGuardedCommandService>(),
             finance,
-            Proxy<ILeadGenerationService>());
+            Proxy<ILeadGenerationService>(),
+            Proxy<ISalesOperationsService>());
 
     private static T Proxy<T>() where T : class => DispatchProxy.Create<T, UnusedProxy>();
 

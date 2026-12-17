@@ -3,6 +3,22 @@ namespace VirtualCompany.Application.Finance;
 public sealed record GetSupplierSubscriptionsQuery(Guid CompanyId, string? Status = null, string? Search = null);
 public sealed record GetSupplierSubscriptionQuery(Guid CompanyId, Guid SubscriptionId);
 public sealed record GetSupplierBillSubscriptionContextQuery(Guid CompanyId, Guid BillId);
+public sealed record SupplierSubscriptionBillPreview(SupplierBillSubscriptionContextDto Recorded,
+    IReadOnlyList<SupplierSubscriptionBillCandidate> Candidates);
+public sealed record SupplierSubscriptionBillCandidate(Guid SubscriptionId, string Agreement, DateTime ExpectedBillUtc,
+    decimal ExpectedAmount, decimal ActualAmount, string Currency, int ConfidenceScore, bool WithinAutomaticThreshold);
+public sealed record GetSupplierSubscriptionReviewedActionsQuery(Guid CompanyId, Guid BillId, Guid? SubscriptionId,
+    Guid ActorUserId, Guid? AgentId);
+public sealed record SupplierSubscriptionReviewedAction(string Action, Guid BillId, Guid SubscriptionId,
+    Guid? MatchId, Guid? DocumentId, string EvidenceHash, DateTime ExpectedBillDateUtc, decimal ExpectedAmount,
+    decimal ActualAmount, string Currency);
+public sealed record ApplyReviewedSupplierSubscriptionActionCommand(Guid CompanyId, Guid BillId, Guid SubscriptionId,
+    Guid? MatchId, Guid? DocumentId, string ExpectedEvidenceHash, Guid ActorUserId, Guid AgentId,
+    Guid ApprovalRequestId, Guid ToolExecutionAttemptId);
+public sealed class SupplierSubscriptionReviewedActionException(string reasonCode) : Exception(reasonCode)
+{
+    public string ReasonCode { get; } = reasonCode;
+}
 
 public sealed record CreateSupplierSubscriptionCommand(
     Guid CompanyId,
@@ -63,6 +79,11 @@ public interface ISupplierSubscriptionService
     Task<IReadOnlyList<SupplierSubscriptionSummaryDto>> GetAsync(GetSupplierSubscriptionsQuery query, CancellationToken cancellationToken);
     Task<SupplierSubscriptionDetailDto?> GetAsync(GetSupplierSubscriptionQuery query, CancellationToken cancellationToken);
     Task<SupplierBillSubscriptionContextDto> GetBillContextAsync(GetSupplierBillSubscriptionContextQuery query, CancellationToken cancellationToken);
+    Task<SupplierSubscriptionBillPreview> PreviewBillAsync(GetSupplierBillSubscriptionContextQuery query, CancellationToken cancellationToken);
+    Task<IReadOnlyList<SupplierSubscriptionReviewedAction>> ReadReviewedActionsAsync(GetSupplierSubscriptionReviewedActionsQuery query,
+        CancellationToken cancellationToken);
+    Task<SupplierBillSubscriptionContextDto> ApplyReviewedActionAsync(ApplyReviewedSupplierSubscriptionActionCommand command,
+        CancellationToken cancellationToken);
     Task<SupplierSubscriptionDetailDto> CreateAsync(CreateSupplierSubscriptionCommand command, CancellationToken cancellationToken);
     Task<SupplierSubscriptionDetailDto> UpdateAsync(UpdateSupplierSubscriptionCommand command, CancellationToken cancellationToken);
     Task<SupplierSubscriptionDetailDto> ChangeStatusAsync(ChangeSupplierSubscriptionStatusCommand command, CancellationToken cancellationToken);

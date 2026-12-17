@@ -157,7 +157,11 @@ public sealed record SupportCaseListItem(
     bool IsSlaBreached,
     bool IsChurnRisk,
     bool IsVipRisk,
-    string? ConversationLanguage = null);
+    string? ConversationLanguage = null,
+    DateTime? NextResponseDueUtc = null,
+    DateTime? FirstResponseSentUtc = null,
+    string? OwnerDisplayName = null,
+    bool RequiresSenderReview = false);
 
 
 public sealed record SupportContextReference(
@@ -170,7 +174,10 @@ public sealed record ResolveSupportCaseRequest(string Summary, string Outcome, s
 
 public sealed record GenerateSupportReplyDraftRequest(string? Tone = null, bool ForceReview = false);
 
-public sealed record UpsertSupportSlaPolicyRequest(Guid? Id, string Name, string Category, string Priority, int FirstResponseMinutes, int ResolutionMinutes, string? CustomerTier = null, bool IsActive = true, string TimeBasis = "elapsed", int RiskThresholdMinutes = 240, string EscalationRecipientRole = "support_supervisor");
+public sealed record UpsertSupportSlaPolicyRequest(Guid? Id, string Name, string Category, string Priority, int FirstResponseMinutes, int ResolutionMinutes, string? CustomerTier = null, bool IsActive = true, string TimeBasis = "elapsed", int RiskThresholdMinutes = 240, string EscalationRecipientRole = "support_supervisor", int? NextResponseMinutes = null);
+
+public sealed record SupportCustomerTierDto(Guid CustomerId, string Name, string? Tier);
+public sealed record SetSupportCustomerTierRequest(string? Tier);
 
 public sealed record SupportSlaPerformanceSummary(
     int OpenAtRisk,
@@ -240,7 +247,7 @@ public sealed record SupportRefundRequestDto(
     DateTime UpdatedUtc);
 
 
-public sealed record SupportSlaPolicyDto(Guid Id, string Name, string Category, string CategoryLabel, string Priority, string PriorityLabel, string? CustomerTier, int FirstResponseMinutes, int ResolutionMinutes, bool IsActive, DateTime UpdatedUtc, string TimeBasis = "elapsed", int RiskThresholdMinutes = 240, string EscalationRecipientRole = "support_supervisor");
+public sealed record SupportSlaPolicyDto(Guid Id, string Name, string Category, string CategoryLabel, string Priority, string PriorityLabel, string? CustomerTier, int FirstResponseMinutes, int ResolutionMinutes, bool IsActive, DateTime UpdatedUtc, string TimeBasis = "elapsed", int RiskThresholdMinutes = 240, string EscalationRecipientRole = "support_supervisor", int? NextResponseMinutes = null);
 
 
 public sealed record SupportAssigneeOptionDto(Guid Id, string Type, string DisplayName, string SecondaryText, bool Available, int OpenCaseCount);
@@ -292,7 +299,10 @@ public sealed record SupportCaseDetailResponse(
     string? CommunicationLanguage = null,
     string? CommunicationLanguageSource = null,
     decimal? CommunicationLanguageConfidence = null,
-    bool CommunicationLanguageRequiresReview = false);
+    bool CommunicationLanguageRequiresReview = false,
+    DateTime? NextResponseDueUtc = null,
+    DateTime? FirstResponseSentUtc = null,
+    bool RequiresSenderReview = false);
 
 
 public sealed record AddSupportInternalNoteRequest(string Body);
@@ -340,7 +350,7 @@ public sealed record SupportKnowledgeSourceReference(
     Guid? DocumentId = null,
     string? SourceReference = null);
 
-public sealed record SupportSlaResolutionDto(Guid? PolicyId, string PolicyName, int FirstResponseMinutes, int ResolutionMinutes, DateTime FirstResponseDueUtc, DateTime ResolutionDueUtc, string Rationale, int RiskThresholdMinutes = 240, string EscalationRecipientRole = "support_supervisor");
+public sealed record SupportSlaResolutionDto(Guid? PolicyId, string PolicyName, int FirstResponseMinutes, int ResolutionMinutes, DateTime FirstResponseDueUtc, DateTime ResolutionDueUtc, string Rationale, int RiskThresholdMinutes = 240, string EscalationRecipientRole = "support_supervisor", int? NextResponseMinutes = null, DateTime? NextResponseDueUtc = null);
 
 public sealed record SupportLearningEffectivenessSummary(
     int ApprovedMemoryObservations,

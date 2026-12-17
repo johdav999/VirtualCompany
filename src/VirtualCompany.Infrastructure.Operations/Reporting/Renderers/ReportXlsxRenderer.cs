@@ -19,7 +19,7 @@ public sealed class ReportXlsxRenderer : IReportRenderer
         {
             var workbook = document.AddWorkbookPart();
             workbook.Workbook = new Workbook(new Sheets());
-            AddSheet(workbook, "Report details", ReportExportContent.Metadata(run).Select(values => new Row(values.Select(TextCell))));
+            AddSheet(workbook, ReportExportLabels.Get("ReportDetails"), ReportExportContent.Metadata(run).Select(values => new Row(values.Select(TextCell))));
             var index = 1;
             foreach (var section in report.Sections)
             {
@@ -30,7 +30,7 @@ public sealed class ReportXlsxRenderer : IReportRenderer
                 foreach (var column in columns)
                 {
                     header.Append(TextCell(column.Column.Label));
-                    if (column.HasCurrency) header.Append(TextCell(column.Column.Label + " currency"));
+                    if (column.HasCurrency) header.Append(TextCell(column.Column.Label + ReportExportLabels.Get("Currency")));
                 }
                 rows.Add(header);
                 foreach (var source in section.Rows)
@@ -46,10 +46,10 @@ public sealed class ReportXlsxRenderer : IReportRenderer
                     }
                     rows.Add(row);
                 }
-                AddSheet(workbook, $"Report {index++}", rows);
+                AddSheet(workbook, ReportExportLabels.Format("Report0", index++), rows);
             }
             var evidence = report.Sources.Concat(report.Sections.SelectMany(s => s.Rows).SelectMany(r => r.Sources ?? [])).Distinct();
-            AddSheet(workbook, "Sources", new[] { new Row(new[] { "Kind", "Reference", "Description", "Source link" }.Select(TextCell)) }
+            AddSheet(workbook, ReportExportLabels.Get("Sources"), new[] { new Row(new[] { ReportExportLabels.Get("Kind"), ReportExportLabels.Get("Reference"), ReportExportLabels.Get("Description"), ReportExportLabels.Get("SourceLink") }.Select(TextCell)) }
                 .Concat(evidence.Select(source => new Row(new[] { source.Kind, source.Reference, source.Label, source.Url ?? "" }.Select(TextCell)))));
             ReportExcelCharts.Add(workbook, report.Charts ?? []);
             workbook.Workbook.Save();

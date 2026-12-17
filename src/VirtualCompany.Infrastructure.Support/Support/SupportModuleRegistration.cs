@@ -32,9 +32,14 @@ public static class SupportModuleRegistration
         services.AddHostedService<SupportDiscordIntakeBackgroundService>();
         services.AddHostedService<SupportDiscordGatewayService>();
         services.AddScoped<ISupportCaseService, SupportCaseService>();
+        services.AddScoped<ISupportCustomerPortal, SupportCustomerPortal>();
+        services.AddScoped<ISupportCustomerArticles, SupportCustomerArticles>();
         services.AddScoped<ISupportOperationalReportService, SupportOperationalReportService>();
         services.AddScoped<ISupportQualityService, SupportQualityService>();
         services.AddScoped<ISupportMailboxIngestionService, SupportMailboxIngestionService>();
+        services.AddScoped<ISupportSignatureSettings, SupportSignatureSettingsService>();
+        services.AddScoped<ISupportIntakeEvidenceService, SupportIntakeEvidenceService>();
+        services.AddScoped<SupportMailAttachmentArchive>();
         services.AddScoped<ISupportContextResolutionService, SupportContextResolutionService>();
         services.AddScoped<ISupportTriageService, SupportTriageService>();
         services.AddScoped<ISupportOutboundEmailSender, SupportMailboxOutboundEmailSender>();

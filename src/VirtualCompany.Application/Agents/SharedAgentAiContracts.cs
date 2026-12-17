@@ -19,6 +19,7 @@ public sealed class AgentAiConflictException : Exception
 public sealed record AgentAiSource(string Id, string Type, string Title, string Snippet, DateTime? UpdatedUtc = null);
 public sealed record AgentAiClaim(string Text, string Type, decimal Confidence, IReadOnlyList<string> SourceIds);
 public sealed record AgentAiNextAction(string Title, string ActionType, string? ToolName, bool RequiresApproval);
+public sealed record AgentAiPreviewImage(string SourceId, ReadOnlyMemory<byte> Jpeg);
 
 public sealed record AgentReasoningRequest(
     Guid CompanyId, Guid AgentId, string CapabilityId, string CapabilityVersion, string PromptVersion,
@@ -26,7 +27,8 @@ public sealed record AgentReasoningRequest(
     IReadOnlyList<string> AllowedActionTypes, IReadOnlyList<string> AllowedTools,
     Guid? ActorUserId = null, Guid? TaskId = null, Guid? ConversationId = null, string? CorrelationId = null,
     bool IncludeClaims = true, string? EffectiveAuthorityVersion = null, string? EffectiveAuthorityHash = null,
-    JsonObject? StructuredResultSchema = null);
+    JsonObject? StructuredResultSchema = null, IReadOnlyList<AgentAiPreviewImage>? PreviewImages = null,
+    bool RetainStructuredSummary = true);
 
 public sealed record AgentReasoningResult(
     Guid RunId, string Status, string ResultVersion, string Summary, IReadOnlyList<AgentAiClaim> Claims,
@@ -39,6 +41,9 @@ public interface IAgentReasoningGateway
 {
     bool IsConfigured => false;
     Task<AgentReasoningResult> ReasonAsync(AgentReasoningRequest request, CancellationToken cancellationToken);
+    Task<AgentReasoningResult> ReasonWithAnswerUpdatesAsync(
+        AgentReasoningRequest request, string answerProperty, Func<string, CancellationToken, Task> update,
+        CancellationToken cancellationToken) => ReasonAsync(request, cancellationToken);
     Task<AgentReasoningResult?> GetRunAsync(Guid companyId, Guid agentId, Guid runId, CancellationToken cancellationToken);
 }
 

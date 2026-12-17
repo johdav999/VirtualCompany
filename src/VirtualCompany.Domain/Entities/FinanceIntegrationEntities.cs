@@ -58,6 +58,32 @@ public sealed class FinanceIntegrationConnection : ICompanyOwnedEntity
         UpdatedUtc = LastSyncUtc.Value;
     }
 
+    public void CompleteAuthorization(Guid userId, string tenantId, string? displayName, IEnumerable<string> scopes, DateTime now)
+    {
+        ProviderTenantId = NormalizeRequired(tenantId, nameof(tenantId), 256);
+        DisplayName = NormalizeOptional(displayName, nameof(displayName), 160);
+        ConnectedByUserId = userId;
+        Scopes = scopes.Distinct(StringComparer.Ordinal).ToList();
+        ConnectedUtc = UpdatedUtc = EntityTimestampNormalizer.NormalizeUtc(now, nameof(now));
+        DisabledUtc = null;
+        LastErrorSummary = null;
+        Status = FinanceIntegrationConnectionStatuses.Connected;
+    }
+
+    public void DisableAuthorization(DateTime now)
+    {
+        Status = FinanceIntegrationConnectionStatuses.Disabled;
+        DisabledUtc = UpdatedUtc = EntityTimestampNormalizer.NormalizeUtc(now, nameof(now));
+        LastErrorSummary = null;
+    }
+
+    public void RequireReauthorization(string reason, DateTime now)
+    {
+        Status = FinanceIntegrationConnectionStatuses.NeedsReconnect;
+        LastErrorSummary = NormalizeOptional(reason, nameof(reason), 1000);
+        UpdatedUtc = EntityTimestampNormalizer.NormalizeUtc(now, nameof(now));
+    }
+
     public void MarkSyncFailed(string errorSummary, DateTime completedUtc)
     {
         LastErrorSummary = NormalizeOptional(errorSummary, nameof(errorSummary), 1000);
@@ -92,6 +118,26 @@ public sealed class FinanceIntegrationToken : ICompanyOwnedEntity
 {
     private FinanceIntegrationToken()
     {
+    }
+
+    public FinanceIntegrationToken(FinanceIntegrationConnection connection, string type, string encryptedValue, DateTime? expiresUtc, DateTime now)
+    {
+        Id = Guid.NewGuid();
+        CompanyId = connection.CompanyId;
+        ConnectionId = connection.Id;
+        ProviderKey = connection.ProviderKey;
+        TokenType = type is FinanceIntegrationTokenTypes.Access or FinanceIntegrationTokenTypes.Refresh
+            ? type : throw new ArgumentOutOfRangeException(nameof(type));
+        CreatedUtc = EntityTimestampNormalizer.NormalizeUtc(now, nameof(now));
+        Replace(encryptedValue, expiresUtc, now);
+    }
+
+    public void Replace(string encryptedValue, DateTime? expiresUtc, DateTime now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(encryptedValue);
+        EncryptedToken = encryptedValue;
+        ExpiresUtc = expiresUtc;
+        UpdatedUtc = EntityTimestampNormalizer.NormalizeUtc(now, nameof(now));
     }
 
     public Guid Id { get; private set; }
@@ -727,9 +773,10 @@ public static class FinanceRecordSourceTypes
     public const string Manual = "manual";
     public const string Simulation = "simulation";
     public const string Fortnox = "fortnox";
+    public const string Integration = "integration";
 
     public static string BuildCheckConstraintSql(string columnName) =>
-        $"{columnName} IN ('manual', 'simulation', 'fortnox')";
+        $"{columnName} IN ('manual', 'simulation', 'fortnox', 'integration')";
 }
 
 public static class FinanceIntegrationConnectionStatuses

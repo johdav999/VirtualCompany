@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="TemplateVersion" xml:space="preserve"><value>Plantilla / versión</value></data>
+  <data name="Template_fictional-services" xml:space="preserve"><value>Servicios ficticios</value></data>
+  <data name="Template_fictional-workshop" xml:space="preserve"><value>Taller ficticio</value></data>
+  <data name="Description_fictional-services" xml:space="preserve"><value>Clientes de servicios, proveedores y productos de consultoría ficticios. La configuración contable requiere revisión independiente.</value></data>
+  <data name="Description_fictional-workshop" xml:space="preserve"><value>Clientes particulares, proveedores de repuestos y paquetes de reparación ficticios. La configuración contable requiere revisión independiente.</value></data>
+  <data name="Customers" xml:space="preserve"><value>Clientes</value></data>
+  <data name="Suppliers" xml:space="preserve"><value>Proveedores</value></data>
+  <data name="Products" xml:space="preserve"><value>Productos</value></data>
+  <data name="History" xml:space="preserve"><value>Historial por tipo de registro</value></data>
+  <data name="OpeningCash" xml:space="preserve"><value>Efectivo inicial (moneda de la empresa)</value></data>
+  <data name="TemplateLimits" xml:space="preserve"><value>Máximo de {0} días, ambos incluidos. Semilla de {1} a {2}. Fechas de {3} a {4}.</value></data>
+  <data name="PaymentTerms" xml:space="preserve"><value>Plazo de pago predeterminado: {0} días.</value></data>
+  <data name="StartingData" xml:space="preserve"><value>Datos iniciales y limitaciones</value></data>
+  <data name="Capability_supplier_bill" xml:space="preserve"><value>Facturas de proveedores</value></data>
+  <data name="Capability_customer_invoice" xml:space="preserve"><value>Facturas de clientes</value></data>
+  <data name="Ready" xml:space="preserve"><value>Listo</value></data>
+  <data name="SetupRequired" xml:space="preserve"><value>Configuración necesaria</value></data>
+  <data name="Reason_ready" xml:space="preserve"><value>Se cumplen los requisitos actuales del correo. La autorización se comprueba de nuevo durante la ejecución.</value></data>
+  <data name="Reason_email_policy_required" xml:space="preserve"><value>Configure los buzones controlados y los permisos de correo.</value></data>
+  <data name="Reason_customer_invoice_setup_and_approval_required" xml:space="preserve"><value>Utilice la configuración de facturas de clientes y la aprobación habitual.</value></data>
+  <data name="Reason_test_company_generation_fenced" xml:space="preserve"><value>La generación de datos de la empresa está bloqueada. Actualice el estado tras la recuperación.</value></data>
+  <data name="Reason_handler_unavailable" xml:space="preserve"><value>Esta función no está disponible.</value></data>
+  <data name="Definition" xml:space="preserve"><value>Definición fijada / hash</value></data>
+  <data name="Generation" xml:space="preserve"><value>Generación de ejecución</value></data>
+  <data name="TemplatesUnavailable" xml:space="preserve"><value>No hay una plantilla compatible disponible. Actualice la vista o compruebe el acceso del propietario.</value></data>
+  <data name="ScenarioTitle" xml:space="preserve"><value>Escenarios de proveedores</value></data>
+  <data name="Scenario" xml:space="preserve"><value>Escenario / versión</value></data>
+  <data name="RunScenario" xml:space="preserve"><value>Ejecutar escenario de proveedor</value></data>
+  <data name="NetAmount" xml:space="preserve"><value>Importe neto</value></data>
+  <data name="PurchaseReference" xml:space="preserve"><value>Referencia de compra</value></data>
+  <data name="OriginalBill" xml:space="preserve"><value>ID de la factura original de proveedor aprobada</value></data>
+  <data name="Scenario_normal" xml:space="preserve"><value>Factura ordinaria</value></data>
+  <data name="Scenario_duplicate" xml:space="preserve"><value>Factura duplicada</value></data>
+  <data name="Scenario_missing-reference" xml:space="preserve"><value>Falta la referencia de compra</value></data>
+  <data name="Scenario_high-value" xml:space="preserve"><value>Factura de importe elevado</value></data>
+  <data name="Scenario_credit-note" xml:space="preserve"><value>Factura rectificativa</value></data>
+  <data name="Scenario_overdue" xml:space="preserve"><value>Factura vencida</value></data>
+  <data name="Prerequisite_normal" xml:space="preserve"><value>Se requieren un remitente controlado, un buzón de Finanzas aislado y permisos vigentes de correo. La revisión humana habitual completa el proceso de la factura.</value></data>
+  <data name="Prerequisite_duplicate" xml:space="preserve"><value>Una factura genera intencionadamente dos mensajes. Son datos duplicados deliberados. Reintentar una solicitud incierta recupera la misma operación.</value></data>
+  <data name="Prerequisite_missing-reference" xml:space="preserve"><value>La referencia de compra se omite deliberadamente. Revise la incidencia en la revisión habitual de facturas.</value></data>
+  <data name="Prerequisite_high-value" xml:space="preserve"><value>El total, incluido el 25 % de IVA, debe superar el umbral vigente de aprobación de Finanzas en la misma moneda. Revise la incidencia habitual.</value></data>
+  <data name="Prerequisite_credit-note" xml:space="preserve"><value>Se requiere una factura original aprobada en esta empresa con el mismo proveedor y moneda. El abono no puede superar su importe. Introduzca un neto positivo. El abono se registra con signo negativo.</value></data>
+  <data name="Prerequisite_overdue" xml:space="preserve"><value>Utilice expresamente una fecha de vencimiento pasada. No se adelanta el reloj del proveedor ni del servidor. La aprobación habitual conserva la fecha de vencimiento pasada.</value></data>
+  <data name="ScenarioLimits" xml:space="preserve"><value>Fechas de factura y vencimiento: desde los últimos 365 días hasta los próximos 90. Plazos de 0 a 90 días. El neto admite hasta dos decimales y el IVA del escenario es del 25 %. Referencia de 1 a 48 letras ASCII, dígitos o guiones.</value></data>
+  <data name="GenerationBlocked" xml:space="preserve"><value>La generación de nuevos datos está bloqueada. Actualice el estado cuando se resuelva el bloqueo o la recuperación.</value></data>
+  <data name="Expected" xml:space="preserve"><value>Resultado ordinario previsto</value></data>
+  <data name="Observed" xml:space="preserve"><value>Resultado observado</value></data>
+  <data name="ReviewBoundary" xml:space="preserve"><value>La incidencia observada sigue en la revisión habitual. La factura no está aprobada ni completada en contabilidad.</value></data>
+  <data name="Outcome_approved_bill" xml:space="preserve"><value>Factura ordinaria aprobada</value></data>
+  <data name="Outcome_duplicate_review" xml:space="preserve"><value>Revisión de duplicado</value></data>
+  <data name="Outcome_missing_purchase_reference" xml:space="preserve"><value>Falta la referencia de compra</value></data>
+  <data name="Outcome_high_value_review" xml:space="preserve"><value>Revisión de importe elevado</value></data>
+  <data name="Outcome_approved_credit_note" xml:space="preserve"><value>Factura rectificativa ordinaria aprobada</value></data>
+  <data name="Outcome_approved_overdue_bill" xml:space="preserve"><value>Factura vencida ordinaria aprobada</value></data>
+  <data name="Outcome_expected_exception_observed" xml:space="preserve"><value>Incidencia prevista observada. Se requiere revisión</value></data>
+  <data name="SourceCompany" xml:space="preserve"><value>Empresa de origen</value></data>
+  <data name="ResultCompany" xml:space="preserve"><value>Inspeccionar la empresa resultante</value></data>
+  <data name="AccountingSetup" xml:space="preserve"><value>Configurar la contabilidad por separado</value></data>
+  <data name="PinnedInputs" xml:space="preserve"><value>Datos de entrada fijados</value></data>
+  <data name="LegacyRun" xml:space="preserve"><value>Flujo de trabajo original del proveedor</value></data>
+  <data name="Record_bill_duplicate_check" xml:space="preserve"><value>Pruebas del duplicado</value></data>
+  <data name="Record_original_finance_bill" xml:space="preserve"><value>Factura original del proveedor</value></data>
+  <data name="InvoiceCount" xml:space="preserve"><value>Facturas comerciales (1–{0})</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="SourceReadiness" xml:space="preserve"><value>La disponibilidad indicada se refiere a la empresa de origen. Configure por separado los buzones, los permisos y la contabilidad en la nueva empresa.</value></data>
+</root>

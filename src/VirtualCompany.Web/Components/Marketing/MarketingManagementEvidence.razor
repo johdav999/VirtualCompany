@@ -17,19 +17,19 @@
         @if(campaign.Segments.Count==0){<p>@MarketingText["NoSegmentAssociation"]</p>}
         @foreach(var segment in campaign.Segments){<p><a href="@SegmentPath(segment.SegmentVersionId)">@MarketingText["RecordedSegment", segment.Version]</a> · @segment.Rationale</p>}
     </article>}
-    <details><summary>@MarketingText["CostSourcesCount", Report.Costs.Count]</summary>@foreach(var cost in Report.Costs){<p>@cost.SourceReference · Version @cost.SourceVersion · @cost.Channel · @Number(cost.Cost) @(cost.Currency??MarketingText["UnknownCurrency"].Value) · @cost.OccurredUtc.ToString("u") · @cost.Coverage<small>Touch @cost.Id · Recorded subject @cost.SubjectType @cost.SubjectId</small></p>}</details>
+    <details><summary>@MarketingText["CostSourcesCount", Report.Costs.Count]</summary>@foreach(var cost in Report.Costs){<p>@cost.SourceReference · Version @cost.SourceVersion · @cost.Channel · @Number(cost.Cost) @(cost.Currency??MarketingText["UnknownCurrency"].Value) · @cost.OccurredUtc.ToString("u") · @cost.Coverage<small>@MarketingText["TouchRecordedSubjectFormat", cost.Id, cost.SubjectType, cost.SubjectId]</small></p>}</details>
 </section>
 <section class="vc-panel"><h2>@MarketingText["AttributionWindows"]</h2>
     @if(Report.Attribution.Count==0){<p>@MarketingText["NoAttributionRuns"]</p>}
-    @foreach(var run in Report.Attribution){<details><summary>@run.Model.Replace('_',' ') · @run.Value @run.Unit · @MarketingText[run.Included ? "Included" : "Excluded"]</summary><p>Recorded version @run.ModelVersion · Configured lookback @run.LookbackDays days · Actual run [@run.StartUtc.ToString("u"), @run.EndUtc.ToString("u")]</p><p>@run.Coverage @run.Limitations</p>
-        @foreach(var allocation in run.Allocations){<p>Touch @allocation.TouchId · Weight @allocation.Weight · Credit @allocation.Value · Retained evidence @allocation.EvidenceVersion</p>}
+    @foreach(var run in Report.Attribution){<details><summary>@run.Model.Replace('_',' ') · @run.Value @run.Unit · @MarketingText[run.Included ? "Included" : "Excluded"]</summary><p>@MarketingText["AttributionWindowDetail", run.ModelVersion, run.LookbackDays, run.StartUtc.ToString("u"), run.EndUtc.ToString("u")]</p><p>@run.Coverage @run.Limitations</p>
+        @foreach(var allocation in run.Allocations){<p>@MarketingText["TouchWeightCreditRetainedEvidenceFormat", allocation.TouchId, allocation.Weight, allocation.Value, allocation.EvidenceVersion]</p>}
     </details>}
 </section>
 <section class="vc-panel" data-testid="marketing-experiment-decisions"><h2>@MarketingText["ExperimentDecisions"]</h2>
     @if(Report.Experiments.Count==0){<p>@MarketingText["NoExperiments"]</p>}
-    @foreach(var experiment in Report.Experiments){<article><h3>@experiment.Name</h3><p>@experiment.Hypothesis · Primary measure @experiment.PrimaryMetric · Guardrail @experiment.GuardrailMetric</p>
-        <p>Minimum sample @experiment.MinimumSample · Recorded exposures @experiment.RecordedExposures · @experiment.StartUtc.ToString("u") through @experiment.EndUtc.ToString("u")</p>
-        @if(experiment.Decision is {} decision){<p>@decision.Decision.Replace('_',' ') · Sample @decision.SampleSize · Contamination @decision.ContaminationRate · Guardrail breached @(decision.GuardrailBreached?"Yes":"No") · Causal eligibility @(decision.CausalEligible?"Limited to the recorded experiment":"Not established")</p><p>@decision.Limitations</p><details><summary>@MarketingText["RecordedDecisionEvidence"]</summary><pre>@decision.EvidenceJson</pre></details>}
+    @foreach(var experiment in Report.Experiments){<article><h3>@experiment.Name</h3><p>@MarketingText["PrimaryMeasureGuardrailFormat", experiment.Hypothesis, experiment.PrimaryMetric, experiment.GuardrailMetric]</p>
+        <p>@MarketingText["MinimumSampleRecordedExposuresThroughFormat", experiment.MinimumSample, experiment.RecordedExposures, experiment.StartUtc.ToString("u"), experiment.EndUtc.ToString("u")]</p>
+        @if(experiment.Decision is {} decision){<p>@MarketingText["SampleContaminationGuardrailBreachedCausalEligibilityFormat", decision.Decision.Replace('_',' '), decision.SampleSize, decision.ContaminationRate, decision.GuardrailBreached? MarketingText["Yes"].Value: MarketingText["No"].Value, decision.CausalEligible? MarketingText["LimitedToTheRecordedExperiment"].Value: MarketingText["NotEstablished"].Value]</p><p>@decision.Limitations</p><details><summary>@MarketingText["RecordedDecisionEvidence"]</summary><pre>@decision.EvidenceJson</pre></details>}
         else{<p>@MarketingText["NoRecordedDecision"]</p>}
         <p>@experiment.Coverage</p>@if(experiment.CampaignId.HasValue){<a href="@CampaignPath(experiment.CampaignId.Value)">@MarketingText["OpenCampaignEvidence"]</a>}
     </article>}

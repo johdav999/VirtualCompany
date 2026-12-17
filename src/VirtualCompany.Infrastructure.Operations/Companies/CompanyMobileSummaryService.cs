@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VirtualCompany.Infrastructure.Operations.Companies;
 using VirtualCompany.Application.Mobile;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Persistence;
@@ -158,18 +159,18 @@ public sealed class CompanyMobileSummaryService : IMobileSummaryService
             nowUtc,
             latestActivityUtc,
             BuildHeadline(pendingApprovalCount, activeAlertCount, blockedTaskCount, overdueTaskCount),
-            latestActivityUtc is null ? "No recent task or alert activity." : "Latest task and alert activity is summarized below.",
+            latestActivityUtc is null ? MobileSummaryText.Get("NoActivity") : MobileSummaryText.Get("LatestActivity"),
             pendingApprovalCount,
             activeAlertCount,
             openTaskCount,
             blockedTaskCount,
             overdueTaskCount,
             [
-                new MobileCompanyStatusMetricDto("pending_approvals", "Approvals", pendingApprovalCount, pendingApprovalCount > 0 ? "attention" : "neutral"),
-                new MobileCompanyStatusMetricDto("active_alerts", "Alerts", activeAlertCount, activeAlertCount > 0 ? "attention" : "neutral"),
-                new MobileCompanyStatusMetricDto("open_tasks", "Open tasks", openTaskCount, openTaskCount > 0 ? "active" : "neutral"),
-                new MobileCompanyStatusMetricDto("blocked_tasks", "Blocked", blockedTaskCount, blockedTaskCount > 0 ? "attention" : "neutral"),
-                new MobileCompanyStatusMetricDto("overdue_tasks", "Overdue", overdueTaskCount, overdueTaskCount > 0 ? "attention" : "neutral")
+                new MobileCompanyStatusMetricDto("pending_approvals", MobileSummaryText.Get("Approvals"), pendingApprovalCount, pendingApprovalCount > 0 ? "attention" : "neutral"),
+                new MobileCompanyStatusMetricDto("active_alerts", MobileSummaryText.Get("Alerts"), activeAlertCount, activeAlertCount > 0 ? "attention" : "neutral"),
+                new MobileCompanyStatusMetricDto("open_tasks", MobileSummaryText.Get("OpenTasks"), openTaskCount, openTaskCount > 0 ? "active" : "neutral"),
+                new MobileCompanyStatusMetricDto("blocked_tasks", MobileSummaryText.Get("Blocked"), blockedTaskCount, blockedTaskCount > 0 ? "attention" : "neutral"),
+                new MobileCompanyStatusMetricDto("overdue_tasks", MobileSummaryText.Get("Overdue"), overdueTaskCount, overdueTaskCount > 0 ? "attention" : "neutral")
             ]);
 
         var followUps = (await taskRowsTask)
@@ -201,10 +202,10 @@ public sealed class CompanyMobileSummaryService : IMobileSummaryService
     {
         if (activeAlertCount > 0 || blockedTaskCount > 0 || overdueTaskCount > 0)
         {
-            return "Needs executive follow-up";
+            return MobileSummaryText.Get("NeedsFollowUp");
         }
 
-        return pendingApprovalCount > 0 ? "Approvals waiting" : "Operations steady";
+        return pendingApprovalCount > 0 ? MobileSummaryText.Get("ApprovalsWaiting") : MobileSummaryText.Get("Steady");
     }
 
     private static string BuildTaskSummary(MobileTaskFollowUpRow task, DateTime nowUtc)
@@ -214,9 +215,10 @@ public sealed class CompanyMobileSummaryService : IMobileSummaryService
             return TrimForMobile(task.RationaleSummary);
         }
 
-        var assignee = string.IsNullOrWhiteSpace(task.AssignedAgentDisplayName) ? "Unassigned" : task.AssignedAgentDisplayName;
-        var dueText = task.DueUtc.HasValue && task.DueUtc.Value < nowUtc ? " Past due." : string.Empty;
-        return TrimForMobile($"{assignee}. Task is {task.Status.ToStorageValue().Replace('_', ' ')}.{dueText}");
+        var assignee = string.IsNullOrWhiteSpace(task.AssignedAgentDisplayName) ? MobileSummaryText.Get("Unassigned") : task.AssignedAgentDisplayName;
+        var format = task.DueUtc.HasValue && task.DueUtc.Value < nowUtc ? "TaskSummaryPastDue" : "TaskSummary";
+        var status = MobileSummaryText.Get($"Status_{task.Status.ToStorageValue()}");
+        return TrimForMobile(string.Format(MobileSummaryText.Get(format), assignee, status));
     }
 
     private static string TrimForMobile(string value) =>

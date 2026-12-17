@@ -24,10 +24,13 @@ public sealed partial class FinanceApiClient
         return GetListAsync<FinanceBillResponse>(companyId, uri, cancellationToken);
     }
 
-    public Task<FinanceBillDetailResponse?> GetBillDetailAsync(Guid companyId, Guid billId, CancellationToken cancellationToken = default, string? sourceFilter = null) =>
+    public Task<FinanceBillDetailResponse?> GetBillDetailAsync(Guid companyId, Guid billId, CancellationToken cancellationToken = default,
+        string? sourceFilter = null, Guid? postingApprovalId = null) =>
         _useOfflineMode
             ? Task.FromResult<FinanceBillDetailResponse?>(null)
-            : GetAsync<FinanceBillDetailResponse>(companyId, $"internal/companies/{companyId}/finance/bills/{billId}{BuildQuery(("source", sourceFilter ?? _financeDataSourceFilter))}", allowNotFound: true, cancellationToken);
+            : GetAsync<FinanceBillDetailResponse>(companyId,
+                $"internal/companies/{companyId}/finance/bills/{billId}{BuildQuery(("source", sourceFilter ?? _financeDataSourceFilter), ("postingApprovalId", postingApprovalId?.ToString("D")))}",
+                allowNotFound: true, cancellationToken);
 
     public Task<SupplierInvoicePaymentProposalResponse> RequestSupplierBillPaymentProposalAsync(Guid companyId, Guid billId, CancellationToken cancellationToken = default)
     {

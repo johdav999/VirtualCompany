@@ -12,7 +12,7 @@ using VirtualCompany.Shared;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
-internal static class FinanceApprovalContinuationBinding
+internal static partial class FinanceApprovalContinuationBinding
 {
     public const string SchemaVersion = "finance-approval-binding-v1";
     public static readonly TimeSpan DefaultLifetime = TimeSpan.FromHours(24);
@@ -91,6 +91,17 @@ internal static class FinanceApprovalContinuationBinding
         ToolExecutionAttempt attempt,
         CancellationToken cancellationToken)
     {
+        if (FinanceCashOverviewAgentToolIds.FollowUpCommands.Contains(attempt.ToolName))
+            return await BuildFinanceFollowUpTargetsAsync(dbContext, attempt, cancellationToken);
+        if (await BuildReportScheduleTargetsAsync(dbContext, attempt, cancellationToken) is { } reportScheduleTargets)
+            return reportScheduleTargets;
+        if (await BuildCustomerReceivablesTargetsAsync(dbContext, attempt, cancellationToken) is { } customerReceivablesTargets)
+            return customerReceivablesTargets;
+        if (await BuildSupplierBillIntakeTargetsAsync(dbContext, attempt, cancellationToken) is { } supplierBillIntakeTargets)
+            return supplierBillIntakeTargets;
+        if (await BuildSupplierSubscriptionTargetsAsync(dbContext, attempt, cancellationToken) is { } subscriptionTargets)
+            return subscriptionTargets;
+
         if (attempt.ToolName.Equals("categorize_transaction", StringComparison.OrdinalIgnoreCase))
         {
             var id = ReadGuid(attempt.RequestPayload, "transactionId");
@@ -123,6 +134,56 @@ internal static class FinanceApprovalContinuationBinding
                     .SingleOrDefaultAsync(cancellationToken)
                 : null;
             return new JsonArray(CreateTarget("finance_invoice", id, target));
+        }
+
+        if (attempt.ToolName.Equals(SupplierBillAccountingAgentToolIds.PostApproved, StringComparison.OrdinalIgnoreCase))
+        {
+            var id = ReadGuid(attempt.RequestPayload, "billId");
+            var target = await ApprovedSupplierBillAccountingProfiles(dbContext, attempt)
+                .Select(item => new
+                {
+                    item.Id, item.BillId, item.Version, item.PayloadHash, item.SourceDocumentHash,
+                    item.ApprovalRequestId, item.LedgerEntryId, item.Status
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+            return new JsonArray(CreateTarget("supplier_bill_accounting", id, target));
+        }
+
+        if (attempt.ToolName is CustomerInvoiceWorkflowAgentTools.SubmitDraft or CustomerInvoiceWorkflowAgentTools.IssueDraft)
+        {
+            var id = ReadGuid(attempt.RequestPayload, "draftId");
+            var target = await dbContext.CustomerInvoiceDrafts.IgnoreQueryFilters().AsNoTracking()
+                .Where(item => item.CompanyId == attempt.CompanyId && item.Id == id)
+                .Select(item => new { item.Id, item.Version, item.ResultHash, item.Status })
+                .SingleOrDefaultAsync(cancellationToken);
+            return new JsonArray(CreateTarget("customer_invoice_draft", id, target));
+        }
+
+        if (attempt.ToolName is CustomerInvoiceWorkflowAgentTools.PrepareDocument or CustomerInvoiceWorkflowAgentTools.RequestDelivery or
+            CustomerInvoiceWorkflowAgentTools.RequestCorrection)
+        {
+            var id = ReadGuid(attempt.RequestPayload, "invoiceId");
+            var target = await dbContext.FinanceInvoices.IgnoreQueryFilters().AsNoTracking()
+                .Where(item => item.CompanyId == attempt.CompanyId && item.Id == id)
+                .Select(item => new { item.Id, item.CounterpartyId, item.InvoiceNumber, item.Currency, item.Amount, item.PostingStatus })
+                .SingleOrDefaultAsync(cancellationToken);
+            return new JsonArray(CreateTarget("finance_invoice", id, target));
+        }
+
+        if (attempt.ToolName is SupplierBillAccountingAgentToolIds.SubmitAccounting or SupplierBillAccountingAgentToolIds.RequestPaymentProposal)
+        {
+            var id = ReadGuid(attempt.RequestPayload, "billId");
+            var target = await dbContext.FinanceBills.IgnoreQueryFilters().AsNoTracking()
+                .Where(item => item.CompanyId == attempt.CompanyId && item.Id == id)
+                .Select(item => new
+                {
+                    item.Id, item.CounterpartyId, item.DocumentId, item.Amount, item.Currency, item.Status,
+                    Accounting = dbContext.SupplierBillAccountingProfiles.IgnoreQueryFilters()
+                        .Where(profile => profile.CompanyId == attempt.CompanyId && profile.BillId == item.Id)
+                        .Select(profile => new { profile.Version, profile.PayloadHash, profile.ApprovalRequestId }).FirstOrDefault()
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+            return new JsonArray(CreateTarget("supplier_bill_accounting_preparation", id, target));
         }
 
         if (attempt.ToolName.Equals("post_paid_supplier_bill_expense", StringComparison.OrdinalIgnoreCase))
@@ -201,6 +262,9 @@ internal static class FinanceApprovalContinuationBinding
     public static string ComputePayloadHash(IReadOnlyDictionary<string, JsonNode?> payload) =>
         Hash(CanonicalizeDictionary(payload));
 
+    internal static string BuildCustomerInvoiceWorkflowKey(IReadOnlyDictionary<string, JsonNode?> payload) =>
+        $"finance-invoice:{ComputePayloadHash(payload)}";
+
     public static string ComputeBusinessIdempotencyKey(ToolExecutionAttempt attempt) =>
         ReadString(attempt.RequestPayload, "idempotencyKey") ??
         $"finance-agent:{attempt.CompanyId:N}:{attempt.Id:N}";
@@ -223,6 +287,14 @@ internal static class FinanceApprovalContinuationBinding
         ToolExecutionAttempt attempt,
         CancellationToken cancellationToken)
     {
+        if (attempt.ToolName.Equals(SupplierBillAccountingAgentToolIds.PostApproved, StringComparison.OrdinalIgnoreCase))
+        {
+            var amount = await ApprovedSupplierBillAccountingProfiles(dbContext, attempt)
+                .Select(profile => (decimal?)profile.GrossBaseAmount)
+                .SingleOrDefaultAsync(cancellationToken);
+            return new FinanceToolRiskEvaluationContext(amount, 1, null, null, amount.HasValue, "approved_supplier_bill_accounting");
+        }
+
         if (!attempt.ToolName.Equals("categorize_transaction", StringComparison.OrdinalIgnoreCase))
         {
             return new FinanceToolRiskEvaluationContext(
@@ -249,6 +321,27 @@ internal static class FinanceApprovalContinuationBinding
                 requestedCategory is null ? null : FinanceTransactionCategories.Normalize(requestedCategory),
                 true, "approval_continuation_finance_transactions");
     }
+
+    private static IQueryable<SupplierBillAccountingProfile> ApprovedSupplierBillAccountingProfiles(
+        VirtualCompanyDbContext dbContext, ToolExecutionAttempt attempt)
+    {
+        var billId = ReadGuid(attempt.RequestPayload, "billId");
+        var version = attempt.RequestPayload.GetValueOrDefault("expectedVersion") is JsonValue value &&
+            value.TryGetValue<long>(out var requestedVersion) && requestedVersion > 0
+            ? (long?)requestedVersion : null;
+        return dbContext.SupplierBillAccountingProfiles.IgnoreQueryFilters().AsNoTracking()
+            .Where(profile => profile.CompanyId == attempt.CompanyId && profile.BillId == billId &&
+                profile.Version == version && profile.LedgerEntryId == null &&
+                (profile.Status == SupplierBillAccountingStatuses.AwaitingApproval ||
+                 profile.Status == SupplierBillAccountingStatuses.ReadyToPost) &&
+                profile.ApprovalRequest != null && profile.ApprovalRequest.Status == ApprovalRequestStatus.Approved);
+    }
+
+    internal static bool HasApprovedSupplierBillPostingTarget(JsonObject? binding) =>
+        binding?["targetSnapshot"] is JsonArray { Count: 1 } targets &&
+        targets[0] is JsonObject target &&
+        ReadBindingString(target, "entityType") == "supplier_bill_accounting" &&
+        target["exists"] is JsonValue exists && exists.TryGetValue<bool>(out var found) && found;
 
     private static JsonObject CreateTarget(string entityType, Guid? id, object? snapshot)
     {

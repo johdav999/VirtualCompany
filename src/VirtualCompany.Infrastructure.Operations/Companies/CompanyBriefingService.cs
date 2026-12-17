@@ -266,13 +266,14 @@ public sealed class CompanyBriefingService : ICompanyBriefingService
 
     public async Task<DashboardBriefingCardDto> GetLatestDashboardBriefingsAsync(Guid companyId, CancellationToken cancellationToken)
     {
-        await RequireMembershipAsync(companyId, cancellationToken);
+        var membership = await RequireMembershipAsync(companyId, cancellationToken);
+        var swedish = await WorkspaceNotificationPresentation.IsSwedishAsync(_dbContext, membership.UserId, cancellationToken);
 
         var daily = await GetLatestBriefingAsync(companyId, CompanyBriefingType.Daily, cancellationToken);
         var weekly = await GetLatestBriefingAsync(companyId, CompanyBriefingType.Weekly, cancellationToken);
         return new DashboardBriefingCardDto(
-            daily is null ? null : await ToDtoAsync(daily, cancellationToken),
-            weekly is null ? null : await ToDtoAsync(weekly, cancellationToken));
+            daily is null ? null : await ToDtoAsync(daily, cancellationToken, swedish),
+            weekly is null ? null : await ToDtoAsync(weekly, cancellationToken, swedish));
     }
 
     private async Task<CompanyBriefing?> GetLatestBriefingAsync(
@@ -1441,9 +1442,15 @@ public sealed class CompanyBriefingService : ICompanyBriefingService
         return membership ?? throw new UnauthorizedAccessException("The current user does not have an active membership in the requested company.");
     }
 
-    private async Task<CompanyBriefingDto> ToDtoAsync(CompanyBriefing briefing, CancellationToken cancellationToken)
+    private async Task<CompanyBriefingDto> ToDtoAsync(CompanyBriefing briefing, CancellationToken cancellationToken, bool swedish = false)
     {
         var dto = ToDto(briefing);
+        if (swedish)
+        {
+            var copy = WorkspaceNotificationPresentation.Briefing(briefing.Title, briefing.SummaryBody);
+            dto = dto with { Title = copy.Title, SummaryBody = copy.Body,
+                NarrativeText = dto.NarrativeText == briefing.SummaryBody ? copy.Body : dto.NarrativeText };
+        }
         if (dto.StructuredSections.Count == 0)
         {
             return dto;

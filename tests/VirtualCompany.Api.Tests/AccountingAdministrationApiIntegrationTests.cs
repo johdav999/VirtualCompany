@@ -117,6 +117,10 @@ public sealed class AccountingAdministrationApiIntegrationTests : IDisposable
         using var employeeSetup = await employee.PostAsJsonAsync(
             $"/internal/companies/{seed.CompanyId:D}/finance/accounting/setup/complete",
             SetupRequest(seed.CompanyId));
+        using var employeeResume = await employee.PostAsync(
+            $"/internal/companies/{seed.CompanyId:D}/finance/accounting/setup/complete-existing?expectedVersion=1", null);
+        using var crossTenantResume = await owner.PostAsync(
+            $"/internal/companies/{seed.UnownedCompanyId:D}/finance/accounting/setup/complete-existing?expectedVersion=1", null);
         using var crossTenantRead = await owner.GetAsync(
             $"/internal/companies/{seed.UnownedCompanyId:D}/finance/accounting/accounts");
         using var crossTenantPeriodCreate = await owner.PostAsJsonAsync(
@@ -124,6 +128,8 @@ public sealed class AccountingAdministrationApiIntegrationTests : IDisposable
             new { fiscalYearStart = new DateOnly(2027, 1, 1) });
 
         Assert.Equal(HttpStatusCode.Forbidden, employeeSetup.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, employeeResume.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, crossTenantResume.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, crossTenantRead.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, crossTenantPeriodCreate.StatusCode);
     }

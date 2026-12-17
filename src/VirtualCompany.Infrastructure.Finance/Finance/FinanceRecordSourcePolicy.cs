@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using System.Globalization;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Infrastructure.Persistence;
@@ -28,13 +30,16 @@ internal sealed class FinanceRecordSourcePolicy(VirtualCompanyDbContext dbContex
                 fortnoxPaymentIds.Contains(allocation.PaymentId)),
             FinanceDataSources.Fortnox => source.Where(allocation =>
                 fortnoxPaymentIds.Contains(allocation.PaymentId)),
+            FinanceDataSources.Spiris => source.Where(allocation =>
+                EF.Property<string>(allocation.Payment, "SourceType") == FinanceRecordSourceTypes.Integration &&
+                EF.Property<string?>(allocation.Payment, "ProviderKey") == normalized),
             FinanceDataSources.Simulation => source.Where(allocation =>
                 allocation.Payment.SourceSimulationEventRecordId != null &&
                 !fortnoxPaymentIds.Contains(allocation.PaymentId)),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(sourceFilter),
                 sourceFilter,
-                "Source filter must be operational, fortnox, or simulation.")
+                "Unknown payment allocation source filter.")
         };
     }
 
@@ -63,14 +68,18 @@ internal sealed class FinanceRecordSourcePolicy(VirtualCompanyDbContext dbContex
             FinanceDataSources.Fortnox => source.Where(x =>
                 EF.Property<string>(x, "SourceType") == FinanceRecordSourceTypes.Fortnox ||
                 EF.Property<string?>(x, "ProviderKey") == FinanceIntegrationProviderKeys.Fortnox ||
-                fortnoxReferenceIds.Contains(EF.Property<Guid>(x, "Id"))),
+                (EF.Property<string>(x, "SourceType") != FinanceRecordSourceTypes.Integration &&
+                 fortnoxReferenceIds.Contains(EF.Property<Guid>(x, "Id")))),
+            FinanceDataSources.Spiris => source.Where(x =>
+                EF.Property<string>(x, "SourceType") == FinanceRecordSourceTypes.Integration &&
+                EF.Property<string?>(x, "ProviderKey") == normalized),
             FinanceDataSources.Simulation => source.Where(x =>
                 EF.Property<string>(x, "SourceType") == FinanceRecordSourceTypes.Simulation &&
                 !fortnoxReferenceIds.Contains(EF.Property<Guid>(x, "Id"))),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(sourceFilter),
                 sourceFilter,
-                "Source filter must be operational, all, fortnox, or simulation.")
+                "Unknown finance source filter.")
         };
     }
 
@@ -123,12 +132,32 @@ internal sealed class FinanceRecordSourcePolicy(VirtualCompanyDbContext dbContex
                 cancellationToken);
     }
 
-    public static string ResolveSource(string sourceType, string? providerKey, bool hasFortnoxReference) =>
-        hasFortnoxReference ||
-        string.Equals(providerKey, FinanceIntegrationProviderKeys.Fortnox, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(sourceType, FinanceRecordSourceTypes.Fortnox, StringComparison.OrdinalIgnoreCase)
+    public static string ResolveSource(string sourceType, string? providerKey, bool hasFortnoxReference)
+    {
+        if (sourceType == FinanceRecordSourceTypes.Integration && !string.IsNullOrWhiteSpace(providerKey))
+        {
+            return providerKey;
+        }
+
+        return hasFortnoxReference ||
+            string.Equals(providerKey, FinanceIntegrationProviderKeys.Fortnox, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(sourceType, FinanceRecordSourceTypes.Fortnox, StringComparison.OrdinalIgnoreCase)
             ? FinanceDataSources.Fortnox
             : string.Equals(sourceType, FinanceRecordSourceTypes.Simulation, StringComparison.OrdinalIgnoreCase)
                 ? FinanceDataSources.Simulation
                 : FinanceDataSources.Manual;
+    }
+
+    public static void EnsureProviderCanAct(EntityEntry document, string destinationProvider)
+    {
+        var sourceType = (string?)document.Property("SourceType").CurrentValue;
+        var providerKey = (string?)document.Property("ProviderKey").CurrentValue;
+        if (sourceType == FinanceRecordSourceTypes.Integration &&
+            !string.Equals(providerKey, destinationProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv"
+                ? "Åtgärden kräver samma ekonomisystem som dokumentet importerades från."
+                : "This action requires the accounting provider that supplied the document.");
+        }
+    }
 }

@@ -29,7 +29,7 @@
 .today-feature--detailed .today-feature__heading p { white-space: normal; }
 .today-feature--detailed .today-feature__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .today-feature--detailed dt { color: #475569; font-size: .75rem; }
-.today-feature--detailed dd { font-size: 1.2rem; font-weight: 700; margin: 0; }
+.today-feature--detailed dd { font-size: var(--vc-amount-size-compact); font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .today-feature--detailed .today-feature__items { display: grid; gap: 8px; }
 .today-feature--detailed .today-feature__items a { display: flex; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid #dbe3ee; border-radius: 8px; text-decoration: none; overflow-wrap: anywhere; }
 .today-feature--detailed .today-feature__items small { display: block; color: #475569; margin-top: 4px; }

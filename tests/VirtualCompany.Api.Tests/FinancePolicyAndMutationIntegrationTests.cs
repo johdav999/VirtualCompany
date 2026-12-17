@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using VirtualCompany.Application.Approvals;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
@@ -130,6 +131,64 @@ public sealed class FinancePolicyAndMutationIntegrationTests : IDisposable
         Assert.Equal("pending_approval", detail!.Status);
         Assert.NotNull(detail.WorkflowContext);
         Assert.Equal("awaiting_approval", detail.WorkflowContext!.ReviewTaskStatus);
+    }
+
+    [Fact]
+    public async Task Invoice_review_applies_the_same_approval_to_new_and_previously_approved_invoices()
+    {
+        var seed = await SeedFinanceWriteCompanyAsync();
+        using var owner = CreateAuthenticatedClient(seed.Subject, seed.Email, seed.DisplayName);
+        using var reviewer = CreateAuthenticatedClient(seed.ApproverSubject, seed.ApproverEmail, seed.ApproverDisplayName);
+        var invoicePath = $"/internal/companies/{seed.CompanyId}/finance/invoices/{seed.InvoiceId}";
+        using var requested = await owner.PatchAsJsonAsync($"{invoicePath}/approval-status", new { status = "pending_approval" });
+        Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
+
+        var pending = Assert.IsType<FinanceInvoiceDetailResponse>(await owner.GetFromJsonAsync<FinanceInvoiceDetailResponse>(invoicePath));
+        var approvalId = Assert.IsType<Guid>(pending.WorkflowContext?.ApprovalRequestId);
+        var approvalPath = $"/api/companies/{seed.CompanyId}/approvals/{approvalId}";
+        var approval = Assert.IsType<ApprovalRequestDto>(await reviewer.GetFromJsonAsync<ApprovalRequestDto>(approvalPath));
+        var step = Assert.Single(approval.Steps);
+        using var decided = await reviewer.PostAsJsonAsync($"{approvalPath}/decisions",
+            new { decision = "approve", stepId = step.Id, reviewToken = approval.Review!.Token });
+        Assert.True(decided.IsSuccessStatusCode, await decided.Content.ReadAsStringAsync());
+        await AssertReadyToPrepareAccountingAsync();
+
+        // Recreate the state left behind by the old handler after recording an approval.
+        await _factory.SeedAsync(async db =>
+        {
+            var invoice = await db.FinanceInvoices.IgnoreQueryFilters().SingleAsync(item => item.Id == seed.InvoiceId);
+            db.Entry(invoice).Property(item => item.Status).CurrentValue = "pending_approval";
+            db.Entry(invoice).Property(item => item.UpdatedUtc).CurrentValue = approval.CreatedAt.AddTicks(-1);
+            var task = await db.WorkTasks.IgnoreQueryFilters().SingleAsync(item => item.Id == approval.TargetEntityId);
+            task.UpdateStatus(WorkTaskStatus.InProgress);
+        });
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var recovered = await owner.PatchAsJsonAsync($"{invoicePath}/approval-status", new { status = "pending_approval" });
+            Assert.True(recovered.IsSuccessStatusCode, await recovered.Content.ReadAsStringAsync());
+            await AssertReadyToPrepareAccountingAsync();
+        }
+
+        var completed = Assert.IsType<ApprovalRequestDto>(await reviewer.GetFromJsonAsync<ApprovalRequestDto>(approvalPath));
+        Assert.False(completed.Review!.ProposalChanged);
+        Assert.Equal("approved", completed.Status);
+        await _factory.SeedAsync(async db =>
+        {
+            Assert.Equal(approvalId, Assert.Single(await db.ApprovalRequests.IgnoreQueryFilters()
+                .Where(item => item.CompanyId == seed.CompanyId && item.ApprovalType == "invoice_review").ToListAsync()).Id);
+            Assert.False(await db.LedgerEntries.IgnoreQueryFilters().AnyAsync(item => item.CompanyId == seed.CompanyId));
+        });
+
+        async Task AssertReadyToPrepareAccountingAsync()
+        {
+            var invoice = Assert.IsType<FinanceInvoiceDetailResponse>(await owner.GetFromJsonAsync<FinanceInvoiceDetailResponse>(invoicePath));
+            Assert.Equal("approved", invoice.Status);
+            Assert.Equal("draft", invoice.PostingStatus);
+            Assert.Equal(approvalId, invoice.WorkflowContext?.ApprovalRequestId);
+            Assert.True(invoice.Accounting?.CanSubmit);
+            Assert.False(invoice.Accounting?.CanPost);
+        }
     }
 
     [Fact]

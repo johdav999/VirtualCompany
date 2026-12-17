@@ -50,6 +50,9 @@ public sealed class TeamsPresenterPackageBuilder(IOptions<TeamsPresenterOptions>
         using (var archive = new ZipArchive(package, ZipArchiveMode.Create, leaveOpen: true, Encoding.UTF8))
         {
             await WriteEntryAsync(archive, "manifest.json", BuildManifestBytes(), cancellationToken);
+            await WriteEntryAsync(archive, "sv.json", ReadResource("VirtualCompany.TeamsPresenter.sv.json"), cancellationToken);
+            await WriteEntryAsync(archive, "fr.json", ReadResource("VirtualCompany.TeamsPresenter.fr.json"), cancellationToken);
+            await WriteEntryAsync(archive, "es.json", ReadResource("VirtualCompany.TeamsPresenter.es.json"), cancellationToken);
             await WriteEntryAsync(archive, "color.png", ReadResource(ColorIconResourceName), cancellationToken);
             await WriteEntryAsync(archive, "outline.png", ReadResource(OutlineIconResourceName), cancellationToken);
         }
@@ -60,7 +63,7 @@ public sealed class TeamsPresenterPackageBuilder(IOptions<TeamsPresenterOptions>
         await package.CopyToAsync(output, cancellationToken);
         await output.FlushAsync(cancellationToken);
 
-        return new TeamsPresenterPackageBuildResult(ManifestVersion, configured.Value.PackageVersion, hash, 3, package.Length);
+        return new TeamsPresenterPackageBuildResult(ManifestVersion, configured.Value.PackageVersion, hash, 6, package.Length);
     }
 
     internal byte[] BuildManifestBytes()

@@ -225,7 +225,7 @@ public partial class InvoiceReviewsPage : FinancePageBase
         try
         {
             await FinanceApiClient.StartInvoiceReviewWorkflowAsync(companyId, SelectedInvoiceId.Value);
-            ActionStatusMessage = "Invoice review started.";
+            ActionStatusMessage = FinanceText["InvoiceReviewStarted"].Value;
             await LoadReviewsAsync(companyId, Filters);
             await ReloadSelectedDetailAsync();
         }
@@ -246,13 +246,13 @@ public partial class InvoiceReviewsPage : FinancePageBase
     }
 
     private Task ApproveAsync() =>
-        ExecuteActionAsync("approve", "Invoice approved.");
+        ExecuteActionAsync("approve", FinanceText["InvoiceApproved"].Value);
 
     private Task RejectAsync() =>
-        ExecuteActionAsync("reject", "Invoice rejected.");
+        ExecuteActionAsync("reject", FinanceText["InvoiceRejected"].Value);
 
     private Task SendForFollowUpAsync() =>
-        ExecuteActionAsync("follow-up", "Invoice sent for follow-up.");
+        ExecuteActionAsync("follow-up", FinanceText["InvoiceSentForFollowUp"].Value);
 
     private async Task ExecuteActionAsync(string action, string successMessage)
     {
@@ -417,11 +417,8 @@ public partial class InvoiceReviewsPage : FinancePageBase
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return currencies.Count switch
-        {
-            0 => "USD",
-            1 => currencies[0],
-            _ => "Mixed"
-        };
+        return currencies.Count == 1 && items.All(x => !string.IsNullOrWhiteSpace(x.Currency))
+            ? currencies[0]
+            : string.Empty;
     }
 }

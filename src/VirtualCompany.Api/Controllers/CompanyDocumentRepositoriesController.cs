@@ -1,5 +1,6 @@
 using CancelMicrosoftOnboardingRequest = VirtualCompany.Shared.Contracts.CompanyDocumentRepositories.CancelMicrosoftOnboardingRequest;
 using DisconnectDocumentRepositoryRequest = VirtualCompany.Shared.Contracts.CompanyDocumentRepositories.DisconnectDocumentRepositoryRequest;
+using DocumentRepositorySetupAdvisor = VirtualCompany.Shared.Contracts.CompanyDocumentRepositories.DocumentRepositorySetupAdvisor;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,6 +17,10 @@ namespace VirtualCompany.Api.Controllers;
 [RequireCompanyContext]
 public sealed class CompanyDocumentRepositoriesController(ICompanyDocumentRepositoryService service, ICompanyDocumentRepositoryImportService imports, ICompanyDocumentRepositorySynchronizationService synchronization, ICompanyDocumentPublicationService publicationService, IDocumentRepositoryMicrosoftOnboardingService onboarding) : ControllerBase
 {
+    [HttpPost("setup-advisor")]
+    public Task<DocumentRepositorySetupAdvisor> PrepareSetupAdvisorAsync(Guid companyId, CancellationToken cancellationToken) =>
+        service.PrepareSetupAdvisorAsync(companyId, cancellationToken);
+
     [HttpPost("microsoft/onboarding")]
     public async Task<ActionResult<Microsoft365OnboardingStartDto>> BeginMicrosoftOnboardingAsync(Guid companyId, [FromBody] BeginMicrosoft365OnboardingCommand command, CancellationToken cancellationToken)
     {

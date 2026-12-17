@@ -81,7 +81,7 @@ public sealed class ReportingController(IReportingService reports, ICurrentUserA
         catch (ReportingException error) { return Failure(error); }
     }
 
-    private ObjectResult Invalid(ArgumentException error) => Problem(statusCode: 400, title: "Invalid report request", detail: error.Message);
+    private ObjectResult Invalid(ArgumentException error) => Problem(statusCode: 400, title: ReportProblemText.For("Invalid report request"), detail: ReportProblemText.For(error.Message));
     private ObjectResult Failure(ReportingException error) => Problem(statusCode: error.Conflict ? 409 : 422,
-        title: "Report request could not be completed", detail: error.Message, extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+        title: ReportProblemText.For("Report request could not be completed"), detail: ReportProblemText.For(error.Message), extensions: new Dictionary<string, object?> { ["code"] = error.Code });
 }

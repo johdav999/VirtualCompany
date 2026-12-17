@@ -1,3 +1,4 @@
+@using VirtualCompany.Web.Localization.Operations
 <section class="py-4">
     <h1>@Title</h1>
     <p class="text-body-secondary mb-3">@Message</p>
@@ -10,10 +11,10 @@
 
 @code {
     [Parameter]
-    public string Title { get; set; } = "Forbidden";
+    public string Title { get; set; } = OperationsResources.Text("Forbidden");
 
     [Parameter]
-    public string Message { get; set; } = "You do not have access to this page.";
+    public string Message { get; set; } = OperationsResources.Text("YouDoNotHaveAccessToThisPage");
 
     [Parameter] public string? ReturnHref { get; set; }
 

@@ -2,6 +2,8 @@ namespace VirtualCompany.Application.Sales;
 
 public interface ICampaignPlanningService
 {
+    Task<VirtualCompany.Application.Marketing.MarketingCampaignGoalEdit?> GetGoalAsync(Guid companyId, Guid campaignId, CancellationToken ct);
+    Task<bool> ConfigureInitiativeAsync(Guid companyId, Guid userId, Guid campaignId, VirtualCompany.Application.Marketing.MarketingCampaignGoalEdit goal, CancellationToken ct);
     Task<CampaignInitiativeResponse?> GetInitiativeAsync(Guid companyId, Guid campaignId, CancellationToken cancellationToken);
     Task<CampaignInitiativeResponse?> ConfigureInitiativeAsync(Guid companyId, Guid userId, Guid campaignId, ConfigureCampaignInitiativeRequest request, CancellationToken cancellationToken);
     Task<CampaignReadinessResponse?> GetReadinessAsync(Guid companyId, Guid campaignId, CancellationToken cancellationToken);

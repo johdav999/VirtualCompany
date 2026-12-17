@@ -1,0 +1,160 @@
+.chat-invoice-card {
+    overflow: hidden;
+    min-width: 0;
+    border: 1px solid #dce5f1;
+    border-radius: 12px;
+    background: #fff;
+    color: #0f172a;
+}
+
+.chat-invoice-card__header {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    padding: .8rem;
+}
+
+.chat-invoice-card__icon {
+    display: grid;
+    flex: 0 0 2rem;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border-radius: 8px;
+    background: #eaf1ff;
+    color: #1d5bc5;
+}
+
+.chat-invoice-card h3 {
+    margin: 0 0 .15rem;
+    font-size: .94rem;
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+.chat-invoice-card p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.chat-invoice-card__header p,
+.chat-invoice-card__customer,
+.chat-invoice-card__row-detail,
+.chat-invoice-card__row-customer,
+.chat-invoice-card__footer {
+    color: #475569;
+    font-size: .78rem;
+}
+
+.chat-invoice-card__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .45rem .7rem;
+    margin: 0 .8rem .35rem;
+    padding: .65rem .7rem;
+    border-radius: 8px;
+    background: #f1f5fb;
+}
+
+.chat-invoice-card__summary dl,
+.chat-invoice-card__summary dd {
+    margin: 0;
+}
+
+.chat-invoice-card__summary dt {
+    color: #475569;
+    font-size: .76rem;
+    font-weight: 550;
+}
+
+.chat-invoice-card__summary dd {
+    font-size: var(--vc-amount-size-compact);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.chat-invoice-card__count {
+    padding: .13rem .38rem;
+    border-radius: 5px;
+    background: #e1ebff;
+    color: #1e427e;
+    font-size: .72rem;
+    font-weight: 650;
+}
+
+.chat-invoice-card p.chat-invoice-card__customer {
+    margin: .55rem .8rem 0;
+    font-weight: 600;
+}
+
+.chat-invoice-card svg {
+    width: .92em;
+    height: .92em;
+    vertical-align: -.1em;
+}
+
+.chat-invoice-card__icon svg {
+    width: 1.12rem;
+    height: 1.12rem;
+}
+
+.chat-invoice-card__rows {
+    margin: 0;
+    padding: 0 .8rem;
+    list-style: none;
+}
+
+.chat-invoice-card__rows li {
+    padding: .55rem 0;
+    border-bottom: 1px solid #e8edf5;
+}
+
+.chat-invoice-card__row-main,
+.chat-invoice-card__row-detail,
+.chat-invoice-card__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .15rem .55rem;
+}
+
+.chat-invoice-card__row-main {
+    font-size: .83rem;
+}
+
+.chat-invoice-card__row-main a,
+.chat-invoice-card__footer a {
+    color: #1452b4;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .13em;
+    overflow-wrap: anywhere;
+}
+
+.chat-invoice-card__row-main strong {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.chat-invoice-card__row-detail {
+    margin-top: .2rem;
+}
+
+.chat-invoice-card__late {
+    color: #9c2a22;
+    font-weight: 600;
+}
+
+.chat-invoice-card__footer {
+    padding: .55rem .8rem .65rem;
+}
+
+.chat-invoice-card p.chat-invoice-card__empty {
+    margin: 0 .8rem .8rem;
+    color: #246746;
+    font-size: .83rem;
+}

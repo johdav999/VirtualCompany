@@ -1,0 +1,37 @@
+@inject NavigationManager Navigation
+
+<header class="customer-invoice-header">
+    <div class="customer-invoice-header__row">
+        <div class="customer-invoice-header__title">
+            <a class="btn btn-sm btn-outline-secondary" href="@ReturnHref" aria-label="@(BackText ?? FinanceText["FinanceJourneyBack"].Value)">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> @(BackText ?? FinanceText["InvoiceWorkspaceBack"].Value)
+            </a>
+            <h1>@Title</h1>
+        </div>
+        <div class="customer-invoice-header__actions">
+            <details class="customer-invoice-header__navigation">
+                <summary class="btn btn-sm btn-outline-secondary">@FinanceText["InvoiceWorkspaceNavigation"]</summary>
+                <div class="customer-invoice-header__menu">
+                    <FinanceSectionNav CompanyId="@CompanyId" MembershipRole="@MembershipRole" />
+                    <FinanceJourneyNavigation CompanyId="@CompanyId" ReportStyle="true" />
+                    <a class="btn btn-sm btn-outline-secondary" href="@DashboardHref">@FinanceText["CompanyDashboard"]</a>
+                </div>
+            </details>
+            @ChildContent
+        </div>
+    </div>
+    <ReceivablesNavigation CompanyId="@CompanyId" ActiveView="@ActiveView" ShowInvoiceReview="true" />
+</header>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter] public string? MembershipRole { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string ActiveView { get; set; } = "invoices";
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public string? BackText { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string ReturnHref => BackHref ?? FinanceJourneyRoutes.Back(Navigation.Uri, CompanyId);
+    private string DashboardHref => DashboardRoutes.OverviewPathFromLocation(Navigation.Uri, CompanyId) ?? DashboardRoutes.BuildTodayPath(CompanyId, "finance");
+}

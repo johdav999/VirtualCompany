@@ -7,7 +7,8 @@ public sealed record RoleAgentAnalysisRequest(
     string? Objective = null,
     DateTime? AsOfUtc = null,
     string Cadence = "on_demand",
-    bool IsBootstrap = false);
+    bool IsBootstrap = false,
+    string? WorkspaceScope = null);
 
 public sealed record RoleAgentMetric(
     string Key,

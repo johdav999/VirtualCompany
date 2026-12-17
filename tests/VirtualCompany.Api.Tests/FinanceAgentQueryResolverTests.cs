@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
@@ -66,6 +67,116 @@ public sealed class FinanceAgentQueryResolverTests
     }
 
     [Fact]
+    public async Task Resolver_lists_open_supplier_bills_across_posting_and_review_states()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var dbContext = CreateContext(connection);
+        await dbContext.Database.EnsureCreatedAsync();
+        var scenario = SeedScenario(dbContext);
+        var supplier = dbContext.FinanceCounterparties.Local.Single(
+            item => item.CompanyId == scenario.CompanyId && item.CounterpartyType == "supplier");
+
+        FinanceBill NewBill(string reference, string status, string postingStatus, int dueInDays, decimal paid = 0)
+            => new(Guid.NewGuid(), scenario.CompanyId, supplier.Id, reference, scenario.AsOfUtc.AddDays(-7),
+                scenario.AsOfUtc.AddDays(dueInDays), 200m, "USD", status, postingStatus: postingStatus, paidAmount: paid);
+
+        var draft = NewBill("SUPPLIER-DRAFT", "open", "draft", -4, paid: 50);
+        var approved = NewBill("SUPPLIER-APPROVED", "approved", "draft", 8);
+        var cancelled = NewBill("SUPPLIER-CANCELLED", "cancelled", "cancelled", -1);
+        var paid = NewBill("SUPPLIER-PAID", "paid", "booked", -1, paid: 200);
+        var simulated = NewBill("SUPPLIER-SIMULATED", "open", "draft", -1);
+        dbContext.FinanceBills.AddRange(draft, approved, cancelled, paid, simulated);
+        dbContext.Entry(simulated).Property("SourceType").CurrentValue = FinanceRecordSourceTypes.Simulation;
+        await dbContext.SaveChangesAsync();
+
+        var accessor = new RequestCompanyContextAccessor();
+        accessor.SetCompanyId(scenario.CompanyId);
+        var service = new CompanyFinanceReadService(dbContext, accessor);
+        var result = await service.ResolveAgentQueryAsync(
+            new GetFinanceAgentQueryQuery(scenario.CompanyId, FinanceAgentQueryIntents.OpenSupplierBills, scenario.AsOfUtc),
+            CancellationToken.None);
+
+        Assert.Equal(FinanceAgentQueryIntents.OpenSupplierBills, result.Intent);
+        var overdueDraft = Assert.Single(result.Items, item => item.RecordId == draft.Id);
+        Assert.Equal(150m, overdueDraft.Amount);
+        Assert.Equal(4, overdueDraft.DaysOverdue);
+        Assert.Null(Assert.Single(result.Items, item => item.RecordId == approved.Id).DaysOverdue);
+        Assert.Contains(result.Items, item => item.RecordId == scenario.OverdueBillId);
+        Assert.DoesNotContain(result.Items, item => item.RecordId == cancelled.Id || item.RecordId == paid.Id || item.RecordId == simulated.Id);
+        Assert.All(result.Items, item => Assert.Equal(supplier.Id, item.CounterpartyId));
+    }
+
+    [Fact]
+    public async Task Resolver_counts_only_outstanding_overdue_supplier_bills_as_of_the_company_cutoff()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var dbContext = CreateContext(connection);
+        await dbContext.Database.EnsureCreatedAsync();
+
+        var scenario = SeedScenario(dbContext);
+        var ownSupplier = dbContext.FinanceCounterparties.Local.Single(
+            item => item.CompanyId == scenario.CompanyId && item.CounterpartyType == "supplier");
+        var otherSupplier = dbContext.FinanceCounterparties.Local.Single(
+            item => item.CompanyId == scenario.OtherCompanyId && item.CounterpartyType == "supplier");
+        var otherBillId = Guid.NewGuid();
+        var unbookedBillId = Guid.NewGuid();
+        var simulationBill = new FinanceBill(Guid.NewGuid(), scenario.CompanyId, ownSupplier.Id, "BILL-SIMULATION",
+            scenario.AsOfUtc.AddDays(-7), scenario.AsOfUtc.AddDays(-1), 200m, "USD", "open", settlementStatus: "unpaid");
+        dbContext.FinanceBills.AddRange(
+            new FinanceBill(unbookedBillId, scenario.CompanyId, ownSupplier.Id, "BILL-UNBOOKED",
+                scenario.AsOfUtc.AddDays(-7), scenario.AsOfUtc.AddDays(-1), 200m, "USD", "open", postingStatus: "draft"),
+            new FinanceBill(Guid.NewGuid(), scenario.CompanyId, ownSupplier.Id, "BILL-CUTOFF",
+                scenario.AsOfUtc.AddDays(-7), scenario.AsOfUtc.AddHours(-1), 200m, "USD", "open", settlementStatus: "unpaid"),
+            new FinanceBill(Guid.NewGuid(), scenario.CompanyId, ownSupplier.Id, "BILL-PAID",
+                scenario.AsOfUtc.AddDays(-7), scenario.AsOfUtc.AddDays(-1), 200m, "USD", "paid", settlementStatus: "paid"),
+            new FinanceBill(otherBillId, scenario.OtherCompanyId, otherSupplier.Id, "BILL-FOREIGN-OVERDUE",
+                scenario.AsOfUtc.AddDays(-7), scenario.AsOfUtc.AddDays(-1), 999m, "USD", "open", settlementStatus: "unpaid"),
+            simulationBill);
+        dbContext.Entry(simulationBill).Property("SourceType").CurrentValue = FinanceRecordSourceTypes.Simulation;
+        await dbContext.SaveChangesAsync();
+
+        var accessor = new RequestCompanyContextAccessor();
+        accessor.SetCompanyId(scenario.CompanyId);
+        var service = new CompanyFinanceReadService(dbContext, accessor);
+        var query = new GetFinanceAgentQueryQuery(
+            scenario.CompanyId, FinanceAgentQueryIntents.OverdueSupplierBills, scenario.AsOfUtc);
+
+        var result = await service.ResolveAgentQueryAsync(query, CancellationToken.None);
+
+        Assert.Equal(FinanceAgentQueryIntents.OverdueSupplierBills, result.Intent);
+        Assert.Equal(scenario.AsOfUtc, result.AsOfUtc);
+        Assert.Equal(scenario.AsOfUtc, result.Period.WindowEndUtc);
+        Assert.Equal(FinanceDataSources.Operational, result.Source);
+        var item = Assert.Single(result.Items);
+        Assert.Equal(scenario.OverdueBillId, item.RecordId);
+        Assert.Equal(400m, item.Amount);
+        Assert.Equal(new[] { scenario.OverdueBillId }, item.SourceRecordIds);
+        Assert.DoesNotContain(otherBillId, result.SourceRecordIds);
+        Assert.DoesNotContain(simulationBill.Id, result.SourceRecordIds);
+        var count = Assert.Single(result.MetricComponents, x => x.ComponentKey == "overdue_payables_count");
+        Assert.Equal(1m, count.CurrentValue);
+        var unbooked = Assert.Single(result.MetricComponents, x => x.ComponentKey == "unbooked_past_due_supplier_bills_count");
+        Assert.Equal(1m, unbooked.CurrentValue);
+        Assert.Equal(new[] { unbookedBillId }, unbooked.SourceRecordIds);
+
+        var report = new FinanceOperationalReportService(dbContext, service, TimeProvider.System,
+            NullLogger<FinanceOperationalReportService>.Instance, accessor);
+        var operational = await report.GetAsync(new(scenario.CompanyId, DateOnly.FromDateTime(scenario.AsOfUtc)), CancellationToken.None);
+        var reportedOverdue = Assert.Single(operational.Payables, row => row.DaysOverdue > 0);
+        Assert.Equal(reportedOverdue.Id, item.RecordId);
+        Assert.Equal(reportedOverdue.RemainingAmount, item.Amount);
+
+        var beforeDue = await service.ResolveAgentQueryAsync(query with { AsOfUtc = scenario.AsOfUtc.AddDays(-2) }, CancellationToken.None);
+        Assert.Empty(beforeDue.Items);
+        Assert.All(beforeDue.MetricComponents, metric => Assert.Equal(0m, metric.CurrentValue));
+
+        accessor.SetCompanyId(scenario.OtherCompanyId);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ResolveAgentQueryAsync(query, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Resolver_returns_overdue_customers_only_for_active_company()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -74,6 +185,10 @@ public sealed class FinanceAgentQueryResolverTests
         await dbContext.Database.EnsureCreatedAsync();
 
         var scenario = SeedScenario(dbContext);
+        var customer = dbContext.FinanceCounterparties.Local.First(x => x.CompanyId == scenario.CompanyId && x.CounterpartyType == "customer");
+        var draft = new FinanceInvoice(Guid.NewGuid(), scenario.CompanyId, customer.Id, "UNBOOKED-CUSTOMER",
+            scenario.AsOfUtc.AddDays(-7), scenario.AsOfUtc.AddDays(-4), 450m, "USD", "open", postingStatus: "draft");
+        dbContext.FinanceInvoices.Add(draft);
         await dbContext.SaveChangesAsync();
 
         var accessor = new RequestCompanyContextAccessor();
@@ -90,6 +205,12 @@ public sealed class FinanceAgentQueryResolverTests
         Assert.Equal(FinanceAgentQueryIntents.WhichCustomersAreOverdue, result.Intent);
         Assert.Equal(new[] { scenario.OlderOverdueInvoiceId, scenario.RecentOverdueInvoiceId }, result.Items.Select(x => x.RecordId!.Value));
         Assert.DoesNotContain(result.SourceRecordIds, id => id == scenario.OtherCompanyInvoiceId);
+        Assert.DoesNotContain(draft.Id, result.SourceRecordIds);
+        var report = new FinanceOperationalReportService(dbContext, service, TimeProvider.System,
+            NullLogger<FinanceOperationalReportService>.Instance, accessor);
+        var operational = await report.GetAsync(new(scenario.CompanyId, DateOnly.FromDateTime(scenario.AsOfUtc)), CancellationToken.None);
+        Assert.Equal(operational.Receivables.Where(x => x.DaysOverdue > 0).Select(x => (x.Id, x.RemainingAmount)),
+            result.Items.Select(x => (x.RecordId!.Value, x.Amount)));
         Assert.All(result.Items, item => Assert.False(string.IsNullOrWhiteSpace(item.AgingBucket)));
         Assert.Equal(
             new[] { scenario.OlderOverdueInvoiceId, scenario.CompletedIncomingAllocationId },
@@ -244,7 +365,7 @@ public sealed class FinanceAgentQueryResolverTests
         var overdueBillId = Guid.Parse("10101010-1010-1010-1010-101010101010");
         var dueThisWeekBillId = Guid.Parse("20202020-2020-2020-2020-202020202020");
         dbContext.FinanceBills.AddRange(
-            new FinanceBill(overdueBillId, companyId, supplierId, "BILL-OVERDUE-001", asOfUtc.AddDays(-20), asOfUtc.AddDays(-2), 500m, "USD", "open", settlementStatus: "unpaid"),
+            new FinanceBill(overdueBillId, companyId, supplierId, "BILL-OVERDUE-001", asOfUtc.AddDays(-20), asOfUtc.AddDays(-2), 500m, "USD", "open", settlementStatus: "unpaid", paidAmount: 100m),
             new FinanceBill(dueThisWeekBillId, companyId, supplierId, "BILL-WEEK-001", asOfUtc.AddDays(-4), asOfUtc.AddDays(2), 300m, "USD", "open", settlementStatus: "unpaid"),
             new FinanceBill(Guid.Parse("30303030-3030-3030-3030-303030303030"), otherCompanyId, otherSupplierId, "BILL-OTHER-001", asOfUtc.AddDays(-7), asOfUtc.AddDays(1), 999m, "USD", "open", settlementStatus: "unpaid"));
 
@@ -252,7 +373,7 @@ public sealed class FinanceAgentQueryResolverTests
         var recentOverdueInvoiceId = Guid.Parse("50505050-5050-5050-5050-505050505050");
         var otherCompanyInvoiceId = Guid.Parse("60606060-6060-6060-6060-606060606060");
         dbContext.FinanceInvoices.AddRange(
-            new FinanceInvoice(olderOverdueInvoiceId, companyId, customerId, "INV-OLDER-001", asOfUtc.AddDays(-50), asOfUtc.AddDays(-35), 1000m, "USD", "open", settlementStatus: "unpaid"),
+            new FinanceInvoice(olderOverdueInvoiceId, companyId, customerId, "INV-OLDER-001", asOfUtc.AddDays(-50), asOfUtc.AddDays(-35), 1000m, "USD", "open", settlementStatus: "unpaid", paidAmount: 200m),
             new FinanceInvoice(recentOverdueInvoiceId, companyId, secondCustomerId, "INV-RECENT-001", asOfUtc.AddDays(-20), asOfUtc.AddDays(-5), 400m, "USD", "open", settlementStatus: "unpaid"),
             new FinanceInvoice(otherCompanyInvoiceId, otherCompanyId, otherCustomerId, "INV-OTHER-001", asOfUtc.AddDays(-15), asOfUtc.AddDays(-4), 777m, "USD", "open", settlementStatus: "unpaid"));
 

@@ -36,6 +36,21 @@ public sealed partial class CompanyFinanceBillInboxService
             throw new ArgumentException("A rationale is required before requesting Fortnox registration.", nameof(command.Rationale));
         }
 
+        if (command.ExpectedReviewHash is { } reviewedHash)
+        {
+            var review = await ReadAgentReviewAsync(new(command.CompanyId, command.BillId), cancellationToken)
+                ?? throw new KeyNotFoundException("Supplier bill inbox item was not found.");
+            if (!string.Equals(reviewedHash, review.ReviewHash, StringComparison.Ordinal))
+                throw new InvalidOperationException("The reviewed supplier bill evidence changed.");
+            if (!review.CanRequestFortnoxRegistration)
+            {
+                if (review.FortnoxRegistration is { WriteRequestId: not null } existing &&
+                    (existing.HasPendingRequest || existing.HasExecuted))
+                    return existing;
+                throw new InvalidOperationException("The supplier bill is not ready for a Fortnox registration request.");
+            }
+        }
+
         var bill = await LoadBillForWriteAsync(command.CompanyId, command.BillId, cancellationToken);
         var accountingAuthority = await EnsureFortnoxAuthorityAsync(bill, cancellationToken);
         var state = await LoadOrCreateStateAsync(bill, cancellationToken);
@@ -112,11 +127,9 @@ public sealed partial class CompanyFinanceBillInboxService
                 AccountingDate: ResolveEnforcedAccountingDate(accountingAuthority),
                 AuthorityOperation: ResolveEnforcedAuthorityOperation(accountingAuthority)),
             cancellationToken);
-        writeResult = await ApplyTrustedSupplierApprovalAsync(
-            bill,
-            SupplierApprovalAutomationStages.InvoiceRegistration,
-            writeResult,
-            cancellationToken);
+        if (command.ExpectedReviewHash is null)
+            writeResult = await ApplyTrustedSupplierApprovalAsync(
+                bill, SupplierApprovalAutomationStages.InvoiceRegistration, writeResult, cancellationToken);
         _logger.LogInformation(
             "Bill inbox Fortnox registration write command approval request completed. CompanyId: {CompanyId}. BillId: {BillId}. WriteRequestId: {WriteRequestId}. ApprovalId: {ApprovalId}. Status: {Status}.",
             command.CompanyId,
@@ -395,11 +408,9 @@ public sealed partial class CompanyFinanceBillInboxService
                 AccountingDate: ResolveEnforcedAccountingDate(accountingAuthority),
                 AuthorityOperation: ResolveEnforcedAuthorityOperation(accountingAuthority)),
             cancellationToken);
-        result = await ApplyTrustedSupplierApprovalAsync(
-            bill,
-            SupplierApprovalAutomationStages.SupplierCreation,
-            result,
-            cancellationToken);
+        if (command.ExpectedReviewHash is null)
+            result = await ApplyTrustedSupplierApprovalAsync(
+                bill, SupplierApprovalAutomationStages.SupplierCreation, result, cancellationToken);
 
         await WriteSupplierCreationAuditAsync(
             command.CompanyId,
@@ -856,6 +867,7 @@ public sealed partial class CompanyFinanceBillInboxService
                         x.ProviderKey == FinanceIntegrationProviderKeys.Fortnox &&
                         x.Status == FinanceIntegrationConnectionStatuses.Connected)
             .OrderByDescending(x => x.ConnectedUtc ?? x.UpdatedUtc)
+        .ThenBy(x => x.Id)
             .FirstOrDefaultAsync(cancellationToken)
         ?? throw new InvalidOperationException("Connect Fortnox before registering this supplier bill.");
 

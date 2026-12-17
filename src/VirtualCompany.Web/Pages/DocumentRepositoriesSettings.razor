@@ -1,3 +1,4 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/settings/document-repositories"
 @rendermode InteractiveServer
 @using VirtualCompany.Application.Documents
@@ -8,30 +9,30 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<OperationsResources> RepositoryText
 
-<PageTitle>Document repositories</PageTitle>
+<PageTitle>@RepositoryText["DocumentRepositories"]</PageTitle>
 
 <section class="repository-page" data-testid="document-repositories-settings">
-    <nav class="repository-breadcrumb" aria-label="Breadcrumb">
-        <a href="@SettingsPath">Settings</a><span aria-hidden="true">/</span><span>Document repositories</span>
+    <nav class="repository-breadcrumb" aria-label="@CommonText["Breadcrumb"]">
+        <a href="@SettingsPath">@CommonText["Settings"]</a><span aria-hidden="true">/</span><span>@RepositoryText["DocumentRepositories"]</span>
     </nav>
 
     <header class="repository-header">
         <div>
-            <span class="repository-kicker">Settings</span>
-            <h1>Document repositories</h1>
-            <p>Connect Microsoft 365 knowledge sources and optionally allow approval-bound creation or whole-file replacement in one designated folder.</p>
+            <span class="repository-kicker">@CommonText["Settings"]</span>
+            <h1>@RepositoryText["DocumentRepositories"]</h1>
+            <p>@RepositoryText["ConnectMicrosoft365KnowledgeSourcesAndOptionallyAllowApproval"]</p>
         </div>
         @if (!accessDenied)
         {
             <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="OpenGuided">
-                <span class="bi bi-microsoft" aria-hidden="true"></span> Connect Microsoft 365
+                <span class="bi bi-microsoft" aria-hidden="true"></span> @FinanceText["ConnectMicrosoft365"]
             </button>
         }
     </header>
 
     <div class="repository-boundary" role="note">
         <span class="bi bi-info-circle-fill" aria-hidden="true"></span>
-        <div><strong>Published to Virtual Company</strong><p>Selected files are published to the company and agents you choose. Access is not automatically filtered by each viewer's Microsoft account.</p></div>
+        <div><strong>@RepositoryText["PublishedToVirtualCompany"]</strong><p>@RepositoryText["SelectedFilesArePublishedToTheCompanyAndAgents"]</p></div>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(statusMessage))
@@ -40,60 +41,64 @@
     }
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
-        <div class="repository-message repository-message--error" role="alert"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>@errorMessage</span><button type="button" @onclick="LoadAsync">Try again</button></div>
+        <div class="repository-message repository-message--error" role="alert"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><span>@errorMessage</span><button type="button" @onclick="LoadAsync">@CommonText["Retry"]</button></div>
     }
 
     @if (isLoading)
     {
-        <div class="repository-state"><span class="spinner-border" aria-hidden="true"></span><h2>Loading repositories</h2><p>Checking connection and indexing status.</p></div>
+        <div class="repository-state"><span class="spinner-border" aria-hidden="true"></span><h2>@RepositoryText["LoadingRepositories"]</h2><p>@RepositoryText["CheckingConnectionAndIndexingStatus"]</p></div>
     }
     else if (accessDenied)
     {
-        <div class="repository-state"><span class="bi bi-shield-lock" aria-hidden="true"></span><h2>Administrator access required</h2><p>You can use approved repository knowledge, but only a company administrator can change connections or agent access.</p><a class="btn btn-outline-secondary" href="@SettingsPath">Back to settings</a></div>
+        <div class="repository-state"><span class="bi bi-shield-lock" aria-hidden="true"></span><h2>@RepositoryText["AdministratorAccessRequired"]</h2><p>@RepositoryText["YouCanUseApprovedRepositoryKnowledgeButOnlyA"]</p><a class="btn btn-outline-secondary" href="@SettingsPath">@FinanceText["BackToSettings"]</a></div>
     }
     else
     {
+        @if (CompanyId is Guid documentationCompanyId)
+        {
+            <DocumentationRefreshPanel @key="@((nameof(DocumentationRefreshPanel), documentationCompanyId))" CompanyId="documentationCompanyId" FocusThread="DocumentationThreadId" />
+        }
         @if (showGuided)
         {
-            <DocumentRepositoryMicrosoftWizard CompanyId="@CompanyId!.Value" Agents="agents" SessionHandle="@Microsoft365Session" Closed="CloseGuidedAsync" Connected="GuidedConnectedAsync" />
+            <DocumentRepositoryMicrosoftWizard @key="CompanyId" CompanyId="@CompanyId!.Value" Agents="agents" SessionHandle="@Microsoft365Session" Closed="CloseGuidedAsync" Connected="GuidedConnectedAsync" />
         }
 
         <details class="repository-advanced">
-            <summary><span class="bi bi-gear" aria-hidden="true"></span><span><strong>Advanced: use your own Entra application</strong><small>Bring and operate your own application registration, credential rotation, Microsoft grants, and technical resource identifiers.</small></span><span class="repository-burden">Higher operational burden</span></summary>
-            <div><p>This path is for administrators who already manage an explicitly granted Entra application. Never paste a client secret; enter only a secure credential reference stored by the platform.</p><button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick="BeginAdvancedCreate">Open customer-managed setup</button></div>
+            <summary><span class="bi bi-gear" aria-hidden="true"></span><span><strong>@RepositoryText["AdvancedUseYourOwnEntraApplication"]</strong><small>@RepositoryText["BringAndOperateYourOwnApplicationRegistrationCredentialRotation"]</small></span><span class="repository-burden">@RepositoryText["HigherOperationalBurden"]</span></summary>
+            <div><p>@RepositoryText["ThisPathIsForAdministratorsWhoAlreadyManageAn"]</p><button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick="BeginAdvancedCreate">@RepositoryText["OpenCustomerManagedSetup"]</button></div>
         </details>
 
         @if (showEditor)
         {
             <section class="repository-editor" aria-labelledby="repository-editor-title">
                 <div class="repository-section-heading">
-                    <div><span class="repository-step">1</span><div><h2 id="repository-editor-title">@(editingId.HasValue ? "Update repository" : "Connect an approved resource")</h2><p>Use identifiers from an explicitly granted SharePoint library or OneDrive for Business folder.</p></div></div>
-                    <button class="repository-icon-button bi bi-x-lg" type="button" aria-label="Close connection form" @onclick="CloseEditor"></button>
+                    <div><span class="repository-step">1</span><div><h2 id="repository-editor-title">@(editingId.HasValue ? OperationsResources.Text("UpdateRepository") : OperationsResources.Text("ConnectAnApprovedResource"))</h2><p>@RepositoryText["UseIdentifiersFromAnExplicitlyGrantedSharePointLibraryOr"]</p></div></div>
+                    <button class="repository-icon-button bi bi-x-lg" type="button" aria-label="@RepositoryText["CloseConnectionForm"]" @onclick="CloseEditor"></button>
                 </div>
                 <div class="repository-form-grid">
-                    <label>Source type<select class="form-select" @bind="edit.ProviderKind"><option value="sharepoint_library">SharePoint document library</option><option value="onedrive_business">OneDrive for Business</option></select></label>
-                    <label>Display name<input class="form-control" maxlength="200" @bind="edit.DisplayName" placeholder="Company knowledge hub" /></label>
-                    <label>Microsoft tenant ID<input class="form-control" @bind="directoryTenantId" placeholder="00000000-0000-0000-0000-000000000000" /></label>
-                    <label>Application ID<input class="form-control" @bind="applicationClientId" placeholder="00000000-0000-0000-0000-000000000000" /></label>
-                    <label>Secure credential reference<input class="form-control" maxlength="256" autocomplete="off" @bind="edit.CredentialReference" /><small>Enter only the reference stored by your administrator, never a client secret.</small></label>
-                    <label>Drive or library ID<input class="form-control" maxlength="160" @bind="edit.DriveId" /></label>
-                    <label class="repository-form-wide">Approved root folder ID<input class="form-control" maxlength="160" @bind="edit.RootItemId" /><small>You can validate this starting root and then choose a child folder below.</small></label>
-                    <label>Company audience<select class="form-select" @bind="edit.Audience"><option value="company">This company</option></select></label>
+                    <label>@FinanceText["SourceType"]<select class="form-select" @bind="edit.ProviderKind"><option value="sharepoint_library">@RepositoryText["SharePointDocumentLibrary"]</option><option value="onedrive_business">@RepositoryText["OneDriveForBusiness"]</option></select></label>
+                    <label>@FinanceText["DisplayName"]<input class="form-control" maxlength="200" @bind="edit.DisplayName" placeholder="@RepositoryText["CompanyKnowledgeHub"]" /></label>
+                    <label>@RepositoryText["MicrosoftTenantID"]<input class="form-control" @bind="directoryTenantId" placeholder="00000000-0000-0000-0000-000000000000" /></label>
+                    <label>@RepositoryText["ApplicationID"]<input class="form-control" @bind="applicationClientId" placeholder="00000000-0000-0000-0000-000000000000" /></label>
+                    <label>@RepositoryText["SecureCredentialReference"]<input class="form-control" maxlength="256" autocomplete="off" @bind="edit.CredentialReference" /><small>@RepositoryText["EnterOnlyTheReferenceStoredByYourAdministratorNever"]</small></label>
+                    <label>@RepositoryText["DriveOrLibraryID"]<input class="form-control" maxlength="160" @bind="edit.DriveId" /></label>
+                    <label class="repository-form-wide">@RepositoryText["ApprovedRootFolderID"]<input class="form-control" maxlength="160" @bind="edit.RootItemId" /><small>@RepositoryText["YouCanValidateThisStartingRootAndThenChoose"]</small></label>
+                    <label>@RepositoryText["CompanyAudience"]<select class="form-select" @bind="edit.Audience"><option value="company">@RepositoryText["ThisCompany"]</option></select></label>
                     <label class="repository-form-wide">
-                        <span><input type="checkbox" @bind="edit.EnableWrites" /> Enable approved agent file creation and replacement</span>
-                        <small>Creates and replacements remain approval-bound and are limited to one explicit output folder.</small>
+                        <span><input type="checkbox" @bind="edit.EnableWrites" @bind:after="ApplySetupAdvisorDefault" /> @RepositoryText["EnableApprovedAgentFileCreationAndReplacement"]</span>
+                        <small>@RepositoryText["CreatesAndReplacementsRemainApprovalBoundAndAreLimited"]</small>
                     </label>
                     @if (edit.EnableWrites)
                     {
-                        <label class="repository-form-wide">Writable output folder ID<input class="form-control" maxlength="160" @bind="edit.WritableFolderItemId" /><small>This folder must be inside the approved root and have an explicit Microsoft write grant.</small></label>
+                        <label class="repository-form-wide">@RepositoryText["WritableOutputFolderID"]<input class="form-control" maxlength="160" @bind="edit.WritableFolderItemId" /><small>@RepositoryText["ThisFolderMustBeInsideTheApprovedRootAnd"]</small></label>
                     }
                 </div>
                 <fieldset class="repository-agent-picker">
-                    <legend>Agents allowed to use this source</legend>
-                    <p>New connections start with no agent access. Choose only agents that should be able to search and cite these files.</p>
+                    <legend>@RepositoryText["AgentsAllowedToUseThisSource"]</legend>
+                    <p>@RepositoryText[editingId.HasValue ? "OnlyExplicitlySelectedAgentsCanSearchAndCiteThis" : "SetupAdvisorDefaultAccess"]</p>
                     @if (agents.Count == 0)
                     {
-                        <span class="repository-muted">No agents are available. You can connect now and grant access later.</span>
+                        <span class="repository-muted">@RepositoryText["NoAgentsAreAvailableYouCanConnectNowAnd"]</span>
                     }
                     else
                     {
@@ -101,8 +106,8 @@
                     }
                 </fieldset>
                 <div class="repository-editor-actions">
-                    <button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick="CloseEditor">Cancel</button>
-                    <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="SaveAndValidateAsync">@(isBusy ? "Checking access…" : "Save and validate")</button>
+                    <button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick="CloseEditor">@CommonText["Cancel"]</button>
+                    <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="SaveAndValidateAsync">@(isBusy ? OperationsResources.Text("CheckingAccess") : OperationsResources.Text("SaveAndValidate"))</button>
                 </div>
             </section>
         }
@@ -152,11 +157,11 @@
             <main>
                 @if (connections.Count == 0 && showGuided)
                 {
-                    <section class="repository-state repository-state--compact"><h2>Repository setup in progress</h2><p>Follow the setup status above. The repository becomes available after Microsoft access is verified.</p></section>
+                    <section class="repository-state repository-state--compact"><h2>@RepositoryText["RepositorySetupInProgress"]</h2><p>@RepositoryText["FollowTheSetupStatusAboveTheRepositoryBecomesAvailable"]</p></section>
                 }
                 else if (connections.Count == 0)
                 {
-                    <section class="repository-state repository-state--compact"><span class="bi bi-folder-plus" aria-hidden="true"></span><h2>No document repository connected</h2><p>Use the guided Microsoft 365 setup to choose a folder-bounded SharePoint library or OneDrive for Business source without copying technical IDs.</p><button class="btn btn-primary" type="button" @onclick="OpenGuided">Connect Microsoft 365</button></section>
+                    <section class="repository-state repository-state--compact"><span class="bi bi-folder-plus" aria-hidden="true"></span><h2>@RepositoryText["NoDocumentRepositoryConnected"]</h2><p>@RepositoryText["UseTheGuidedMicrosoft365SetupToChooseA"]</p><button class="btn btn-primary" type="button" @onclick="OpenGuided">@FinanceText["ConnectMicrosoft365"]</button></section>
                 }
                 else
                 {
@@ -167,7 +172,7 @@
                                 <header>
                                     <div class="repository-provider"><span class="bi bi-microsoft" aria-hidden="true"></span></div>
                                     <div class="repository-identity"><div><h2>@connection.DisplayName</h2></div><p>@ProviderLabel(connection.ProviderKind)</p></div>
-                                    <div class="repository-badges"><span>@(connection.IsReadOnly ? "Read only" : "Approved writes")</span><span class="@StatusClass(connection)">@StatusLabel(connection)</span></div>
+                                    <div class="repository-badges"><span>@(connection.IsReadOnly ? OperationsResources.Text("RepositoryReadOnly") : OperationsResources.Text("ApprovedWrites"))</span><span class="@StatusClass(connection)">@StatusLabel(connection)</span></div>
                                 </header>
                                 @if (!string.IsNullOrWhiteSpace(connection.LastValidationSummary)) { <div class="repository-warning"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><div><strong>@ValidationTitle(connection)</strong><p>@connection.LastValidationSummary</p></div></div> }
                                 @if (connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus is "conflict" or "unresolved")
@@ -175,54 +180,54 @@
                                     <div class="repository-warning repository-warning--publication" role="alert" data-testid="document-update-status">
                                         <span class="bi bi-files" aria-hidden="true"></span>
                                         <div>
-                                            <strong>@(connection.LatestPublicationStatus == "conflict" ? "Replacement stopped: the Microsoft file changed" : "Replacement outcome needs review")</strong>
-                                            <p>@(connection.LatestPublicationFailureMessage ?? "The approved replacement was not applied automatically. Review the stale approval and prepare a new proposal from the current Microsoft version.")</p>
-                                            <a href="@ApprovalsPath">Open work approvals</a>
+                                            <strong>@(connection.LatestPublicationStatus == "conflict" ? OperationsResources.Text("ReplacementStoppedTheMicrosoftFileChanged") : OperationsResources.Text("ReplacementOutcomeNeedsReview"))</strong>
+                                            <p>@(connection.LatestPublicationFailureMessage ?? OperationsResources.Text("TheApprovedReplacementWasNotAppliedAutomaticallyReviewThe"))</p>
+                                            <a href="@ApprovalsPath">@RepositoryText["OpenWorkApprovals"]</a>
                                         </div>
                                     </div>
                                 }
-                                <div class="repository-freshness"><span><span class="bi bi-shield-check" aria-hidden="true"></span><small>Last checked</small><strong>@FormatTime(connection.LastValidatedUtc)</strong></span><span><span class="bi bi-arrow-repeat" aria-hidden="true"></span><small>Last synchronized</small><strong>@FormatTime(connection.LastSynchronizedUtc)</strong></span></div>
-                                <dl class="repository-counts"><div><dt>Indexed</dt><dd>@LocalNumber.Integer(connection.IndexedDocumentCount)</dd><small>Available to agents</small></div><div><dt>Processing</dt><dd>@LocalNumber.Integer(connection.ProcessingDocumentCount)</dd><small>@ProgressLabel(connection)</small></div><div class="@(connection.FailedDocumentCount > 0 ? "has-failures" : string.Empty)"><dt>Failed</dt><dd>@LocalNumber.Integer(connection.FailedDocumentCount)</dd><small>@FailureLabel(connection)</small></div></dl>
-                                <div class="repository-grants"><strong>Visible to these agents</strong><p>Only explicitly selected agents can search and cite this source.</p><div>@if (connection.AgentIds.Count == 0) { <span class="repository-empty-grant">No agents have access</span> } else { @foreach (var agentId in connection.AgentIds) { <span>@AgentName(agentId)</span> } }</div></div>
+                                <div class="repository-freshness"><span><span class="bi bi-shield-check" aria-hidden="true"></span><small>@RepositoryText["LastChecked"]</small><strong>@FormatTime(connection.LastValidatedUtc)</strong></span><span><span class="bi bi-arrow-repeat" aria-hidden="true"></span><small>@RepositoryText["LastSynchronized"]</small><strong>@FormatTime(connection.LastSynchronizedUtc)</strong></span></div>
+                                <dl class="repository-counts"><div><dt>@SupportText["StatusIndexed"]</dt><dd>@LocalNumber.Integer(connection.IndexedDocumentCount)</dd><small>@RepositoryText["AvailableToAgents"]</small></div><div><dt>@FinanceText["Processing"]</dt><dd>@LocalNumber.Integer(connection.ProcessingDocumentCount)</dd><small>@ProgressLabel(connection)</small></div><div class="@(connection.FailedDocumentCount > 0 ? "has-failures" : string.Empty)"><dt>@RepositoryText["AgentWorkStateFailed"]</dt><dd>@LocalNumber.Integer(connection.FailedDocumentCount)</dd><small>@FailureLabel(connection)</small></div></dl>
+                                <div class="repository-grants"><strong>@RepositoryText["VisibleToTheseAgents"]</strong><p>@RepositoryText["OnlyExplicitlySelectedAgentsCanSearchAndCiteThis"]</p><div>@if (connection.AgentIds.Count == 0) { <span class="repository-empty-grant">@RepositoryText["NoAgentsHaveAccess"]</span> } else { @foreach (var agentId in connection.AgentIds) { <span>@AgentName(agentId)</span> } }</div></div>
                                 @if (connection.LifecycleState != "disconnected")
                                 {
-                                    <section class="repository-recovery" aria-label="Operator recovery for @connection.DisplayName" data-testid="repository-operator-recovery">
-                                        <div class="repository-recovery-heading"><div><strong>Operator recovery</strong><p>Pause one capability without changing Microsoft content or the other data paths.</p></div>@if (!connection.FeatureEnabled) { <span class="repository-health-pill has-error">Feature disabled</span> }</div>
+                                    <section class="repository-recovery" aria-label="@RepositoryText["RepositoryRecoveryLabel", connection.DisplayName]" data-testid="repository-operator-recovery">
+                                        <div class="repository-recovery-heading"><div><strong>@RepositoryText["OperatorRecovery"]</strong><p>@RepositoryText["PauseOneCapabilityWithoutChangingMicrosoftContentOrThe"]</p></div>@if (!connection.FeatureEnabled) { <span class="repository-health-pill has-error">@RepositoryText["FeatureDisabled"]</span> }</div>
                                         <div class="repository-pause-grid">
-                                            <div><span class="bi bi-file-earmark-text" aria-hidden="true"></span><div><strong>Agent retrieval</strong><small>@PauseDetail("retrieval", connection)</small></div><button class="btn btn-sm btn-outline-secondary" type="button" disabled="@isBusy" @onclick='() => TogglePauseAsync(connection, "retrieval", !connection.RetrievalPausedUtc.HasValue)'>@(connection.RetrievalPausedUtc.HasValue ? "Resume retrieval" : "Pause retrieval")</button></div>
-                                            <div><span class="bi bi-arrow-repeat" aria-hidden="true"></span><div><strong>Synchronization</strong><small>@PauseDetail("synchronization", connection)</small></div><button class="btn btn-sm @(connection.SynchronizationPausedUtc.HasValue ? "btn-primary" : "btn-outline-secondary")" type="button" disabled="@isBusy" @onclick='() => TogglePauseAsync(connection, "synchronization", !connection.SynchronizationPausedUtc.HasValue)'>@(connection.SynchronizationPausedUtc.HasValue ? "Resume sync" : "Pause sync")</button></div>
+                                            <div><span class="bi bi-file-earmark-text" aria-hidden="true"></span><div><strong>@RepositoryText["AgentRetrieval"]</strong><small>@PauseDetail("retrieval", connection)</small></div><button class="btn btn-sm btn-outline-secondary" type="button" disabled="@isBusy" @onclick='() => TogglePauseAsync(connection, "retrieval", !connection.RetrievalPausedUtc.HasValue)'>@(connection.RetrievalPausedUtc.HasValue ? OperationsResources.Text("ResumeRetrieval") : OperationsResources.Text("PauseRetrieval"))</button></div>
+                                            <div><span class="bi bi-arrow-repeat" aria-hidden="true"></span><div><strong>@RepositoryText["Synchronization"]</strong><small>@PauseDetail("synchronization", connection)</small></div><button class="btn btn-sm @(connection.SynchronizationPausedUtc.HasValue ? "btn-primary" : "btn-outline-secondary")" type="button" disabled="@isBusy" @onclick='() => TogglePauseAsync(connection, "synchronization", !connection.SynchronizationPausedUtc.HasValue)'>@(connection.SynchronizationPausedUtc.HasValue ? OperationsResources.Text("ResumeSync") : OperationsResources.Text("PauseSync"))</button></div>
                                             @if (!connection.IsReadOnly)
                                             {
-                                                <div><span class="bi bi-upload" aria-hidden="true"></span><div><strong>Approved writes</strong><small>@PauseDetail("writes", connection)</small></div><button class="btn btn-sm @(connection.WritesPausedUtc.HasValue ? "btn-primary" : "btn-outline-secondary")" type="button" disabled="@isBusy" @onclick='() => TogglePauseAsync(connection, "writes", !connection.WritesPausedUtc.HasValue)'>@(connection.WritesPausedUtc.HasValue ? "Resume writes" : "Pause writes")</button></div>
+                                                <div><span class="bi bi-upload" aria-hidden="true"></span><div><strong>@RepositoryText["ApprovedWrites"]</strong><small>@PauseDetail("writes", connection)</small></div><button class="btn btn-sm @(connection.WritesPausedUtc.HasValue ? "btn-primary" : "btn-outline-secondary")" type="button" disabled="@isBusy" @onclick='() => TogglePauseAsync(connection, "writes", !connection.WritesPausedUtc.HasValue)'>@(connection.WritesPausedUtc.HasValue ? OperationsResources.Text("ResumeWrites") : OperationsResources.Text("PauseWrites"))</button></div>
                                             }
                                         </div>
                                         <div class="repository-operational-health">
-                                            <span><small>Queue age</small><strong>@FormatQueueAge(connection.OldestQueueAgeSeconds)</strong></span>
-                                            <span><small>Last successful sync</small><strong>@FormatTime(connection.LastSynchronizedUtc)</strong></span>
-                                            <span class="@(connection.StaleLeaseCount > 0 ? "has-warning" : string.Empty)"><small>Stale leases</small><strong>@(connection.StaleLeaseCount > 0 ? $"{connection.StaleLeaseCount} detected" : "None detected")</strong></span>
-                                            <span class="@(connection.DependencyHealth == "healthy" ? string.Empty : "has-warning")"><small>Scanner &amp; embeddings</small><strong>@(connection.DependencyHealth == "healthy" ? "Healthy" : "Needs attention")</strong></span>
-                                            <span class="@(connection.IsThrottled ? "has-warning" : string.Empty)"><small>Throttling</small><strong>@(connection.IsThrottled ? "Waiting for Microsoft" : "Normal")</strong></span>
+                                            <span><small>@RepositoryText["QueueAge"]</small><strong>@FormatQueueAge(connection.OldestQueueAgeSeconds)</strong></span>
+                                            <span><small>@FinanceText["LastSuccessfulSync"]</small><strong>@FormatTime(connection.LastSynchronizedUtc)</strong></span>
+                                            <span class="@(connection.StaleLeaseCount > 0 ? "has-warning" : string.Empty)"><small>@RepositoryText["StaleLeases"]</small><strong>@(connection.StaleLeaseCount > 0 ? $"{connection.StaleLeaseCount} detected" : OperationsResources.Text("NoneDetected"))</strong></span>
+                                            <span class="@(connection.DependencyHealth == "healthy" ? string.Empty : "has-warning")"><small>@RepositoryText["ScannerEmbeddings"]</small><strong>@(connection.DependencyHealth == "healthy" ? OperationsResources.Text("RepositoryHealthy") : OperationsResources.Text("CompanyOperationNeedsAttention"))</strong></span>
+                                            <span class="@(connection.IsThrottled ? "has-warning" : string.Empty)"><small>@RepositoryText["Throttling"]</small><strong>@(connection.IsThrottled ? OperationsResources.Text("WaitingForMicrosoft") : "Normal")</strong></span>
                                         </div>
                                         <div class="repository-recovery-actions">
-                                            <button class="btn btn-outline-primary btn-sm" type="button" disabled="@(isBusy || connection.RetryableFailedItemCount == 0 || connection.SynchronizationPausedUtc.HasValue || !connection.FeatureEnabled)" @onclick="() => RetryFailedItemsAsync(connection)">Retry failed items <span>@connection.RetryableFailedItemCount</span></button>
-                                            <button class="btn btn-outline-primary btn-sm" type="button" disabled="@(isBusy || connection.SynchronizationPausedUtc.HasValue || !connection.FeatureEnabled)" @onclick="() => StartSynchronizationAsync(connection, true)">Run full resync</button>
+                                            <button class="btn btn-outline-primary btn-sm" type="button" disabled="@(isBusy || connection.RetryableFailedItemCount == 0 || connection.SynchronizationPausedUtc.HasValue || !connection.FeatureEnabled)" @onclick="() => RetryFailedItemsAsync(connection)">@WorkspaceText["DocumentRepositoriesSettingsRetryFailedItems"] <span>@connection.RetryableFailedItemCount</span></button>
+                                            <button class="btn btn-outline-primary btn-sm" type="button" disabled="@(isBusy || connection.SynchronizationPausedUtc.HasValue || !connection.FeatureEnabled)" @onclick="() => StartSynchronizationAsync(connection, true)">@WorkspaceText["DocumentRepositoriesSettingsRunFullResync"]</button>
                                             @if (connection.LatestPublicationRequestId.HasValue && connection.UnresolvedPublicationCount > 0)
                                             {
-                                                <button class="btn btn-outline-warning btn-sm" type="button" disabled="@(isBusy || connection.WritesPausedUtc.HasValue || !connection.FeatureEnabled)" @onclick="() => ReconcilePublicationAsync(connection)">Reconcile uncertain upload</button>
+                                                <button class="btn btn-outline-warning btn-sm" type="button" disabled="@(isBusy || connection.WritesPausedUtc.HasValue || !connection.FeatureEnabled)" @onclick="() => ReconcilePublicationAsync(connection)">@WorkspaceText["DocumentRepositoriesSettingsReconcileUncertainUpload"]</button>
                                             }
                                         </div>
                                     </section>
                                 }
                                 <footer>
-                                    @if (connection.LifecycleState == "active") { <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="() => StartSynchronizationAsync(connection, false)"><span class="bi bi-arrow-repeat" aria-hidden="true"></span> Sync now</button><button class="btn btn-outline-primary" type="button" disabled="@(isBusy || isBrowsing)" @onclick="() => OpenBrowserAsync(connection)">@RepositoryText["RepositoryBrowseFiles"]</button> }
-                                    @if (connection.LifecycleState != "disconnected") { <button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick="() => BeginEdit(connection)">Edit access</button> }
-                                    @if (connection.LifecycleState is "unavailable" or "pending_validation") { <button class="btn btn-outline-primary" type="button" disabled="@isBusy" @onclick="() => ValidateAsync(connection)">Validate again</button> }
-                                    @if (connection.CredentialMode == "platform_managed" && connection.LifecycleState == "unavailable") { <button class="btn btn-outline-primary" type="button" disabled="@isBusy" @onclick="OpenGuided">Reconnect Microsoft 365</button> }
-                                    @if (connection.LifecycleState != "disconnected" && disconnectCandidate?.Id != connection.Id) { <button class="btn btn-outline-danger" type="button" disabled="@isBusy" @onclick="() => disconnectCandidate = connection">Disconnect</button> }
+                                    @if (connection.LifecycleState == "active") { <button class="btn btn-primary" type="button" disabled="@isBusy" @onclick="() => StartSynchronizationAsync(connection, false)"><span class="bi bi-arrow-repeat" aria-hidden="true"></span> @RepositoryText["SyncNow"]</button><button class="btn btn-outline-primary" type="button" disabled="@(isBusy || isBrowsing)" @onclick="() => OpenBrowserAsync(connection)">@RepositoryText["RepositoryBrowseFiles"]</button> }
+                                    @if (connection.LifecycleState != "disconnected") { <button class="btn btn-outline-secondary" type="button" disabled="@isBusy" @onclick="() => BeginEdit(connection)">@WorkspaceText["DocumentRepositoriesSettingsEditAccess"]</button> }
+                                    @if (connection.LifecycleState is "unavailable" or "pending_validation") { <button class="btn btn-outline-primary" type="button" disabled="@isBusy" @onclick="() => ValidateAsync(connection)">@WorkspaceText["DocumentRepositoriesSettingsValidateAgain"]</button> }
+                                    @if (connection.CredentialMode == "platform_managed" && connection.LifecycleState == "unavailable") { <button class="btn btn-outline-primary" type="button" disabled="@isBusy" @onclick="OpenGuided">@RepositoryText["ReconnectMicrosoft365"]</button> }
+                                    @if (connection.LifecycleState != "disconnected" && disconnectCandidate?.Id != connection.Id) { <button class="btn btn-outline-danger" type="button" disabled="@isBusy" @onclick="() => disconnectCandidate = connection">@WorkspaceText["DocumentRepositoriesSettingsDisconnect"]</button> }
                                 </footer>
                                 @if (disconnectCandidate?.Id == connection.Id)
                                 {
-                                    <div class="repository-confirm" role="alert"><div><strong>Disconnect @connection.DisplayName?</strong><p>Agents immediately lose access. Remote files and shared Microsoft credentials are not deleted.</p></div><button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => disconnectCandidate = null">Keep connected</button><button class="btn btn-danger btn-sm" type="button" disabled="@isBusy" @onclick="() => DisconnectAsync(connection)">Disconnect source</button></div>
+                                    <div class="repository-confirm" role="alert"><div><strong>@OpsText["FormatDisconnect0", connection.DisplayName]</strong><p>@RepositoryText["AgentsImmediatelyLoseAccessRemoteFilesAndSharedMicrosoft"]</p></div><button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => disconnectCandidate = null">@WorkspaceText["DocumentRepositoriesSettingsKeepConnected"]</button><button class="btn btn-danger btn-sm" type="button" disabled="@isBusy" @onclick="() => DisconnectAsync(connection)">@WorkspaceText["DocumentRepositoriesSettingsDisconnectSource"]</button></div>
                                 }
                             </article>
                         }
@@ -230,18 +235,21 @@
                 }
             </main>
             <aside>
-                <section class="repository-aside-card"><div class="repository-aside-title"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><h2>What needs attention</h2></div>@if (AttentionConnection is { } attention) { <div class="repository-attention"><strong>@AttentionTitle(attention)</strong><p>@AttentionDetail(attention)</p><button class="btn btn-outline-primary btn-sm" type="button" disabled="@isBusy" @onclick="() => AttentionActionAsync(attention)">@AttentionAction(attention)</button></div> } else { <div class="repository-all-good"><span class="bi bi-check-circle" aria-hidden="true"></span><div><strong>No repository issues</strong><p>Connected sources are ready or still completing their expected work.</p></div></div> }</section>
-                <section class="repository-aside-card"><div class="repository-aside-title"><span class="bi bi-book" aria-hidden="true"></span><h2>How access works</h2></div><ol><li><span>1</span><div><strong>Connect a bounded source</strong><p>Virtual Company reads the approved root. Optional writes create or replace whole files only in one designated folder.</p></div></li><li><span>2</span><div><strong>Choose agent access</strong><p>New connections grant no agent access until an administrator selects agents.</p></div></li><li><span>3</span><div><strong>Approve exact output</strong><p>Every create shows its exact artifact. Every replacement also shows the original, proposed file, and expected Microsoft version; a changed version stops the write.</p></div></li></ol></section>
+                <section class="repository-aside-card"><div class="repository-aside-title"><span class="bi bi-exclamation-circle" aria-hidden="true"></span><h2>@RepositoryText["WhatNeedsAttention"]</h2></div>@if (AttentionConnection is { } attention) { <div class="repository-attention"><strong>@AttentionTitle(attention)</strong><p>@AttentionDetail(attention)</p><button class="btn btn-outline-primary btn-sm" type="button" disabled="@isBusy" @onclick="() => AttentionActionAsync(attention)">@AttentionAction(attention)</button></div> } else { <div class="repository-all-good"><span class="bi bi-check-circle" aria-hidden="true"></span><div><strong>@RepositoryText["NoRepositoryIssues"]</strong><p>@RepositoryText["ConnectedSourcesAreReadyOrStillCompletingTheirExpected"]</p></div></div> }</section>
+                <section class="repository-aside-card"><div class="repository-aside-title"><span class="bi bi-book" aria-hidden="true"></span><h2>@RepositoryText["HowAccessWorks"]</h2></div><ol><li><span>1</span><div><strong>@RepositoryText["ConnectABoundedSource"]</strong><p>@RepositoryText["VirtualCompanyReadsTheApprovedRootOptionalWritesCreate"]</p></div></li><li><span>2</span><div><strong>@RepositoryText["ChooseAgentAccess"]</strong><p>@RepositoryText["SetupAdvisorDefaultAccess"]</p></div></li><li><span>3</span><div><strong>@RepositoryText["ApproveExactOutput"]</strong><p>@RepositoryText["EveryCreateShowsItsExactArtifactEveryReplacementAlso"]</p></div></li></ol></section>
             </aside>
         </div>
     }
 </section>
 
 @code {
+    [SupplyParameterFromQuery(Name = "documentationThread")] public Guid? DocumentationThreadId { get; set; }
     [SupplyParameterFromQuery(Name = "companyId")] public Guid? CompanyId { get; set; }
     [SupplyParameterFromQuery(Name = "microsoft365Session")] public string? Microsoft365Session { get; set; }
     private IReadOnlyList<DocumentRepositoryConnectionViewModel> connections = [];
     private IReadOnlyList<CompanyAgentSummaryViewModel> agents = [];
+    private Guid? newSourceAdvisorId;
+    private bool advisorSelectionChanged;
     private DocumentRepositoryBrowseResult? browsePage;
     private readonly Dictionary<Guid, string> credentialReferences = [];
     private readonly ConfigureDocumentRepositoryRequest edit = new();
@@ -290,9 +298,36 @@
     }
 
     private void OpenGuided() { showGuided = true; showEditor = false; statusMessage = errorMessage = null; }
-    private void BeginAdvancedCreate() { ResetEdit(); edit.EnableWrites = false; edit.WritableFolderItemId = null; showEditor = true; showGuided = false; }
+    private async Task BeginAdvancedCreate()
+    {
+        if (CompanyId is not Guid companyId || isBusy) return;
+        isBusy = true;
+        errorMessage = null;
+        try
+        {
+            var advisor = await RepositoryApi.PrepareSetupAdvisorAsync(companyId);
+            if (CompanyId != companyId) return;
+            ResetEdit();
+            edit.EnableWrites = false;
+            edit.WritableFolderItemId = null;
+            newSourceAdvisorId = advisor?.Id;
+            advisorSelectionChanged = false;
+            if (advisor is not null)
+            {
+                if (agents.All(agent => agent.Id != advisor.Id)) agents = [.. agents, advisor];
+                ApplySetupAdvisorDefault();
+            }
+            showEditor = true;
+            showGuided = false;
+        }
+        catch (DocumentRepositoryApiException exception)
+        {
+            if (CompanyId == companyId) errorMessage = exception.Message;
+        }
+        finally { isBusy = false; }
+    }
     private async Task CloseGuidedAsync() { showGuided = false; Microsoft365Session = null; Navigation.NavigateTo($"/settings/document-repositories?companyId={CompanyId:D}", replace: true); await Task.CompletedTask; }
-    private async Task GuidedConnectedAsync() { statusMessage = "Microsoft 365 repository connected. The initial import was queued and will continue in the background."; await LoadAsync(); }
+    private async Task GuidedConnectedAsync() { statusMessage = OperationsResources.Text("Microsoft365RepositoryConnectedTheInitialImportWasQueued"); await LoadAsync(); }
     private void BeginEdit(DocumentRepositoryConnectionViewModel connection)
     {
         editingId = connection.Id; edit.ProviderKind = connection.ProviderKind; edit.DirectoryTenantId = connection.DirectoryTenantId;
@@ -305,13 +340,28 @@
     }
     private void ResetEdit() { editingId = null; edit.ProviderKind = "sharepoint_library"; edit.DirectoryTenantId = Guid.Empty; edit.ApplicationClientId = Guid.Empty; edit.CredentialReference = edit.DriveId = edit.RootItemId = edit.DisplayName = string.Empty; edit.Audience = "company"; edit.AgentIds = []; edit.ExpectedConcurrencyVersion = null; directoryTenantId = applicationClientId = string.Empty; }
     private void CloseEditor() { showEditor = false; ResetEdit(); }
-    private void ToggleAgent(Guid agentId, ChangeEventArgs args) { var selected = args.Value is bool value && value; if (selected && !edit.AgentIds.Contains(agentId)) edit.AgentIds.Add(agentId); else if (!selected) edit.AgentIds.Remove(agentId); }
+    private void ApplySetupAdvisorDefault()
+    {
+        if (editingId.HasValue || newSourceAdvisorId is not Guid advisorId || advisorSelectionChanged) return;
+        if (edit.EnableWrites) edit.AgentIds.Remove(advisorId);
+        else if (!edit.AgentIds.Contains(advisorId)) edit.AgentIds.Add(advisorId);
+    }
+
+    private void ToggleAgent(Guid agentId, ChangeEventArgs args)
+    {
+        if (!editingId.HasValue && agentId == newSourceAdvisorId) advisorSelectionChanged = true;
+        if (args.Value is true)
+        {
+            if (!edit.AgentIds.Contains(agentId)) edit.AgentIds.Add(agentId);
+        }
+        else edit.AgentIds.Remove(agentId);
+    }
 
     private async Task SaveAndValidateAsync()
     {
         if (CompanyId is not Guid companyId) return;
-        if (!Guid.TryParse(directoryTenantId, out var tenant) || !Guid.TryParse(applicationClientId, out var application)) { errorMessage = "Enter valid Microsoft tenant and application IDs."; return; }
-        if (string.IsNullOrWhiteSpace(edit.DisplayName) || string.IsNullOrWhiteSpace(edit.CredentialReference) || string.IsNullOrWhiteSpace(edit.DriveId) || string.IsNullOrWhiteSpace(edit.RootItemId)) { errorMessage = "Complete the source name, credential reference, library ID, and root folder ID."; return; }
+        if (!Guid.TryParse(directoryTenantId, out var tenant) || !Guid.TryParse(applicationClientId, out var application)) { errorMessage = OperationsResources.Text("EnterValidMicrosoftTenantAndApplicationIDs"); return; }
+        if (string.IsNullOrWhiteSpace(edit.DisplayName) || string.IsNullOrWhiteSpace(edit.CredentialReference) || string.IsNullOrWhiteSpace(edit.DriveId) || string.IsNullOrWhiteSpace(edit.RootItemId)) { errorMessage = OperationsResources.Text("CompleteTheSourceNameCredentialReferenceLibraryIDAnd"); return; }
         edit.DirectoryTenantId = tenant; edit.ApplicationClientId = application; isBusy = true; errorMessage = statusMessage = null;
         try
         {
@@ -319,7 +369,7 @@
             credentialReferences[saved.Id] = edit.CredentialReference;
             var validation = await RepositoryApi.ValidateAsync(companyId, saved.Id);
             showEditor = false; statusMessage = validation.IsAccessible ? $"{validation.RepositoryName} is connected. Choose a root or start the initial import." : null;
-            errorMessage = validation.IsAccessible ? null : validation.SafeSummary ?? "Microsoft could not confirm access to this resource.";
+            errorMessage = validation.IsAccessible ? null : validation.SafeSummary ?? OperationsResources.Text("MicrosoftCouldNotConfirmAccessToThisResource");
             await LoadAsync();
             if (validation.IsAccessible)
             {
@@ -334,7 +384,7 @@
     private async Task ValidateAsync(DocumentRepositoryConnectionViewModel connection)
     {
         if (CompanyId is not Guid companyId) return; isBusy = true; errorMessage = statusMessage = null;
-        try { var result = await RepositoryApi.ValidateAsync(companyId, connection.Id); if (result.IsAccessible) statusMessage = $"{result.RepositoryName} is connected and ready."; else errorMessage = result.SafeSummary ?? "Microsoft could not confirm access."; await LoadAsync(); }
+        try { var result = await RepositoryApi.ValidateAsync(companyId, connection.Id); if (result.IsAccessible) statusMessage = $"{result.RepositoryName} is connected and ready."; else errorMessage = result.SafeSummary ?? OperationsResources.Text("MicrosoftCouldNotConfirmAccess"); await LoadAsync(); }
         catch (DocumentRepositoryApiException ex) { errorMessage = ex.Message; }
         finally { isBusy = false; }
     }
@@ -378,7 +428,7 @@
         if (string.IsNullOrWhiteSpace(edit.CredentialReference))
         {
             showEditor = true;
-            errorMessage = "Enter the secure credential reference, then save and validate this root change.";
+            errorMessage = OperationsResources.Text("EnterTheSecureCredentialReferenceThenSaveAndValidate");
             CloseBrowser();
             return;
         }
@@ -390,7 +440,7 @@
     private async Task StartImportAsync(DocumentRepositoryConnectionViewModel connection)
     {
         if (CompanyId is not Guid companyId) return; isBusy = true; errorMessage = statusMessage = null;
-        try { var job = await RepositoryApi.StartImportAsync(companyId, connection.Id); statusMessage = job.Status == "queued" ? "Initial import queued. Scanning and indexing will continue in the background." : $"Import status: {Friendly(job.Status)}."; CloseBrowser(); await LoadAsync(); }
+        try { var job = await RepositoryApi.StartImportAsync(companyId, connection.Id); statusMessage = job.Status == "queued" ? OperationsResources.Text("InitialImportQueuedScanningAndIndexingWillContinueIn") : string.Format(OperationsResources.Text("RepositoryImportStatus"), Friendly(job.Status)); CloseBrowser(); await LoadAsync(); }
         catch (DocumentRepositoryApiException ex) { errorMessage = ex.Message; }
         finally { isBusy = false; }
     }
@@ -398,7 +448,7 @@
     private async Task StartSynchronizationAsync(DocumentRepositoryConnectionViewModel connection, bool full)
     {
         if (CompanyId is not Guid companyId) return; isBusy = true; errorMessage = statusMessage = null;
-        try { var job = await RepositoryApi.StartSynchronizationAsync(companyId, connection.Id, full); statusMessage = job.Status is "queued" or "running" ? "Synchronization queued. Repository status will update as work completes." : $"Synchronization status: {Friendly(job.Status)}."; await LoadAsync(); }
+        try { var job = await RepositoryApi.StartSynchronizationAsync(companyId, connection.Id, full); statusMessage = job.Status is "queued" or "running" ? OperationsResources.Text("SynchronizationQueuedRepositoryStatusWillUpdateAsWorkCompletes") : string.Format(OperationsResources.Text("RepositorySyncStatus"), Friendly(job.Status)); await LoadAsync(); }
         catch (DocumentRepositoryApiException ex) { errorMessage = ex.Message; }
         finally { isBusy = false; }
     }
@@ -422,7 +472,7 @@
     private async Task RetryFailedItemsAsync(DocumentRepositoryConnectionViewModel connection)
     {
         if (CompanyId is not Guid companyId) return; isBusy = true; errorMessage = statusMessage = null;
-        try { await RepositoryApi.RetryFailedItemsAsync(companyId, connection.Id); statusMessage = "Failed repository items were queued for a safe full reconciliation."; await LoadAsync(); }
+        try { await RepositoryApi.RetryFailedItemsAsync(companyId, connection.Id); statusMessage = OperationsResources.Text("FailedRepositoryItemsWereQueuedForASafeFull"); await LoadAsync(); }
         catch (DocumentRepositoryApiException ex) { errorMessage = ex.Message; }
         finally { isBusy = false; }
     }
@@ -431,25 +481,25 @@
     {
         if (CompanyId is not Guid companyId || connection.LatestPublicationRequestId is not Guid publicationId) return;
         isBusy = true; errorMessage = statusMessage = null;
-        try { await RepositoryApi.ReconcilePublicationAsync(companyId, publicationId); statusMessage = "The uncertain upload was queued for provider reconciliation. No unconditional overwrite will be attempted."; await LoadAsync(); }
+        try { await RepositoryApi.ReconcilePublicationAsync(companyId, publicationId); statusMessage = OperationsResources.Text("TheUncertainUploadWasQueuedForProviderReconciliationNo"); await LoadAsync(); }
         catch (DocumentRepositoryApiException ex) { errorMessage = ex.Message; }
         finally { isBusy = false; }
     }
 
     private Task AttentionActionAsync(DocumentRepositoryConnectionViewModel connection) { if (connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus is "conflict" or "unresolved") { Navigation.NavigateTo(ApprovalsPath); return Task.CompletedTask; } return connection.LifecycleState is "unavailable" or "pending_validation" ? ValidateAsync(connection) : StartSynchronizationAsync(connection, true); }
-    private string AttentionAction(DocumentRepositoryConnectionViewModel connection) => connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus is "conflict" or "unresolved" ? "Open work approvals" : connection.LifecycleState is "unavailable" or "pending_validation" ? "Validate again" : "Run full resync";
-    private string AttentionTitle(DocumentRepositoryConnectionViewModel connection) => connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus == "conflict" ? "A replacement was stopped safely" : connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus == "unresolved" ? "A replacement outcome needs review" : connection.LifecycleState == "unavailable" ? "Connection needs repair" : connection.LifecycleState == "pending_validation" ? "Connection is not validated" : connection.FailedDocumentCount > 0 ? $"{connection.FailedDocumentCount} documents need attention" : "Synchronization did not finish";
-    private string AttentionDetail(DocumentRepositoryConnectionViewModel connection) => connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus is "conflict" or "unresolved" ? connection.LatestPublicationFailureMessage ?? "Review the stale approval and prepare a new proposal from the current Microsoft version." : connection.LastValidationCode == "missing_resource_grant" ? "Microsoft consent exists, but this library or drive still needs an explicit resource grant." : connection.FailedDocumentCount > 0 ? "Restore scanning or indexing dependencies, then run a full resynchronization." : connection.LastValidationSummary ?? "Retry the server-authorized action when the provider is available.";
-    private string AgentName(Guid id) => agents.FirstOrDefault(x => x.Id == id)?.DisplayName ?? "Configured agent";
-    private static string ProviderLabel(string value) => value == "onedrive_business" ? "OneDrive for Business" : "SharePoint document library";
-    private static string StatusLabel(DocumentRepositoryConnectionViewModel connection) => connection.LifecycleState switch { "active" => "Connected", "pending_validation" => "Validation needed", "unavailable" when connection.LastValidationCode == "missing_resource_grant" => "Microsoft grant missing", "unavailable" when connection.LastValidationCode == "invalid_credentials" => "Credential repair needed", "unavailable" => "Unavailable", "disconnected" => "Disconnected", _ => "Status unavailable" };
+    private string AttentionAction(DocumentRepositoryConnectionViewModel connection) => connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus is "conflict" or "unresolved" ? OperationsResources.Text("OpenWorkApprovals") : connection.LifecycleState is "unavailable" or "pending_validation" ? OperationsResources.Text("RepositoryValidateAgain") : OperationsResources.Text("RepositoryResync");
+    private string AttentionTitle(DocumentRepositoryConnectionViewModel connection) => connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus == "conflict" ? OperationsResources.Text("AReplacementWasStoppedSafely") : connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus == "unresolved" ? OperationsResources.Text("AReplacementOutcomeNeedsReview") : connection.LifecycleState == "unavailable" ? OperationsResources.Text("ConnectionNeedsRepair") : connection.LifecycleState == "pending_validation" ? OperationsResources.Text("ConnectionIsNotValidated") : connection.FailedDocumentCount > 0 ? string.Format(OperationsResources.Text("RepositoryFailedDocuments"), connection.FailedDocumentCount) : OperationsResources.Text("SynchronizationDidNotFinish");
+    private string AttentionDetail(DocumentRepositoryConnectionViewModel connection) => connection.LatestPublicationOperationKind == "update" && connection.LatestPublicationStatus is "conflict" or "unresolved" ? connection.LatestPublicationFailureMessage ?? OperationsResources.Text("ReviewTheStaleApprovalAndPrepareANewProposal") : connection.LastValidationCode == "missing_resource_grant" ? OperationsResources.Text("MicrosoftConsentExistsButThisLibraryOrDriveStill") : connection.FailedDocumentCount > 0 ? OperationsResources.Text("RestoreScanningOrIndexingDependenciesThenRunAFull") : connection.LastValidationSummary ?? OperationsResources.Text("RetryTheServerAuthorizedActionWhenTheProviderIs");
+    private string AgentName(Guid id) => agents.FirstOrDefault(x => x.Id == id)?.DisplayName ?? OperationsResources.Text("ConfiguredAgent");
+    private static string ProviderLabel(string value) => value == "onedrive_business" ? "OneDrive for Business" : OperationsResources.Text("SharePointDocumentLibrary");
+    private static string StatusLabel(DocumentRepositoryConnectionViewModel connection) => connection.LifecycleState switch { "active" => OperationsResources.Text("RepositoryConnected"), "pending_validation" => OperationsResources.Text("ValidationNeeded"), "unavailable" when connection.LastValidationCode == "missing_resource_grant" => OperationsResources.Text("MicrosoftGrantMissing"), "unavailable" when connection.LastValidationCode == "invalid_credentials" => OperationsResources.Text("CredentialRepairNeeded"), "unavailable" => OperationsResources.Text("AgentSupervisionReportsNoMeasure"), "disconnected" => OperationsResources.Text("RepositoryDisconnected"), _ => OperationsResources.Text("StatusUnavailable") };
     private static string StatusClass(DocumentRepositoryConnectionViewModel connection) => connection.LifecycleState switch { "active" => "is-connected", "pending_validation" => "needs-attention", "unavailable" => "has-error", _ => "is-muted" };
     private static string CardClass(DocumentRepositoryConnectionViewModel connection) => connection.LifecycleState == "disconnected" ? "repository-card--disconnected" : string.Empty;
-    private static string ValidationTitle(DocumentRepositoryConnectionViewModel connection) => connection.LastValidationCode switch { "missing_resource_grant" => "Microsoft resource grant missing", "invalid_credentials" => "Credential repair required", "provider_throttled" => "Microsoft asked us to wait", _ => "Connection needs attention" };
-    private static string ProgressLabel(DocumentRepositoryConnectionViewModel connection) => connection.LatestImportStatus switch { "queued" => "Waiting to import", "running" => "Importing and scanning", "partially_failed" => "Import partly completed", _ when connection.ProcessingDocumentCount > 0 => "Scanning or indexing", _ => "No work pending" };
-    private static string FailureLabel(DocumentRepositoryConnectionViewModel connection) => connection.FailedDocumentCount > 0 ? "Not available to agents" : "No document failures";
-    private static string FormatTime(DateTime? value) => value.HasValue ? value.Value.ToLocalTime().ToString("g") : "Not yet";
-    private static string FormatQueueAge(double? seconds) => seconds switch { null => "No work waiting", < 60 => "Less than a minute", < 3600 => $"{Math.Ceiling(seconds.Value / 60)} min", _ => $"{Math.Ceiling(seconds.Value / 3600)} hr" };
-    private static string PauseDetail(string scope, DocumentRepositoryConnectionViewModel connection) => scope switch { "retrieval" when connection.RetrievalPausedUtc.HasValue => "Agents cannot search, read, cite, or reuse cached remote evidence.", "retrieval" => "Authorized agents can search and read current evidence.", "synchronization" when connection.SynchronizationPausedUtc.HasValue => "Queued work is preserved; no imports or updates are processed.", "synchronization" => "Remote changes can be scanned and indexed.", "writes" when connection.WritesPausedUtc.HasValue => "Queued approved files are preserved and approval is rechecked on resume.", _ => "Approved creates and replacements can be delivered through the outbox." };
+    private static string ValidationTitle(DocumentRepositoryConnectionViewModel connection) => connection.LastValidationCode switch { "missing_resource_grant" => OperationsResources.Text("MicrosoftResourceGrantMissing"), "invalid_credentials" => OperationsResources.Text("CredentialRepairRequired"), "provider_throttled" => OperationsResources.Text("MicrosoftAskedUsToWait"), _ => OperationsResources.Text("ConnectionNeedsAttention") };
+    private static string ProgressLabel(DocumentRepositoryConnectionViewModel connection) => connection.LatestImportStatus switch { "queued" => OperationsResources.Text("WaitingToImport"), "running" => OperationsResources.Text("ImportingAndScanning"), "partially_failed" => OperationsResources.Text("ImportPartlyCompleted"), _ when connection.ProcessingDocumentCount > 0 => OperationsResources.Text("ScanningOrIndexing"), _ => OperationsResources.Text("NoWorkPending") };
+    private static string FailureLabel(DocumentRepositoryConnectionViewModel connection) => connection.FailedDocumentCount > 0 ? OperationsResources.Text("NotAvailableToAgents") : OperationsResources.Text("NoDocumentFailures");
+    private static string FormatTime(DateTime? value) => value.HasValue ? value.Value.ToLocalTime().ToString("g") : OperationsResources.Text("NotYet");
+    private static string FormatQueueAge(double? seconds) => seconds switch { null => OperationsResources.Text("NoWorkWaiting"), < 60 => OperationsResources.Text("LessThanAMinute"), < 3600 => $"{Math.Ceiling(seconds.Value / 60)} min", _ => $"{Math.Ceiling(seconds.Value / 3600)} hr" };
+    private static string PauseDetail(string scope, DocumentRepositoryConnectionViewModel connection) => scope switch { "retrieval" when connection.RetrievalPausedUtc.HasValue => OperationsResources.Text("AgentsCannotSearchReadCiteOrReuseCachedRemote"), "retrieval" => OperationsResources.Text("AuthorizedAgentsCanSearchAndReadCurrentEvidence"), "synchronization" when connection.SynchronizationPausedUtc.HasValue => OperationsResources.Text("RepositoryWorkPaused"), "synchronization" => OperationsResources.Text("RemoteChangesCanBeScannedAndIndexed"), "writes" when connection.WritesPausedUtc.HasValue => OperationsResources.Text("QueuedApprovedFilesArePreservedAndApprovalIsRechecked"), _ => OperationsResources.Text("ApprovedCreatesAndReplacementsCanBeDeliveredThroughThe") };
     private static string Friendly(string value) => value.Replace('_', ' ');
 }

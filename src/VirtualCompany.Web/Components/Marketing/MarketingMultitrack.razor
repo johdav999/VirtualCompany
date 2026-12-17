@@ -1,0 +1,277 @@
+@using VirtualCompany.Shared.Contracts.Marketing
+@using System.Globalization
+@implements IAsyncDisposable
+@inject IStringLocalizer<MultitrackResources> T
+@inject MarketingApiClient Api
+@inject IJSRuntime JS
+
+<section class="capture-panel" aria-labelledby="capture-title">
+    <header class="capture-head">
+        <h2 id="capture-title">@T["Title"]</h2>
+        <button type="button" class="btn btn-outline-primary" disabled="@busy" @onclick="RefreshAsync">@T["Refresh"]</button>
+    </header>
+    @if (error is not null) { <p class="alert alert-warning" role="alert">@T[error]</p> }
+    @if (busy) { <p role="status">@T["Working"]</p> }
+    <div class="capture-grid">
+        <section class="capture-card">
+            <h3>@T["Sources"]</h3>
+            @if (capabilities?.Sources.Count > 0)
+            {
+                <div class="capture-fields">
+                    @foreach (var source in capabilities.Sources)
+                    {
+                        <div class="capture-source" @key="source.SourceId">
+                            <label><input type="checkbox" checked="@selected.Contains(source.SourceId)" disabled="@(!CanManage || ActiveSession || busy)"
+                                @onchange="() => ToggleSource(source)" /> @Role(source.Role) · @source.Label</label>
+                            @if (selected.Contains(source.SourceId))
+                            {
+                                <label><input type="checkbox" checked="@required.Contains(source.SourceId)" disabled="@(!CanManage || ActiveSession || busy)"
+                                    @onchange="() => ToggleRequired(source)" /> @T["Required"]</label>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else { <p class="capture-hint">@T[capabilities?.Available == true ? "ApproveSources" : "Connect"]</p> }
+            <label>@T["Maximum"] <input class="form-control form-control-sm" type="number" min="1" max="3600" @bind="maximum"
+                disabled="@(!CanManage || ActiveSession || busy)" /></label>
+            <div class="capture-settings">
+                <label>@T["CaptureSize"] <select class="form-select form-select-sm" @bind="captureHeight" disabled="@(!CanManage || ActiveSession || busy)">
+                    <option value="720">1280 × 720</option><option value="1080">1920 × 1080</option></select></label>
+                <label>@T["FrameRate"] <select class="form-select form-select-sm" @bind="captureFps" disabled="@(!CanManage || ActiveSession || busy)">
+                    <option value="30">30</option><option value="50">50</option><option value="60">60</option></select></label>
+            </div>
+            @if (sessions.Count > 0)
+            {
+                <label>@T["Session"]
+                    <select class="form-select form-select-sm" value="@session?.Id" disabled="@busy" @onchange="ChangeSession">
+                        @foreach (var item in sessions) { <option value="@item.Id">@Short(item.Id) · @State(item.State)</option> }
+                    </select>
+                </label>
+            }
+            @if (sessionCursor.HasValue)
+            {
+                <button class="btn btn-link" type="button" disabled="@busy" @onclick="MoreSessions">@T["OlderSessions"]</button>
+            }
+            <div class="capture-actions">
+                <button type="button" class="btn btn-primary" @onclick="StartAsync" disabled="@(!CanStart)">@T["Start"]</button>
+                <button type="button" class="btn btn-outline-primary" @onclick='() => ChangeStateAsync("stop")' disabled="@(!CanManage || busy || session?.State != "recording")">@T["Stop"]</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick='() => ChangeStateAsync("cancel")' disabled="@(!CanManage || busy || session?.State is not ("created" or "starting" or "recording"))">@T["Cancel"]</button>
+            </div>
+            @if (session is not null) { <span role="status">@T["Session"] · @State(session.State)</span> }
+            @if (HasManifest) { <button type="button" class="btn btn-link" disabled="@busy" @onclick="OpenManifestAsync">@T[clips.Count > 0 ? "ReplaceSession" : "UseSession"]</button> }
+            @if (manifest is not null)
+            {
+                var issues = manifest.Discontinuities ?? [];
+                var dropped = manifest.Tracks.SelectMany(t=>t.Segments).Sum(s=>(decimal)s.DroppedFrames);
+                <details class="capture-quality">
+                    <summary>@T["CaptureQuality",dropped,issues.Count]</summary>
+                    <ul>
+                        @foreach (var track in manifest.Tracks)
+                        {
+                            <li>@Role(track.Role) · @T["SegmentCount",track.Segments.Count]
+                                @if (track.Kind == "video") { <span> · @T["DroppedFrames",track.Segments.Sum(s=>(decimal)s.DroppedFrames)]</span> }
+                            </li>
+                        }
+                    </ul>
+                    @if (issues.Count > 0)
+                    {
+                        <ol>
+                            @foreach (var issue in issues.Take(visibleIssues))
+                            {
+                                var affected = manifest.Tracks.FirstOrDefault(track=>track.TrackId==issue.TrackId);
+                                <li><strong>@Seconds(issue.AtUs)</strong> · @(affected is null ? T["Asset"].Value : Role(affected.Role))
+                                    @if (affected?.Required == false) { <span>(@T["Optional"])</span> }
+                                    · @T[IssueLabel(issue.Code)] <code>@issue.Code</code>
+                                </li>
+                            }
+                        </ol>
+                        @if (issues.Count>visibleIssues)
+                        {
+                            <button type="button" class="btn btn-link" @onclick="() => visibleIssues+=25">@T["MoreIssues"]</button>
+                        }
+                    }
+                </details>
+            }
+        </section>
+
+        <section class="capture-card">
+            <div class="capture-head"><h3>@T["Library"]</h3>
+                @if (CanManage)
+                {
+                    <label class="btn btn-primary capture-upload">@T["Import"]
+                        <InputFile OnChange="ImportAsync" aria-label="@T["Import"]" accept="video/mp4,video/webm,audio/mp4,audio/webm,audio/mpeg,audio/wav,.wav" disabled="@busy" />
+                    </label>
+                }
+            </div>
+            @if (library.Count == 0) { <p class="capture-hint">@T["EmptyLibrary"]</p> }
+            else
+            {
+                <div class="capture-scroll"><table><thead><tr><th>@T["Asset"]</th><th>@T["Type"]</th><th>@T["Duration"]</th><th></th></tr></thead>
+                    <tbody>@foreach (var asset in library)
+                    {
+                        <tr @key="asset.AssetId"><td>@AssetLabel(asset)</td><td>@Role(asset.Kind)</td><td>@Seconds(asset.DurationUs)</td>
+                            <td><button type="button" class="btn btn-sm btn-outline-primary" disabled="@(!CanManage || busy)" @onclick="() => Add(asset)">@T["Add"]</button></td></tr>
+                    }</tbody></table></div>
+            }
+            @if (libraryCursor.HasValue)
+            {
+                <button class="btn btn-link" type="button" disabled="@busy" @onclick="MoreAssets">@T["OlderAssets"]</button>
+            }
+        </section>
+    </div>
+
+    <section class="capture-card">
+        <h3>@T["Timeline"]</h3>
+        @if (clips.Count == 0) { <p class="capture-hint">@T["EmptyTimeline"]</p> }
+        else
+        {
+            @if (clips.Any(c => c.RecordedTrack.HasValue))
+            {
+                <details class="capture-track-controls">
+                    <summary>@T["TrackControls"]</summary>
+                    @foreach (var track in clips.Where(c => c.RecordedTrack.HasValue).GroupBy(c => c.RecordedTrack!.Value))
+                    {
+                        var group = track.ToArray();
+                        <fieldset class="capture-settings" disabled="@(!CanManage || busy)" @key="track.Key">
+                            <legend>@Role(group[0].TrackRole) · @T["TrackNumber",track.Key+1]</legend>
+                            <label><input type="checkbox" checked="@group.All(c=>c.Active)" @onchange="args => SetTrackActive(track.Key,args)" />@T["Active"]</label>
+                            <label>@T["TrackStart"] <input type="number" step="0.000001" min="0" max="3600"
+                                value="@group.Min(c=>c.PositionSeconds).ToString(CultureInfo.InvariantCulture)" @onchange="args => MoveTrack(track.Key,args)" /></label>
+                            @if (group[0].Asset.Kind == "audio")
+                            {
+                                <label>@T["Gain"] <input type="number" min="-96" max="24" step="0.1"
+                                    value="@TrackGain(group)" @onchange="args => SetTrackGain(track.Key,args)" /></label>
+                            }
+                        </fieldset>
+                    }
+                </details>
+            }
+            <div class="capture-scroll"><table class="capture-editor"><thead><tr>
+                @foreach (var key in ClipColumns) { <th scope="col">@T[key]</th> }
+            </tr></thead><tbody>
+                @foreach (var clip in clips.Take(visibleClips))
+                {
+                    <tr @key="clip">
+                        <td>@clip.Label
+                            @if (clip.Asset.Kind == "video")
+                            {
+                                <details><summary>@T["Inset"]</summary>
+                                    <fieldset disabled="@(!CanManage || busy)">
+                                        <label><input type="checkbox" checked="@clip.Inset" @onchange="() => clip.ToggleInset(CanvasWidth,CanvasHeight)" />@T["UseInset"]</label>
+                                        @if (clip.Inset)
+                                        {
+                                            <label>@T["Left"] <input type="number" step="2" min="0" max="@CanvasWidth" @bind="clip.X" /></label>
+                                            <label>@T["Top"] <input type="number" step="2" min="0" max="@CanvasHeight" @bind="clip.Y" /></label>
+                                            <label>@T["Width"] <input type="number" step="2" min="2" max="@CanvasWidth" @bind="clip.Width" /></label>
+                                            <label>@T["Height"] <input type="number" step="2" min="2" max="@CanvasHeight" @bind="clip.Height" /></label>
+                                        }
+                                    </fieldset>
+                                </details>
+                            }
+                        </td>
+                        <td><input aria-label="@T["SourceStart"]" type="number" min="0" max="3600" step="0.000001" @bind="clip.SourceSeconds" disabled="@(!CanManage || busy)" /></td>
+                        <td><input aria-label="@T["Position"]" type="number" min="0" max="3600" step="0.000001" @bind="clip.PositionSeconds" disabled="@(!CanManage || busy)" /></td>
+                        <td><input aria-label="@T["ClipDuration"]" type="number" min="0.000001" max="3600" step="0.000001" @bind="clip.DurationSeconds" disabled="@(!CanManage || busy)" /></td>
+                        <td><input aria-label="@T["Layer"]" type="number" min="0" max="255" @bind="clip.Layer" disabled="@(!CanManage || busy)" /></td>
+                        <td>@if (clip.Asset.Kind == "audio")
+                            { <input aria-label="@T["Gain"]" type="number" min="-96" max="24" step="0.1" @bind="clip.GainDb" disabled="@(!CanManage || busy)" /> }</td>
+                        <td><input aria-label="@T["Active"]" type="checkbox" @bind="clip.Active" disabled="@(!CanManage || busy)" /></td>
+                        <td><button type="button" class="btn btn-sm btn-link" disabled="@(!CanManage || busy)" @onclick="() => clips.Remove(clip)">@T["Remove"]</button></td>
+                    </tr>
+                }
+            </tbody></table></div>
+            @if (clips.Count > visibleClips) { <button class="btn btn-link" type="button" @onclick="() => visibleClips += 40">@T["More"]</button> }
+            <div class="capture-settings">
+                <label>@T["OutputDuration"] <input type="number" class="form-control" min="0.017" max="3600" step="0.000001" @bind="duration" disabled="@(!CanManage || busy)" /></label>
+                <label>@T["Format"] <select class="form-select" @bind="format" disabled="@(!CanManage || busy)">
+                    <option value="landscape">16:9</option><option value="portrait">9:16</option></select></label>
+            </div>
+            @if (!ValidTimeline) { <p class="capture-hint">@T["InvalidTimeline"]</p> }
+        }
+        <button type="button" class="btn btn-primary capture-render" disabled="@(!CanManage || busy || !ValidTimeline || JobRunning)" @onclick="RenderAsync">@T["Render"]</button>
+    </section>
+
+    @if (CanManage)
+    {
+        <details class="capture-card">
+            <summary>@T["Production"]</summary>
+            <fieldset disabled="@busy">
+                <label>@T["Brief"] <textarea class="form-control" maxlength="2000" @bind="brief"></textarea></label>
+                <label>@T["Target"] <input type="number" class="form-control" min="5" max="180" @bind="targetSeconds" @bind:after="ResetMusicConsent" /></label>
+                <label>@T["Language"] <select class="form-select" @bind="narrationLanguage" @bind:after="ResetVoiceConsent">
+                    @foreach (var language in Languages) { <option value="@language">@T["Lang_" + language]</option> }
+                </select></label>
+                <div class="capture-actions">
+                    <button type="button" class="btn btn-outline-primary" disabled="@(!ValidBrief)" @onclick="PlanAsync">@T["Plan"]</button>
+                    <button type="button" class="btn btn-outline-primary" disabled="@(!ValidBrief || !HasManifest)" @onclick="AnalyzeAsync">@T["Analyze"]</button>
+                </div>
+                @if (plan is not null)
+                {
+                    <p>@plan.Summary</p><ol>@foreach (var shot in plan.Shots) { <li><strong>@shot.Title</strong> · @shot.Direction (@shot.DurationSeconds s)</li> }</ol>
+                }
+                @if (cut is not null)
+                {
+                    <p>@cut.Summary</p><ol>@foreach (var part in cut.Segments) { <li>@Seconds(part.StartMs * 1000)–@Seconds(part.EndMs * 1000) · @part.Reason</li> }</ol>
+                    <button class="btn btn-outline-primary" type="button" @onclick="ApplyCut">@T["ApplyCut"]</button>
+                }
+                @if (manifest is not null && narrationAvailable)
+                {
+                    <label>@T["Script"] <textarea class="form-control" maxlength="650" @bind="script" @bind:after="ResetVoiceConsent"></textarea></label>
+                    <label><input type="checkbox" @bind="voiceConsent" /> @T["VoiceConsent"]</label>
+                    <button type="button" class="btn btn-outline-primary" disabled="@(!voiceConsent || string.IsNullOrWhiteSpace(script))" @onclick="VoiceAsync">@T["Voice"]</button>
+                }
+                <label>@T["MusicPrompt"] <textarea class="form-control" maxlength="1000" @bind="musicPrompt" @bind:after="ResetMusicConsent"></textarea></label>
+                <label><input type="checkbox" @bind="musicConsent" /> @T["MusicConsent",targetSeconds]</label>
+                <button type="button" class="btn btn-outline-primary" disabled="@(!musicConsent || string.IsNullOrWhiteSpace(musicPrompt) || targetSeconds is < 5 or > 180)" @onclick="MusicAsync">@T["Music"]</button>
+            </fieldset>
+        </details>
+    }
+    @if (job is not null)
+    {
+        <section class="capture-card" aria-live="polite">
+            <h3>@T["Result"] · @Short(job.Id)</h3><p>@State(job.State)</p>
+            @if (CanManage && job.State is "failed" or "cancelled")
+            {
+                <button class="btn btn-outline-primary" type="button" disabled="@busy" @onclick="RetryRenderAsync">@T["RetryRender"]</button>
+            }
+            @if (job.Result is { TechnicalQaPassed: true, Sha256: not null } result)
+            {
+                <p>@T["Verified"] <code>@result.Sha256</code></p>
+                <video @key="job.Id" src="@VideoUrl" controls playsinline preload="metadata" aria-label="@T["Playback"]"></video>
+                <a class="btn btn-link" href="@VideoUrl" download>@T["Download"]</a>
+                @if (review?.Approved is bool approved) { <p>@T[approved ? "Approved" : "Rejected"]</p> }
+                @if (CanManage)
+                {
+                    <details class="capture-critique">
+                        <summary>@T["CreativeAdvice"]</summary>
+                        <fieldset disabled="@busy">
+                            <label>@T["Brief"] <textarea class="form-control" maxlength="2000" @bind="brief"></textarea></label>
+                            <label>@T["CallToAction"] <input class="form-control" type="text" maxlength="240" @bind="callToAction" /></label>
+                            <label>@T["FilmLanguage"] <select class="form-select" @bind="narrationLanguage" @bind:after="ResetVoiceConsent">
+                                @foreach (var language in Languages) { <option value="@language">@T["Lang_" + language]</option> }
+                            </select></label>
+                            <label><input type="checkbox" @bind="CritiqueConsent" />@T["CritiqueConsent"]</label>
+                            <button type="button" class="btn btn-outline-primary" disabled="@(!CritiqueConsent || string.IsNullOrWhiteSpace(brief))"
+                                @onclick="CritiqueAsync">@T["RequestCritique"]</button>
+                        </fieldset>
+                        @if (critique is not null && critiqueIdentity == CritiqueIdentity)
+                        {
+                            <p>@critique.Summary</p>
+                            <ul>@foreach (var item in critique.Findings)
+                            {
+                                <li><strong>@Seconds(item.SourceTimeUs)</strong> · @item.Observation <span>@item.Suggestion</span></li>
+                            }</ul>
+                        }
+                    </details>
+                    <label><input type="checkbox" aria-label="@T["Watched"]" @bind="watched" /> @T["Watched"]</label>
+                    <div class="capture-actions">
+                        <button class="btn btn-outline-primary" type="button" disabled="@(!watched || busy)" @onclick="() => ReviewAsync(true)">@T["Approve"]</button>
+                        <button class="btn btn-outline-secondary" type="button" disabled="@(!watched || busy)" @onclick="() => ReviewAsync(false)">@T["Reject"]</button>
+                    </div>
+                }
+            }
+        </section>
+    }
+</section>
+

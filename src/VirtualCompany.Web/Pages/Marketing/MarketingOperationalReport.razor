@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @inject MarketingOperationalApiClient Reports
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Marketing.MarketingOutcomeResources> OfferText
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @using System.Globalization
@@ -15,6 +16,16 @@
     </nav>
     <section class="vc-panel marketing-report-filters">
         <label>@MarketingText["FromUtc"]<input type="date" @bind="from" /></label><label>@MarketingText["UntilUtc"]<input type="date" @bind="to" /></label>
+        <label>@OfferText["CatalogOffer"]
+            <select @bind="offering">
+                <option value="">@OfferText["AllOfferings"]</option>
+                <option value="@Guid.Empty">@OfferText["UnassignedOffer"]</option>
+                @foreach (var entry in campaignChoices.Where(x => x.OfferingId.HasValue).DistinctBy(x => x.OfferingId))
+                {
+                    <option value="@entry.OfferingId">@entry.OfferingName</option>
+                }
+            </select>
+        </label>
         <label>@MarketingText["Campaign"]<select @bind="campaign"><option value="">@MarketingText["AllCampaigns"]</option>@foreach (var item in campaignChoices) { <option value="@item.Id">@item.Name</option> }</select></label>
         <label>@MarketingText["Currency"]<input @bind="currency" @bind:event="oninput" maxlength="3" placeholder="@MarketingText["SeparateCurrencies"]" /></label>
         @if (Kind == "delivery") { <label>@MarketingText["DeliveryState"]<select @bind="state"><option value="">@MarketingText["AllStates"]</option>@foreach (var item in DeliveryStates) { <option value="@item">@MarketingJourneyRoutes.State(item, MarketingText)</option> }</select></label> }
@@ -32,7 +43,7 @@
         </section>
         <section class="marketing-report-totals" aria-label="@MarketingText["ReportTotals"]">
             @if (Kind == "delivery") { @foreach (var group in report.Deliveries.GroupBy(x => x.State)) { <article class="vc-panel"><span>@MarketingJourneyRoutes.State(group.Key, MarketingText)</span><strong>@group.Count()</strong></article> } }
-            else if (Kind == "spend") { @foreach (var group in report.Spend.Where(x => x.Cost.HasValue && x.Currency is not null).GroupBy(x => x.Currency)) { <article class="vc-panel"><span>@MarketingText["KnownCost", group.Key ?? MarketingText["UnknownCurrency"].Value]</span><strong>@group.Sum(x => x.Cost!.Value).ToString("N2")</strong><small>@MarketingText["RecordedOnly"]</small></article> } }
+            else if (Kind == "spend") { @foreach (var group in report.Spend.Where(x => x.Cost.HasValue && x.Currency is not null).GroupBy(x => x.Currency)) { <article class="vc-panel"><span>@MarketingText["KnownCost", group.Key ?? MarketingText["UnknownCurrency"].Value]</span><strong class="vc-amount">@group.Sum(x => x.Cost!.Value).ToString("N2")</strong><small>@MarketingText["RecordedOnly"]</small></article> } }
             else { <article class="vc-panel"><span>@MarketingText["CampaignsWithLeads"]</span><strong>@report.Campaigns.Count(x => x.ObservedLeads.HasValue)</strong><small>@MarketingText["UnknownOutcomes"]</small></article> }
             <article class="vc-panel"><span>@MarketingText["MissingCampaignBudget"]</span><strong>@report.Campaigns.Count(x => !x.Budget.HasValue)</strong></article>
         </section>
@@ -48,6 +59,31 @@
             else
             {
                 <h2>@MarketingText["IncludedCampaigns"]</h2>@if (report.Campaigns.Count == 0) { <p>@MarketingText["NoRecords"]</p> }
+                @if (Kind == "leads")
+                {
+                    <h3>@OfferText["InquiryCohort"]</h3>
+                    <table>
+                        <thead><tr><th>@MarketingText["Campaign"]</th><th>@OfferText["CatalogOffer"]</th>
+                            <th>@OfferText["InquiryCount"]</th><th>@OfferText["QualifiedCount"]</th>
+                            <th>@OfferText["AcceptedCount"]</th><th>@OfferText["DemoCount"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in report.Campaigns)
+                            {
+                                <tr>
+                                    <td><a href="@ReviewPath(row.Id, null)">@row.Name</a></td>
+                                    <td>
+                                        @if (row.RevisionId is Guid revision)
+                                        {
+                                            <a href="@($"/products?companyId={CompanyId:D}&revisionId={revision:D}")">@row.OfferingName · v@(row.Revision)</a>
+                                        }
+                                        else { @OfferText["UnassignedOffer"] }
+                                    </td>
+                                    <td>@row.Inquiries</td><td>@row.Qualified</td><td>@row.Accepted</td><td>@row.Demos</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
                 <table><thead><tr><th>@MarketingText["Campaign"]</th><th>@MarketingText["RecordedBudget"]</th><th>@MarketingText["KnownSpend"]</th><th>@MarketingText["SpendMinusBudget"]</th><th>@MarketingText["AvailableLeads"]</th><th>@MarketingText["AttributionContacts"]</th><th>@MarketingText["Coverage"]</th></tr></thead><tbody>
                 @foreach (var item in report.Campaigns) { <tr><td><a href="@ReviewPath(item.Id, null)">@item.Name</a></td><td>@Amount(item.Budget, item.Currency, MarketingText["MissingBudget"])</td><td>@Amount(item.KnownSpend, item.Currency, MarketingText["UnknownSpend"])</td><td>@Amount(item.KnownSpend.HasValue && item.Budget.HasValue ? item.KnownSpend - item.Budget : null, item.Currency, MarketingText["UnavailableValue"]) · @MarketingText["RecordedCostOnly"]</td><td>@(item.ObservedLeads?.ToString("N0") ?? MarketingText["UnavailableOutcomes"])</td><td>@item.AttributedSubjects / @item.OutcomeSubjects</td><td>@string.Join(" ", item.Gaps)</td></tr> }
                 </tbody></table>
@@ -63,6 +99,7 @@
     [SupplyParameterFromQuery] public Guid? CompanyId { get; set; }
     [SupplyParameterFromQuery] public DateTime? FromUtc { get; set; }
     [SupplyParameterFromQuery] public DateTime? ToUtc { get; set; }
+    [SupplyParameterFromQuery] public Guid? OfferingId { get; set; }
     [SupplyParameterFromQuery] public Guid? CampaignId { get; set; }
     [SupplyParameterFromQuery] public string? Currency { get; set; }
     [SupplyParameterFromQuery] public string? State { get; set; }
@@ -71,7 +108,7 @@
     private MarketingOperationalReportViewModel? report;
     private IReadOnlyList<MarketingCampaignEvidenceViewModel> campaignChoices = [];
     private Guid? choicesCompany;
-    private DateTime from, to; private string campaign = "", currency = "", state = "";
+    private DateTime from, to; private string offering = "", campaign = "", currency = "", state = "";
     private bool loading, prepared; private string? error; private int version; private bool disposed;
     private CancellationTokenSource? read;
     private static readonly string[] DeliveryStates = ["proposed", "awaiting_approval", "queued", "dispatching", "dispatched", "delivered", "failed", "retry_scheduled", "ambiguous", "cancelled"];
@@ -82,11 +119,13 @@
     protected override async Task OnParametersSetAsync()
     {
         from = FromUtc ?? DateTime.UtcNow.Date.AddDays(-30); to = ToUtc ?? DateTime.UtcNow.Date.AddDays(1);
+        offering = OfferingId?.ToString("D") ?? "";
         campaign = CampaignId?.ToString("D") ?? ""; currency = Currency ?? ""; state = State ?? "";
         await LoadAsync();
     }
     private MarketingOperationalFilterViewModel Filter => new(DateTime.SpecifyKind(from, DateTimeKind.Utc), DateTime.SpecifyKind(to, DateTimeKind.Utc),
-        string.IsNullOrWhiteSpace(campaign) ? null : Guid.Parse(campaign), currency, Kind == "delivery" ? state : null);
+        string.IsNullOrWhiteSpace(campaign) ? null : Guid.Parse(campaign), currency, Kind == "delivery" ? state : null,
+        string.IsNullOrWhiteSpace(offering) ? null : Guid.Parse(offering));
     private async Task LoadAsync()
     {
         var current = ++version; read?.Cancel(); read?.Dispose(); read = new(); var ct = read.Token;
@@ -97,7 +136,7 @@
             if (CompanyId is not Guid id || id == Guid.Empty) throw new MarketingApiException(MarketingText["ChooseReportCompany"]);
             if (Kind is not ("delivery" or "spend" or "leads")) throw new MarketingApiException(MarketingText["ChooseReport"]);
             var result = await Reports.ReportAsync(id, Filter, ct);
-            if (!disposed && current == version) { report = result; campaignChoices = result.Campaigns.Concat(Filter.CampaignId.HasValue ? campaignChoices : []).DistinctBy(x => x.Id).OrderBy(x => x.Name).ToArray(); }
+            if (!disposed && current == version) { report = result; campaignChoices = result.Campaigns.Concat(Filter.CampaignId.HasValue || Filter.OfferingId.HasValue ? campaignChoices : []).DistinctBy(x => x.Id).OrderBy(x => x.Name).ToArray(); }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex) when (ex is MarketingApiException or FormatException or ArgumentException)
@@ -109,7 +148,7 @@
         try { var filter = Filter; Navigation.NavigateTo(ReportPath(Kind)); }
         catch (FormatException) { error = MarketingText["InvalidCampaignId"]; report = null; prepared = false; }
     }
-    private string ReportPath(string kind) => MarketingJourneyRoutes.Build($"/marketing/reports/{kind}?fromUtc={from:yyyy-MM-dd}&toUtc={to:yyyy-MM-dd}&campaignId={campaign}&currency={Uri.EscapeDataString(currency)}&state={Uri.EscapeDataString(kind == "delivery" ? state : "")}", CompanyId ?? Guid.Empty, Navigation.Uri);
+    private string ReportPath(string kind) => MarketingJourneyRoutes.Build($"/marketing/reports/{kind}?fromUtc={from:yyyy-MM-dd}&toUtc={to:yyyy-MM-dd}&campaignId={campaign}&offeringId={offering}&currency={Uri.EscapeDataString(currency)}&state={Uri.EscapeDataString(kind == "delivery" ? state : "")}", CompanyId ?? Guid.Empty, Navigation.Uri);
     private string ReviewPath(Guid? campaignId, Guid? briefId) => MarketingJourneyRoutes.Build(MarketingJourneyRoutes.Review(CompanyId ?? Guid.Empty, campaignId, briefId, Origin), CompanyId ?? Guid.Empty, Navigation.Uri, returnToCurrent: true);
     private string CampaignName(Guid? id) => report?.Campaigns.FirstOrDefault(x => x.Id == id)?.Name ?? MarketingText["ContentDelivery"];
     private string Amount(decimal? value, string? unit, string missing) => value.HasValue ? $"{value.Value:N2} {unit ?? MarketingText["UnknownCurrency"]}" : missing;

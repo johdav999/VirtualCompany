@@ -1,3 +1,4 @@
+@inject IStringLocalizer<StatementResources> StatementText
 @page "/finance/accounting/reports"
 @inherits FinancePageBase
 @rendermode InteractiveServer
@@ -10,7 +11,7 @@
     @if (IsStatementView && AccessState.CompanyId is Guid statementCompanyId)
     {
         <div class="statement-page">
-            <nav class="statement-breadcrumb" aria-label="Breadcrumb"><a href="@BuildAccountingPath("/finance")">@StatementLabel("Ekonomi", "Finance")</a><span>/</span><a href="@BuildAccountingPath(FinanceRoutes.AccountingCloseWorkspace)">@StatementLabel("Bokföring", "Accounting")</a><span>/</span>@StatementLabel("Rapporter", "Reports")</nav>
+            <nav class="statement-breadcrumb" aria-label="@FinanceText["Breadcrumb"]"><a href="@BuildAccountingPath("/finance")">@StatementText["Finance"].Value</a><span>/</span><a href="@BuildAccountingPath(FinanceRoutes.AccountingCloseWorkspace)">@StatementText["Accounting"].Value</a><span>/</span>@StatementText["Reports"].Value</nav>
             <FinancialStatementWorkspace CompanyId="@statementCompanyId" ReportKind="@View" Periods="@Periods" InitialPeriodId="@SelectedPeriodId" />
         </div>
     }

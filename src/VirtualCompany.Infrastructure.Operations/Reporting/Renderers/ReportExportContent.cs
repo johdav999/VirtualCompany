@@ -11,7 +11,7 @@ internal static class ReportExportContent
     internal static ReportResult Result(ReportRunDetail run)
     {
         if (run.Result is null || run.Result.Blockers.Count > 0 || run.Summary.Status != "completed")
-            throw new ReportingException("report_export_unavailable", "Open a completed report before downloading it.");
+            throw new ReportingException("report_export_unavailable", ReportExportLabels.Get("OpenACompletedReportBeforeDownloadingIt"));
         ReportChartValidation.Validate(run.Result);
         return run.Result;
     }
@@ -23,14 +23,14 @@ internal static class ReportExportContent
     internal static IEnumerable<string[]> Metadata(ReportRunDetail run)
     {
         var result = Result(run);
-        yield return ["Report", result.Title];
-        yield return ["Report key", result.ReportKey];
-        yield return ["Company", run.Summary.CompanyId.ToString()];
-        yield return ["Run", run.Summary.Id.ToString()];
-        yield return ["Generated UTC", result.GeneratedUtc.ToString("O", CultureInfo.InvariantCulture)];
-        yield return ["Basis", result.Basis];
-        yield return ["Calculation version", result.CalculationVersion];
-        yield return ["Evidence checksum", run.Summary.Checksum ?? ""];
+        yield return [ReportExportLabels.Get("Report"), result.Title];
+        yield return [ReportExportLabels.Get("ReportKey"), result.ReportKey];
+        yield return [ReportExportLabels.Get("Company"), run.Summary.CompanyId.ToString()];
+        yield return [ReportExportLabels.Get("Run"), run.Summary.Id.ToString()];
+        yield return [ReportExportLabels.Get("GeneratedUtc"), result.GeneratedUtc.ToString("O", CultureInfo.InvariantCulture)];
+        yield return [ReportExportLabels.Get("Basis"), result.Basis];
+        yield return [ReportExportLabels.Get("CalculationVersion"), result.CalculationVersion];
+        yield return [ReportExportLabels.Get("EvidenceChecksum"), run.Summary.Checksum ?? ""];
         foreach (var parameter in result.Parameters.Values.OrderBy(x => x.Key, StringComparer.Ordinal))
             yield return [parameter.Key, parameter.Value];
         if (result.ReportKey == "reporting.pack" && result.NativePayload is { ValueKind: JsonValueKind.Array } payload)
@@ -39,16 +39,16 @@ internal static class ReportExportContent
             foreach (var child in children)
             {
                 var prefix = child.Title + " - ";
-                yield return [prefix + "report key", child.ReportKey];
-                yield return [prefix + "basis", child.Basis];
-                yield return [prefix + "calculation version", child.CalculationVersion];
-                yield return [prefix + "generated UTC", child.GeneratedUtc.ToString("O", CultureInfo.InvariantCulture)];
+                yield return [prefix + ReportExportLabels.Get("ChildReportKey"), child.ReportKey];
+                yield return [prefix + ReportExportLabels.Get("ChildBasis"), child.Basis];
+                yield return [prefix + ReportExportLabels.Get("ChildCalculationVersion"), child.CalculationVersion];
+                yield return [prefix + ReportExportLabels.Get("ChildGeneratedUtc"), child.GeneratedUtc.ToString("O", CultureInfo.InvariantCulture)];
                 foreach (var parameter in child.Parameters.Values.OrderBy(x => x.Key, StringComparer.Ordinal))
                     yield return [prefix + parameter.Key, parameter.Value];
             }
         }
         foreach (var warning in result.Warnings)
-            yield return ["Coverage - " + warning.Code, warning.Message];
+            yield return [ReportExportLabels.Get("Coverage") + warning.Code, warning.Message];
     }
 
     internal static ReportDownload Download(ReportRunDetail run, string format, string contentType, byte[] bytes) =>

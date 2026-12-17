@@ -1,6 +1,7 @@
 @using System.Globalization
 @inject IStringLocalizer<CommonResources> CommonText
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostingEnvironment
+@inject ILogger<CompanyContextDiagnostics> CompanyContextLogger
 <!DOCTYPE html>
 <html lang="@CultureInfo.CurrentUICulture.Name">
 <head>
@@ -10,7 +11,7 @@
     <base href="/" />
     <script src="js/sales-room-entry.js"></script>
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="css/app.css?v=20260825-swedish-statutory-reporting" />
+    <link rel="stylesheet" href="css/app.css?v=20261217-amounts" />
     <link rel="stylesheet" href="css/guided-documents.css?v=20260814-collapsible-documents" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="stylesheet" href="@Assets["VirtualCompany.Web.styles.css"]?v=@stylesVersion" />
@@ -48,6 +49,11 @@
             </div>
         </section>
     </div>
+    <script src="js/supportCustomerAccess.js"></script>
+    @if (CompanyContextLogger.IsEnabled(LogLevel.Debug))
+    {
+        <script src="js/company-context-diagnostics.js"></script>
+    }
     <script src="_framework/blazor.web.js"></script>
     <script src="js/localization.js"></script>
     <script src="js/appShell.js"></script>

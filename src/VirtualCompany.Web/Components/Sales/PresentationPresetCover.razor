@@ -2,11 +2,11 @@
 <div class="preset-cover">
  @if (SlideId is Guid slide && !failed)
  {
-  <img src="@SalesPresentationPresetApiClient.CoverUrl(CompanyId, PresetId, slide)" alt="@($"First slide of {Name}")" loading="lazy" decoding="async" @onerror="() => failed = true" />
+  <img src="@SalesPresentationPresetApiClient.CoverUrl(CompanyId, PresetId, slide)" alt="@WorkspaceText["AccessibleCoverSlide", Name]" loading="lazy" decoding="async" @onerror="() => failed = true" />
  }
  else
  {
-  <span>@(Processing ? "Preparing slide preview…" : "No slide preview")</span>
+  <span>@(Processing ? SalesText["PreparingSlidePreview"].Value : SalesText["NoSlidePreview"].Value)</span>
  }
 </div>
 @code {

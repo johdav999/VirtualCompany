@@ -8,6 +8,43 @@ namespace VirtualCompany.Web.Contract.Tests;
 public sealed class SupportOperationalWireContractTests
 {
     [Fact]
+    public async Task Customer_tier_settings_require_admin_and_scope_the_customer_to_the_current_company()
+    {
+        using var factory = new TestWebApplicationFactory();
+        var company = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var staff = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var foreignCustomer = Guid.NewGuid();
+        await factory.SeedAsync(db =>
+        {
+            db.Companies.AddRange(new Company(company, "Support"), new Company(other, "Second company"));
+            db.Users.Add(new User(owner, "support-sla@example.test", "Support owner", "dev-header", "support-sla-owner"));
+            db.Users.Add(new User(staff, "support-sla-staff@example.test", "Support staff", "dev-header", "support-sla-staff"));
+            db.CompanyMemberships.Add(new CompanyMembership(Guid.NewGuid(), company, owner, CompanyMembershipRole.Owner, CompanyMembershipStatus.Active));
+            db.CompanyMemberships.Add(new CompanyMembership(Guid.NewGuid(), company, staff, CompanyMembershipRole.SupportSupervisor, CompanyMembershipStatus.Active));
+            db.CustomerCompanies.AddRange(new CustomerCompany(customer, company, "Clinic"), new CustomerCompany(foreignCustomer, other, "Other clinic"));
+            return Task.CompletedTask;
+        });
+        using var http = factory.CreateClient();
+        http.DefaultRequestHeaders.Add("X-Dev-Auth-Subject", "support-sla-owner");
+        http.DefaultRequestHeaders.Add("X-Dev-Auth-Email", "support-sla@example.test");
+        var client = new SupportApiClient(http, transport: new CompanyApiTransport(http));
+        var own = await client.SetCustomerTierAsync(company, customer, "Priority");
+        Assert.Equal("Priority", own.Tier);
+        Assert.Equal(customer, Assert.Single(await client.FindSlaCustomersAsync(company, "Clinic")).CustomerId);
+        await Assert.ThrowsAsync<SupportApiException>(() => client.SetCustomerTierAsync(company, foreignCustomer, "Priority"));
+        await Assert.ThrowsAsync<SupportApiException>(() => client.SetCustomerTierAsync(other, foreignCustomer, "Priority"));
+        using var staffHttp = factory.CreateClient();
+        staffHttp.DefaultRequestHeaders.Add("X-Dev-Auth-Subject", "support-sla-staff");
+        staffHttp.DefaultRequestHeaders.Add("X-Dev-Auth-Email", "support-sla-staff@example.test");
+        var staffClient = new SupportApiClient(staffHttp, transport: new CompanyApiTransport(staffHttp));
+        await Assert.ThrowsAsync<SupportApiException>(() => staffClient.SetCustomerTierAsync(company, customer, "Other"));
+        Assert.Equal("Priority", Assert.Single(await client.FindSlaCustomersAsync(company, "Clinic")).Tier);
+    }
+
+    [Fact]
     public async Task Real_support_contract_preserves_calendar_cases_waiting_and_delivery_evidence()
     {
         using var factory = new TestWebApplicationFactory(); var company = Guid.NewGuid(); var user = Guid.NewGuid(); var caseId = Guid.NewGuid();

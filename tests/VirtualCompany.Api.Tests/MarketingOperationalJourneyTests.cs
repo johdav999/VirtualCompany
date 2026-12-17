@@ -71,6 +71,17 @@ public sealed class MarketingOperationalJourneyTests : IDisposable
     private string ReportRoute(string suffix = "") => $"api/marketing/operational/report?fromUtc={Uri.EscapeDataString(now.AddDays(-2).ToString("O"))}&toUtc={Uri.EscapeDataString(now.AddDays(1).ToString("O"))}{suffix}";
 
     [Fact]
+    public async Task Campaign_picker_requires_marketing_responsibility_and_retains_real_campaign_identity()
+    {
+        await Seed();
+        using var owner = Client();
+        var rows = await owner.GetFromJsonAsync<VirtualCompany.Shared.Contracts.Marketing.MarketingCampaignCard[]>("api/marketing/operational/campaigns");
+        Assert.Contains(rows!, x => x.Id == campaign);
+        using var member = Client("p05-member");
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("api/marketing/operational/campaigns")).StatusCode);
+    }
+
+    [Fact]
     public async Task Reports_reconcile_known_costs_currencies_outcomes_and_delivery_without_writing()
     {
         await Seed(); using var client = Client();
@@ -149,6 +160,45 @@ public sealed class MarketingOperationalJourneyTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"api/marketing/channel-actions/{staleAction}/synchronize-approval", null)).StatusCode);
         Assert.Equal("awaiting_approval", await factory.ExecuteDbContextAsync(db => db.MarketingChannelActions.IgnoreQueryFilters().Where(x => x.Id == staleAction).Select(x => x.Status).SingleAsync()));
     }
+    [Fact]
+    public async Task Studio_latest_scans_match_campaign_assets_and_hide_history_and_other_tenants()
+    {
+        await Seed();
+        var direct = Guid.NewGuid();
+        var linked = Guid.NewGuid();
+        var unscanned = Guid.NewGuid();
+        var unrelated = Guid.NewGuid();
+        var foreign = Guid.NewGuid();
+        var otherBrief = Guid.NewGuid();
+        await factory.SeedAsync(async db =>
+        {
+            var user = await db.Users.Where(x => x.AuthSubject == "p05-owner").Select(x => x.Id).SingleAsync();
+            db.MarketingContentBriefs.Add(new(otherBrief, company, "Separate brief", "Offer", "Customers",
+                "email", "sv-SE", "Clear", "Read", null, null, null, null, null));
+            MarketingCreativeAsset Asset(Guid id, Guid tenant, Guid sourceBrief, Guid? sourceCampaign) =>
+                new(id, tenant, sourceBrief, sourceCampaign, "Studio visual", "image/png", "1024x1024", "sv-SE",
+                    "Fixture", "1", "fixture", "1", "pending", "Illustration", "fixture/asset", "checksum", user, id.ToString("N"));
+            db.MarketingCreativeAssets.AddRange(Asset(direct, company, brief, campaign), Asset(linked, company, brief, null),
+                Asset(unscanned, company, brief, campaign), Asset(unrelated, company, otherBrief, null), Asset(foreign, other, privateBrief, null));
+            foreach (var (id, tenant) in new[] { (direct, company), (linked, company), (unrelated, company), (foreign, other) })
+            {
+                db.MarketingCreativeAssetScans.Add(new(Guid.NewGuid(), tenant, id, "scanner", id.ToString("N"), "1", "passed", "clean", "{}", now));
+            }
+            db.MarketingCreativeAssetScans.Add(new(Guid.NewGuid(), company, direct, "scanner", "old", "1", "pending", "pending", "{}", now.AddDays(-1)));
+        });
+        using var owner = Client();
+        const string scans = "api/marketing/creative-assets/latest-scans";
+        var scoped = await owner.GetFromJsonAsync<MarketingCreativeAssetScanDto[]>($"{scans}?campaignId={campaign}");
+        Assert.Equal(new[] { direct, linked }.Order(), scoped!.Select(x => x.AssetId).Order());
+        Assert.All(scoped!, row => Assert.Equal("passed", row.Result));
+        var all = await owner.GetFromJsonAsync<MarketingCreativeAssetScanDto[]>(scans);
+        Assert.Equal(new[] { direct, linked, unrelated }.Order(), all!.Select(x => x.AssetId).Order());
+        var visible = await owner.GetFromJsonAsync<MarketingCreativeAssetDto[]>($"api/marketing/creative-assets?campaignId={campaign}");
+        Assert.Equal(new[] { direct, linked, unscanned }.Order(), visible!.Select(x => x.Id).Order());
+        using var member = Client("p05-member");
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(scans)).StatusCode);
+    }
+
     [Fact]
     public async Task Missing_budget_and_rejected_asset_are_explicit_and_scoped()
     {

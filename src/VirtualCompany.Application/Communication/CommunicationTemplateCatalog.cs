@@ -24,13 +24,21 @@ public static class CommunicationTemplateCatalog
     private static readonly IReadOnlyDictionary<(string Key, string Language), string> Templates =
         new Dictionary<(string, string), string>
         {
+            [(CommunicationTemplateKeys.SalesFollowUpSubject, "es-ES")] = "Seguimiento",
             [(CommunicationTemplateKeys.SalesFollowUpSubject, "en-GB")] = "Following up",
+            [(CommunicationTemplateKeys.SalesFollowUpSubject, "fr-FR")] = "Suivi de notre échange",
             [(CommunicationTemplateKeys.SalesFollowUpSubject, "sv-SE")] = "Uppföljning",
+            [(CommunicationTemplateKeys.SalesWebsiteLeadSubject, "es-ES")] = "Seguimiento de su consulta",
             [(CommunicationTemplateKeys.SalesWebsiteLeadSubject, "en-GB")] = "Following up on your enquiry",
+            [(CommunicationTemplateKeys.SalesWebsiteLeadSubject, "fr-FR")] = "Suivi de votre demande",
             [(CommunicationTemplateKeys.SalesWebsiteLeadSubject, "sv-SE")] = "Uppföljning av din förfrågan",
+            [(CommunicationTemplateKeys.SupportReplySubject, "es-ES")] = "Respuesta a su solicitud de asistencia",
             [(CommunicationTemplateKeys.SupportReplySubject, "en-GB")] = "Reply to your support request",
+            [(CommunicationTemplateKeys.SupportReplySubject, "fr-FR")] = "Réponse à votre demande d’assistance",
             [(CommunicationTemplateKeys.SupportReplySubject, "sv-SE")] = "Svar på ditt supportärende",
+            [(CommunicationTemplateKeys.FinanceNotificationSubject, "es-ES")] = "Notificación de finanzas",
             [(CommunicationTemplateKeys.FinanceNotificationSubject, "en-GB")] = "Finance notification",
+            [(CommunicationTemplateKeys.FinanceNotificationSubject, "fr-FR")] = "Notification financière",
             [(CommunicationTemplateKeys.FinanceNotificationSubject, "sv-SE")] = "Ekonomimeddelande"
         };
 

@@ -1,3 +1,4 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/inbox"
 @inject InboxApiClient InboxApiClient
 @inject ApprovalApiClient ApprovalApiClient
@@ -5,13 +6,13 @@
 @inject NavigationManager Navigation
 @using Microsoft.AspNetCore.Components
 
-<PageTitle>Inbox</PageTitle>
+<PageTitle>@OpsText["Inbox"]</PageTitle>
 
 @if (isLoading)
 {
     <section class="py-4">
-        <h1>Inbox</h1>
-        <p class="text-body-secondary mb-0">Loading notifications...</p>
+        <h1>@OpsText["Inbox"]</h1>
+        <p class="text-body-secondary mb-0">@OpsText["LoadingNotifications"]</p>
     </section>
 }
 else if (CompanyId is null)
@@ -19,8 +20,8 @@ else if (CompanyId is null)
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <h1>Choose a company inbox</h1>
-                <p class="lead mb-3">Notifications and approvals are scoped to a company workspace.</p>
+                <h1>@OpsText["ChooseACompanyInbox"]</h1>
+                <p class="lead mb-3">@OpsText["NotificationsAndApprovalsAreScopedToACompanyWorkspace"]</p>
 
                 @if (ActiveMemberships.Count > 0)
                 {
@@ -30,14 +31,14 @@ else if (CompanyId is null)
                             <a class="template-card text-decoration-none text-reset" href="@($"/inbox?companyId={membership.CompanyId}")">
                                 <strong>@membership.CompanyName</strong>
                                 <CompanyIdentityHint Membership="membership" />
-                                <div class="text-body-secondary mt-2">Role: @membership.MembershipRole | Access: @membership.Status</div>
+                                <div class="text-body-secondary mt-2">@OpsText["FormatRoleAccess01", membership.MembershipRole, membership.Status]</div>
                             </a>
                         }
                     </div>
                 }
                 else
                 {
-                    <p class="text-body-secondary mb-0">No active company membership is available.</p>
+                    <p class="text-body-secondary mb-0">@OpsText["AuditNoMembership"]</p>
                 }
             </div>
         </div>
@@ -48,7 +49,7 @@ else
     <section class="py-4 dashboard-hero">
         <div class="dashboard-shell">
             <div class="wizard-card dashboard-summary">
-                <span class="dashboard-kicker">Inbox</span>
+                <span class="dashboard-kicker">@OpsText["Inbox"]</span>
                 <h1>@(companyAccess?.CompanyName ?? "Notifications")</h1>
                 <p class="text-body-secondary mb-0">@UnreadSummary</p>
 
@@ -58,10 +59,10 @@ else
                 }
 
                 <div class="mt-4">
-                    <h2 class="h5">Pending approvals</h2>
+                    <h2 class="h5">@OpsText["PendingApprovals"]</h2>
                     @if (inbox.PendingApprovals.Count == 0)
                     {
-                        <p class="text-body-secondary mb-0">No approvals are waiting for you.</p>
+                        <p class="text-body-secondary mb-0">@OpsText["NoApprovalsAreWaitingForYou"]</p>
                     }
                     else
                     {
@@ -71,11 +72,11 @@ else
                                 <div class="list-group-item">
                                     <div class="d-flex w-100 justify-content-between gap-3">
                                         <div>
-                                            <strong>@approval.ApprovalType approval</strong>
+                                            <strong>@OpsText["FormatApproval0", approval.ApprovalType]</strong>
                                             <div class="text-body-secondary small mt-1">@approval.RationaleSummary</div>
                                             <div class="small mt-2">@approval.AffectedDataSummary</div>
-                                            <div class="small mt-1">Requested by @approval.RequestedByActorType @approval.RequestedByActorId.ToString("N")</div>
-                                            <div class="small mt-1">Approver: @FormatApprover(approval)</div>
+                                            <div class="small mt-1">@OpsText["FormatRequestedBy01", approval.RequestedByActorType, approval.RequestedByActorId.ToString("N")]</div>
+                                            <div class="small mt-1">@OpsText["FormatApprover0", FormatApprover(approval)]</div>
                                             @if (!string.IsNullOrWhiteSpace(approval.ThresholdSummary))
                                             {
                                                 <div class="small mt-1">@approval.ThresholdSummary</div>
@@ -88,13 +89,13 @@ else
                                         <div class="mt-3">
                                             <textarea class="form-control mb-2"
                                                       rows="2"
-                                                      placeholder="Decision comment"
+                                                      placeholder="@OpsText["DecisionComment"]"
                                                       value="@GetApprovalComment(approval.Id)"
                                                       @onchange='args => SetApprovalComment(approval.Id, args.Value?.ToString())'></textarea>
                                             <div class="dashboard-actions">
-                                                <button class="btn btn-primary" @onclick='() => DecideAsync(approval, "approve")' disabled="@isDeciding">Approve</button>
-                                                <button class="btn btn-outline-secondary" @onclick='() => DecideAsync(approval, "reject")' disabled="@isDeciding">Reject</button>
-                                                <a class="btn btn-outline-secondary" href="@($"/approvals?companyId={CompanyId}&approvalId={approval.Id}")">Open detail</a>
+                                                <button class="btn btn-primary" @onclick='() => DecideAsync(approval, "approve")' disabled="@isDeciding">@WorkspaceText["DecisionReviewApprove"]</button>
+                                                <button class="btn btn-outline-secondary" @onclick='() => DecideAsync(approval, "reject")' disabled="@isDeciding">@WorkspaceText["DecisionReviewReject"]</button>
+                                                <a class="btn btn-outline-secondary" href="@($"/approvals?companyId={CompanyId}&approvalId={approval.Id}")">@OpsText["OpenDetail"]</a>
                                             </div>
                                         </div>
                                     }
@@ -105,10 +106,10 @@ else
                 </div>
 
                 <div class="mt-4">
-                    <h2 class="h5">Notifications</h2>
+                    <h2 class="h5">@SalesText["Notifications"]</h2>
                     @if (inbox.Notifications.Count == 0)
                     {
-                        <p class="text-body-secondary mb-0">No notifications.</p>
+                        <p class="text-body-secondary mb-0">@OpsText["NoNotifications"]</p>
                     }
                     else
                     {
@@ -130,19 +131,19 @@ else
                                     <div class="dashboard-actions mt-3">
                                         @if (IsUnread(notification))
                                         {
-                                            <button class="btn btn-outline-secondary btn-sm" @onclick='() => SetNotificationStatusAsync(notification, "read")'>Mark read</button>
+                                            <button class="btn btn-outline-secondary btn-sm" @onclick='() => SetNotificationStatusAsync(notification, "read")'>@WorkspaceText["InboxMarkRead"]</button>
                                         }
                                         else if (!IsActioned(notification))
                                         {
-                                            <button class="btn btn-outline-secondary btn-sm" @onclick='() => SetNotificationStatusAsync(notification, "unread")'>Mark unread</button>
+                                            <button class="btn btn-outline-secondary btn-sm" @onclick='() => SetNotificationStatusAsync(notification, "unread")'>@WorkspaceText["InboxMarkUnread"]</button>
                                         }
                                         @if (!IsActioned(notification))
                                         {
-                                            <button class="btn btn-outline-secondary btn-sm" @onclick='() => SetNotificationStatusAsync(notification, "actioned")'>Mark actioned</button>
+                                            <button class="btn btn-outline-secondary btn-sm" @onclick='() => SetNotificationStatusAsync(notification, "actioned")'>@WorkspaceText["InboxMarkActioned"]</button>
                                         }
                                         @if (!string.IsNullOrWhiteSpace(notification.ActionUrl))
                                         {
-                                            <a class="btn btn-outline-secondary btn-sm" href="@notification.ActionUrl">Open</a>
+                                            <a class="btn btn-outline-secondary btn-sm" href="@notification.ActionUrl">@OpsText["AuditOpen"]</a>
                                         }
                                     </div>
                                 </div>

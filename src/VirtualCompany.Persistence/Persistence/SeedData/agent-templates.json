@@ -63,7 +63,7 @@
         "targets": ["weekly_sqls", "stage_conversion_rate", "forecast_accuracy"]
       },
       "tools": {
-        "allowed": ["sales.plan_prospecting_run", "sales.start_prospecting_run", "sales.list_prospects", "sales.research_prospect", "sales.recommend_prospect_decision"],
+        "allowed": ["sales.plan_prospecting_run", "sales.start_prospecting_run", "sales.list_prospects", "sales.research_prospect", "sales.recommend_prospect_decision", "sales.read_product_catalog"],
         "actions": ["read", "recommend", "execute"],
         "denied": [],
         "deniedActions": []
@@ -110,6 +110,7 @@
       "tools": {
         "allowed": [
           "marketing.read_workspace",
+          "marketing.read_product_catalog",
           "marketing.read_objectives",
           "marketing.read_campaigns",
           "marketing.read_content_calendar",

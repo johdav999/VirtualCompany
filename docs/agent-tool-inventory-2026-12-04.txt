@@ -1,0 +1,193 @@
+VC agent tool inventory and target state
+Snapshot taken from the running VC workspace on 4 December 2026.
+
+Current inventory
+123 effective grants across five agents. Each entry is an exact tool registry name.
+Availability comes from each agent’s capabilities endpoint. Real calls also check the caller’s access, required inputs, scope, integrations, and approvals.
+Execute tools submitted from shared chat use the existing approval workflow. Named workflows and role capabilities are separate from registered tool grants.
+
+Alex — Sales Manager
+Status active  |  Effective grants 13
+Other entries in the effective authority report — 39 configuration required
+Read (8)
+  documents.list  |  knowledge  |  document repository grant
+  documents.read  |  knowledge  |  document repository grant
+  knowledge.search  |  knowledge  |  document repository grant
+  presentation.get_current_slide  |  sales  |  configured
+  presentation.search_slides  |  sales  |  configured
+  sales.list_prospects  |  sales  |  configured
+  sales.meeting.read_context  |  sales  |  configured
+  sales.meeting.search_approved_knowledge  |  sales  |  configured
+Recommend or draft (4)
+  sales.meeting.answer_question  |  sales  |  configured
+  sales.plan_prospecting_run  |  sales  |  configured
+  sales.recommend_prospect_decision  |  sales  |  configured
+  sales.research_prospect  |  sales  |  configured
+Execute through approval (1)
+  sales.start_prospecting_run  |  sales  |  configured
+
+Ben — Support Manager
+Status active  |  Effective grants 3
+Other entries in the effective authority report — 1 configuration required
+Read (3)
+  documents.list  |  knowledge  |  document repository grant
+  documents.read  |  knowledge  |  document repository grant
+  knowledge.search  |  knowledge  |  document repository grant
+
+Eva — Company Setup Advisor
+Status restricted  |  Effective grants 0
+Other entries in the effective authority report — 3 permission denied
+The restricted agent status blocks documents.list, documents.read, and knowledge.search.
+
+Laura — Finance Manager
+Status active  |  Effective grants 102
+Other entries in the effective authority report — 1 permission denied
+Read (50)
+  documents.list  |  knowledge  |  document repository grant
+  documents.read  |  knowledge  |  document repository grant
+  finance.accountant.read_access_activity  |  finance  |  existing role policy
+  finance.advanced.read_dimensions  |  finance  |  existing role policy
+  finance.advanced.read_exchange_rates  |  finance  |  existing role policy
+  finance.advanced.read_fixed_assets  |  finance  |  existing role policy
+  finance.advanced.read_inventory_boundary  |  finance  |  existing role policy
+  finance.advanced.read_payment_batches  |  finance  |  existing role policy
+  finance.advanced.read_reconciliation  |  finance  |  existing role policy
+  finance.advanced.read_revaluation  |  finance  |  existing role policy
+  finance.advanced.read_schedules  |  finance  |  existing role policy
+  finance.advanced.read_statement_imports  |  finance  |  existing role policy
+  finance.advanced.read_subledger_settlement  |  finance  |  existing role policy
+  finance.audit.read_packages  |  finance  |  existing role policy
+  finance.close.read_instance  |  finance  |  existing role policy
+  finance.close.read_period_lock_history  |  finance  |  existing role policy
+  finance.close.read_readiness  |  finance  |  existing role policy
+  finance.close.read_templates  |  finance  |  existing role policy
+  finance.compliance.read_obligations  |  finance  |  existing role policy
+  finance.ledger.lookup_accounts  |  finance  |  existing role policy
+  finance.ledger.read_fiscal_periods  |  finance  |  existing role policy
+  finance.ledger.read_general_ledger  |  finance  |  existing role policy
+  finance.ledger.read_report_definitions  |  finance  |  existing role policy
+  finance.ledger.read_report_snapshot  |  finance  |  existing role policy
+  finance.ledger.read_source_drilldown  |  finance  |  existing role policy
+  finance.ledger.read_statement  |  finance  |  existing role policy
+  finance.ledger.read_trial_balance  |  finance  |  existing role policy
+  finance.ledger.search_journals  |  finance  |  existing role policy
+  finance.migration.read_approvals  |  finance  |  existing role policy
+  finance.migration.read_audit_evidence  |  finance  |  existing role policy
+  finance.migration.read_briefing  |  finance  |  existing role policy
+  finance.migration.read_capabilities  |  finance  |  existing role policy
+  finance.migration.read_gaps  |  finance  |  existing role policy
+  finance.migration.read_inventory  |  finance  |  existing role policy
+  finance.migration.read_mappings  |  finance  |  existing role policy
+  finance.migration.read_monitoring  |  finance  |  existing role policy
+  finance.migration.read_reconciliation  |  finance  |  existing role policy
+  finance.migration.read_rehearsal  |  finance  |  existing role policy
+  finance.migration.read_status  |  finance  |  existing role policy
+  finance.migration.read_transfer_progress  |  finance  |  existing role policy
+  finance.reports.catalog  |  finance  |  existing role policy
+  finance.reports.preview  |  finance  |  existing role policy
+  finance.reports.read_run  |  finance  |  existing role policy
+  finance.year_end.read_readiness_history  |  finance  |  existing role policy
+  get_cash_balance  |  finance  |  configured
+  get_profit_and_loss_summary  |  finance  |  configured
+  list_invoices_awaiting_approval  |  finance  |  configured
+  list_transactions  |  finance  |  configured
+  list_uncategorized_transactions  |  finance  |  configured
+  resolve_finance_agent_query  |  finance  |  configured
+Recommend or draft (34)
+  analyze_finance_capability  |  finance  |  existing role policy
+  evaluate_transaction_anomaly  |  finance  |  existing role policy
+  finance.accounting_drafts.create_accounting_treatment  |  finance  |  existing role policy
+  finance.accounting_drafts.create_correction_or_reversal  |  finance  |  existing role policy
+  finance.accounting_drafts.create_manual_journal  |  finance  |  existing role policy
+  finance.accounting_drafts.create_reconciliation_decision  |  finance  |  existing role policy
+  finance.advanced.recommend_rate_evidence_remediation  |  finance  |  existing role policy
+  finance.advanced.recommend_reconciliation_review  |  finance  |  existing role policy
+  finance.advanced.recommend_schedule_asset_review  |  finance  |  existing role policy
+  finance.advanced.recommend_subledger_exceptions  |  finance  |  existing role policy
+  finance.audit.recommend_package_completeness  |  finance  |  existing role policy
+  finance.close.recommend_blocker_priority  |  finance  |  existing role policy
+  finance.compliance.recommend_preparation  |  finance  |  existing role policy
+  finance.migration.explain_readiness  |  finance  |  existing role policy
+  finance.migration.recommend_cutover_plan  |  finance  |  existing role policy
+  finance.migration.recommend_effective_period  |  finance  |  existing role policy
+  finance.migration.recommend_freeze_window  |  finance  |  existing role policy
+  finance.migration.recommend_gap_resolution  |  finance  |  existing role policy
+  finance.migration.recommend_mapping  |  finance  |  existing role policy
+  finance.migration.recommend_monitoring_period  |  finance  |  existing role policy
+  finance.migration.recommend_required_evidence  |  finance  |  existing role policy
+  finance.migration.recommend_strategy  |  finance  |  existing role policy
+  finance.operational_proposals.accounting_schedule  |  finance  |  existing role policy
+  finance.operational_proposals.audit_package_preview  |  finance  |  existing role policy
+  finance.operational_proposals.close_task_assignment  |  finance  |  existing role policy
+  finance.operational_proposals.compliance_evidence_checklist  |  finance  |  existing role policy
+  finance.operational_proposals.currency_revaluation  |  finance  |  existing role policy
+  finance.operational_proposals.evidence_request  |  finance  |  existing role policy
+  finance.operational_proposals.fixed_asset_addition  |  finance  |  existing role policy
+  finance.operational_proposals.fixed_asset_depreciation  |  finance  |  existing role policy
+  finance.operational_proposals.fixed_asset_disposal  |  finance  |  existing role policy
+  finance.year_end.recommend_prerequisites  |  finance  |  existing role policy
+  recommend_invoice_approval_decision  |  finance  |  configured
+  recommend_transaction_category  |  finance  |  configured
+Execute through approval (18)
+  approve_invoice  |  finance  |  configured
+  categorize_transaction  |  finance  |  configured
+  finance.accounting_drafts.submit_for_approval  |  finance  |  existing role policy
+  finance.guarded_commands.categorize_transactions  |  finance  |  existing role policy
+  finance.migration.apply_approved_mapping  |  finance  |  existing role policy
+  finance.migration.create_follow_up_task  |  finance  |  existing role policy
+  finance.migration.request_activation_approval  |  finance  |  existing role policy
+  finance.migration.request_plan_approval  |  finance  |  existing role policy
+  finance.migration.resume_recovery  |  finance  |  existing role policy
+  finance.migration.start_approved_freeze  |  finance  |  existing role policy
+  finance.migration.start_assessment  |  finance  |  existing role policy
+  finance.migration.start_preparation  |  finance  |  existing role policy
+  finance.migration.start_rehearsal  |  finance  |  existing role policy
+  finance.operational_proposals.assign_close_task  |  finance  |  existing role policy
+  finance.operational_proposals.request_audit_package_generation  |  finance  |  existing role policy
+  finance.operational_proposals.request_evidence  |  finance  |  existing role policy
+  finance.operational_proposals.submit_for_approval  |  finance  |  existing role policy
+  post_paid_supplier_bill_expense  |  finance  |  existing role policy
+
+Maya — Marketing Manager
+Status active  |  Effective grants 5
+Other entries in the effective authority report — 30 configuration required
+Read (3)
+  documents.list  |  knowledge  |  document repository grant
+  documents.read  |  knowledge  |  document repository grant
+  knowledge.search  |  knowledge  |  document repository grant
+Recommend or draft (2)
+  marketing.analyze_audience  |  marketing  |  configured
+  marketing.prepare_plan  |  marketing  |  configured
+
+Observed Finance failures
+Cash — The latest question was sent to ordinary reply generation. The persisted trace has no tool-planning step for that turn. Laura has get_cash_balance and the current Finance read returned SEK 109,750.00.
+Overdue bills — The tool planner completed with no bound execution. The raw plan is transient, so the trace cannot show which candidate was rejected or omitted. The registry has a general Finance query with a weekly-payables metric. It does not expose a clear, dedicated overdue supplier-bill count. VC’s dashboard showed 0 supplier bills due and 3 overdue customer invoices.
+
+Target state
+
+Laura — Finance Manager
+Read the authoritative cash position, supplier bills and AP ageing, overdue customer invoices and AR ageing, cash forecast, bank reconciliation, P&L, and close readiness. For balance and ageing answers show the as-of time, currency, source coverage, and drill-down. Use the existing Finance calculations for overdue and outstanding balances.
+Draft collection follow-ups, payment-batch proposals, transaction classifications, and close actions. Route payment release, posting, reversals, locks, and configuration changes through the current approval and authorization flows.
+
+Alex — Sales Manager
+Read CRM accounts, contacts, leads, deal history, pipeline, forecast, catalogue, verified availability, and approved pricing. Draft proposals, quotes, follow-ups, meeting summaries, and next actions against a real record. Review external sends, discounts, commitments, and bulk CRM changes through their established workflows.
+
+Ben — Support Manager
+Read the assigned case queue, mailbox threads, SLA status, customer and product entitlement records, known issues, and approved support articles. Draft grounded replies, triage and escalation, and link outcomes to the ticket. Use the existing support delivery workflow for external replies and the relevant approval flow for refunds or account actions.
+
+Maya — Marketing Manager
+Read strategy, segments, campaigns, content queue, approved assets, performance and attribution. Draft objectives, positioning, campaigns, briefs, budgets, and experiments linked to a product and evidence. Review publishing, mailings, audience uploads, and spend before execution.
+
+Eva — Company Setup Advisor
+Read company setup completion, configured responsibilities, connected source and indexing status, and import coverage by department and field. Produce an import preview with evidence, duplicates, gaps, and destination records. Apply reviewed changes through onboarding. Source sharing, access changes, and overwrites remain privileged operations. Enable only the setup scope needed once the restricted status is resolved.
+
+First acceptance checks
+1. Cash and available balance questions reach the Finance registry path using differently worded questions and follow-ups.
+2. A supplier bill count uses outstanding supplier balances and the company’s as-of cutoff. It handles zero, partial payments, and records outside the company. Customer invoices have their own count.
+3. Each tool reply reports the authoritative source and whether it read records, made a draft, requested approval, or completed the action. Missing data, permission denial, and integration failures have distinguishable responses.
+4. Each action proposes the exact record and inputs for review. Approval, denials, and duplicate requests are checked end to end.
+
+Evidence
+Running VC API — /api/companies/{companyId}/agent-chat, /agents/{agentId}/capabilities under the same company, /workspace/today?lens=company, and the internal Finance cash-position read.
+Saved backend traces — shared_agent_chat_route, shared_agent_chat_tool_plan, and shared_agent_chat for the reported turns.
+Source paths — SharedAgentChatReplyDispatcher.cs, SharedAgentChatTools.cs, StaticCompanyToolRegistry.cs, and CompanyFinanceReadService.AgentQueries.cs.

@@ -22,8 +22,10 @@ public sealed class MonthlyWorkspaceComponentTests
         Assert.Equal(5, cut.FindAll("[data-testid='monthly-lens-picker'] button").Count);
         Assert.Equal(2, cut.FindAll(".monthly-result").Count);
         Assert.Equal(2, cut.FindAll(".monthly-result__icon").Count);
-        Assert.Equal(2, cut.FindAll(".monthly-priority").Count);
-        Assert.Equal(2, cut.FindAll(".monthly-priority__agent img").Count);
+        Assert.Equal(2, cut.FindAll("[data-testid='monthly-priority']").Count);
+        Assert.Equal(2, cut.FindAll("[data-testid='monthly-priority'] .dashboard-priority__icon svg").Count);
+        Assert.True(cut.Markup.IndexOf("data-testid=\"dashboard-priorities\"", StringComparison.Ordinal) <
+                    cut.Markup.IndexOf("monthly-sections", StringComparison.Ordinal));
         Assert.Equal(3, cut.FindAll(".monthly-section").Count);
         Assert.Contains("Decision", cut.Find("[data-testid='monthly-decisions']").TextContent);
         Assert.Contains("Sales Agent", cut.Find("[data-testid='monthly-agent-outcomes']").TextContent);
@@ -79,6 +81,22 @@ public sealed class MonthlyWorkspaceComponentTests
         cut.Find("[data-testid='monthly-partial']");
         Assert.Contains("Unavailable", cut.Markup);
         Assert.Contains("Set up source", cut.Markup);
+    }
+
+    [Fact]
+    public void Missing_results_replace_the_deterministic_headline_with_a_coverage_state()
+    {
+        using var context = new TestContext().AddVirtualCompanyWebPresentationServices();
+        var fixture = CreateWorkspace();
+        var workspace = fixture with
+        {
+            ManagementSummary = fixture.ManagementSummary with { IsDeterministicFallback = true },
+            Results = fixture.Results.Select(result => result with { IsAvailable = false }).ToArray()
+        };
+        var cut = Render(context, workspace);
+
+        Assert.Equal("Results are unavailable for this period", cut.Find("#monthly-summary-title").TextContent.Trim());
+        Assert.Equal("status", cut.Find(".monthly-summary").GetAttribute("role"));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 @inject SalesAutomationApiClient AutomationClient
 @inject IStringLocalizer<UiConsolidationResources> UiText
+@inject ILogger<WorkMessagesPanel> Logger
 
 <div class="vc-work-layout">
     <section class="vc-panel vc-work-list" aria-label="@UiText["Messages"]">
@@ -9,7 +10,10 @@
         }
         else if (!string.IsNullOrWhiteSpace(errorMessage))
         {
-            <div class="alert alert-danger mb-0">@errorMessage</div>
+            <div class="alert alert-danger mb-0" role="alert">
+                <p class="mb-2">@errorMessage</p>
+                <button type="button" class="btn btn-outline-secondary" @onclick="LoadAsync">@CommonText["Retry"]</button>
+            </div>
         }
         else if (items.Count == 0)
         {
@@ -23,7 +27,7 @@
             <div class="vc-list" role="list">
                 @foreach (var item in items)
                 {
-                    <button type="button" class="@ItemClass(item.Id)" @onclick="() => SelectAsync(item.Id)">
+                    <button type="button" class="@ItemClass(item.Id)" disabled="@isActing" @onclick="() => SelectAsync(item.Id, true)">
                         <div>
                             <strong>@item.ContactName</strong>
                             <span>@item.Reason</span>
@@ -43,14 +47,18 @@
         {
             <div class="alert alert-success">@actionMessage</div>
         }
-        @if (selected is null)
+        @if (!string.IsNullOrWhiteSpace(detailError))
+        {
+            <p class="alert alert-danger" role="alert">@detailError</p>
+        }
+        @if (selected is null && detailError is null)
         {
             <div class="vc-empty-state">
                 <h2>@UiText["SelectMessage"]</h2>
                 <p>@UiText["SelectMessageDescription"]</p>
             </div>
         }
-        else
+        else if (selected is not null)
         {
             <span class="vc-kicker">@Display(selected.Status)</span>
             <h2>@selected.ContactName</h2>
@@ -72,6 +80,7 @@
 </div>
 
 @code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
     [Parameter] public Guid? SelectedId { get; set; }
     [Parameter] public EventCallback<Guid> SelectedIdChanged { get; set; }
 
@@ -84,13 +93,21 @@
     private string? comment;
     private string? actionMessage;
     private string? errorMessage;
+    private string? detailError;
+    private int selectionVersion;
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        var version = ++selectionVersion;
+        var selectedId = SelectedId;
+        detailError = null;
+        if (selected?.Id != selectedId) selected = null;
         await RefreshAsync();
-        if (SelectedId is Guid selectedId)
+        if (version == selectionVersion && errorMessage is null && selectedId is Guid id && selected?.Id != id)
         {
-            await SelectAsync(selectedId, false);
+            await SelectAsync(id, false);
         }
     }
 
@@ -100,15 +117,15 @@
         errorMessage = null;
         try
         {
-            items = await AutomationClient.ListReviewQueueAsync();
+            items = await AutomationClient.ListReviewQueueAsync(CompanyId);
             if (selected is not null && items.All(item => item.Id != selected.Id))
             {
                 selected = null;
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsRequestFailure(ex))
         {
-            errorMessage = ex.Message;
+            errorMessage = LocalizeError(ex, "MessagesLoadFailed");
             items = [];
             selected = null;
         }
@@ -118,18 +135,32 @@
         }
     }
 
-    private Task SelectAsync(Guid id) => SelectAsync(id, true);
-
     private async Task SelectAsync(Guid id, bool updateUrl)
     {
-        selected = await AutomationClient.GetReviewAsync(id);
-        subject = selected?.EditedSubject ?? selected?.Subject;
-        body = selected?.EditedBody ?? selected?.Body;
-        comment = selected?.DecisionComment;
+        var version = ++selectionVersion;
+        selected = null;
         actionMessage = null;
-        if (updateUrl)
+        detailError = null;
+        try
         {
-            await SelectedIdChanged.InvokeAsync(id);
+            var message = await AutomationClient.GetReviewAsync(CompanyId, id);
+            if (version != selectionVersion) return;
+
+            selected = message;
+            if (message is null)
+            {
+                detailError = UiText["MessageUnavailable"];
+                return;
+            }
+
+            subject = message.EditedSubject ?? message.Subject;
+            body = message.EditedBody ?? message.Body;
+            comment = message.DecisionComment;
+            if (updateUrl) await SelectedIdChanged.InvokeAsync(id);
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            if (version == selectionVersion) detailError = LocalizeError(ex, "MessageLoadFailed");
         }
     }
 
@@ -137,7 +168,7 @@
     {
         if (selected is not null)
         {
-            await AutomationClient.ApproveAsync(selected.Id, comment);
+            await AutomationClient.ApproveAsync(CompanyId, selected.Id, comment);
             actionMessage = UiText["MessageApproved"];
         }
     });
@@ -146,7 +177,7 @@
     {
         if (selected is not null)
         {
-            await AutomationClient.RejectAsync(selected.Id, comment);
+            await AutomationClient.RejectAsync(CompanyId, selected.Id, comment);
             actionMessage = UiText["MessageRejected"];
         }
     });
@@ -155,7 +186,7 @@
     {
         if (selected is not null)
         {
-            await AutomationClient.EditAndApproveAsync(selected.Id, new OutboundEditAndApproveRequest(subject ?? string.Empty, body ?? string.Empty, comment));
+            await AutomationClient.EditAndApproveAsync(CompanyId, selected.Id, new OutboundEditAndApproveRequest(subject ?? string.Empty, body ?? string.Empty, comment));
             actionMessage = UiText["EditedMessageApproved"];
         }
     });
@@ -163,20 +194,32 @@
     private async Task ActAsync(Func<Task> action)
     {
         isActing = true;
-        errorMessage = null;
+        actionMessage = null;
+        detailError = null;
         try
         {
             await action();
             await RefreshAsync();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (IsRequestFailure(ex))
         {
-            errorMessage = ex.Message;
+            detailError = LocalizeError(ex, "MessageDecisionFailed");
         }
         finally
         {
             isActing = false;
         }
+    }
+
+    private static bool IsRequestFailure(Exception exception) =>
+        exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+
+    private string LocalizeError(Exception exception, string fallbackKey)
+    {
+        Logger.LogWarning(exception, "Outbound message review request failed for company {CompanyId}", CompanyId);
+        return exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden }
+            ? UiText["MessagesAccessDenied"].Value
+            : UiText[fallbackKey].Value;
     }
 
     private string ItemClass(Guid id) => selected?.Id == id ? "vc-list-item selected" : "vc-list-item";

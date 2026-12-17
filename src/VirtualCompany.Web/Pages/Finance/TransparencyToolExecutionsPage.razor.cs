@@ -79,6 +79,6 @@ public partial class TransparencyToolExecutionsPage : FinanceTransparencyPageBas
 
         try { SelectedExecution = await SandboxAdminService.GetTransparencyToolExecutionDetailAsync(companyId, executionId); }
         catch (FinanceApiException ex) { DetailErrorMessage = ex.Message; }
-        finally { DetailErrorMessage ??= SelectedExecution is null ? "The selected tool execution could not be found in the active company context." : null; IsDetailLoading = false; }
+        finally { DetailErrorMessage ??= SelectedExecution is null ? FinanceText["TheSelectedToolExecutionCouldNotBe"].Value : null; IsDetailLoading = false; }
     }
 }

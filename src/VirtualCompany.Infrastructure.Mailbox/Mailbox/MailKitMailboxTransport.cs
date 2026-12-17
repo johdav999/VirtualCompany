@@ -309,7 +309,12 @@ public sealed class MailKitMailboxTransport : IMailboxTransport
             message.Date == default ? null : message.Date.UtcDateTime,
             message.Headers
                 .GroupBy(header => header.Field, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => string.Join(", ", group.Select(header => header.Value)), StringComparer.OrdinalIgnoreCase));
+                .ToDictionary(group => group.Key, group => string.Join(", ", group.Select(header => header.Value)), StringComparer.OrdinalIgnoreCase))
+        {
+            Attachments = message.Attachments.Select((part, index) => new MailboxAttachmentSummary(
+                index.ToString(System.Globalization.CultureInfo.InvariantCulture), ReadFileName(part),
+                part.ContentType.MimeType, null)).ToArray()
+        };
     }
 
     public async Task<MailboxAttachmentContent?> GetAttachmentAsync(
@@ -322,9 +327,10 @@ public sealed class MailKitMailboxTransport : IMailboxTransport
         var folder = await client.Client.GetFolderAsync(locator.FolderId, cancellationToken);
         await folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
         var message = await folder.GetMessageAsync(locator.UniqueId, cancellationToken);
-        var attachment = message.Attachments
-            .Select((entity, index) => new { Entity = entity, Index = index })
-            .FirstOrDefault(item => string.Equals(item.Index.ToString(), request.AttachmentId, StringComparison.Ordinal) ||
+        var attachmentIndex = int.TryParse(request.AttachmentId, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var index);
+        var attachment = message.Attachments.Select((entity, ordinal) => new { Entity = entity, Index = ordinal })
+            .FirstOrDefault(item => attachmentIndex ? item.Index == index :
                 string.Equals(ReadFileName(item.Entity), request.FileName, StringComparison.OrdinalIgnoreCase));
         if (attachment is null)
         {

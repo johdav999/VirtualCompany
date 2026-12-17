@@ -402,6 +402,10 @@ public sealed partial class CompanyApprovalRequestService : IApprovalRequestServ
         if (RequiresIndependentFinanceReview(approval))
             throw new ApprovalDecisionForbiddenException(
                 "Standing automation cannot approve a Finance action that requires independent human review.");
+        if (approval.TargetEntityType == "action" && AgentMailboxApprovalMaterial.IsSend(approval.ToolName))
+            throw new ApprovalDecisionForbiddenException(MailboxToolMessages.Text(
+                "Sending this email requires human approval of the exact draft.",
+                "Utskicket kräver att en person godkänner den exakta versionen av e-postutkastet."));
         var comment = $"Automatically approved by {grant.AgentDisplayName} under supplier trust rule {grant.GrantId:N} for {grant.SupplierName} ({grant.Stage}).";
         await EnsureReviewedVersionAsync(approval, new(approval.Id, "approve", currentStep.Id), grant.GrantorUserId, cancellationToken);
         var decidedStep = approval.ApproveCurrentStep(currentStep.Id, grant.GrantorUserId, comment);
@@ -928,6 +932,15 @@ public sealed partial class CompanyApprovalRequestService : IApprovalRequestServ
             .Distinct()
             .ToList();
 
+        var catalogTarget = ApprovalTargetEntityType.CatalogOfferingRevision.ToStorageValue();
+        var catalogIds = approvals.Where(x => x.TargetEntityType == catalogTarget)
+            .Select(x => x.TargetEntityId).Distinct().ToList();
+        var catalogLabels = catalogIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await _dbContext.Set<CatalogOfferingRevision>().AsNoTracking()
+                .Where(x => x.CompanyId == companyId && catalogIds.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
+
         var tasks = taskIds.Count == 0
             ? new Dictionary<Guid, WorkTask>()
             : await _dbContext.WorkTasks
@@ -974,6 +987,15 @@ public sealed partial class CompanyApprovalRequestService : IApprovalRequestServ
             approval => approval.Id,
             approval =>
             {
+                if (approval.TargetEntityType == catalogTarget && catalogLabels.TryGetValue(approval.TargetEntityId, out var catalogLabel))
+                {
+                    var swedish = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+                    return new ApprovalSummaryContext(
+                        swedish ? "Granska den här versionen innan produkterbjudandet publiceras."
+                            : "Review this version before publishing the product offering.",
+                        catalogLabel, [new ApprovalAffectedEntityDto(catalogTarget, approval.TargetEntityId, catalogLabel)]);
+                }
+
                 if (tasks.TryGetValue(approval.TargetEntityId, out var task))
                 {
                     return BuildTaskApprovalSummaryContext(task, approval);

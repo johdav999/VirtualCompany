@@ -1,65 +1,118 @@
-using System.Text.Json.Nodes;
-using System.Text.Json;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
-using VirtualCompany.Application.Approvals;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Companies;
-using VirtualCompany.Application.Documents;
-using VirtualCompany.Application.Finance;
-using VirtualCompany.Application.Mailbox;
 using VirtualCompany.Application.Support;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 using VirtualCompany.Infrastructure.Persistence;
-using VirtualCompany.Infrastructure.Security;
+using VirtualCompany.Shared.Contracts.Support;
 
 namespace VirtualCompany.Infrastructure.Support;
 
-public sealed class SupportTriageService : ISupportTriageService
+public sealed class SupportTriageService(
+    VirtualCompanyDbContext db,
+    IAuditEventWriter audit,
+    ISupportSlaPolicyService? policies = null,
+    ICompanyOutboxEnqueuer? outbox = null) : ISupportTriageService
 {
-    private readonly VirtualCompanyDbContext _dbContext;
-    private readonly IAuditEventWriter _audit;
-
-    public SupportTriageService(VirtualCompanyDbContext dbContext, IAuditEventWriter audit)
-    {
-        _dbContext = dbContext;
-        _audit = audit;
-    }
-
     public async Task<SupportTriageResult?> TriageAsync(Guid companyId, Guid userId, Guid supportCaseId, CancellationToken cancellationToken)
     {
-        var supportCase = await _dbContext.SupportCases.Include(x => x.Messages).Include(x => x.Events).FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == supportCaseId, cancellationToken);
-        if (supportCase is null) return null;
-        var text = $"{supportCase.Subject} {supportCase.Description} {string.Join(' ', supportCase.Messages.Select(x => x.Body))}".ToLowerInvariant();
-        var category = text.Contains("refund") || text.Contains("credit") ? SupportCaseCategories.Refund :
-            text.Contains("invoice") || text.Contains("payment") || text.Contains("billing") ? SupportCaseCategories.Billing :
-            text.Contains("bug") || text.Contains("crash") || text.Contains("error") ? SupportCaseCategories.BugReport :
-            text.Contains("cancel") || text.Contains("churn") ? SupportCaseCategories.ChurnRisk :
-            text.Contains("angry") || text.Contains("complaint") || text.Contains("unacceptable") ? SupportCaseCategories.Complaint :
-            text.Contains("login") || text.Contains("password") ? SupportCaseCategories.AccountAccess :
-            SupportCaseCategories.GeneralQuestion;
-        var urgent = text.Contains("urgent") || text.Contains("asap") || text.Contains("immediately");
-        var negative = text.Contains("angry") || text.Contains("unhappy") || text.Contains("complaint") || text.Contains("cancel");
-        var priority = urgent || category == SupportCaseCategories.ChurnRisk || category == SupportCaseCategories.Complaint ? SupportPriorities.High : SupportPriorities.Normal;
-        var confidence = category == SupportCaseCategories.GeneralQuestion ? 0.55m : 0.82m;
-        var suggested = category switch
+        var item = await db.SupportCases.Include(x => x.Messages).Include(x => x.Events)
+            .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == supportCaseId, cancellationToken);
+        if (item is null) return null;
+        var inbound = item.Messages.Where(x => x.Direction == SupportMessageDirections.Inbound && !x.ProviderDeleted &&
+                (x.ClaimedCaseId == null || x.SenderReviewedUtc != null))
+            .OrderBy(x => x.OccurredUtc).ThenBy(x => x.CreatedUtc).ThenBy(x => x.Id).ToArray();
+        var latest = inbound.LastOrDefault();
+        if (latest?.Id == item.LastTriagedMessageId && item.ConfidenceScore.HasValue)
+            return Result(item);
+        if (latest is null && item.Messages.Any(x => x.ClaimedCaseId.HasValue && x.SenderReviewedUtc == null))
+            return null;
+
+        var language = await db.Companies.AsNoTracking().Where(x => x.Id == companyId).Select(x => x.Language)
+            .SingleOrDefaultAsync(cancellationToken);
+        string Local(string key) => SupportLifecycleText.Get(key, language);
+        var signals = SupportTriageSignals.Classify(item.Subject, latest?.Body ?? item.Description ?? string.Empty);
+        if (inbound.Length == 1 && item.ConversationLanguage == null && signals.Language != null)
+            item.SetConversationLanguage(signals.Language);
+        var historicalCategory = item.Events.Any(x => x.ActorType == AuditActorTypes.Human &&
+            x.EventType == SupportCaseEventTypes.Triaged && (x.Metadata["field"]?.ToString() == "category" ||
+            x.Summary.StartsWith("Category changed to ", StringComparison.Ordinal)));
+        var humanPriority = item.Events.Any(x => x.ActorType == AuditActorTypes.Human && x.EventType == SupportCaseEventTypes.PriorityChanged);
+        var category = historicalCategory || signals.Category == SupportCaseCategories.GeneralQuestion && item.ConfidenceScore.HasValue
+            ? item.Category : signals.Category;
+        var priority = humanPriority || item.Status == SupportCaseStatuses.Escalated || item.Priority == SupportPriorities.Urgent
+            ? item.Priority : signals.HighPriority ? SupportPriorities.High : item.Priority;
+        var confidence = signals.Category != SupportCaseCategories.GeneralQuestion ? .82m : .55m;
+        var next = category is SupportCaseCategories.Billing or SupportCaseCategories.Refund or SupportCaseCategories.BugReport or SupportCaseCategories.ChurnRisk
+            ? category : SupportCaseCategories.GeneralQuestion;
+        var tier = await ResolveCustomerTierAsync(item, latest, cancellationToken);
+        var before = item.Status;
+        if (latest != null)
         {
-            SupportCaseCategories.Billing => "Review invoice and payment context, then send a source-backed explanation.",
-            SupportCaseCategories.Refund => "Validate refund policy and prepare an approval request if money movement is needed.",
-            SupportCaseCategories.BugReport => "Collect reproduction details and create an internal task.",
-            SupportCaseCategories.ChurnRisk => "Escalate to customer success or sales with retention context.",
-            _ => "Draft a helpful response from approved knowledge."
-        };
-        supportCase.SetTriage(category, priority, negative ? "Negative" : "Neutral", confidence, suggested, "Support case triaged from message content and linked context.", false, category == SupportCaseCategories.ChurnRisk, urgent);
-        _dbContext.SupportCaseEvents.Add(new SupportCaseEvent(Guid.NewGuid(), companyId, supportCase.Id, SupportCaseEventTypes.Triaged, "Support case triaged.", userId == Guid.Empty ? AuditActorTypes.System : AuditActorTypes.Human, userId == Guid.Empty ? null : userId, DateTime.UtcNow));
-        await _audit.WriteAsync(new AuditEventWriteRequest(companyId, userId == Guid.Empty ? AuditActorTypes.System : AuditActorTypes.Human, userId == Guid.Empty ? null : userId, "support.case.triaged", "support_case", supportCase.Id.ToString("D"), AuditEventOutcomes.Succeeded, supportCase.RationaleSummary, ["support"]), cancellationToken);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        return new SupportTriageResult(supportCase.Id, category, priority, supportCase.Sentiment ?? "Neutral", confidence, suggested, supportCase.RationaleSummary ?? string.Empty, false, supportCase.IsChurnRisk, supportCase.IsSlaRisk);
+            var terminalTime = item.ClosedUtc ?? item.ResolvedUtc;
+            var recent = terminalTime == null || latest.OccurredUtc >= terminalTime;
+            if (recent && before is (SupportCaseStatuses.Resolved or SupportCaseStatuses.Closed))
+            {
+                item.SetStatus(SupportCaseStatuses.Reopened);
+                db.SupportCaseEvents.Add(new SupportCaseEvent(Guid.NewGuid(), companyId, item.Id, SupportCaseEventTypes.Reopened,
+                    Local("Reopened"), AuditActorTypes.System, null, DateTime.UtcNow));
+            }
+            else if (before == SupportCaseStatuses.WaitingForCustomer &&
+                     latest.OccurredUtc >= item.Events.Where(x => x.ToStatus == before || x.EventType == SupportCaseEventTypes.StatusChanged)
+                         .Select(x => (DateTime?)x.OccurredUtc).Max().GetValueOrDefault())
+                item.SetStatus(SupportCaseStatuses.Triaged);
+
+            var lastSent = item.Messages.Where(x => x.Direction == SupportMessageDirections.Outbound)
+                .Select(x => (DateTime?)x.OccurredUtc).Append(item.FirstResponseSentUtc).Max();
+            if (lastSent.HasValue && latest.OccurredUtc > lastSent &&
+                item.Status is not (SupportCaseStatuses.Resolved or SupportCaseStatuses.Closed))
+            {
+                var since = inbound.First(x => x.OccurredUtc > lastSent).OccurredUtc;
+                item.SetNextResponse(since, since.AddMinutes(SupportSlaPolicyService.DefaultDurations(priority).First));
+            }
+            if ((inbound.Length > 1 || item.FirstResponseSentUtc.HasValue) && recent)
+                NotifyOwner(item, latest.Id, Local("Replied"), string.Format(Local("OpenCase"), item.CaseNumber));
+            item.RecordTriagedMessage(latest.Id);
+        }
+
+        item.SetTriage(category, priority, signals.Negative ? "Negative" : "Neutral", confidence, Local(next), Local("Triage"),
+            item.IsVipRisk, category == SupportCaseCategories.ChurnRisk, item.IsSlaRisk);
+        if (policies != null) await SupportCaseTargets.ApplyAsync(policies, item, tier, cancellationToken);
+        var actor = userId == Guid.Empty ? AuditActorTypes.System : AuditActorTypes.Human;
+        db.SupportCaseEvents.Add(new SupportCaseEvent(Guid.NewGuid(), companyId, item.Id, SupportCaseEventTypes.Triaged,
+            Local("Triage"), actor, userId == Guid.Empty ? null : userId, DateTime.UtcNow));
+        await audit.WriteAsync(new AuditEventWriteRequest(companyId, actor, userId == Guid.Empty ? null : userId,
+            "support.case.triaged", "support_case", item.Id.ToString("D"), AuditEventOutcomes.Succeeded, Local("Triage"), ["support"]), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return Result(item);
     }
+
+    private async Task<string?> ResolveCustomerTierAsync(SupportCase item, SupportMessage? latest, CancellationToken ct)
+    {
+        if (item.CustomerCompanyId == null && latest?.Channel == "email")
+        {
+            var address = latest.Sender.Trim().ToLowerInvariant();
+            var matches = await db.Contacts.AsNoTracking().Where(x => x.CompanyId == item.CompanyId && !x.IsDeleted && x.Email == address)
+                .Select(x => new { x.Id, x.CustomerCompanyId }).Take(2).ToListAsync(ct);
+            if (matches.Count == 1)
+                item.LinkContext(matches[0].Id, matches[0].CustomerCompanyId, item.RelatedInvoiceId, item.RelatedPaymentId);
+        }
+        return await SupportCaseTargets.GetTierAsync(db, item, ct);
+    }
+
+    private void NotifyOwner(SupportCase item, Guid messageId, string title, string body)
+    {
+        if (outbox is null) return;
+        var key = $"support-followup:{item.Id:N}:{messageId:N}";
+        outbox.Enqueue(item.CompanyId, CompanyOutboxTopics.NotificationDeliveryRequested,
+            new NotificationDeliveryRequestedMessage(item.CompanyId, CompanyNotificationType.ProactiveMessage.ToStorageValue(),
+                CompanyNotificationPriority.Normal.ToStorageValue(), title, body, "support_case", item.Id, $"/support/cases/{item.Id:D}",
+                item.AssignedUserId, item.AssignedUserId.HasValue ? null : "support_supervisor", null, null, key, null),
+            idempotencyKey: key, causationId: messageId.ToString("N"));
+    }
+
+    private static SupportTriageResult Result(SupportCase item) =>
+        new(item.Id, item.Category, item.Priority, item.Sentiment ?? "Neutral", item.ConfidenceScore ?? 0,
+            item.SuggestedNextAction ?? string.Empty, item.RationaleSummary ?? string.Empty, item.IsVipRisk, item.IsChurnRisk, item.IsSlaRisk);
 }

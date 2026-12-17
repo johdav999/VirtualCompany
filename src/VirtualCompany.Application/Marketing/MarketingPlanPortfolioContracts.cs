@@ -53,7 +53,7 @@ public sealed record MarketingCampaignPortfolioItemRequest(string Name, string P
     string TimeZoneId, string? CommunicationLanguage, IReadOnlyList<string> Channels, string? OfferBasis,
     IReadOnlyList<string> Activities, IReadOnlyList<string> ContentNeeds, string AudienceApproach,
     string MeasurementApproach, IReadOnlyList<string> EvidenceReferences, IReadOnlyList<string> MissingEvidence,
-    IReadOnlyList<string>? TaskNeeds = null, IReadOnlyList<string>? Assumptions = null, IReadOnlyList<string>? Risks = null);
+    IReadOnlyList<string>? TaskNeeds = null, IReadOnlyList<string>? Assumptions = null, IReadOnlyList<string>? Risks = null, string? CallToAction = null);
 public sealed record PrepareMarketingCampaignPortfolioRequest(Guid PlanId, int ExpectedPlanVersion,
     IReadOnlyList<MarketingCampaignPortfolioItemRequest> Campaigns, string IdempotencyKey, Guid? AgentId = null);
 public sealed record MarketingCampaignPortfolioProposalDto(string ProposalKey, Guid PlanId, int PlanVersion,
@@ -80,6 +80,8 @@ public sealed record TransitionMarketingPlanRequest(int ExpectedVersion, string 
 
 public partial interface IMarketingOperationsService
 {
+    Task<PrepareMarketingCampaignPortfolioRequest> SuggestCampaignDraftAsync(Guid companyId, Guid planId,
+        MarketingCampaignDraftInputs inputs, string? actionKey, DateTime today, CancellationToken ct);
     Task<MarketingPlanListItemDto[]> ListPlanPortfolioAsync(Guid companyId, CancellationToken ct);
     Task<IReadOnlyList<MarketingPlanReferenceDto>> ListPlanReferencesAsync(Guid companyId, CancellationToken ct);
     Task<MarketingPlanDetailDto?> GetPlanPortfolioAsync(Guid companyId, Guid planId, CancellationToken ct);

@@ -104,17 +104,23 @@ public sealed partial class MarketingManagementService(VirtualCompanyDbContext d
             .Where(x => x.CompanyId == company && resultIds.Contains(x.MarketingAttributionResultId))
             .OrderBy(x => x.Id).Take(Bound + 1).ToListAsync(ct), "Attribution allocations");
         var attribution = results.Select(r => Attribution(r, models, allocations, costs, query.ModelId)).ToArray();
-        // Repeated runs of one subject/window/model/unit do not represent new outcomes.
-        var deduplicated = attribution.GroupBy(x => new { x.SubjectType, x.SubjectId, x.ModelId, x.ModelVersion, x.Unit, x.StartUtc, x.EndUtc })
+        var references = results.ToDictionary(r => r.Id, r => MarketingOutcomeCoverage.Reference(r.SubjectType, r.SubjectId, r.EvidenceJson));
+        // Identified source events are independent, even when they fall in the same reporting window.
+        // Old cohort measurements are comparable only within one subject, window and selected model.
+        var deduplicated = attribution.GroupBy(x => new
+            {
+                Reference = references[x.Id] ?? $"cohort:{x.SubjectType}:{x.SubjectId:D}:{x.StartUtc.Ticks}:{x.EndUtc.Ticks}",
+                x.ModelId, x.ModelVersion, LegacyUnit = references[x.Id] == null ? x.Unit : null
+            })
             .SelectMany(g =>
             {
-                var conflict = g.Select(x => JsonSerializer.Serialize(new { x.Value, Allocations = x.Allocations.OrderBy(a => a.TouchId) })).Distinct().Count() > 1;
+                var conflict = g.Select(x => JsonSerializer.Serialize(new { x.Value, x.Unit, Allocations = x.Allocations.OrderBy(a => a.TouchId) })).Distinct().Count() > 1;
                 return g.OrderBy(x => x.Id).Select((x, index) => conflict ? x with { Included = false, Coverage = "Conflicting repeated outcome cohorts; outcomes unavailable." } :
                     index == 0 ? x : x with { Included = false, Coverage = "Repeated outcome cohort; excluded from totals." });
             }).ToArray();
         attribution = deduplicated.Select(x => deduplicated.Any(y => y.Id != x.Id && y.Included && x.Included &&
             y.SubjectType == x.SubjectType && y.SubjectId == x.SubjectId && y.Unit == x.Unit && y.ModelId == x.ModelId &&
-            y.StartUtc < x.EndUtc && y.EndUtc > x.StartUtc) ? x with { Included = false, Coverage = "Overlapping outcome windows; additive outcomes unavailable." } : x).ToArray();
+            (references[x.Id] == null || references[y.Id] == null) && y.StartUtc < x.EndUtc && y.EndUtc > x.StartUtc) ? x with { Included = false, Coverage = "Overlapping outcome windows; additive outcomes unavailable." } : x).ToArray();
         var channels = costs.Where(x => x.Included).GroupBy(x => (x.Channel, x.Currency)).Select(g =>
         {
             var channelCosts = g.ToArray(); var touchIds = channelCosts.Select(x => x.Id).ToHashSet();

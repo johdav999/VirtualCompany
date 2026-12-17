@@ -5,9 +5,11 @@ using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Documents;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Infrastructure.Companies;
 using VirtualCompany.Infrastructure.Observability;
 using VirtualCompany.Infrastructure.Persistence;
 using Microsoft.Extensions.Options;
+using DocumentRepositorySetupAdvisor = VirtualCompany.Shared.Contracts.CompanyDocumentRepositories.DocumentRepositorySetupAdvisor;
 
 namespace VirtualCompany.Infrastructure.Documents;
 
@@ -20,6 +22,16 @@ internal sealed class CompanyDocumentRepositoryService(
     IOptions<DocumentRepositoryOperationsOptions> operationsOptions,
     TimeProvider timeProvider) : ICompanyDocumentRepositoryService
 {
+    public async Task<DocumentRepositorySetupAdvisor> PrepareSetupAdvisorAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        EnsureCompanyContext(companyId);
+        EnsureFeatureEnabled();
+        var advisor = await CompanyOnboardingWorkshopService.EnsureAdvisorAsync(dbContext, companyId, cancellationToken);
+        return advisor.Status is AgentStatus.Active or AgentStatus.Restricted
+            ? new(advisor.Id, advisor.DisplayName, advisor.RoleName)
+            : new(null, null, null);
+    }
+
     public async Task<DocumentRepositoryConnectionDto> CreateAsync(Guid companyId, ConfigureDocumentRepositoryConnectionCommand command, CancellationToken cancellationToken)
     {
         EnsureCompanyContext(companyId);

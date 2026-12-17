@@ -1,5 +1,5 @@
 <section class="@ShellClass">
-    @if (Area == "Finance") { <FinanceJourneyNavigation CompanyId="@CompanyId" ReportStyle="@ReportStyle" /> }
+    @if (ShowJourney && Area == "Finance") { <FinanceJourneyNavigation CompanyId="@CompanyId" ReportStyle="@ReportStyle" /> }
     @if (ShowHeader)
     {
         <div class="wizard-card finance-module-shell__hero">
@@ -8,7 +8,7 @@
                 <h1>@Title</h1>
                 <p class="lead mb-2">@Description</p>
                 <p class="text-body-secondary mb-0">
-                    Company: <strong>@CompanyName</strong>
+                    @FinanceText["Company"] <strong>@CompanyName</strong>
                     @if (!string.IsNullOrWhiteSpace(MembershipRole))
                     {
                         <span> | @FinanceText["MembershipRole", MembershipRole]</span>
@@ -51,6 +51,7 @@
     [Parameter] public string Area { get; set; } = "Finance";
     [Parameter] public bool ShowHeader { get; set; } = true;
     [Parameter] public bool ShowNavigation { get; set; } = true;
+    [Parameter] public bool ShowJourney { get; set; } = true;
     [Parameter] public bool ReportStyle { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -66,17 +67,17 @@
     private string AreaLabel =>
         Area switch
         {
-            "SimulationLab" => "Simulation Lab",
-            "SystemAdmin" => "System / Admin",
-            _ => "Finance"
+            "SimulationLab" => FinanceText["SandboxTitle"].Value,
+            "SystemAdmin" => FinanceText["SystemAdmin"].Value,
+            _ => FinanceText["ContextWorkflowFinance"].Value
         };
 
     private string AreaHomeLabel =>
         Area switch
         {
-            "SimulationLab" => "Simulation Lab",
-            "SystemAdmin" => "System tools",
-            _ => "Finance overview"
+            "SimulationLab" => FinanceText["SandboxTitle"].Value,
+            "SystemAdmin" => FinanceText["SystemTools"].Value,
+            _ => FinanceText["FinanceOverview"].Value
         };
 
     private string DashboardHref => $"/dashboard?companyId={CompanyId}";
@@ -84,5 +85,6 @@
     private string ShellClass =>
         ReportStyle ? "finance-module-shell finance-module-shell--report" : ShowHeader || ShowNavigation
             ? "py-4 dashboard-hero finance-module-shell"
-            : "py-4 dashboard-hero finance-module-shell finance-module-shell--bare";
+            : ShowJourney ? "py-4 dashboard-hero finance-module-shell finance-module-shell--bare"
+                : "finance-module-shell finance-module-shell--bare";
 }

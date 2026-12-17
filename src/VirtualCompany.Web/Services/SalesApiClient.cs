@@ -73,6 +73,9 @@ public sealed partial class SalesApiClient
     public Task<SalesDealDetailResponse?> GetDealAsync(Guid companyId, Guid dealId, CancellationToken cancellationToken = default) =>
         GetAsync<SalesDealDetailResponse>(companyId, $"api/sales/deals/{dealId:D}", allowNotFound: true, cancellationToken);
 
+    public Task<SalesDealDetailResponse> ReplaceLinesAsync(Guid companyId, Guid dealId, VirtualCompany.Application.Sales.ReplaceSalesLines request, CancellationToken cancellationToken = default) =>
+        SendAsync<VirtualCompany.Application.Sales.ReplaceSalesLines, SalesDealDetailResponse>(companyId, HttpMethod.Put, $"api/sales/deals/{dealId:D}/lines", request, cancellationToken);
+
     public Task<SalesDealDetailResponse> LinkDealCustomerCompanyAsync(Guid companyId, Guid dealId, string companyName, CancellationToken cancellationToken = default) =>
         SendAsync<LinkDealCustomerCompanyRequest, SalesDealDetailResponse>(companyId, HttpMethod.Put, $"api/sales/deals/{dealId:D}/customer-company", new(companyName), cancellationToken);
 

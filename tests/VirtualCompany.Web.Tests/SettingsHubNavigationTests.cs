@@ -24,6 +24,19 @@ public sealed class SettingsHubNavigationTests
     }
 
     [Fact]
+    public void Settings_opens_the_setup_guide_for_the_selected_company()
+    {
+        using var context = Context(new Handler());
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/settings?companyId={Company:D}");
+
+        var cut = context.RenderComponent<SettingsHub>();
+
+        var link = cut.WaitForElement($"a[href='/onboarding?companyId={Company:D}']");
+        Assert.Equal("Open setup guide", link.TextContent.Trim());
+    }
+
+    [Fact]
     public async Task Departing_settings_does_not_redirect_over_create_company_link()
     {
         var handler = new Handler();

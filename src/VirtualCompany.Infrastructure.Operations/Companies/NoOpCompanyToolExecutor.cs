@@ -53,14 +53,15 @@ public sealed class NoOpCompanyToolExecutor : ICompanyToolExecutor
             request.WorkflowInstanceId,
             request.CorrelationId,
             request.ToolVersion ?? registration.Version,
-            request.ActorUserId);
+            request.ActorUserId,
+            request.ApprovedRequestId);
 
         var response = await _internalToolContract.ExecuteAsync(
             new InternalToolExecutionRequest(request.ToolName, context, request.RequestPayload),
             cancellationToken);
 
         var payload = response.ToSafePayload();
-        if (registration.OutputSchema is not null &&
+        if (response.Success && registration.OutputSchema is not null &&
             !ToolJsonSchemaValidator.Validate(payload, registration.OutputSchema, out var outputErrors))
         {
             return CreateSchemaDeniedResult(

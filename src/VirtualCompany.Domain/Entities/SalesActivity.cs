@@ -38,6 +38,8 @@ public sealed class SalesActivity : ICompanyOwnedEntity
     public Guid? NewStageId { get; private set; }
     public Guid? ActorUserId { get; private set; }
     public string? RecordedReason { get; private set; }
+    public Guid? FeedbackProductId { get; private set; }
+    public void LinkProductFeedback(Guid? productId) => FeedbackProductId = productId;
     public SalesActivity RecordTransition(Guid user, Guid? previousStage, Guid newStage, string? reason)
     {
         if(user==Guid.Empty || newStage==Guid.Empty) throw new ArgumentException("Transition author and stage required.");

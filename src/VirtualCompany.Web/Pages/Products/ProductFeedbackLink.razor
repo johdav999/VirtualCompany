@@ -1,0 +1,164 @@
+@using System.Net
+@using System.Text.Json
+@using VirtualCompany.Shared.Contracts.Products
+@using VirtualCompany.Web.Localization.Products
+@inject IStringLocalizer<ProductPlanningResources> Text
+@inject ProductsApiClient Api
+@implements IDisposable
+
+<div class="feedback-link">
+    <div class="feedback-link-actions">
+        @if (Selected is { } product)
+        {
+            <span>@Text["RoadmapProduct"] <strong>@product.Name</strong></span>
+            <a href="@($"/products?companyId={CompanyId:D}&productId={product.Id:D}#planning-feedback-heading")">@Text["ViewFeedbackProduct"]</a>
+        }
+        @if (!editing)
+        {
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="OpenAsync">
+                @Text[Selected is null ? "LinkFeedbackProduct" : "EditFeedbackLink"]
+            </button>
+        }
+    </div>
+    @if (error is not null)
+    {
+        <div class="feedback-link-actions" role="alert">
+            <span>@error</span>
+            @if (needsReload)
+            {
+                <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@busy" @onclick="LoadAsync">@Text["Retry"]</button>
+            }
+        </div>
+    }
+    @if (editing && link is { } model)
+    {
+        <div class="feedback-link-editor">
+            @if (model.Products.Count > 0)
+            {
+                <label>@Text["RoadmapProduct"]
+                    <select class="form-select form-select-sm" @bind="choice" disabled="@busy">
+                        <option value="">@Text["SelectProduct"]</option>
+                        @foreach (var entry in model.Products)
+                        {
+                            <option value="@entry.Id">@entry.Name</option>
+                        }
+                    </select>
+                </label>
+            }
+            else
+            {
+                <span>@Text["NoFeedbackProducts"]</span>
+            }
+            <div class="feedback-link-actions">
+                @if (model.Products.Count > 0)
+                {
+                    <button class="btn btn-sm btn-primary" type="button" disabled="@(busy || needsReload || !choice.HasValue || choice == model.ProductId)"
+                            @onclick="() => SaveAsync(choice)">@Text["Save"]</button>
+                }
+                @if (model.ProductId.HasValue)
+                {
+                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@(busy || needsReload)"
+                            @onclick="() => SaveAsync(null)">@Text["RemoveFeedbackLink"]</button>
+                }
+                <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@busy" @onclick="Close">@CommonText["Cancel"]</button>
+            </div>
+        </div>
+    }
+    else if (busy)
+    {
+        <span role="status">@Text["LoadingFeedbackLink"]</span>
+    }
+    else if (editing)
+    {
+        <div><button class="btn btn-sm btn-outline-secondary" type="button" @onclick="Close">@CommonText["Cancel"]</button></div>
+    }
+    @if (notice is not null)
+    {
+        <span role="status">@notice</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public ProductFeedbackSourceKind Kind { get; set; }
+    [Parameter, EditorRequired] public Guid SourceId { get; set; }
+    [Parameter] public bool LoadOnStart { get; set; }
+
+    private readonly CancellationTokenSource lifetime = new();
+    private ProductFeedbackLinkDto? link;
+    private Guid? choice;
+    private bool editing;
+    private bool busy;
+    private bool needsReload;
+    private string? error;
+    private string? notice;
+    private ProductFeedbackProductDto? Selected => link?.Products.FirstOrDefault(x => x.Id == link.ProductId);
+
+    protected override Task OnInitializedAsync() => LoadOnStart ? LoadAsync() : Task.CompletedTask;
+
+    private async Task OpenAsync()
+    {
+        notice = null;
+        editing = true;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (busy) return;
+        var ct = lifetime.Token;
+        busy = true;
+        error = null;
+        try
+        {
+            link = await Api.GetFeedbackLinkAsync(CompanyId, Kind, SourceId, ct);
+            choice = link.ProductId;
+            needsReload = false;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException or InvalidOperationException)
+        {
+            error = Text["FeedbackLinkLoadFailed"];
+            needsReload = true;
+        }
+        finally { busy = false; }
+    }
+
+    private async Task SaveAsync(Guid? productId)
+    {
+        if (busy || needsReload || link is null) return;
+        var ct = lifetime.Token;
+        busy = true;
+        error = null;
+        try
+        {
+            await Api.SetFeedbackLinkAsync(CompanyId, Kind, SourceId, new(productId, link.ProductId), ct);
+            link = link with { ProductId = productId };
+            Close();
+            notice = Text[productId.HasValue ? "FeedbackLinkSaved" : "FeedbackLinkRemoved"];
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            error = Text["FeedbackLinkConflict"];
+            needsReload = true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
+        {
+            error = Text["FeedbackLinkSaveFailed"];
+        }
+        finally { busy = false; }
+    }
+
+    private void Close()
+    {
+        editing = false;
+        error = null;
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

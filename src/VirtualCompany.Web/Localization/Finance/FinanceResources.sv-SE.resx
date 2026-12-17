@@ -545,6 +545,16 @@
   <data name="AccountingSetupCompleteDescription" xml:space="preserve"><value>Huvudboken, kontoplanen, verifikationsserierna och räkenskapsperioderna är klara.</value></data>
   <data name="AccountingSetupCompleteKicker" xml:space="preserve"><value>Inställningen är klar</value></data>
   <data name="AccountingSetupCompleteTitle" xml:space="preserve"><value>Bokföringen är redo</value></data>
+  <data name="AccountingSetupNeedsCompletion" xml:space="preserve"><value>Bokföringsinställningen behöver granskas</value></data>
+  <data name="AccountingSetupResumeDescription" xml:space="preserve"><value>Slutför inställningen för att kontrollera de sparade bokföringsinställningarna och aktivera bokföring. Om verifikationsserier saknas skapar Virtual Company standardserierna.</value></data>
+  <data name="AccountingSetupResumeFailed" xml:space="preserve"><value>Det gick inte att slutföra den sparade inställningen. Uppdatera sidan och granska bokföringsinställningarna innan du försöker igen.</value></data>
+  <data name="AccountingSetupIssue_accounting_configuration_not_found" xml:space="preserve"><value>Spara bokföringsinställningarna först.</value></data>
+  <data name="AccountingSetupIssue_accounting_setup_conflict" xml:space="preserve"><value>Den interna huvudboken måste vara bokföringskälla för att slutföra inställningen.</value></data>
+  <data name="AccountingSetupIssue_accounting_configuration_concurrency_conflict" xml:space="preserve"><value>Bokföringsinställningen har ändrats. Uppdatera sidan och försök igen.</value></data>
+  <data name="AccountingSetupIssue_missing_required_account_role" xml:space="preserve"><value>Tilldela återstående obligatoriska kontoroller innan du slutför inställningen.</value></data>
+  <data name="AccountingSetupIssue_invalid_account_role" xml:space="preserve"><value>Tilldela varje obligatorisk roll till ett aktivt bokföringskonto i huvudbokens valuta.</value></data>
+  <data name="AccountingSetupIssue_accounting_period_not_found" xml:space="preserve"><value>Skapa en öppen räkenskapsperiod innan du slutför inställningen.</value></data>
+  <data name="AccountingSetupIssue_incomplete_configuration" xml:space="preserve"><value>En aktiv verifikationsserie krävs för att slutföra inställningen.</value></data>
   <data name="AccountingSetupDescription" xml:space="preserve"><value>Skapa tillförlitlig bokföring utan att ansluta ett externt bokföringsprogram.</value></data>
   <data name="AccountingSetupLoading" xml:space="preserve"><value>Laddar bokföringsinställningar</value></data>
   <data name="AccountingSetupNav" xml:space="preserve"><value>Inställning</value></data>
@@ -1882,6 +1892,7 @@
   <data name="WriteOff" xml:space="preserve"><value>Avskrivning</value></data>
   <data name="NewCustomerInvoice" xml:space="preserve"><value>Ny kundfaktura</value></data>
   <data name="EditInvoiceDraft" xml:space="preserve"><value>Redigera fakturautkast</value></data>
+  <data name="OpenCustomerInvoiceDraft" xml:space="preserve"><value>Öppna kundfakturautkast</value></data>
   <data name="Operations" xml:space="preserve"><value>Drift</value></data>
   <data name="Blocking" xml:space="preserve"><value>Blockerande</value></data>
   <data name="Healthy" xml:space="preserve"><value>Utan anmärkning</value></data>
@@ -2203,6 +2214,8 @@
   <data name="BatchListDescription" xml:space="preserve"><value>Välj en batch för att granska instruktioner och källunderlag.</value></data>
   <data name="PlannedDateShort" xml:space="preserve"><value>Planerad</value></data>
   <data name="Obligations" xml:space="preserve"><value>Förpliktelser</value></data>
+  <data name="NoPaymentsRecorded" xml:space="preserve"><value>Inga registrerade betalningar</value></data>
+  <data name="NoPaymentsRecordedDescription" xml:space="preserve"><value>Öppna Betalningsbatcher för att granska planerade leverantörsbetalningar.</value></data>
   <data name="NoPaymentBatches" xml:space="preserve"><value>Inga betalningsbatcher</value></data>
   <data name="NoPaymentBatchesDescription" xml:space="preserve"><value>Skapa en batch för berättigade leverantörsbetalningar och återbetalningar.</value></data>
   <data name="NoBatchSelected" xml:space="preserve"><value>Ingen batch vald</value></data>
@@ -2911,6 +2924,11 @@
   <data name="RunChangedAnnouncement" xml:space="preserve"><value>Det senaste läget för ekonomiarbetet lästes in.</value></data>
   <data name="ReferenceRequestInvoice" xml:space="preserve"><value>Granska den här fakturan och berätta vad som behöver hanteras.</value></data>
   <data name="ReferenceRequestBill" xml:space="preserve"><value>Granska den här leverantörsfakturan och berätta vad som behöver hanteras.</value></data>
+  <data name="ReferenceRequestCustomerInvoiceDraft" xml:space="preserve"><value>Granska det här kundfakturautkastet och berätta vad som behöver hanteras.</value></data>
+  <data name="ReferenceRequestReportRun" xml:space="preserve"><value>Förklara den sparade rapporten och länka till underlaget.</value></data>
+  <data name="ReferenceLabelCustomerInvoiceDraft" xml:space="preserve"><value>Kundfakturautkast</value></data>
+  <data name="ReferenceLabelReportRun" xml:space="preserve"><value>Sparad rapportkörning</value></data>
+  <data name="ContextWorkflowReports" xml:space="preserve"><value>Rapporter</value></data>
   <data name="ReferenceRequestCustomer" xml:space="preserve"><value>Granska den här kundens ekonomiska läge och berätta vad som behöver hanteras.</value></data>
   <data name="ReferenceRequestSupplier" xml:space="preserve"><value>Granska den här leverantörens ekonomiska läge och berätta vad som behöver hanteras.</value></data>
   <data name="ReferenceRequestPeriod" xml:space="preserve"><value>Granska den här räkenskapsperioden och berätta vad som behöver hanteras.</value></data>
@@ -2952,6 +2970,8 @@
   <data name="ContextWorkflowReceivables" xml:space="preserve"><value>kundfakturering och kundfordringar</value></data>
   <data name="ContextWorkflowPayables" xml:space="preserve"><value>leverantörsfakturor och leverantörsskulder</value></data>
   <data name="ContextWorkflowPayments" xml:space="preserve"><value>betalningar</value></data>
+  <data name="ContextWorkflowSubscriptions" xml:space="preserve"><value>abonnemang</value></data>
+  <data name="ContextWorkflowIssues" xml:space="preserve"><value>ekonomifrågor</value></data>
   <data name="ContextWorkflowLedger" xml:space="preserve"><value>huvudbok och rapportering</value></data>
   <data name="ContextWorkflowClose" xml:space="preserve"><value>periodstängning och årsslut</value></data>
   <data name="ContextWorkflowCompliance" xml:space="preserve"><value>regelefterlevnad och revision</value></data>
@@ -3965,4 +3985,664 @@
   <data name="PlanningUiChooseCompany" xml:space="preserve"><value>Välj ett företag innan du öppnar ekonomisk planering.</value></data>
   <data name="PlanningUiAccessChanged" xml:space="preserve"><value>Behörigheten till ekonomin har ändrats. Sparade och aktuella resultat är dolda.</value></data>
   <data name="PlanningUiDownloadError" xml:space="preserve"><value>CSV-filen kunde inte laddas ned. Försök igen.</value></data>
+  <data name="OpenFinance" xml:space="preserve"><value>Öppna ekonomi</value></data>
+  <data name="SeparateCurrenciesCheckCashSources" xml:space="preserve"><value>Flera valutor · kontrollera likviditetsunderlaget</value></data>
+  <data name="DueSupplierBills" xml:space="preserve"><value>Förfallna leverantörsfakturor</value></data>
+  <data name="ReviewObligations" xml:space="preserve"><value>Granska betalningsåtaganden</value></data>
+  <data name="ReconciliationExceptions" xml:space="preserve"><value>Avstämningsavvikelser</value></data>
+  <data name="ReviewBankEvidence" xml:space="preserve"><value>Granska bankunderlaget</value></data>
+  <data name="DueObligationsAndNextActions" xml:space="preserve"><value>Förfallna åtaganden och nästa åtgärder</value></data>
+  <data name="FinanceEvidenceIsUnavailableOpenFinanceTo" xml:space="preserve"><value>Ekonomiunderlaget är inte tillgängligt. Öppna Ekonomi för att försöka igen.</value></data>
+  <data name="NoRecordedItemsInThisObservationCheck" xml:space="preserve"><value>Inga poster registrerades vid kontrollen. Kontrollera vilka källor som ingår för att avgöra om något har förfallit.</value></data>
+  <data name="InspectTheRecordedBalanceDueDateAnd" xml:space="preserve"><value>Granska bokfört saldo, förfallodatum och godkännandeunderlag före nästa åtgärd.</value></data>
+  <data name="ReviewCashForecast" xml:space="preserve"><value>Granska likviditetsprognosen</value></data>
+  <data name="ARequestedPaymentRemainsPendingUntilProvider" xml:space="preserve"><value>En begärd betalning väntar tills betaltjänsten har bekräftat avvecklingen.</value></data>
+  <data name="FinanceReportsAndCloseWork" xml:space="preserve"><value>Ekonomirapporter och bokslutsarbete</value></data>
+  <data name="LauraAvatar" xml:space="preserve"><value>Lauras profilbild</value></data>
+  <data name="Company" xml:space="preserve"><value>Företag:</value></data>
+  <data name="AdjustTheReviewFiltersAndTryAgain" xml:space="preserve"><value>Ändra granskningsfiltren och försök igen.</value></data>
+  <data name="NoMappedBalancesInThisSection" xml:space="preserve"><value>Det finns inga kopplade saldon i det här avsnittet.</value></data>
+  <data name="BillWorkflow" xml:space="preserve"><value>Fakturaflöde</value></data>
+  <data name="BillCompletionActorAgent" xml:space="preserve"><value>AI-agent</value></data>
+  <data name="BillCompletionActorUser" xml:space="preserve"><value>Användare</value></data>
+  <data name="BillCompletionActorSystem" xml:space="preserve"><value>System</value></data>
+  <data name="BillCompletionActorNameUnavailable" xml:space="preserve"><value>Namn saknas</value></data>
+  <data name="BillProgress" xml:space="preserve"><value>Fakturans framsteg</value></data>
+  <data name="AccountantPortfolio" xml:space="preserve"><value>Redovisningskonsultens uppdrag</value></data>
+  <data name="ExternalAccountant" xml:space="preserve"><value>Extern redovisningskonsult</value></data>
+  <data name="ReviewOnlyTheCompaniesAndWorkCovered" xml:space="preserve"><value>Här kan du granska de företag och arbetsuppgifter som ingår i dina aktiva uppdrag.</value></data>
+  <data name="LoadingAccountantEngagements" xml:space="preserve"><value>Hämtar redovisningsuppdrag …</value></data>
+  <data name="ActiveEngagements" xml:space="preserve"><value>Aktiva uppdrag</value></data>
+  <data name="ExplicitGrantsOnly" xml:space="preserve"><value>Endast uttryckliga behörigheter</value></data>
+  <data name="ClosingSoon" xml:space="preserve"><value>Bokslut inom kort</value></data>
+  <data name="Within14Days" xml:space="preserve"><value>Inom 14 dagar</value></data>
+  <data name="OpenAcrossPortfolio" xml:space="preserve"><value>Öppna i alla uppdrag</value></data>
+  <data name="CompanyEngagements" xml:space="preserve"><value>Företagsuppdrag</value></data>
+  <data name="NoImplicitGroupAccessRevokedGrantsDisappear" xml:space="preserve"><value>Varje företag kräver egen behörighet. Åtkomsten försvinner direkt när behörigheten återkallas.</value></data>
+  <data name="NoActiveCompanyEngagementGrants" xml:space="preserve"><value>Du har inga aktiva behörigheter till företagsuppdrag.</value></data>
+  <data name="Unreconciled" xml:space="preserve"><value>Ej avstämda</value></data>
+  <data name="NextDue" xml:space="preserve"><value>Nästa förfallodatum</value></data>
+  <data name="Collaboration" xml:space="preserve"><value>Samarbete</value></data>
+  <data name="SelectACompanyAndEngagementToReview" xml:space="preserve"><value>Välj ett företag och ett uppdrag för att granska anteckningar, iakttagelser, underlag och tidigare signeringar.</value></data>
+  <data name="OpenTheSameCloseEvidence" xml:space="preserve"><value>Öppna bokslutsunderlaget</value></data>
+  <data name="AddNoteOrFinding" xml:space="preserve"><value>Lägg till anteckning eller iakttagelse</value></data>
+  <data name="AddNote" xml:space="preserve"><value>Lägg till anteckning</value></data>
+  <data name="AddFinding" xml:space="preserve"><value>Lägg till iakttagelse</value></data>
+  <data name="RequestEvidence" xml:space="preserve"><value>Begär underlag</value></data>
+  <data name="SendEvidenceRequest" xml:space="preserve"><value>Skicka begäran om underlag</value></data>
+  <data name="SelectedCompanyIsolatedContext" xml:space="preserve"><value>Valt företag · separat arbetsyta</value></data>
+  <data name="ChooseEngagement" xml:space="preserve"><value>Välj uppdrag</value></data>
+  <data name="NotesFindings" xml:space="preserve"><value>Anteckningar och iakttagelser</value></data>
+  <data name="PreparersCannotSignOffTheirOwnWork" xml:space="preserve"><value>Den som utfört arbetet får inte signera det. Öppna iakttagelser eller underlagsbegäranden måste hanteras före signering.</value></data>
+  <data name="SignOff" xml:space="preserve"><value>Signera</value></data>
+  <data name="PortfolioStatus" xml:space="preserve"><value>Uppdragsöversikt</value></data>
+  <data name="SignOffConclusion" xml:space="preserve"><value>Slutsats vid signering</value></data>
+  <data name="Conclusion" xml:space="preserve"><value>Slutsats</value></data>
+  <data name="SupplierInvoice" xml:space="preserve"><value>Leverantörsfaktura</value></data>
+  <data name="ServicesAndAmounts" xml:space="preserve"><value>Tjänster och belopp</value></data>
+  <data name="ViewRawEmailText" xml:space="preserve"><value>Visa e-postmeddelandets originaltext</value></data>
+  <data name="TrustedSupplierApprovals" xml:space="preserve"><value>Godkännanden för betrodda leverantörer</value></data>
+  <data name="ThisStageStillRequiresAPersonTo" xml:space="preserve"><value>Det här steget kräver fortfarande manuellt godkännande.</value></data>
+  <data name="VirtualCompanyAccounting" xml:space="preserve"><value>Bokföring i Virtual Company</value></data>
+  <data name="FinanceScreenInternalLedger" xml:space="preserve"><value>Intern huvudbok</value></data>
+  <data name="AccountingActionUnavailable" xml:space="preserve"><value>Bokföringsåtgärden är inte tillgänglig</value></data>
+  <data name="OpenSupplierBills" xml:space="preserve"><value>Öppna leverantörsfakturor</value></data>
+  <data name="StructuredSupplierInvoice" xml:space="preserve"><value>Strukturerad leverantörsfaktura</value></data>
+  <data name="SubscriptionContext" xml:space="preserve"><value>Abonnemangsunderlag</value></data>
+  <data name="LauraIsCheckingRecurringSupplierEvidence" xml:space="preserve"><value>Laura kontrollerar underlaget för återkommande leverantörsfakturor.</value></data>
+  <data name="SubscriptionContextUnavailable" xml:space="preserve"><value>Abonnemangsunderlaget är inte tillgängligt</value></data>
+  <data name="ReviewTheSourceInvoiceAndConfirmThe" xml:space="preserve"><value>Granska originalfakturan och bekräfta de uppgifter som hämtats från den.</value></data>
+  <data name="ReviewSupplierBill" xml:space="preserve"><value>Granska leverantörsfakturan</value></data>
+  <data name="LauraWillPrepareThePaymentDetailsAnd" xml:space="preserve"><value>Laura förbereder betalningsuppgifterna och begär godkännande. Ingen betalning görs i det här steget.</value></data>
+  <data name="PaymentIsRegisteredRefreshReconciliationAfterThe" xml:space="preserve"><value>Betalningen är registrerad. Uppdatera avstämningen när motsvarande banktransaktion visas.</value></data>
+  <data name="PaymentApprovalHasNotStartedUseThe" xml:space="preserve"><value>Betalningen väntar på att godkännandet ska starta. Fortsätt med det aktuella steget ovan.</value></data>
+  <data name="CashSourcesUseDifferentCurrencies" xml:space="preserve"><value>Likviditetsunderlaget innehåller flera valutor.</value></data>
+  <data name="ReviewCurrencySeparatedCashAndForecastSources" xml:space="preserve"><value>Granska likviditets- och prognosunderlag per valuta</value></data>
+  <data name="PostingIsPaused" xml:space="preserve"><value>Bokföringen är pausad</value></data>
+  <data name="FinanceOperatingMode" xml:space="preserve"><value>Ekonomisystemets driftläge</value></data>
+  <data name="PrepareApproveAndPostThisInvoiceTo" xml:space="preserve"><value>Förbered, godkänn och bokför fakturan i den interna huvudboken.</value></data>
+  <data name="NativeLedger" xml:space="preserve"><value>Intern huvudbok</value></data>
+  <data name="OpenJournal" xml:space="preserve"><value>Öppna verifikationen</value></data>
+  <data name="AccountingTotal" xml:space="preserve"><value>Bokföringsbelopp</value></data>
+  <data name="Corrects" xml:space="preserve"><value>Rättar</value></data>
+  <data name="OpenOriginalInvoice" xml:space="preserve"><value>Öppna originalfakturan</value></data>
+  <data name="PostedJournalFacts" xml:space="preserve"><value>Bokförda verifikationsuppgifter</value></data>
+  <data name="HistoricalFactsRetainedFromTheApprovedAccounting" xml:space="preserve"><value>Uppgifterna har sparats från den godkända bokföringsversionen.</value></data>
+  <data name="FinanceScreenPreviewJournal" xml:space="preserve"><value>Förhandsgranska verifikationen</value></data>
+  <data name="TheApprovedAccountingVersionIsReadyTo" xml:space="preserve"><value>Den godkända versionen är klar att bokföra.</value></data>
+  <data name="PostToLedger" xml:space="preserve"><value>Bokför i huvudboken</value></data>
+  <data name="JournalPreview" xml:space="preserve"><value>Förhandsgranskning av verifikationen</value></data>
+  <data name="CreateCreditNote" xml:space="preserve"><value>Skapa kreditfaktura</value></data>
+  <data name="IssueDate" xml:space="preserve"><value>Fakturadatum</value></data>
+  <data name="CreateAndSubmit" xml:space="preserve"><value>Skapa och skicka in</value></data>
+  <data name="DeliveryAndProviderStatus" xml:space="preserve"><value>Leverans- och leverantörsstatus</value></data>
+  <data name="SubscriptionDiscovery" xml:space="preserve"><value>Identifiering av abonnemang</value></data>
+  <data name="AgreementEvidenceWasFoundAndNeedsFinance" xml:space="preserve"><value>Avtalsunderlag har hittats och behöver granskas av ekonomiansvarig.</value></data>
+  <data name="NoSubscriptionAgreementProposalWasCreatedFrom" xml:space="preserve"><value>Inget förslag till abonnemangsavtal skapades från meddelandet.</value></data>
+  <data name="ReviewAgreement" xml:space="preserve"><value>Granska avtal</value></data>
+  <data name="Tab" xml:space="preserve"><value>Tabb</value></data>
+  <data name="CloseEvidenceIsUnavailableRetryTheRead" xml:space="preserve"><value>Bokslutsunderlaget är inte tillgängligt. Försök hämta det igen.</value></data>
+  <data name="TheRequestedPeriodIsUnavailableInThis" xml:space="preserve"><value>Den begärda perioden finns inte i det här företaget.</value></data>
+  <data name="TheRequestedPeriodIsUnavailableInThisCompanySelectAPeriodToContinue" xml:space="preserve"><value>Den begärda perioden finns inte i det här företaget. Välj en annan period för att fortsätta.</value></data>
+  <data name="NoResultsInTheCurrentWorkbenchView" xml:space="preserve"><value>Det finns inga resultat i den aktuella vyn.</value></data>
+  <data name="ApprovalRejected" xml:space="preserve"><value>Godkännandebegäran avslogs.</value></data>
+  <data name="ApprovalRecorded" xml:space="preserve"><value>Godkännandet registrerades.</value></data>
+  <data name="ApprovalRecordedTheNextApprovalStepIs" xml:space="preserve"><value>Godkännandet registrerades. Nästa godkännandesteg väntar.</value></data>
+  <data name="InvoiceApprovedForAccountingInVirtualCompany" xml:space="preserve"><value>Fakturan godkändes för bokföring i Virtual Company.</value></data>
+  <data name="InvoiceApprovedNothingWasSentToFortnox" xml:space="preserve"><value>Fakturan godkändes. Inget skickades till Fortnox.</value></data>
+  <data name="RejectionRecorded" xml:space="preserve"><value>Avslaget registrerades.</value></data>
+  <data name="ClarificationRequestRecorded" xml:space="preserve"><value>Begäran om förtydligande registrerades.</value></data>
+  <data name="FortnoxRegistrationApprovalWasRequested" xml:space="preserve"><value>Godkännande för registrering i Fortnox begärdes.</value></data>
+  <data name="EnterARationaleBeforeRecordingTheReview" xml:space="preserve"><value>Ange en motivering innan du registrerar granskningsbeslutet.</value></data>
+  <data name="FortnoxRegistrationFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Registreringen i Fortnox misslyckades innan begäran slutfördes.</value></data>
+  <data name="FortnoxCreatedThisSupplier" xml:space="preserve"><value>Fortnox skapade leverantören.</value></data>
+  <data name="FortnoxAcceptedThisSupplierInvoice" xml:space="preserve"><value>Fortnox tog emot leverantörsfakturan.</value></data>
+  <data name="InvoiceApprovedFortnoxAcceptedThisSupplierInvoice" xml:space="preserve"><value>Fakturan godkändes. Fortnox tog emot leverantörsfakturan.</value></data>
+  <data name="NoWarnings" xml:space="preserve"><value>Inga varningar.</value></data>
+  <data name="EmailBody" xml:space="preserve"><value>Meddelandetext</value></data>
+  <data name="InvoiceFromEmail" xml:space="preserve"><value>Faktura från e-post</value></data>
+  <data name="InvoiceDocument" xml:space="preserve"><value>Fakturadokument</value></data>
+  <data name="ReviewNeeded" xml:space="preserve"><value>Granskning krävs</value></data>
+  <data name="ReviewTheWarningsBeforeApproving" xml:space="preserve"><value>Granska varningarna före godkännande.</value></data>
+  <data name="ThisBillLooksReady" xml:space="preserve"><value>Fakturan verkar vara klar.</value></data>
+  <data name="NextStepContinueUnderSupplierBillsTo" xml:space="preserve"><value>Nästa steg är att förbereda bokföringen under Leverantörsfakturor.</value></data>
+  <data name="NextStepApproveTheInvoiceThenPrepare" xml:space="preserve"><value>Godkänn först fakturan och förbered sedan bokföringen i Virtual Company.</value></data>
+  <data name="NextStepCreateTheMissingFortnoxSupplier" xml:space="preserve"><value>Skapa först leverantören som saknas i Fortnox och skicka sedan fakturan.</value></data>
+  <data name="NextStepSendItToFortnoxWhen" xml:space="preserve"><value>Skicka fakturan till Fortnox när du är klar.</value></data>
+  <data name="NextStepApproveTheInvoiceThenCreate" xml:space="preserve"><value>Godkänn först fakturan och skapa sedan leverantören som saknas i Fortnox.</value></data>
+  <data name="NextStepApproveOnlyOrApproveAnd" xml:space="preserve"><value>Du kan antingen godkänna fakturan eller både godkänna och registrera den i Fortnox nu.</value></data>
+  <data name="NextStepApproveTheInvoiceOrRequest" xml:space="preserve"><value>Godkänn fakturan eller begär godkännande för att skicka den till Fortnox.</value></data>
+  <data name="ReviewLauraSExtractionAndApproveThe" xml:space="preserve"><value>Granska de uppgifter Laura hämtat och godkänn leverantörsfakturan för bokföring i Virtual Company.</value></data>
+  <data name="ReviewLauraSExtractionAndDecideThe" xml:space="preserve"><value>Granska de uppgifter Laura hämtat och välj nästa bokföringsåtgärd.</value></data>
+  <data name="ThisSupplierInvoiceIsApprovedContinueUnder" xml:space="preserve"><value>Leverantörsfakturan är godkänd. Fortsätt under Leverantörsfakturor för att förbereda och bokföra den i Virtual Company.</value></data>
+  <data name="ApproveThisSupplierInvoiceForAccountingIn" xml:space="preserve"><value>Godkänn leverantörsfakturan för bokföring i Virtual Company. Inget skickas till Fortnox.</value></data>
+  <data name="TheSelectedBillCouldNotBeFound" xml:space="preserve"><value>Den valda fakturan hittades inte i det här företaget.</value></data>
+  <data name="TheEntryIsBalancedAndReadyTo" xml:space="preserve"><value>Konteringen balanserar och kan skickas för godkännande.</value></data>
+  <data name="TheExistingApprovalRequestIsStillActive" xml:space="preserve"><value>Den befintliga godkännandebegäran är fortfarande aktiv.</value></data>
+  <data name="ApprovalWasRequestedForThisExactBill" xml:space="preserve"><value>Godkännande har begärts för den här fakturaversionen och dess underlag.</value></data>
+  <data name="ThisBillWasAlreadyPostedTheExisting" xml:space="preserve"><value>Fakturan har redan bokförts. Den befintliga verifikationen visas nedan.</value></data>
+  <data name="PostedInVirtualCompanyFortnoxExportRemains" xml:space="preserve"><value>Bokfört i Virtual Company. Export till Fortnox är en separat, valfri åtgärd.</value></data>
+  <data name="DueSoon" xml:space="preserve"><value>Förfaller snart</value></data>
+  <data name="SupplierNotAvailable" xml:space="preserve"><value>Leverantörsuppgift saknas</value></data>
+  <data name="NoWarningsAreLinkedToThisBill" xml:space="preserve"><value>Det finns inga varningar för den här fakturan.</value></data>
+  <data name="LauraEnrichmentCouldNotStartBecauseThe" xml:space="preserve"><value>Laura kunde inte starta kompletteringen eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="LauraEnrichmentSuggestionsWereSentForApproval" xml:space="preserve"><value>Lauras kompletteringsförslag skickades för godkännande.</value></data>
+  <data name="FortnoxEnrichmentSyncCouldNotStartBecause" xml:space="preserve"><value>Synkroniseringen av kompletteringar till Fortnox kunde inte startas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="FortnoxEnrichmentSyncStateWasRecorded" xml:space="preserve"><value>Status för synkroniseringen av kompletteringar till Fortnox registrerades.</value></data>
+  <data name="ReconciliationCouldNotStartBecauseTheSelected" xml:space="preserve"><value>Avstämningen kunde inte startas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="NoReconciliationWarningsWereFound" xml:space="preserve"><value>Inga avstämningsvarningar hittades.</value></data>
+  <data name="ReconciliationWarningsWereRefreshed" xml:space="preserve"><value>Avstämningsvarningarna uppdaterades.</value></data>
+  <data name="FortnoxDraftUpdateCouldNotStartBecause" xml:space="preserve"><value>Uppdateringen av utkastet i Fortnox kunde inte startas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="FortnoxDraftUpdateStateWasRecorded" xml:space="preserve"><value>Status för uppdateringen av utkastet i Fortnox registrerades.</value></data>
+  <data name="FortnoxDraftUpdateFailedBeforeTheRequest" xml:space="preserve"><value>Utkastet i Fortnox kunde inte uppdateras innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="FortnoxBookkeepingCouldNotStartBecauseThe" xml:space="preserve"><value>Bokföringen i Fortnox kunde inte startas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="FortnoxBookkeepingStateWasRecorded" xml:space="preserve"><value>Bokföringsstatusen i Fortnox registrerades.</value></data>
+  <data name="FortnoxBookkeepingFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Bokföringen i Fortnox misslyckades innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="LauraCouldNotPostThisExpenseBecause" xml:space="preserve"><value>Laura kunde inte bokföra kostnaden eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="LauraRecordedTheExpensePostingState" xml:space="preserve"><value>Laura registrerade kostnadens bokföringsstatus.</value></data>
+  <data name="LauraCouldNotPostTheExpenseBefore" xml:space="preserve"><value>Laura kunde inte bokföra kostnaden innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="SourceDocumentAttachmentCouldNotStartBecause" xml:space="preserve"><value>Underlaget kunde inte bifogas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="SourceDocumentAttachmentStateWasRecorded" xml:space="preserve"><value>Status för bilagan registrerades.</value></data>
+  <data name="SourceDocumentAttachmentFailedBeforeTheRequest" xml:space="preserve"><value>Underlaget kunde inte bifogas innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="PaymentApprovalCouldNotStartBecauseThe" xml:space="preserve"><value>Betalningsgodkännandet kunde inte startas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="PaymentProposalSentForApprovalNoPayment" xml:space="preserve"><value>Betalningsförslaget skickades för godkännande. Ingen betalning initierades.</value></data>
+  <data name="PaymentApprovalFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Betalningsgodkännandet misslyckades innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="PaymentExportCouldNotStartBecauseThe" xml:space="preserve"><value>Betalningsexporten kunde inte startas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="PaymentExportStateWasRecordedNoPayment" xml:space="preserve"><value>Betalningsexportens status registrerades. Ingen betalning initierades automatiskt.</value></data>
+  <data name="PaymentExportFailedBeforeTheRequestCompleted" xml:space="preserve"><value>Betalningsexporten misslyckades innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="CancellationCouldNotStartBecauseTheSelected" xml:space="preserve"><value>Makuleringen kunde inte startas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="CancellationStateWasRecorded" xml:space="preserve"><value>Makuleringsstatusen registrerades.</value></data>
+  <data name="CancellationFailedBeforeTheRequestCompletedCheck" xml:space="preserve"><value>Makuleringen misslyckades innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="CreditNoteCreationCouldNotStartBecause" xml:space="preserve"><value>Kreditfakturan kunde inte skapas eftersom den valda fakturan saknas. Läs in sidan igen och försök på nytt.</value></data>
+  <data name="CreditNoteStateWasRecorded" xml:space="preserve"><value>Kreditfakturans status registrerades.</value></data>
+  <data name="CreditNoteCreationFailedBeforeTheRequest" xml:space="preserve"><value>Kreditfakturan kunde inte skapas innan begäran slutfördes. Se loggen för mer information.</value></data>
+  <data name="NoReference" xml:space="preserve"><value>Referens saknas</value></data>
+  <data name="BillEntry" xml:space="preserve"><value>Fakturapost</value></data>
+  <data name="ManualPaymentFileRequired" xml:space="preserve"><value>Manuell betalningsfil krävs</value></data>
+  <data name="ManualExportRequired" xml:space="preserve"><value>Manuell export krävs</value></data>
+  <data name="ReadyToRegisterInFortnox" xml:space="preserve"><value>Klar att registrera i Fortnox</value></data>
+  <data name="FinalizeInFortnox" xml:space="preserve"><value>Slutför i Fortnox</value></data>
+  <data name="PaymentFilePrepared" xml:space="preserve"><value>Betalningsfilen är förberedd</value></data>
+  <data name="PaymentBookedInFortnox" xml:space="preserve"><value>Betalningen bokförd i Fortnox</value></data>
+  <data name="PaymentFileFailed" xml:space="preserve"><value>Betalningsfilen kunde inte skapas</value></data>
+  <data name="ExportFailed" xml:space="preserve"><value>Exporten misslyckades</value></data>
+  <data name="ExportCancelled" xml:space="preserve"><value>Exporten avbröts</value></data>
+  <data name="NotExported" xml:space="preserve"><value>Inte exporterad</value></data>
+  <data name="RegisterPaymentInFortnox" xml:space="preserve"><value>Registrera betalning i Fortnox</value></data>
+  <data name="RetryPaymentFile" xml:space="preserve"><value>Försök skapa betalningsfilen igen</value></data>
+  <data name="FinalizePaymentInFortnox" xml:space="preserve"><value>Slutför betalningen i Fortnox</value></data>
+  <data name="PaymentProposalIsWaitingForApprovalBefore" xml:space="preserve"><value>Betalningsförslaget väntar på godkännande innan det kan markeras som klart för betalning eller export.</value></data>
+  <data name="ReadyForPaymentExport" xml:space="preserve"><value>Klar för betalning eller export</value></data>
+  <data name="PaymentProposalWasApprovedNoPaymentHas" xml:space="preserve"><value>Betalningsförslaget godkändes. Ingen betalning har initierats automatiskt.</value></data>
+  <data name="PaymentProposalWasRejected" xml:space="preserve"><value>Betalningsförslaget avslogs.</value></data>
+  <data name="PaymentProposalWasCancelled" xml:space="preserve"><value>Betalningsförslaget avbröts.</value></data>
+  <data name="PaymentProposalHasBeenExported" xml:space="preserve"><value>Betalningsförslaget har exporterats.</value></data>
+  <data name="PaymentProposalHasBeenCreatedButIs" xml:space="preserve"><value>Betalningsförslaget har skapats men är ännu inte klart.</value></data>
+  <data name="InvoiceReceived" xml:space="preserve"><value>Fakturan mottagen</value></data>
+  <data name="TheSupplierInvoiceIsAvailableInVirtual" xml:space="preserve"><value>Leverantörsfakturan finns i Virtual Company.</value></data>
+  <data name="DetailsChecked" xml:space="preserve"><value>Uppgifterna kontrollerade</value></data>
+  <data name="TheInvoiceNumberAmountAndDueDate" xml:space="preserve"><value>Fakturanummer, belopp och förfallodatum finns angivna.</value></data>
+  <data name="CheckTheInvoiceNumberAmountAndDue" xml:space="preserve"><value>Kontrollera fakturanummer, belopp och förfallodatum innan du fortsätter.</value></data>
+  <data name="CoreInvoiceDetailsAvailable" xml:space="preserve"><value>Grundläggande fakturauppgifter finns</value></data>
+  <data name="InvoiceDetailsNeedAttention" xml:space="preserve"><value>Fakturauppgifterna behöver granskas</value></data>
+  <data name="SupplierConfirmed" xml:space="preserve"><value>Leverantören bekräftad</value></data>
+  <data name="ConfirmWhichSupplierIssuedThisInvoice" xml:space="preserve"><value>Bekräfta vilken leverantör som utfärdat fakturan.</value></data>
+  <data name="SupplierMissing" xml:space="preserve"><value>Leverantör saknas</value></data>
+  <data name="BillApproved" xml:space="preserve"><value>Fakturan godkänd</value></data>
+  <data name="SupplierBillBusinessReview" xml:space="preserve"><value>Verksamhetsgranskning av fakturan</value></data>
+  <data name="SupplierBillPrepareAccounting" xml:space="preserve"><value>Förbered bokföringsunderlaget</value></data>
+  <data name="SupplierBillPrepareAccountingHelp" xml:space="preserve"><value>Kontrollera källdokumentet, välj konto och momsbehandling och förhandsgranska bokföringsunderlaget.</value></data>
+  <data name="SupplierBillAccountingApproval" xml:space="preserve"><value>Bokföringsgodkännande</value></data>
+  <data name="SupplierBillAccountingApprovalHelp" xml:space="preserve"><value>Skicka det förberedda underlaget för godkännande av konto, momsbehandling och styrkande handlingar.</value></data>
+  <data name="SupplierBillSubmitAccountingApproval" xml:space="preserve"><value>Skicka för bokföringsgodkännande</value></data>
+  <data name="SupplierBillLedgerPostingHelp" xml:space="preserve"><value>Bokför det godkända underlaget i Virtual Companys huvudbok.</value></data>
+  <data name="SupplierBillRegisterApprovedPayment" xml:space="preserve"><value>Registrera den godkända betalningen med en tillgänglig betalningsmetod.</value></data>
+  <data name="TheSupplierBillHasPassedBusinessReview" xml:space="preserve"><value>Leverantörsfakturan har granskats och godkänts.</value></data>
+  <data name="ReviewAndApproveTheBillBeforeIt" xml:space="preserve"><value>Granska och godkänn fakturan innan den skickas till bokföringssystemet.</value></data>
+  <data name="BusinessReviewComplete" xml:space="preserve"><value>Granskningen är slutförd</value></data>
+  <data name="BillClosed" xml:space="preserve"><value>Fakturan stängd</value></data>
+  <data name="TheSupplierInvoiceHasBeenCreatedOr" xml:space="preserve"><value>Leverantörsfakturan har skapats eller uppdaterats i Fortnox.</value></data>
+  <data name="CreateOrUpdateTheSupplierInvoiceIn" xml:space="preserve"><value>Skapa eller uppdatera leverantörsfakturan i Fortnox.</value></data>
+  <data name="ThePaymentProposalHasBeenApproved" xml:space="preserve"><value>Betalningsförslaget har godkänts.</value></data>
+  <data name="ThePaymentProposalWasNotApprovedReview" xml:space="preserve"><value>Betalningsförslaget godkändes inte. Granska beslutet innan du fortsätter.</value></data>
+  <data name="CreateAPaymentProposalAndSendIt" xml:space="preserve"><value>Skapa ett betalningsförslag och skicka det för godkännande.</value></data>
+  <data name="ADecisionIsNeededBeforeThePayment" xml:space="preserve"><value>Ett beslut krävs innan betalningen kan registreras.</value></data>
+  <data name="NotApproved" xml:space="preserve"><value>Inte godkänd</value></data>
+  <data name="PaymentRegistered" xml:space="preserve"><value>Betalningen registrerad</value></data>
+  <data name="TheApprovedPaymentHasBeenRegisteredAnd" xml:space="preserve"><value>Den godkända betalningen har registrerats och bokförts i Fortnox.</value></data>
+  <data name="RegisterTheApprovedPaymentInFortnoxOr" xml:space="preserve"><value>Registrera den godkända betalningen i Fortnox eller förbered den för manuell hantering.</value></data>
+  <data name="PaidAndReconciled" xml:space="preserve"><value>Betald och avstämd</value></data>
+  <data name="TheBillIsPaidAndNoBalance" xml:space="preserve"><value>Fakturan är betald och inget saldo återstår.</value></data>
+  <data name="MatchTheBankTransactionWhenPaymentIs" xml:space="preserve"><value>Matcha banktransaktionen när betalningen är bekräftad.</value></data>
+  <data name="WaitingForPayment" xml:space="preserve"><value>Väntar på betalning</value></data>
+  <data name="RetryNeeded" xml:space="preserve"><value>Nytt försök krävs</value></data>
+  <data name="ActionNeeded" xml:space="preserve"><value>Åtgärd krävs</value></data>
+  <data name="NoSourceDocumentAvailable" xml:space="preserve"><value>Inget underlag tillgängligt</value></data>
+  <data name="NoSourceDocumentIsLinkedToThis" xml:space="preserve"><value>Inget underlag är kopplat till leverantörsfakturan.</value></data>
+  <data name="SourceDocumentHasBeenAttachedInFortnox" xml:space="preserve"><value>Underlaget har bifogats i Fortnox.</value></data>
+  <data name="AttachmentRequested" xml:space="preserve"><value>Bilaga begärd</value></data>
+  <data name="SourceDocumentAttachmentHasBeenRequested" xml:space="preserve"><value>En begäran om att bifoga underlaget har skickats.</value></data>
+  <data name="AttachmentFailed" xml:space="preserve"><value>Underlaget kunde inte bifogas</value></data>
+  <data name="SourceDocumentAttachmentFailedYouCanRetry" xml:space="preserve"><value>Underlaget kunde inte bifogas. Försök igen.</value></data>
+  <data name="NotAttached" xml:space="preserve"><value>Inte bifogat</value></data>
+  <data name="AttachTheLinkedSourceDocumentToThis" xml:space="preserve"><value>Bifoga det kopplade underlaget till leverantörsfakturan i Fortnox.</value></data>
+  <data name="UpdatePending" xml:space="preserve"><value>Väntar på uppdatering</value></data>
+  <data name="FortnoxDraftUpdateHasBeenRequested" xml:space="preserve"><value>Uppdatering av utkastet i Fortnox har begärts.</value></data>
+  <data name="FortnoxDraftWasUpdated" xml:space="preserve"><value>Utkastet i Fortnox har uppdaterats.</value></data>
+  <data name="BookkeepingRequested" xml:space="preserve"><value>Bokföring begärd</value></data>
+  <data name="BookkeepingHasBeenRequestedInFortnox" xml:space="preserve"><value>Bokföring har begärts i Fortnox.</value></data>
+  <data name="SupplierInvoiceWasBookedInFortnox" xml:space="preserve"><value>Leverantörsfakturan bokfördes i Fortnox.</value></data>
+  <data name="TheFortnoxDraftActionFailedYouCan" xml:space="preserve"><value>Åtgärden för utkastet i Fortnox misslyckades. Försök igen medan fakturan fortfarande går att redigera.</value></data>
+  <data name="UpdateCorrectedFieldsInFortnoxOrBookkeep" xml:space="preserve"><value>Uppdatera de rättade uppgifterna i Fortnox eller bokför leverantörsfakturan när den är klar.</value></data>
+  <data name="FortnoxDraftActionsAreAvailableOnlyWhile" xml:space="preserve"><value>Utkastet i Fortnox kan bara ändras medan leverantörsfakturan fortfarande går att redigera.</value></data>
+  <data name="CancellationApproved" xml:space="preserve"><value>Makulering godkänd</value></data>
+  <data name="CancellationIsApprovedRunTheActionTo" xml:space="preserve"><value>Makuleringen är godkänd. Utför åtgärden för att uppdatera Fortnox.</value></data>
+  <data name="FinanceScreenApprovalRequested" xml:space="preserve"><value>Godkännande begärt</value></data>
+  <data name="CancellationApprovalIsPendingFortnoxHasNot" xml:space="preserve"><value>Makuleringen väntar på godkännande. Ingen ändring har gjorts i Fortnox.</value></data>
+  <data name="SupplierInvoiceWasCancelledInFortnox" xml:space="preserve"><value>Leverantörsfakturan makulerades i Fortnox.</value></data>
+  <data name="CancellationFailed" xml:space="preserve"><value>Makuleringen misslyckades</value></data>
+  <data name="CancellationFailedYouCanRetryWhileThe" xml:space="preserve"><value>Makuleringen misslyckades. Försök igen om fakturan fortfarande får makuleras.</value></data>
+  <data name="NotCancelled" xml:space="preserve"><value>Inte makulerad</value></data>
+  <data name="CancelThisSupplierInvoiceInFortnoxWhen" xml:space="preserve"><value>Makulera leverantörsfakturan i Fortnox om den inte längre ska gälla.</value></data>
+  <data name="CancellationIsAvailableOnlyForUnpaidUncredited" xml:space="preserve"><value>Endast obetalda leverantörsfakturor som inte har krediterats kan makuleras.</value></data>
+  <data name="CreditNoteApproved" xml:space="preserve"><value>Kreditfaktura godkänd</value></data>
+  <data name="CreditNoteCreationIsApprovedRunThe" xml:space="preserve"><value>Kreditfakturan är godkänd. Utför åtgärden för att uppdatera Fortnox.</value></data>
+  <data name="CreditNoteApprovalIsPendingFortnoxHas" xml:space="preserve"><value>Kreditfakturan väntar på godkännande. Ingen ändring har gjorts i Fortnox.</value></data>
+  <data name="CreditNoteCreated" xml:space="preserve"><value>Kreditfaktura skapad</value></data>
+  <data name="SupplierCreditNoteWasCreatedInFortnox" xml:space="preserve"><value>Leverantörskreditfakturan skapades i Fortnox.</value></data>
+  <data name="CreditNoteFailed" xml:space="preserve"><value>Kreditfakturan kunde inte skapas</value></data>
+  <data name="CreditNoteCreationFailedYouCanRetry" xml:space="preserve"><value>Kreditfakturan kunde inte skapas. Försök igen.</value></data>
+  <data name="NoCreditNote" xml:space="preserve"><value>Ingen kreditfaktura</value></data>
+  <data name="CreateALinkedSupplierCreditNoteFor" xml:space="preserve"><value>Skapa en kopplad leverantörskreditfaktura för rättelse, dubblett, återbetalning eller för högt fakturerat belopp.</value></data>
+  <data name="CreditNoteCreationIsAvailableOnlyFor" xml:space="preserve"><value>Bara aktiva leverantörsfakturor som ännu inte krediterats kan krediteras.</value></data>
+  <data name="NotSuggested" xml:space="preserve"><value>Inget förslag</value></data>
+  <data name="LauraCanSuggestCodingSupplierDataComments" xml:space="preserve"><value>Laura kan föreslå kontering, leverantörsuppgifter, kommentarer och avstämningskontroller för fakturan.</value></data>
+  <data name="NoSuggestionYet" xml:space="preserve"><value>Inget förslag ännu.</value></data>
+  <data name="LauraSEnrichmentSuggestionsAreWaitingFor" xml:space="preserve"><value>Lauras kompletteringsförslag väntar på godkännande innan Fortnox kan uppdateras.</value></data>
+  <data name="LauraSEnrichmentSuggestionsAreApprovedAnd" xml:space="preserve"><value>Lauras kompletteringsförslag är godkända och kan synkroniseras till Fortnox.</value></data>
+  <data name="SyncRequested" xml:space="preserve"><value>Synkronisering begärd</value></data>
+  <data name="FortnoxEnrichmentSyncIsInProgressOr" xml:space="preserve"><value>Kompletteringarna synkroniseras till Fortnox eller väntar på bekräftelse från Fortnox.</value></data>
+  <data name="SupportedEnrichmentChangesWereSyncedToFortnox" xml:space="preserve"><value>De kompletteringar som stöds synkroniserades till Fortnox.</value></data>
+  <data name="SyncFailed" xml:space="preserve"><value>Synkroniseringen misslyckades</value></data>
+  <data name="FortnoxEnrichmentSyncFailedYouCanRetry" xml:space="preserve"><value>Kompletteringarna kunde inte synkroniseras till Fortnox. Granska detaljerna och försök igen.</value></data>
+  <data name="ReconciliationFoundWarningsThatShouldBeReviewed" xml:space="preserve"><value>Avstämningen hittade varningar som bör granskas.</value></data>
+  <data name="NoEnrichmentSuggestionHasBeenGeneratedYet" xml:space="preserve"><value>Inget kompletteringsförslag har skapats ännu.</value></data>
+  <data name="LedgerAccount" xml:space="preserve"><value>Huvudbokskonto</value></data>
+  <data name="SupplierNumber" xml:space="preserve"><value>Leverantörsnummer</value></data>
+  <data name="SupplierVATOrgNumber" xml:space="preserve"><value>Leverantörens moms- eller organisationsnummer</value></data>
+  <data name="SupplierEmail" xml:space="preserve"><value>Leverantörens e-postadress</value></data>
+  <data name="ManualPaymentFile" xml:space="preserve"><value>Manuell betalningsfil</value></data>
+  <data name="RegisterInFortnox" xml:space="preserve"><value>Registrera i Fortnox</value></data>
+  <data name="FinalizePayment" xml:space="preserve"><value>Slutför betalning</value></data>
+  <data name="PaymentFileReady" xml:space="preserve"><value>Betalningsfilen är klar</value></data>
+  <data name="ReadyToPay" xml:space="preserve"><value>Klar för betalning</value></data>
+  <data name="PaymentCancelled" xml:space="preserve"><value>Betalningen avbröts</value></data>
+  <data name="PaymentDraft" xml:space="preserve"><value>Betalningsutkast</value></data>
+  <data name="CancelledInFortnox" xml:space="preserve"><value>Makulerad i Fortnox</value></data>
+  <data name="EnrichmentApproval" xml:space="preserve"><value>Godkännande av komplettering</value></data>
+  <data name="ReadyToSync" xml:space="preserve"><value>Klar för synkronisering</value></data>
+  <data name="EnrichmentFailed" xml:space="preserve"><value>Kompletteringen misslyckades</value></data>
+  <data name="ReconcileWarning" xml:space="preserve"><value>Avstämningsvarning</value></data>
+  <data name="FortnoxPosting" xml:space="preserve"><value>Bokföring i Fortnox</value></data>
+  <data name="NotBooked" xml:space="preserve"><value>Inte bokförd</value></data>
+  <data name="FortnoxState" xml:space="preserve"><value>Status i Fortnox</value></data>
+  <data name="FortnoxType" xml:space="preserve"><value>Typ i Fortnox</value></data>
+  <data name="CreditBill" xml:space="preserve"><value>Kreditfaktura</value></data>
+  <data name="PaymentInFortnox" xml:space="preserve"><value>Betalning i Fortnox</value></data>
+  <data name="FullyPaid" xml:space="preserve"><value>Helt betald</value></data>
+  <data name="NotFullyPaid" xml:space="preserve"><value>Inte slutbetald</value></data>
+  <data name="BalanceInFortnox" xml:space="preserve"><value>Saldo i Fortnox</value></data>
+  <data name="SentStatus" xml:space="preserve"><value>Utskicksstatus</value></data>
+  <data name="NotSent" xml:space="preserve"><value>Inte skickad</value></data>
+  <data name="LauraCanPostThisPaidSupplierBill" xml:space="preserve"><value>Laura kan bokföra den betalda leverantörsfakturan som en kostnad.</value></data>
+  <data name="ResolveTheListedItemsBeforeLauraPosts" xml:space="preserve"><value>Hantera punkterna i listan innan Laura bokför kostnaden.</value></data>
+  <data name="ExpensePostingEligibilityIsUnavailableRefreshThe" xml:space="preserve"><value>Det går inte att kontrollera om kostnaden kan bokföras. Uppdatera fakturan och försök igen.</value></data>
+  <data name="PendingApproval" xml:space="preserve"><value>Väntar på godkännande</value></data>
+  <data name="NotRequired" xml:space="preserve"><value>Krävs inte</value></data>
+  <data name="ReviewByCurrency" xml:space="preserve"><value>Granska per valuta</value></data>
+  <data name="SeparateCurrencyReviewRequired" xml:space="preserve"><value>Separat granskning per valuta krävs</value></data>
+  <data name="ReviewTheCashForecastByCurrencyNo" xml:space="preserve"><value>Granska likviditetsprognosen per valuta. Underlagen har inte räknats om till en gemensam valuta.</value></data>
+  <data name="CompleteTheLegalNameAndBillingAddress" xml:space="preserve"><value>Fyll i juridiskt namn och faktureringsadress innan du sparar.</value></data>
+  <data name="UseATwoLetterCountryAndThree" xml:space="preserve"><value>Använd en landskod med två bokstäver och en valutakod med tre bokstäver.</value></data>
+  <data name="PaymentTermsCannotBeNegative" xml:space="preserve"><value>Betalningsvillkoret får inte vara negativt.</value></data>
+  <data name="ExternalProvider" xml:space="preserve"><value>Extern leverantör</value></data>
+  <data name="MigrationInProgress" xml:space="preserve"><value>Migrering pågår</value></data>
+  <data name="InvoiceApproved" xml:space="preserve"><value>Fakturan godkändes.</value></data>
+  <data name="InvoiceRejected" xml:space="preserve"><value>Fakturan avslogs.</value></data>
+  <data name="InvoiceSentForFollowUp" xml:space="preserve"><value>Fakturan skickades för uppföljning.</value></data>
+  <data name="InvoiceReviewStarted" xml:space="preserve"><value>Fakturagranskningen startade.</value></data>
+  <data name="TheSelectedInvoiceCouldNotBeFound" xml:space="preserve"><value>Den valda fakturan hittades inte i det här företaget.</value></data>
+  <data name="ResolveTheAccountingIssuesBeforeContinuing" xml:space="preserve"><value>Åtgärda bokföringsproblemen innan du fortsätter.</value></data>
+  <data name="ThisExactAccountingVersionIsAlreadyWaiting" xml:space="preserve"><value>Den här bokföringsversionen väntar redan på godkännande.</value></data>
+  <data name="AccountingEntrySubmittedForApproval" xml:space="preserve"><value>Verifikationen skickades för godkännande.</value></data>
+  <data name="ThisInvoiceWasAlreadyPosted" xml:space="preserve"><value>Fakturan har redan bokförts.</value></data>
+  <data name="EnterACreditNoteNumberAndCorrection" xml:space="preserve"><value>Ange kreditfakturans nummer och orsaken till rättelsen.</value></data>
+  <data name="CreditNoteCreatedAndSubmittedForApproval" xml:space="preserve"><value>Kreditfakturan skapades och skickades för godkännande.</value></data>
+  <data name="InvoiceLine" xml:space="preserve"><value>Fakturarad</value></data>
+  <data name="ChooseASupportedInvoiceStatus" xml:space="preserve"><value>Välj en giltig fakturastatus.</value></data>
+  <data name="CustomerNotAvailable" xml:space="preserve"><value>Kunduppgift saknas</value></data>
+  <data name="NoReviewNotesAreAvailableYet" xml:space="preserve"><value>Inga granskningsanteckningar finns ännu.</value></data>
+  <data name="InvoiceEntry" xml:space="preserve"><value>Fakturapost</value></data>
+  <data name="CreditInvoice" xml:space="preserve"><value>Kreditfaktura</value></data>
+  <data name="SentToCustomer" xml:space="preserve"><value>Skickad till kunden</value></data>
+  <data name="NotSentToCustomer" xml:space="preserve"><value>Inte skickad till kunden</value></data>
+  <data name="IssueReviewSubmitted" xml:space="preserve"><value>Granskningen av ärendet skickades in.</value></data>
+  <data name="CashPositionRefreshed" xml:space="preserve"><value>Likviditetsläget uppdaterades.</value></data>
+  <data name="NoMailboxConnected" xml:space="preserve"><value>Ingen brevlåda ansluten</value></data>
+  <data name="MailboxScanStartedRefreshThisPageTo" xml:space="preserve"><value>Genomsökningen av brevlådan har startat. Uppdatera sidan för att se den senaste granskningssammanfattningen.</value></data>
+  <data name="MailboxConnectedLauraIsScanningTheInbox" xml:space="preserve"><value>Brevlådan är ansluten. Laura söker efter leverantörsfakturor i inkorgen.</value></data>
+  <data name="MailboxConnectionWasCancelledBeforeAccessWas" xml:space="preserve"><value>Anslutningen till brevlådan avbröts innan åtkomst beviljades.</value></data>
+  <data name="MailboxConnectionFailedTryConnectingAgain" xml:space="preserve"><value>Det gick inte att ansluta till brevlådan. Försök igen.</value></data>
+  <data name="ReadyForUsers" xml:space="preserve"><value>Klar att använda</value></data>
+  <data name="AdminSetupRequired" xml:space="preserve"><value>En administratör måste slutföra inställningarna</value></data>
+  <data name="UnknownSender" xml:space="preserve"><value>Okänd avsändare</value></data>
+  <data name="UnnamedAttachment" xml:space="preserve"><value>Namnlös bilaga</value></data>
+  <data name="NotABill" xml:space="preserve"><value>Inte en leverantörsfaktura</value></data>
+  <data name="TheSelectedPaymentCouldNotBeFound" xml:space="preserve"><value>Den valda betalningen hittades inte i det aktiva företaget.</value></data>
+  <data name="WireTransfer" xml:space="preserve"><value>Banköverföring</value></data>
+  <data name="ANewEditableVersionWasCreatedFrom" xml:space="preserve"><value>En ny redigerbar version skapades från den valda versionen.</value></data>
+  <data name="NoRecentSyncIssues" xml:space="preserve"><value>Inga synkroniseringsproblem den senaste tiden.</value></data>
+  <data name="EmailSettingsSavedRestartTheAPIBefore" xml:space="preserve"><value>E-postinställningarna har sparats. Starta om API:t innan du ansluter en brevlåda.</value></data>
+  <data name="EmailSettingsSavedYouCanConnectA" xml:space="preserve"><value>E-postinställningarna har sparats. Du kan ansluta en brevlåda nu.</value></data>
+  <data name="FinancialIntegrationsAreUnavailablePleaseTryAgain" xml:space="preserve"><value>Ekonomiintegrationerna är inte tillgängliga. Försök igen.</value></data>
+  <data name="SyncFailedReviewTheLatestSyncHistory" xml:space="preserve"><value>Synkroniseringen misslyckades. Läs sammanfattningen i den senaste synkroniseringsposten.</value></data>
+  <data name="SyncHistoryIsUnavailablePleaseTryAgain" xml:space="preserve"><value>Synkroniseringshistoriken är inte tillgänglig. Försök igen.</value></data>
+  <data name="FinanceIntegrationAuthorizationCouldNotBeCompleted" xml:space="preserve"><value>Behörigheten för ekonomiintegrationen kunde inte bekräftas.</value></data>
+  <data name="MissingSettings" xml:space="preserve"><value>Inställningar saknas</value></data>
+  <data name="AlreadyConfiguredLeaveBlankToKeepExisting" xml:space="preserve"><value>Redan konfigurerad. Lämna fältet tomt för att behålla nuvarande hemlighet.</value></data>
+  <data name="NoAccountingConnectionIsStored" xml:space="preserve"><value>Ingen anslutning till bokföringssystemet har sparats.</value></data>
+  <data name="SyncIsAlreadyRunning" xml:space="preserve"><value>En synkronisering pågår redan.</value></data>
+  <data name="AccountingSystem" xml:space="preserve"><value>Bokföringssystem</value></data>
+  <data name="NotSyncedYet" xml:space="preserve"><value>Ännu inte synkroniserad</value></data>
+  <data name="StillRunning" xml:space="preserve"><value>Pågår fortfarande</value></data>
+  <data name="Under1Second" xml:space="preserve"><value>Under en sekund</value></data>
+  <data name="NoTransactionsAvailable" xml:space="preserve"><value>Inga tillgängliga transaktioner</value></data>
+  <data name="NoTransactionsMatchedTheActiveFilters" xml:space="preserve"><value>Inga transaktioner motsvarar de aktiva filtren</value></data>
+  <data name="AccountActivityWillAppearHereWhenBank" xml:space="preserve"><value>Kontohändelser visas här när data från banken eller en integration finns tillgängliga.</value></data>
+  <data name="AdjustTheDateRangeAccountOrSearch" xml:space="preserve"><value>Ändra datumintervall, konto eller sökfilter och försök igen.</value></data>
+  <data name="TheSelectedTransactionCouldNotBeFound" xml:space="preserve"><value>Den valda transaktionen hittades inte i det här företaget.</value></data>
+  <data name="FortnoxHasNotGrantedThePaymentPermission" xml:space="preserve"><value>Fortnox har inte beviljat behörigheten Payment, så fakturabetalningar kan inte importeras. Återanslut Fortnox med behörigheten Payment och synkronisera igen.</value></data>
+  <data name="TheTransactionNeedsSupportingEvidenceBeforeThe" xml:space="preserve"><value>Underlag behövs för transaktionen innan ekonomigranskningen kan avslutas.</value></data>
+  <data name="TheCurrentCategoryDoesNotMatchThe" xml:space="preserve"><value>Kategorin stämmer inte med transaktionsmönstret eller det kopplade underlaget.</value></data>
+  <data name="TheAmountIsOutsideTheNormalRange" xml:space="preserve"><value>Beloppet ligger utanför det normala intervallet för kontot eller motparten.</value></data>
+  <data name="ReviewTheTransactionDetailsSourceReferenceAnd" xml:space="preserve"><value>Granska transaktionsuppgifter, källreferens och kopplat underlag innan du avslutar ärendet.</value></data>
+  <data name="TheLinkedInvoiceOrSupplierBillHas" xml:space="preserve"><value>Det finns en registrerad betalning för den kopplade fakturan som ännu inte täcker hela beloppet.</value></data>
+  <data name="BankOrIntegrationImport" xml:space="preserve"><value>Import från bank eller integration</value></data>
+  <data name="ThisTransactionNeedsACategoryBeforeReporting" xml:space="preserve"><value>Ange en kategori för transaktionen så att rapporteringen och avstämningen blir tillförlitliga.</value></data>
+  <data name="FortnoxPaymentSyncIsBlockedBecauseThe" xml:space="preserve"><value>Betalningar kan inte synkroniseras från Fortnox eftersom behörigheten Payment saknas. Återanslut med behörigheten Payment och synkronisera igen för att importera helt eller delvis betalda fakturor.</value></data>
+  <data name="TheLinkedInvoiceOrSupplierBillIs" xml:space="preserve"><value>Den kopplade fakturan är delbetald. Granska restbeloppet och kontrollera om ytterligare betalning väntas.</value></data>
+  <data name="ThisTransactionHasReviewFlagsUseThe" xml:space="preserve"><value>Transaktionen har markerats för granskning. Se orsakerna nedan och åtgärda problemen innan du avslutar granskningen.</value></data>
+  <data name="NoObviousIssueDetected" xml:space="preserve"><value>Inga uppenbara problem upptäcktes.</value></data>
+  <data name="TheTransactionCategoryIsMissingOrToo" xml:space="preserve"><value>Transaktionskategorin saknas eller är för bred för tillförlitlig rapportering.</value></data>
+  <data name="NoReviewReasonIsRecordedForThis" xml:space="preserve"><value>Ingen granskningsorsak är registrerad för transaktionen.</value></data>
+  <data name="TheSelectedFinanceEventCouldNotBe" xml:space="preserve"><value>Den valda ekonomihändelsen hittades inte i det aktiva företaget.</value></data>
+  <data name="TheSelectedToolExecutionCouldNotBe" xml:space="preserve"><value>Den valda verktygskörningen hittades inte i det aktiva företaget.</value></data>
+  <data name="XeroConnection" xml:space="preserve"><value>Anslutning till Xero</value></data>
+  <data name="XeroCompleting" xml:space="preserve"><value>Slutför anslutningen till Xero…</value></data>
+  <data name="XeroCallbackFailed" xml:space="preserve"><value>Öppna ekonomiintegrationerna och påbörja anslutningen till Xero igen i den här fliken.</value></data>
+  <data name="XeroConnectionHelp" xml:space="preserve"><value>Anslut din brittiska Xero-organisation för att importera kundfordringar och banksaldon och exportera godkända fakturautkast.</value></data>
+  <data name="ProviderConnectFailed" xml:space="preserve"><value>Det gick inte att starta anslutningen till {0}. Försök igen.</value></data>
+  <data name="ProviderDisconnectFailed" xml:space="preserve"><value>Det gick inte att koppla från {0}. Försök igen.</value></data>
+  <data name="ProviderConnectBeforeSync" xml:space="preserve"><value>Anslut {0} före synkronisering.</value></data>
+  <data name="ProviderFinishConnect" xml:space="preserve"><value>Slutför anslutningen till {0} före synkronisering.</value></data>
+  <data name="ProviderFinishDisconnect" xml:space="preserve"><value>Slutför frånkopplingen av {0} före synkronisering.</value></data>
+  <data name="ProviderSyncFrom" xml:space="preserve"><value>Synkronisera data från {0}.</value></data>
+  <data name="ProviderSyncFailed" xml:space="preserve"><value>Synkroniseringen kräver åtgärd. Granska den senaste posten i synkroniseringshistoriken.</value></data>
+  <data name="ProviderSyncCounts" xml:space="preserve"><value>Synkroniseringen är klar. {0} skapades, {1} uppdaterades och {2} hoppades över.</value></data>
+  <data name="XeroExportTitle" xml:space="preserve"><value>Exportera utkast till Xero</value></data>
+  <data name="XeroExportHelp" xml:space="preserve"><value>Begär godkännande för att skapa ett utkast i den anslutna brittiska organisationen med de sparade fakturaraderna och beloppen.</value></data>
+  <data name="XeroContactId" xml:space="preserve"><value>Kontakt-ID i Xero</value></data>
+  <data name="XeroAccountCode" xml:space="preserve"><value>Försäljningskontots kod</value></data>
+  <data name="XeroRequestApproval" xml:space="preserve"><value>Begär godkännande för export</value></data>
+  <data name="XeroExportPending" xml:space="preserve"><value>Väntar på godkännande för export.</value></data>
+  <data name="XeroExportProcessing" xml:space="preserve"><value>Den godkända exporten behandlas.</value></data>
+  <data name="XeroExportDone" xml:space="preserve"><value>Xero har bekräftat fakturautkastet.</value></data>
+  <data name="XeroExportUncertain" xml:space="preserve"><value>Exportens resultat är oklart. Kontrollera om utkastet finns i Xero innan du går vidare.</value></data>
+  <data name="XeroExportFailed" xml:space="preserve"><value>Exporten kräver åtgärd. Granska godkännandet och exporthistoriken.</value></data>
+  <data name="XeroExportClosed" xml:space="preserve"><value>Den här begäran om godkännande är avslutad.</value></data>
+  <data name="XeroInvoiceId" xml:space="preserve"><value>Faktura-ID i Xero</value></data>
+  <data name="XeroCheckDraft" xml:space="preserve"><value>Kontrollera utkastet i Xero</value></data>
+  <data name="XeroExportUnavailable" xml:space="preserve"><value>Det gick inte att läsa in exporten. Uppdatera och försök igen.</value></data>
+  <data name="PersistedFinanceAgentInsightsForTheSelected" xml:space="preserve"><value>Ekonomiagentens sparade iakttagelser för den valda posten.</value></data>
+  <data name="NoAgentInsightsAreLinkedToThis" xml:space="preserve"><value>Inga agentinsikter är kopplade till den här posten.</value></data>
+  <data name="LoadingFinanceSummary" xml:space="preserve"><value>Hämtar ekonomisammanfattning</value></data>
+  <data name="FetchingTheLatestFinanceData" xml:space="preserve"><value>Hämtar de senaste ekonomiuppgifterna.</value></data>
+  <data name="NothingToShow" xml:space="preserve"><value>Inget att visa</value></data>
+  <data name="NoFinanceDataIsAvailableForThe" xml:space="preserve"><value>Det finns inga ekonomiuppgifter för det aktiva företaget.</value></data>
+  <data name="FinanceDataIsUnavailable" xml:space="preserve"><value>Ekonomiuppgifterna är inte tillgängliga</value></data>
+  <data name="TheFinanceRequestFailed" xml:space="preserve"><value>Det gick inte att hämta ekonomiuppgifterna.</value></data>
+  <data name="RetrySection" xml:space="preserve"><value>Försök läsa in avsnittet igen</value></data>
+  <data name="SystemAdmin" xml:space="preserve"><value>System och administration</value></data>
+  <data name="SystemTools" xml:space="preserve"><value>Systemverktyg</value></data>
+  <data name="SimulationLabPages" xml:space="preserve"><value>Simuleringslabbets sidor</value></data>
+  <data name="SystemAndAdminPages" xml:space="preserve"><value>System- och administrationssidor</value></data>
+  <data name="FinanceReview" xml:space="preserve"><value>Ekonomigranskning</value></data>
+  <data name="PaymentReview" xml:space="preserve"><value>Betalningsgranskning</value></data>
+  <data name="AccountingClose" xml:space="preserve"><value>Bokslut</value></data>
+  <data name="IncomeStatement" xml:space="preserve"><value>Resultaträkning</value></data>
+  <data name="BillWorkflowCompletedStepCount" xml:space="preserve"><value>{0} av {1} steg klara</value></data>
+  <data name="FirstAccess" xml:space="preserve"><value>första åtkomst</value></data>
+  <data name="AccountantExplicitGrant" xml:space="preserve"><value>{0} · uttrycklig behörighet</value></data>
+  <data name="AccountantEngagementDue" xml:space="preserve"><value>förfaller {0}</value></data>
+  <data name="AccountantGrantLastAccess" xml:space="preserve"><value>Behörighet {0} · senaste åtkomst {1}</value></data>
+  <data name="OpenCompanyCloseWorkspace" xml:space="preserve"><value>Öppna bokslutsarbetsytan för {0}</value></data>
+  <data name="AccountantEvidenceDue" xml:space="preserve"><value>Förfaller {0}</value></data>
+  <data name="AccountantResponseCount" xml:space="preserve"><value>Antal svar: {0}. Endast behöriga användare kan se bilagorna.</value></data>
+  <data name="Finding" xml:space="preserve"><value>Iakttagelse</value></data>
+  <data name="Note" xml:space="preserve"><value>Anteckning</value></data>
+  <data name="ProviderConnection" xml:space="preserve"><value>Anslutning till {0}</value></data>
+  <data name="ProviderCompleting" xml:space="preserve"><value>Slutför anslutningen till {0}…</value></data>
+  <data name="ProviderCallbackFailed" xml:space="preserve"><value>Öppna ekonomiintegrationerna och påbörja anslutningen till {0} igen i den här fliken.</value></data>
+  <data name="ProviderReadOnly" xml:space="preserve"><value>Anslutning med läsbehörighet</value></data>
+  <data name="SpirisImportHelp" xml:space="preserve"><value>Importera kunder, leverantörer, kundfakturor och leverantörsfakturor från Spiris.</value></data>
+  <data name="ProviderDisconnected" xml:space="preserve"><value>{0} har kopplats från.</value></data>
+  <data name="ProviderIsConnected" xml:space="preserve"><value>{0} är anslutet.</value></data>
+  <data name="ProviderConnectingState" xml:space="preserve"><value>Ansluter</value></data>
+  <data name="ProviderSyncingState" xml:space="preserve"><value>Synkroniserar</value></data>
+  <data name="ProviderReconnectState" xml:space="preserve"><value>Behöver återanslutas</value></data>
+  <data name="ProviderImportHelp" xml:space="preserve"><value>Anslut {0} för att synkronisera kunder, leverantörer, kundfakturor, leverantörsfakturor, konton och betalningar.</value></data>
+  <data name="ProviderAuthorizing" xml:space="preserve"><value>Auktoriseringen för {0} har påbörjats och väntar på att slutföras.</value></data>
+  <data name="ProviderReady" xml:space="preserve"><value>{0} är anslutet och redo att synkronisera ekonomiposter.</value></data>
+  <data name="ProviderSyncing" xml:space="preserve"><value>Synkronisering av {0} pågår. Du kan granska historiken när den är klar.</value></data>
+  <data name="ProviderAuthorizationRequired" xml:space="preserve"><value>{0} behöver auktoriseras igen innan synkroniseringen kan fortsätta.</value></data>
+  <data name="ProviderConnectionIssue" xml:space="preserve"><value>{0} rapporterade ett problem. Återanslut för att återställa integrationen.</value></data>
+  <data name="Unpaid" xml:space="preserve"><value>Obetald</value></data>
+  <data name="Registered" xml:space="preserve"><value>Registrerad</value></data>
+  <data name="Project" xml:space="preserve"><value>Projekt</value></data>
+  <data name="Enriched" xml:space="preserve"><value>Kompletterad</value></data>
+  <data name="Sent" xml:space="preserve"><value>Skickad</value></data>
+  <data name="NotReady" xml:space="preserve"><value>Inte klar</value></data>
+  <data name="Invoice" xml:space="preserve"><value>Faktura</value></data>
+  <data name="Flagged" xml:space="preserve"><value>Flaggad</value></data>
+  <data name="Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Transaction" xml:space="preserve"><value>Transaktion</value></data>
+  <data name="Card" xml:space="preserve"><value>Kort</value></data>
+  <data name="Candidate" xml:space="preserve"><value>Kandidat</value></data>
+  <data name="ChooseWhichStagesTheFinanceManagerMay" xml:space="preserve"><value>Välj vilka steg ekonomiansvarig får godkänna automatiskt för {0}.</value></data>
+  <data name="0MayApproveThisStageAutomaticallyFor" xml:space="preserve"><value>{0} får godkänna detta steg automatiskt för den här leverantören.</value></data>
+  <data name="AccountingAuthority0" xml:space="preserve"><value>Bokföringsansvar: {0}</value></data>
+  <data name="DataSource0" xml:space="preserve"><value>Datakälla: {0}</value></data>
+  <data name="ExchangeRateTo0" xml:space="preserve"><value>Växelkurs till {0}</value></data>
+  <data name="Amount0" xml:space="preserve"><value>Belopp ({0})</value></data>
+  <data name="Approval0" xml:space="preserve"><value>Godkännande: {0}</value></data>
+  <data name="ApproveTheBillHereThenContinueUnder" xml:space="preserve"><value>Godkänn fakturan här och fortsätt sedan under Leverantörsfakturor för att kontera och bokföra den.</value></data>
+  <data name="ReviewThisRecordType" xml:space="preserve"><value>Granska den här posttypen.</value></data>
+  <data name="AccountantPeriodClose" xml:space="preserve"><value>Bokslut</value></data>
+  <data name="ProviderIssuesCount" xml:space="preserve"><value>{0} poster kräver åtgärd.</value></data>
+  <data name="ProviderNoIssues" xml:space="preserve"><value>Inga problem har rapporterats.</value></data>
+  <data name="ProviderReviewSync" xml:space="preserve"><value>Granska synkroniseringsinformationen.</value></data>
+  <data name="ProviderPartial" xml:space="preserve"><value>Slutförd med problem</value></data>
+  <data name="ProviderWaiting" xml:space="preserve"><value>Väntar på start</value></data>
+  <data name="ProviderSupplierInvoices" xml:space="preserve"><value>Leverantörsfakturor</value></data>
+  <data name="ProviderHistoryCounts" xml:space="preserve"><value>Skapade {0}, uppdaterade {1}, överhoppade {2}, problem {3}.</value></data>
+  <data name="CashLiquidity" xml:space="preserve"><value>Likvida medel och likviditet</value></data>
+  <data name="SimulationControl" xml:space="preserve"><value>Simuleringskontroll</value></data>
+  <data name="AnomalyInjection" xml:space="preserve"><value>Lägg till avvikelsescenarier</value></data>
+  <data name="SimulationHistory" xml:space="preserve"><value>Simuleringshistorik</value></data>
+  <data name="EmailProviders" xml:space="preserve"><value>E-postleverantörer</value></data>
+  <data name="Automatic0ApprovalWasTurnedOffFor" xml:space="preserve"><value>Automatiskt godkännande av steget {0} har inaktiverats för leverantören.</value></data>
+  <data name="0CanNowAutomaticallyApproveThisSupplier" xml:space="preserve"><value>{0} kan nu automatiskt godkänna steget {1} för den här leverantören.</value></data>
+  <data name="FortnoxCreatedThisSupplier0" xml:space="preserve"><value>Fortnox skapade leverantören ({0}).</value></data>
+  <data name="FortnoxAcceptedThisSupplierInvoice0" xml:space="preserve"><value>Fortnox tog emot leverantörsfakturan ({0}).</value></data>
+  <data name="InvoiceApprovedFortnoxAcceptedThisSupplierInvoice0" xml:space="preserve"><value>Fakturan godkändes. Fortnox tog emot leverantörsfakturan ({0}).</value></data>
+  <data name="ItIsDue0" xml:space="preserve"><value> Den förfaller {0}.</value></data>
+  <data name="LauraFoundInvoice0From1For" xml:space="preserve"><value>Laura hittade faktura {0} från {1} på {2}.{3} Bedömd säkerhet är {4} {5}.{6}</value></data>
+  <data name="NextStep0" xml:space="preserve"><value>Nästa steg: {0}</value></data>
+  <data name="SupplierBill0" xml:space="preserve"><value>Leverantörsfaktura {0}</value></data>
+  <data name="CreditNote0WasCreatedAndSent" xml:space="preserve"><value>Kreditfaktura {0} skapades och skickades för godkännande.</value></data>
+  <data name="Received0Due1" xml:space="preserve"><value>Mottagen {0} · Förfaller {1}</value></data>
+  <data name="Received0" xml:space="preserve"><value>Mottagen {0}</value></data>
+  <data name="0IsLinkedToThisBill" xml:space="preserve"><value>{0} är kopplad till fakturan.</value></data>
+  <data name="LauraSuggestsAccount01" xml:space="preserve"><value>Laura föreslår konto {0}. {1}</value></data>
+  <data name="0Paid1Remaining" xml:space="preserve"><value>{0} betalt, {1} återstår</value></data>
+  <data name="ThisSupplierBillIsPartiallyPaid0" xml:space="preserve"><value>Leverantörsfakturan är delbetald. {0} har betalats och {1} återstår att betala.</value></data>
+  <data name="Invoice0" xml:space="preserve"><value>Faktura {0}</value></data>
+  <data name="PostedAs0" xml:space="preserve"><value>Bokförd med verifikationsnummer {0}.</value></data>
+  <data name="InvoiceStatusSavedAs0" xml:space="preserve"><value>Fakturans status ändrades till {0}.</value></data>
+  <data name="Issued0Due1" xml:space="preserve"><value>Utfärdad {0} – förfaller {1}</value></data>
+  <data name="ThisInvoiceIsPartiallyPaid0Has" xml:space="preserve"><value>Fakturan är delbetald. {0} har betalats och {1} återstår att få in.</value></data>
+  <data name="ScanCompletedMessagesScanned0CandidatesDetected" xml:space="preserve"><value>Genomsökningen är klar. Antal granskade meddelanden: {0}. Möjliga fakturor: {1}.</value></data>
+  <data name="MailboxConnectionFailed0" xml:space="preserve"><value>Brevlådan kunde inte anslutas: {0}</value></data>
+  <data name="UnsupportedCategory0ChooseOneOfThe" xml:space="preserve"><value>Kategorin ”{0}” stöds inte. Välj en av de tillgängliga ekonomikategorierna.</value></data>
+  <data name="CategorySavedAs0" xml:space="preserve"><value>Kategorin ändrades till {0}.</value></data>
+  <data name="0HasBeenPaidAgainst12" xml:space="preserve"><value>{0} av {1} har betalats. {2} återstår.</value></data>
+  <data name="TheLinkedInvoiceOrSupplierBillIsPartiallyPaid0HasBeenCollectedWith1StillOpen" xml:space="preserve"><value>Den kopplade fakturan är delbetald. {0} har betalats och {1} återstår.</value></data>
+  <data name="ThisTransactionIsMarked0ReviewThe" xml:space="preserve"><value>Transaktionen är markerad som {0}. Granska konto, belopp och källreferens.</value></data>
+  <data name="ThisTransactionIsMarked0ReviewTheAccountAmountSourceReferenceAndAnyLinkedInvoiceOrBillBeforeClosingIt" xml:space="preserve"><value>Transaktionen är markerad som {0}. Granska konto, belopp, källreferens och kopplade fakturor innan du avslutar den.</value></data>
+  <data name="InvalidEvidenceDocumentId" xml:space="preserve"><value>”{0}” är inte ett giltigt dokument-ID för underlag.</value></data>
+  <data name="0Saved" xml:space="preserve"><value>{0} har sparats.</value></data>
+  <data name="TaxID0" xml:space="preserve"><value>Skatteregistreringsnummer: {0}</value></data>
+  <data name="CreditLimit0" xml:space="preserve"><value>Kreditgräns: {0}</value></data>
+  <data name="Mapping0" xml:space="preserve"><value>Koppling: {0}</value></data>
+  <data name="PaymentRun0YyyyMMDd" xml:space="preserve"><value>Betalningskörning {0:yyyy-MM-dd}</value></data>
+  <data name="Until0D" xml:space="preserve"><value>Till {0:d}</value></data>
+  <data name="OneTimeDownloadAuthorizationIssuedUntil0" xml:space="preserve"><value>Engångsbehörigheten för nedladdning gäller till {0:t}.</value></data>
+  <data name="Showing01Of2" xml:space="preserve"><value>Visar {0}–{1} av {2}.</value></data>
+  <data name="00Seconds" xml:space="preserve"><value>{0:0} sekunder</value></data>
+  <data name="00Minutes" xml:space="preserve"><value>{0:0} minuter</value></data>
+  <data name="00Hours" xml:space="preserve"><value>{0:0.#} timmar</value></data>
+  <data name="LauraFoundWarningsThatNeedADecision" xml:space="preserve"><value> Laura hittade varningar som först kräver ett beslut.</value></data>
+  <data name="NoValidationOrDuplicateWarningsWereFound" xml:space="preserve"><value> Inga validerings- eller dubblettvarningar hittades.</value></data>
+  <data name="SevenYearDefault" xml:space="preserve"><value>Sju år som standard</value></data>
+  <data name="ProviderBankBalances" xml:space="preserve"><value>Banksaldon</value></data>
+  <data name="AccountantStatus_pending_approval" xml:space="preserve"><value>väntar på godkännande</value></data>
+  <data name="AccountantStatus_revoked" xml:space="preserve"><value>återkallad</value></data>
+  <data name="AccountantStatus_expired" xml:space="preserve"><value>utgången</value></data>
+  <data name="AccountantStatus_accounting_review" xml:space="preserve"><value>bokföringsgranskning</value></data>
+  <data name="AccountantStatus_open" xml:space="preserve"><value>öppen</value></data>
+  <data name="AccountantStatus_resolved" xml:space="preserve"><value>åtgärdad</value></data>
+  <data name="AccountantStatus_responded" xml:space="preserve"><value>besvarad</value></data>
+  <data name="AccountantStatus_not_started" xml:space="preserve"><value>ej påbörjat</value></data>
+  <data name="AccountantStatus_informational" xml:space="preserve"><value>information</value></data>
+  <data name="AccountantStatus_engagement" xml:space="preserve"><value>uppdrag</value></data>
+  <data name="AccountantStatus_engagement_created" xml:space="preserve"><value>uppdrag skapat</value></data>
+  <data name="AccountantStatus_review_item_added" xml:space="preserve"><value>granskningspost tillagd</value></data>
+  <data name="AccountantStatus_review_item_resolved" xml:space="preserve"><value>granskningspost åtgärdad</value></data>
+  <data name="AccountantStatus_evidence_requested" xml:space="preserve"><value>underlag begärt</value></data>
+  <data name="AccountantStatus_evidence_responded" xml:space="preserve"><value>begäran om underlag besvarad</value></data>
+  <data name="AccountantStatus_evidence_resolved" xml:space="preserve"><value>underlagsbegäran avslutad</value></data>
+  <data name="AccountantStatus_engagement_signed_off" xml:space="preserve"><value>uppdrag signerat</value></data>
+  <data name="AccountantStatus_closed" xml:space="preserve"><value>stängd</value></data>
+  <data name="AccountantStatus_locked" xml:space="preserve"><value>låst</value></data>
+  <data name="ReviewEngagementCreated" xml:space="preserve"><value>Granskningsuppdraget skapades.</value></data>
+  <data name="FindingRecorded" xml:space="preserve"><value>Iakttagelsen registrerades.</value></data>
+  <data name="ReviewNoteRecorded" xml:space="preserve"><value>Granskningsanteckningen registrerades.</value></data>
+  <data name="ReviewItemResolved" xml:space="preserve"><value>Granskningsposten åtgärdades.</value></data>
+  <data name="EvidenceRequested" xml:space="preserve"><value>Underlag begärdes.</value></data>
+  <data name="EvidenceResponseRecorded" xml:space="preserve"><value>Svaret på underlagsbegäran registrerades.</value></data>
+  <data name="EvidenceRequestResolved" xml:space="preserve"><value>Begäran om underlag avslutades.</value></data>
+  <data name="IndependentAccountantSignOffRecorded" xml:space="preserve"><value>Redovisningskonsultens oberoende signering registrerades.</value></data>
+  <data name="InvoiceStatusIssued" xml:space="preserve"><value>Utfärdad</value></data>
+  <data name="SnapshotUpcomingWindow" xml:space="preserve"><value>Uppgifter per {0}. Framåtblickande period i dagar: {1}.</value></data>
+  <data name="SubscriptionAmountVariance" xml:space="preserve"><value>{0} · avvikelse {1}</value></data>
+  <data name="ReviewAccountingAuthorityPeriod" xml:space="preserve"><value>Granska redovisningsperiod</value></data>
+  <data name="ReviewAccountingAuthorityPeriodHelp" xml:space="preserve"><value>Använd detta när bokföringen redan finns i målsystemet. Granska datumet och stäm av saldona innan du byter redovisningskälla.</value></data>
+  <data name="AuthorityPeriodReason" xml:space="preserve"><value>Orsak till periodändringen</value></data>
+  <data name="AuthorityPeriodBoundary" xml:space="preserve"><value>Gäller från {0}</value></data>
+  <data name="AuthorityPeriodReviewCounts" xml:space="preserve"><value>Bokförda verifikationer från datumet: {0}. Väntande exporter: {1}. Äldre verifikationer utan leverantörsreferens: {2}.</value></data>
+  <data name="StartReviewedAuthorityPeriod" xml:space="preserve"><value>Påbörja granskat byte</value></data>
+  <data name="AuthorityPeriodStarted" xml:space="preserve"><value>Perioden är redo för avstämning.</value></data>
+  <data name="AuthorityPeriodReconciliationHelp" xml:space="preserve"><value>Stäm av ingående saldon, saldobalans och källmappningar mot bokföringen. Ange kvarstående konflikter och beskriv underlaget.</value></data>
+  <data name="AuthorityPeriodNoCoverage" xml:space="preserve"><value>Ingen redovisningskälla har angetts för denna periodgräns.</value></data>
+  <data name="AuthorityPeriodLaterBoundary" xml:space="preserve"><value>Välj en senare redovisningsperiod.</value></data>
+  <data name="AuthorityPeriodSelectProvider" xml:space="preserve"><value>Välj en leverantör som kan ansvara för redovisningsperioden.</value></data>
+  <data name="AuthorityPeriodConnectProvider" xml:space="preserve"><value>Anslut den valda leverantören innan bytet påbörjas.</value></data>
+  <data name="AuthorityPeriodPostedConflict" xml:space="preserve"><value>Det finns bokförda lokala verifikationer från datumet. Välj en senare periodgräns eller stäm av dem först.</value></data>
+  <data name="AuthorityPeriodAlreadySelected" xml:space="preserve"><value>Den valda leverantören ansvarar redan för perioden.</value></data>
+  <data name="AuthorityPeriodActiveCutover" xml:space="preserve"><value>Slutför det pågående bytet innan du påbörjar ett nytt.</value></data>
+  <data name="AuthorityPeriodPendingExports" xml:space="preserve"><value>Granska de återstående leverantörsexporterna.</value></data>
+  <data name="AuthorityPeriodUnmappedJournals" xml:space="preserve"><value>Granska äldre verifikationer som saknar leverantörsreferens.</value></data>
+  <data name="InvoiceWorkspaceNavigation" xml:space="preserve"><value>Navigera</value></data>
+  <data name="InvoiceWorkspaceBack" xml:space="preserve"><value>Tillbaka</value></data>
+  <data name="InvoiceWorkspaceDue" xml:space="preserve"><value>Förfaller {0}</value></data>
+  <data name="InvoiceWorkspaceProgress" xml:space="preserve"><value>Godkännande och bokföring</value></data>
+  <data name="InvoiceWorkspaceReviewStep" xml:space="preserve"><value>Fakturagranskning</value></data>
+  <data name="InvoiceWorkspaceJournalStep" xml:space="preserve"><value>Godkännande av verifikation</value></data>
+  <data name="InvoiceWorkspacePostingStep" xml:space="preserve"><value>Bokföring</value></data>
+  <data name="InvoiceWorkspacePosted" xml:space="preserve"><value>Bokförd</value></data>
+  <data name="InvoiceWorkspaceWaiting" xml:space="preserve"><value>Väntar</value></data>
+  <data name="InvoiceWorkspaceNeedsReview" xml:space="preserve"><value>Behöver granskas</value></data>
+  <data name="InvoiceWorkspaceApplyReview" xml:space="preserve"><value>Beslutet är registrerat. Spara fakturans status för att tillämpa beslutet.</value></data>
+  <data name="InvoiceWorkspaceReviewNext" xml:space="preserve"><value>Granska fakturan innan du förbereder verifikationen.</value></data>
+  <data name="InvoiceWorkspaceEvidenceRequired" xml:space="preserve"><value>Bifoga fakturaunderlaget innan du bokför.</value></data>
+  <data name="InvoiceWorkspaceSourceUnavailable" xml:space="preserve"><value>Fakturaunderlaget är inte tillgängligt.</value></data>
+  <data name="InvoiceWorkspaceViewDocument" xml:space="preserve"><value>Visa dokumentinformation</value></data>
+  <data name="InvoiceWorkspaceJournalPending" xml:space="preserve"><value>Verifikationen väntar på godkännande.</value></data>
+  <data name="InvoiceWorkspacePrepareNext" xml:space="preserve"><value>Förhandsgranska verifikationen och skicka den för godkännande.</value></data>
+  <data name="InvoiceWorkspacePostNext" xml:space="preserve"><value>Den godkända verifikationen är redo att bokföras.</value></data>
+  <data name="InvoiceSourceImport" xml:space="preserve"><value>Importera PDF från ekonomisystemet</value></data>
+  <data name="InvoiceSourceUpload" xml:space="preserve"><value>Ladda upp en faktura som PDF</value></data>
+  <data name="InvoiceSourceTestCopyUpload" xml:space="preserve"><value>Bifoga som testkopia</value></data>
+  <data name="InvoiceSourceLinking" xml:space="preserve"><value>Kopplar fakturans PDF …</value></data>
+  <data name="InvoiceSourceMissing" xml:space="preserve"><value>Ingen PDF är kopplad till fakturan.</value></data>
+  <data name="InvoiceSourceTestCopyMessage" xml:space="preserve"><value>Testkopian är bifogad. Koppla fakturans original-PDF före bokföring.</value></data>
+  <data name="InvoiceSourceTestCopyLabel" xml:space="preserve"><value>Testkopia bifogad</value></data>
+  <data name="InvoiceSourceNoReference" xml:space="preserve"><value>Fakturan saknar en referens till ett ekonomisystem som stöds. Ladda upp originalets PDF.</value></data>
+  <data name="InvoiceSourceProviderAccess" xml:space="preserve"><value>Anslutningen gav inte åtkomst till PDF-filen. Anslut på nytt eller ladda upp originalets PDF.</value></data>
+  <data name="InvoiceSourceTooLarge" xml:space="preserve"><value>Välj en PDF-fil som är högst 10 MB.</value></data>
+  <data name="InvoiceSourceInvalid" xml:space="preserve"><value>Filen är inte en giltig PDF.</value></data>
+  <data name="InvoiceSourceBusy" xml:space="preserve"><value>En PDF kopplas redan till fakturan. Försök igen om en stund.</value></data>
+  <data name="InvoiceSourceFailed" xml:space="preserve"><value>Det gick inte att koppla fakturans PDF. Försök igen.</value></data>
+  <data name="InvoiceSourceReplaceTestCopy" xml:space="preserve"><value>Ersätt testkopian</value></data>
+  <data name="ReportingScheduleUnavailable" xml:space="preserve"><value>Schemat är inte tillgängligt i det valda företaget.</value></data>
+  <data name="OpenWorkflowOutcome" xml:space="preserve"><value>Öppna utfall</value></data>
+  <data name="SupplierBillChoosePostingAccount" xml:space="preserve"><value>Välj ett kostnads- eller tillgångskonto för att förhandsgranska underlaget och skicka det för godkännande.</value></data>
+  <data name="SupplierBillPostingAccountsUnavailable" xml:space="preserve"><value>Inga kostnads- eller tillgångskonton är tillgängliga för fakturadatumet. Kontrollera kontoplanen.</value></data>
+  <data name="BillAccountingEntryDescription" xml:space="preserve"><value>Förbered och granska bokföringsunderlaget.</value></data>
+  <data name="BillPostingNeedsNewApproval" xml:space="preserve"><value>Bokföringen är blockerad</value></data>
+  <data name="BillPostingNeedsNewApprovalHelp" xml:space="preserve"><value>Det tidigare godkännandet gäller inte längre. Granska den aktuella fakturan och källdokumentet, förhandsgranska konteringen och skicka den för ett nytt bokföringsgodkännande.</value></data>
+  <data name="BillPostingNewApprovalRequired" xml:space="preserve"><value>Nytt godkännande krävs</value></data>
+  <data name="BillPostingNotConfirmed" xml:space="preserve"><value>Bokföringen kunde inte bekräftas</value></data>
+  <data name="BillPostingReadyHelp" xml:space="preserve"><value>Den aktuella konteringen är godkänd och klar att bokföra i huvudboken.</value></data>
+  <data name="BillAccountingApprovalNotSubmitted" xml:space="preserve"><value>Ingen begäran om godkännande skickades</value></data>
+  <data name="BillAccountingApprovalNotConfirmed" xml:space="preserve"><value>Det gick inte att bekräfta att begäran skickades</value></data>
+  <data name="BillAccountingApprovalSubmitted" xml:space="preserve"><value>Begäran om godkännande skickad</value></data>
+  <data name="BillAccountingApprovalAlreadyRequested" xml:space="preserve"><value>En begäran om godkännande finns redan</value></data>
+  <data name="BillAccountingSourceUnavailableHelp" xml:space="preserve"><value>Källdokumentet för fakturan är inte tillgängligt. Länka originaldokumentet och skicka sedan begäran igen.</value></data>
+  <data name="BillAccountingReviewSource" xml:space="preserve"><value>Granska källdokumentet</value></data>
+  <data name="BillAccountingOpenApproval" xml:space="preserve"><value>Öppna begäran om godkännande</value></data>
+  <data name="BillAccountingCheckOnPreview" xml:space="preserve"><value>Kontrolleras vid förhandsgranskning</value></data>
+  <data name="BillSourceAdd" xml:space="preserve"><value>Lägg till källdokument</value></data>
+  <data name="BillSourceFromComputer" xml:space="preserve"><value>Ladda upp från din dator</value></data>
+  <data name="BillSourcePdfHint" xml:space="preserve"><value>Leverantörsfakturans original-PDF, högst 10 MB.</value></data>
+  <data name="BillSourceUploadAndLink" xml:space="preserve"><value>Ladda upp och länka</value></data>
+  <data name="BillSourceFromLibrary" xml:space="preserve"><value>Välj från företagets dokument</value></data>
+  <data name="BillSourceLibraryEmpty" xml:space="preserve"><value>Det finns inga tillgängliga PDF-filer som kan länkas från företagets dokument.</value></data>
+  <data name="BillSourceSearch" xml:space="preserve"><value>Sök bland företagets PDF-filer</value></data>
+  <data name="BillSourceSelect" xml:space="preserve"><value>Välj en PDF-fil</value></data>
+  <data name="BillSourceLinkSelected" xml:space="preserve"><value>Länka vald PDF-fil</value></data>
+  <data name="BillSourceLinked" xml:space="preserve"><value>Källdokument tillagt</value></data>
+  <data name="BillSourceLinkedHelp" xml:space="preserve"><value>PDF-filen har länkats till den här leverantörsfakturan.</value></data>
+  <data name="BillSourceLibraryFailed" xml:space="preserve"><value>Det gick inte att läsa in företagets dokument. Försök igen.</value></data>
+  <data name="BillSourceTooLarge" xml:space="preserve"><value>Välj en PDF-fil som är högst 10 MB.</value></data>
+  <data name="BillSourceInvalidPdf" xml:space="preserve"><value>Välj en giltig PDF-fil av leverantörsfakturan i original.</value></data>
+  <data name="BillSourceFileUnavailable" xml:space="preserve"><value>PDF-filen är inte tillgänglig. Välj en annan fil eller ladda upp originalet.</value></data>
+  <data name="BillSourceScanRequired" xml:space="preserve"><value>PDF-filen har ännu inte godkänts i dokumentkontrollen. Försök länka den igen när den finns tillgänglig bland företagets dokument.</value></data>
+  <data name="BillSourceAlreadyLinked" xml:space="preserve"><value>Leverantörsfakturan har redan ett källdokument. Uppdatera sidan för att se den aktuella länken.</value></data>
+  <data name="BillSourceAccountingLocked" xml:space="preserve"><value>En kontering granskas redan eller har bokförts. Uppdatera sidan för att se aktuell status.</value></data>
+  <data name="BillSourceBusy" xml:space="preserve"><value>En annan begäran om källdokument behandlas. Försök igen om en stund.</value></data>
+  <data name="BillSourceLinkFailed" xml:space="preserve"><value>Det gick inte att bekräfta dokumentlänken. Uppdatera leverantörsfakturan och försök igen om källdokumentet fortfarande saknas.</value></data>
+  <data name="SupplierWorkflowApprovalRecheck" xml:space="preserve"><value>Arbetsflödet kontrollerar det aktuella förslaget igen innan det verkställs.</value></data>
+  <data name="SupplierBillPostingReviewUnavailable" xml:space="preserve"><value>Det här bokföringsgodkännandet är inte tillgängligt för den valda leverantörsfakturan.</value></data>
+  <data name="ContinueToInvoiceLines" xml:space="preserve"><value>Fortsätt till fakturarader</value></data>
 </root>

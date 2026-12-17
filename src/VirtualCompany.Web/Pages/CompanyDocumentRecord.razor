@@ -8,7 +8,21 @@
     @if (loading) { <p role="status">@CommonText["Loading"]</p> }
     @if (failed) { <p class="alert alert-danger" role="alert">@CommonText["TestLoadError"]</p> }
     @if (document is not null) { <section class="vc-panel"><h2>@document.Title</h2><p>@CommonText["TestDocumentRecorded"]</p><dl><dt>@CommonText["TestCreated"]</dt><dd>@LocalDateTime.DateTime(document.CreatedUtc)</dd><dt>@CommonText["TestFileName"]</dt><dd>@document.OriginalFileName</dd></dl>
-        @if (document.StorageUrl is string url && Uri.TryCreate(url, UriKind.Absolute, out var target) && target.Scheme == "https") { <a href="@url">@CommonText["TestDownload"]</a> }
+        @if ((document.SourceRef?.StartsWith("document-onboarding:", StringComparison.Ordinal) == true ||
+              document.SourceRef?.StartsWith("guided-onboarding:", StringComparison.Ordinal) == true) &&
+              document.Metadata.TryGetValue("extracted_text", out var body) && body is System.Text.Json.Nodes.JsonValue text &&
+              text.TryGetValue<string>(out var markdown))
+        {
+            <div class="text-break" style="white-space: pre-wrap">@markdown</div>
+        }
+        @if (document.SourceType == "microsoft365_repository" && Uri.TryCreate(document.SourceRef, UriKind.Absolute, out var source) && source.Scheme == Uri.UriSchemeHttps)
+        {
+            <a href="@source.AbsoluteUri">@document.OriginalFileName</a>
+        }
+        else if (document.StorageUrl is string url && Uri.TryCreate(url, UriKind.Absolute, out var target) && target.Scheme == "https")
+        {
+            <a href="@url">@CommonText["TestDownload"]</a>
+        }
     </section> }
     @if (CompanyId is Guid company) { <a href="@DashboardRoutes.BuildTodayPath(company)">@CommonText["TestOpenWorkspace"]</a> }
 </section>

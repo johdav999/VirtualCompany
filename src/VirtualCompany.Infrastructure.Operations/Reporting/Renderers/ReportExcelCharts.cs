@@ -21,21 +21,21 @@ internal static class ReportExcelCharts
     public static void Add(WorkbookPart workbook, IReadOnlyList<ChartDefinition> charts)
     {
         if (charts.Count == 0) return;
-        var provenance = new List<S.Row> { new(new[] { "Chart", "Series", "Point", "Coordinate", "Section", "Row", "Column", "Multiplier", "Unit", "Currency" }.Select(ReportXlsxRenderer.TextCell)) };
+        var provenance = new List<S.Row> { new(new[] { ReportExportLabels.Get("Chart"), ReportExportLabels.Get("Series"), ReportExportLabels.Get("Point"), ReportExportLabels.Get("Coordinate"), ReportExportLabels.Get("Section"), ReportExportLabels.Get("Row"), ReportExportLabels.Get("Column"), ReportExportLabels.Get("Multiplier"), ReportExportLabels.Get("Unit"), ReportExportLabels.Get("ChildCurrency") }.Select(ReportXlsxRenderer.TextCell)) };
         foreach (var chart in charts)
             foreach (var series in chart.Series)
                 foreach (var point in series.Points)
                     foreach (var source in new[] { (Coordinate: "Value", Reference: point.ValueSource), (Coordinate: "X", Reference: point.XSource) }.Where(x => x.Reference is not null))
                         provenance.Add(new S.Row(new[] { chart.Key, series.Key, point.Key, source.Coordinate, source.Reference!.SectionKey, source.Reference.RowKey, source.Reference.ColumnKey,
                             source.Reference.Multiplier.ToString(CultureInfo.InvariantCulture), chart.Unit ?? "", chart.Currency ?? "" }.Select(ReportXlsxRenderer.TextCell)));
-        ReportXlsxRenderer.AddSheet(workbook, "Chart sources", provenance);
-        var sheet = ReportXlsxRenderer.AddSheet(workbook, "Charts", [new S.Row(ReportXlsxRenderer.TextCell("Report charts — editable source values are in Chart data sheets"))]);
+        ReportXlsxRenderer.AddSheet(workbook, ReportExportLabels.Get("ChartSources"), provenance);
+        var sheet = ReportXlsxRenderer.AddSheet(workbook, ReportExportLabels.Get("Charts"), [new S.Row(ReportXlsxRenderer.TextCell(ReportExportLabels.Get("ReportChartsEditableSourceValuesAreIn")))]);
         var drawings = sheet.AddNewPart<DrawingsPart>();
         var drawing = new XElement(D + "wsDr", new XAttribute(XNamespace.Xmlns + "c", C), new XAttribute(XNamespace.Xmlns + "a", A), new XAttribute(XNamespace.Xmlns + "r", R));
         for (var i = 0; i < charts.Count; i++)
         {
             var chart = charts[i];
-            var dataName = $"Chart data {i + 1}";
+            var dataName = ReportExportLabels.Format("ChartData0", i + 1);
             var data = BuildData(chart);
             var rows = new List<S.Row> { new(data.Headers.Select(ReportXlsxRenderer.TextCell)) };
             rows.AddRange(data.Rows.Select(values => new S.Row(values)));
@@ -75,7 +75,7 @@ internal static class ReportExcelCharts
                 }
                 rows.Add(cells.ToArray());
             }
-            return new(chart.Series.SelectMany(s => new[] { s.Name + " label", s.Name + " X", s.Name + " Y" }).ToArray(), rows, [],
+            return new(chart.Series.SelectMany(s => new[] { s.Name + ReportExportLabels.Get("Label"), s.Name + " X", s.Name + " Y" }).ToArray(), rows, [],
                 chart.Series.Select((s, i) => new DataSeries(s.Name, i * 3 + 3, s.Points.Select(p => p.Value).ToArray(), i * 3 + 2, s.Points.Select(p => p.X).ToArray())).ToList());
         }
         var categories = chart.Series.SelectMany(s => s.Points).DistinctBy(p => p.Key).ToArray();
@@ -88,17 +88,17 @@ internal static class ReportExcelCharts
                 .Concat(values.Select((series, index) => complete[row]
                     ? Formula($"IF(COUNT($B{row + 2}:${Column(values.Length + 1)}{row + 2})={values.Length},{Column(index + 2)}{row + 2},NA())", series[row]!.Value)
                     : new S.Cell { DataType = CellValues.Error, CellFormula = new CellFormula($"IF(COUNT($B{row + 2}:${Column(values.Length + 1)}{row + 2})={values.Length},{Column(index + 2)}{row + 2},NA())"), CellValue = new S.CellValue("#N/A") })).ToArray()).ToList();
-            return new(["Category", .. chart.Series.Select(s => s.Name + " retained"), .. chart.Series.Select(s => s.Name + " chart")], rows,
+            return new([ReportExportLabels.Get("Category"), .. chart.Series.Select(s => s.Name + ReportExportLabels.Get("Retained")), .. chart.Series.Select(s => s.Name + ReportExportLabels.Get("SuffixChart"))], rows,
                 categories.Select(p => p.Label).ToArray(), chart.Series.Select((series, index) => new DataSeries(series.Name, values.Length + index + 2, values[index].Select((value, row) => complete[row] ? value : null).ToArray())).ToList());
         }
-        return new(["Category", .. chart.Series.Select(s => s.Name)], categories.Select((p, row) =>
+        return new([ReportExportLabels.Get("Category"), .. chart.Series.Select(s => s.Name)], categories.Select((p, row) =>
             new[] { ReportXlsxRenderer.TextCell(p.Label) }.Concat(values.Select(series => Number(series[row]))).ToArray()).ToList(),
             categories.Select(p => p.Label).ToArray(), chart.Series.Select((s, i) => new DataSeries(s.Name, i + 2, values[i])).ToList());
     }
 
     private static Data WaterfallData(ChartDefinition chart)
     {
-        string[] headers = ["Category", "Retained value / delta", "Total (1=yes)", "Start", "End", "Positive base", "Negative base", "Increase above zero", "Decrease above zero", "Increase below zero", "Decrease below zero", "Total above zero", "Total below zero"];
+        string[] headers = [ReportExportLabels.Get("Category"), ReportExportLabels.Get("RetainedValueDelta"), ReportExportLabels.Get("Total1Yes"), ReportExportLabels.Get("Start"), ReportExportLabels.Get("End"), ReportExportLabels.Get("PositiveBase"), ReportExportLabels.Get("NegativeBase"), ReportExportLabels.Get("IncreaseAboveZero"), ReportExportLabels.Get("DecreaseAboveZero"), ReportExportLabels.Get("IncreaseBelowZero"), ReportExportLabels.Get("DecreaseBelowZero"), ReportExportLabels.Get("TotalAboveZero"), ReportExportLabels.Get("TotalBelowZero")];
         var points = chart.Series.Single().Points;
         var rows = new List<S.Cell[]>();
         var cached = Enumerable.Range(0, 8).Select(_ => new List<decimal?>()).ToArray();
@@ -209,7 +209,7 @@ internal static class ReportExcelCharts
 
     private static XElement Anchor(string relation, int index, string title) => new(D + "twoCellAnchor", new XAttribute("editAs", "oneCell"),
         Marker("from", 0, 2 + index * 24), Marker("to", 10, 24 + index * 24),
-        new XElement(D + "graphicFrame", new XAttribute("macro", ""), new XElement(D + "nvGraphicFramePr", new XElement(D + "cNvPr", new XAttribute("id", index + 1), new XAttribute("name", "Report chart " + (index + 1)), new XAttribute("descr", title)), new XElement(D + "cNvGraphicFramePr")),
+        new XElement(D + "graphicFrame", new XAttribute("macro", ""), new XElement(D + "nvGraphicFramePr", new XElement(D + "cNvPr", new XAttribute("id", index + 1), new XAttribute("name", ReportExportLabels.Get("ReportChart") + (index + 1)), new XAttribute("descr", title)), new XElement(D + "cNvGraphicFramePr")),
             new XElement(D + "xfrm", new XElement(A + "off", new XAttribute("x", 0), new XAttribute("y", 0)), new XElement(A + "ext", new XAttribute("cx", 0), new XAttribute("cy", 0))),
             new XElement(A + "graphic", new XElement(A + "graphicData", new XAttribute("uri", C.NamespaceName), new XElement(C + "chart", new XAttribute(R + "id", relation))))), new XElement(D + "clientData"));
     private static XElement Marker(string name, int column, int row) => new(D + name, new XElement(D + "col", column), new XElement(D + "colOff", 0), new XElement(D + "row", row), new XElement(D + "rowOff", 0));

@@ -1,8 +1,9 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @inject IStringLocalizer<GuidedWorkResources> Text
-<section class="guided-conversation" aria-label="Conversation">
+<section class="guided-conversation" aria-label="@SupportText["CaseConversation"]">
     <header class="guided-agent">
         <span class="guided-agent__avatar" aria-hidden="true">@Initials</span>
-        <div class="guided-agent__identity"><strong>@Session.AgentDisplayName — @Session.AgentRoleName</strong><span><i aria-hidden="true"></i>Online</span></div>
+        <div class="guided-agent__identity"><strong>@Session.AgentDisplayName — @Session.AgentRoleName</strong><span><i aria-hidden="true"></i>@SalesText["Online"]</span></div>
         <span class="guided-agent__voice" aria-hidden="true"><span class="bi bi-soundwave"></span></span>
     </header>
     <div id="guided-transcript" class="guided-transcript" aria-live="polite">
@@ -20,7 +21,7 @@
         @if (ShowLiveUserTranscript)
         {
             <article class="guided-message guided-message--user guided-message--live-user" aria-live="polite" aria-busy="true">
-                <div class="guided-message__meta"><strong>You</strong><span>@Text["VoiceState_thinking"]…</span></div>
+                <div class="guided-message__meta"><strong>@SalesText["PresetYou"]</strong><span>@Text["VoiceState_thinking"]…</span></div>
                 <div class="guided-message__bubble"><p>@LiveUserTranscript</p></div>
             </article>
         }
@@ -40,7 +41,7 @@
         }
         @if (!ShowVoiceWork && !string.IsNullOrWhiteSpace(Session.NextQuestion) && Session.Messages.Count > 0)
         {
-            <article class="guided-message guided-message--agent guided-message--question"><div class="guided-message__meta"><strong>@Session.AgentDisplayName</strong><span>Next question</span></div><div class="guided-message__bubble"><p>@Session.NextQuestion</p></div></article>
+            <article class="guided-message guided-message--agent guided-message--question"><div class="guided-message__meta"><strong>@Session.AgentDisplayName</strong><span>@OpsText["NextQuestion"]</span></div><div class="guided-message__bubble"><p>@Session.NextQuestion</p></div></article>
         }
     </div>
     @if (Changes.Count > 0)

@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Finance;
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -9,8 +10,6 @@ namespace VirtualCompany.Web.Pages.Finance;
 public partial class BillInboxDetailPage : FinancePageBase
 {
     [Inject] private FinanceApiClient FinanceApiClient { get; set; } = default!;
-    [Inject] private ApprovalApiClient ApprovalApiClient { get; set; } = default!;
-    [Inject] private InboxApiClient InboxApiClient { get; set; } = default!;
     [Inject] private ILogger<BillInboxDetailPage> Logger { get; set; } = default!;
 
     [Parameter] public Guid BillId { get; set; }
@@ -18,24 +17,15 @@ public partial class BillInboxDetailPage : FinancePageBase
     private FinanceBillInboxDetailResponse? Detail { get; set; }
     private bool IsDetailLoading { get; set; }
     private bool IsSubmittingAction { get; set; }
-    private bool IsApprovalLoading { get; set; }
-    private bool IsSubmittingApprovalDecision { get; set; }
     private bool IsUpdatingApprovalAutomation { get; set; }
     private string? DetailErrorMessage { get; set; }
     private string? ActionStatusMessage { get; set; }
     private string? FortnoxRegistrationStatusMessage { get; set; }
-    private string? ApprovalErrorMessage { get; set; }
-    private string? ApprovalStatusMessage { get; set; }
     private string? ApprovalAutomationMessage { get; set; }
     private string Rationale { get; set; } = string.Empty;
-    private string ApprovalComment { get; set; } = string.Empty;
-    private ApprovalRequestViewModel? EmbeddedApproval { get; set; }
     private SupplierApprovalAutomationResponse? ApprovalAutomation { get; set; }
     private bool IsBillProposalApproved => Detail?.Status.Equals("Approved", StringComparison.OrdinalIgnoreCase) == true;
     private bool IsSupplierCreationStep => string.Equals(Detail?.FortnoxRegistration?.ActionKind, "supplier_creation", StringComparison.OrdinalIgnoreCase);
-    private bool HasPendingEmbeddedApproval =>
-        EmbeddedApproval?.CurrentStep is not null &&
-        string.Equals(EmbeddedApproval.Status, "pending", StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -45,9 +35,6 @@ public partial class BillInboxDetailPage : FinancePageBase
         DetailErrorMessage = null;
         ActionStatusMessage = null;
         FortnoxRegistrationStatusMessage = null;
-        ApprovalStatusMessage = null;
-        ApprovalComment = string.Empty;
-        EmbeddedApproval = null;
         ApprovalAutomation = null;
         ApprovalAutomationMessage = null;
 
@@ -87,7 +74,6 @@ public partial class BillInboxDetailPage : FinancePageBase
             {
                 await LoadApprovalAutomationAsync(companyId);
             }
-            await LoadEmbeddedApprovalAsync(companyId);
         }
         catch (FinanceApiException ex)
         {
@@ -135,8 +121,8 @@ public partial class BillInboxDetailPage : FinancePageBase
                 stage.Stage,
                 !stage.IsEnabled);
             ApprovalAutomationMessage = stage.IsEnabled
-                ? $"Automatic {stage.StepName} approval was turned off for this supplier."
-                : $"{stage.AgentDisplayName} can now automatically approve this supplier's {stage.StepName}.";
+                ? FinanceText["Automatic0ApprovalWasTurnedOffFor", stage.StepName].Value
+                : FinanceText["0CanNowAutomaticallyApproveThisSupplier", stage.AgentDisplayName, stage.StepName].Value;
             await LoadAsync(companyId);
         }
         catch (FinanceApiException ex)
@@ -149,110 +135,15 @@ public partial class BillInboxDetailPage : FinancePageBase
         }
     }
 
-    private async Task LoadEmbeddedApprovalAsync(Guid companyId)
-    {
-        var approvalId = Detail?.FortnoxRegistration?.ApprovalId;
-        if (approvalId is null)
-        {
-            EmbeddedApproval = null;
-            ApprovalErrorMessage = null;
-            return;
-        }
-
-        IsApprovalLoading = true;
-        ApprovalErrorMessage = null;
-
-        try
-        {
-            EmbeddedApproval = ApprovalPresentationFormatter.Format(
-                await ApprovalApiClient.GetAsync(companyId, approvalId.Value));
-        }
-        catch (OnboardingApiException ex)
-        {
-            EmbeddedApproval = null;
-            ApprovalErrorMessage = ex.Message;
-            Logger.LogWarning(
-                ex,
-                "Supplier bill approval could not be loaded in the bill review. CompanyId: {CompanyId}. BillId: {BillId}. ApprovalId: {ApprovalId}.",
-                companyId,
-                BillId,
-                approvalId);
-        }
-        finally
-        {
-            IsApprovalLoading = false;
-        }
-    }
-
-    private async Task DecideEmbeddedApprovalAsync(string decision)
-    {
-        if (AccessState.CompanyId is not Guid companyId ||
-            EmbeddedApproval?.CurrentStep is not { } currentStep)
-        {
-            return;
-        }
-
-        IsSubmittingApprovalDecision = true;
-        ApprovalErrorMessage = null;
-        ApprovalStatusMessage = null;
-
-        try
-        {
-            var result = await InboxApiClient.DecidePendingApprovalAsync(
-                companyId,
-                EmbeddedApproval.Id,
-                new ApprovalDecisionRequest
-                {
-                    ApprovalId = EmbeddedApproval.Id,
-                    StepId = currentStep.Id,
-                    Decision = decision,
-                    Comment = string.IsNullOrWhiteSpace(ApprovalComment) ? null : ApprovalComment.Trim()
-                });
-
-            EmbeddedApproval = ApprovalPresentationFormatter.Format(result.Approval);
-            ApprovalComment = string.Empty;
-            ApprovalStatusMessage = decision.StartsWith("reject", StringComparison.OrdinalIgnoreCase)
-                ? "Approval rejected."
-                : result.IsFinalized
-                    ? "Approval recorded."
-                    : "Approval recorded. The next approval step is now waiting.";
-
-            Logger.LogInformation(
-                "Supplier bill approval decided from bill review. CompanyId: {CompanyId}. BillId: {BillId}. ApprovalId: {ApprovalId}. Decision: {Decision}. IsFinalized: {IsFinalized}.",
-                companyId,
-                BillId,
-                EmbeddedApproval.Id,
-                decision,
-                result.IsFinalized);
-
-            await LoadAsync(companyId);
-        }
-        catch (OnboardingApiException ex)
-        {
-            ApprovalErrorMessage = ex.Message;
-            Logger.LogWarning(
-                ex,
-                "Supplier bill approval decision failed in bill review. CompanyId: {CompanyId}. BillId: {BillId}. ApprovalId: {ApprovalId}. Decision: {Decision}.",
-                companyId,
-                BillId,
-                EmbeddedApproval.Id,
-                decision);
-        }
-        finally
-        {
-            IsSubmittingApprovalDecision = false;
-        }
-    }
-
     private Task ApproveAsync() => SubmitActionAsync(
         (companyId, rationale) => FinanceApiClient.ApproveBillInboxItemAsync(companyId, BillId, rationale),
         Detail?.UsesInternalAccounting == true
-            ? "Invoice approved for accounting in Virtual Company."
-            : "Invoice approved. Nothing was sent to Fortnox.",
+            ? FinanceText["InvoiceApprovedForAccountingInVirtualCompany"].Value
+            : FinanceText["InvoiceApprovedNothingWasSentToFortnox"].Value,
         "Approved from supplier bill review.");
 
-    private Task RejectAsync() => SubmitActionAsync((companyId, rationale) => FinanceApiClient.RejectBillInboxItemAsync(companyId, BillId, rationale), "Rejection recorded.");
-    private Task RequestClarificationAsync() => SubmitActionAsync((companyId, rationale) => FinanceApiClient.RequestBillInboxClarificationAsync(companyId, BillId, rationale), "Clarification request recorded.");
+    private Task RejectAsync() => SubmitActionAsync((companyId, rationale) => FinanceApiClient.RejectBillInboxItemAsync(companyId, BillId, rationale), FinanceText["RejectionRecorded"].Value);
+    private Task RequestClarificationAsync() => SubmitActionAsync((companyId, rationale) => FinanceApiClient.RequestBillInboxClarificationAsync(companyId, BillId, rationale), FinanceText["ClarificationRequestRecorded"].Value);
     private Task RequestFortnoxRegistrationAsync()
     {
         Logger.LogInformation(
@@ -263,7 +154,7 @@ public partial class BillInboxDetailPage : FinancePageBase
 
         return SubmitRegistrationActionAsync(
             (companyId, rationale) => FinanceApiClient.RequestBillInboxFortnoxRegistrationAsync(companyId, BillId, rationale),
-            "Fortnox registration approval was requested.",
+            FinanceText["FortnoxRegistrationApprovalWasRequested"].Value,
             "Approved for Fortnox registration from supplier bill review.");
     }
 
@@ -282,7 +173,7 @@ public partial class BillInboxDetailPage : FinancePageBase
 
         if (string.IsNullOrWhiteSpace(Rationale) && string.IsNullOrWhiteSpace(defaultRationale))
         {
-            ActionStatusMessage = "Enter a rationale before recording the review action.";
+            ActionStatusMessage = FinanceText["EnterARationaleBeforeRecordingTheReview"].Value;
             return;
         }
 
@@ -365,7 +256,7 @@ public partial class BillInboxDetailPage : FinancePageBase
                 "Bill inbox Fortnox registration request failed before the API response was handled. CompanyId: {CompanyId}. BillId: {BillId}.",
                 companyId,
                 BillId);
-            FortnoxRegistrationStatusMessage = "Fortnox registration failed before the request completed.";
+            FortnoxRegistrationStatusMessage = FinanceText["FortnoxRegistrationFailedBeforeTheRequestCompleted"].Value;
         }
         finally
         {
@@ -398,10 +289,10 @@ public partial class BillInboxDetailPage : FinancePageBase
                 ? result.Message
                 : result.HasExecuted
                 ? string.IsNullOrWhiteSpace(result.ExternalId)
-                    ? (result.ActionKind == "supplier_creation" ? "Fortnox created this supplier." : "Fortnox accepted this supplier invoice.")
+                    ? (result.ActionKind == "supplier_creation" ? FinanceText["FortnoxCreatedThisSupplier"].Value : FinanceText["FortnoxAcceptedThisSupplierInvoice"].Value)
                     : result.ActionKind == "supplier_creation"
-                        ? $"Fortnox created this supplier ({result.ExternalId})."
-                        : $"Fortnox accepted this supplier invoice ({result.ExternalId})."
+                        ? FinanceText["FortnoxCreatedThisSupplier0", result.ExternalId].Value
+                        : FinanceText["FortnoxAcceptedThisSupplierInvoice0", result.ExternalId].Value
                 : result.Message;
             Logger.LogInformation(
                 "Bill inbox Fortnox registration send completed. CompanyId: {CompanyId}. BillId: {BillId}. WriteRequestId: {WriteRequestId}. ApprovalId: {ApprovalId}. Status: {Status}. HasExecuted: {HasExecuted}.",
@@ -437,7 +328,7 @@ public partial class BillInboxDetailPage : FinancePageBase
                 "Bill inbox Fortnox registration send failed before the API response was handled. CompanyId: {CompanyId}. BillId: {BillId}.",
                 companyId,
                 BillId);
-            FortnoxRegistrationStatusMessage = "Fortnox registration failed before the request completed.";
+            FortnoxRegistrationStatusMessage = FinanceText["FortnoxRegistrationFailedBeforeTheRequestCompleted"].Value;
         }
         finally
         {
@@ -474,8 +365,8 @@ public partial class BillInboxDetailPage : FinancePageBase
             Rationale = string.Empty;
             FortnoxRegistrationStatusMessage = result.HasExecuted
                 ? string.IsNullOrWhiteSpace(result.ExternalId)
-                    ? "Invoice approved. Fortnox accepted this supplier invoice."
-                    : $"Invoice approved. Fortnox accepted this supplier invoice ({result.ExternalId})."
+                    ? FinanceText["InvoiceApprovedFortnoxAcceptedThisSupplierInvoice"].Value
+                    : FinanceText["InvoiceApprovedFortnoxAcceptedThisSupplierInvoice0", result.ExternalId].Value
                 : result.Message;
             await LoadAsync(companyId);
         }
@@ -507,7 +398,7 @@ public partial class BillInboxDetailPage : FinancePageBase
         {
             builder.OpenElement(5, "p");
                 builder.AddAttribute(6, "class", "bill-review-muted mb-0");
-            builder.AddContent(7, "No warnings.");
+            builder.AddContent(7, FinanceText["NoWarnings"].Value);
             builder.CloseElement();
         }
         else
@@ -539,9 +430,9 @@ public partial class BillInboxDetailPage : FinancePageBase
     private string FormatDateTime(DateTime value) => LocalDateTime.DateTime(value);
     private string FormatConfidence(decimal? value) => value.HasValue ? $"({LocalNumber.Percentage(value.Value)})" : string.Empty;
     private string BuildSourcePreviewHeading() =>
-        string.Equals(Detail?.SourcePreview?.SourceLabel, "Email body", StringComparison.OrdinalIgnoreCase)
-            ? "Invoice from email"
-            : "Invoice document";
+        string.Equals(Detail?.SourcePreview?.SourceLabel, FinanceText["EmailBody"].Value, StringComparison.OrdinalIgnoreCase)
+            ? FinanceText["InvoiceFromEmail"].Value
+            : FinanceText["InvoiceDocument"].Value;
 
     private SourceInvoicePresentation BuildSourceInvoicePresentation(string bodyText)
     {
@@ -628,12 +519,12 @@ public partial class BillInboxDetailPage : FinancePageBase
     {
         if (Detail is null)
         {
-            return "Review needed";
+            return FinanceText["ReviewNeeded"].Value;
         }
 
         return HasUnresolvedWarnings(Detail)
-            ? "Review the warnings before approving."
-            : "This bill looks ready.";
+            ? FinanceText["ReviewTheWarningsBeforeApproving"].Value
+            : FinanceText["ThisBillLooksReady"].Value;
     }
 
     private string BuildLauraRecommendationSummary()
@@ -644,13 +535,13 @@ public partial class BillInboxDetailPage : FinancePageBase
         }
 
         var due = Detail.DueDateUtc.HasValue
-            ? $" It is due {FormatDate(Detail.DueDateUtc)}."
+            ? FinanceText["ItIsDue0", FormatDate(Detail.DueDateUtc)].Value
             : string.Empty;
         var warningText = HasUnresolvedWarnings(Detail)
-            ? " Laura found warnings that need a decision first."
-            : " No validation or duplicate warnings were found.";
+            ? FinanceText["LauraFoundWarningsThatNeedADecision"].Value
+            : FinanceText["NoValidationOrDuplicateWarningsWereFound"].Value;
 
-        return $"Laura found invoice {Detail.BillReference} from {Detail.SupplierName} for {FormatAmount(Detail.Amount, Detail.Currency)}.{due} Confidence is {Detail.ConfidenceLevel.ToLowerInvariant()} {FormatConfidence(Detail.Confidence)}.{warningText}";
+        return FinanceText["LauraFoundInvoice0From1For", Detail.BillReference, Detail.SupplierName, FormatAmount(Detail.Amount, Detail.Currency), due, (string.IsNullOrWhiteSpace(Detail.ConfidenceLevel) ? FinanceText["Unknown"].Value : FinanceStatusPresenter.Present(Detail.ConfidenceLevel, FinanceText, CommonText).ToLowerInvariant()), FormatConfidence(Detail.Confidence), warningText].Value;
     }
 
     private string BuildLauraNextStep()
@@ -663,46 +554,46 @@ public partial class BillInboxDetailPage : FinancePageBase
         if (Detail.UsesInternalAccounting)
         {
             return IsBillProposalApproved
-                ? "Next step: continue under Supplier bills to prepare the native accounting entry."
-                : "Next step: approve the invoice, then prepare it in Virtual Company accounting.";
+                ? FinanceText["NextStepContinueUnderSupplierBillsTo"].Value
+                : FinanceText["NextStepApproveTheInvoiceThenPrepare"].Value;
         }
 
         if (!Detail.CanUseFortnoxAccounting)
         {
-            return $"Next step: {Detail.AccountingGuidance}";
+            return FinanceText["NextStep0", Detail.AccountingGuidance].Value;
         }
 
         if (IsBillProposalApproved)
         {
             return IsSupplierCreationStep
-                ? "Next step: create the missing Fortnox supplier, then send the invoice."
-                : "Next step: send it to Fortnox when you are ready.";
+                ? FinanceText["NextStepCreateTheMissingFortnoxSupplier"].Value
+                : FinanceText["NextStepSendItToFortnoxWhen"].Value;
         }
 
         if (IsSupplierCreationStep)
         {
-            return "Next step: approve the invoice, then create the missing Fortnox supplier.";
+            return FinanceText["NextStepApproveTheInvoiceThenCreate"].Value;
         }
 
         return Detail.FortnoxRegistration?.CanSendDirect == true
-            ? "Next step: approve only, or approve and register it in Fortnox now."
-            : "Next step: approve the invoice, or request approval to send it to Fortnox.";
+            ? FinanceText["NextStepApproveOnlyOrApproveAnd"].Value
+            : FinanceText["NextStepApproveTheInvoiceOrRequest"].Value;
     }
 
     private string BuildReviewDescription() =>
         Detail?.UsesInternalAccounting == true
-            ? "Review Laura's extraction and approve the supplier invoice for accounting in Virtual Company."
+            ? FinanceText["ReviewLauraSExtractionAndApproveThe"].Value
             : Detail?.CanUseFortnoxAccounting == true
                 ? FinanceText["BillReviewDescription"]
-                : "Review Laura's extraction and decide the next accounting step.";
+                : FinanceText["ReviewLauraSExtractionAndDecideThe"].Value;
 
     private string BuildReviewDecisionHelp()
     {
         if (Detail?.UsesInternalAccounting == true)
         {
             return IsBillProposalApproved
-                ? "This supplier invoice is approved. Continue under Supplier bills to prepare and post it in Virtual Company."
-                : "Approve this supplier invoice for accounting in Virtual Company. Nothing will be sent to Fortnox.";
+                ? FinanceText["ThisSupplierInvoiceIsApprovedContinueUnder"].Value
+                : FinanceText["ApproveThisSupplierInvoiceForAccountingIn"].Value;
         }
 
         if (Detail?.CanUseFortnoxAccounting == false)
@@ -739,18 +630,6 @@ public partial class BillInboxDetailPage : FinancePageBase
 
     private static string BuildFortnoxStatusClass(string status) =>
         $"bill-status-badge {ResolveFortnoxToneClass(status)}";
-
-    private static string BuildApprovalStatusClass(string status) =>
-        $"bill-status-badge {ResolveApprovalToneClass(status)}";
-
-    private static string ResolveApprovalToneClass(string status) =>
-        status.ToLowerInvariant() switch
-        {
-            "approved" => "bill-status-badge--success",
-            "rejected" => "bill-status-badge--danger",
-            "pending" => "bill-status-badge--warning",
-            _ => "bill-status-badge--neutral"
-        };
 
     private static string ResolveBillToneClass(string status) =>
         status.ToLowerInvariant() switch

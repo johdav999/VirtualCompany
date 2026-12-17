@@ -85,7 +85,10 @@ public sealed record ProposedAccountingEntry(
     Guid? OriginalLedgerEntryId = null,
     string? CorrectionReason = null,
     string ActorType = AuditActorTypes.User,
-    DateTime? EffectivePostedAtUtc = null);
+    DateTime? EffectivePostedAtUtc = null)
+{
+    public Guid? ExecutingAgentId { get; init; }
+}
 
 public sealed record PreviewAccountingEntryCommand(ProposedAccountingEntry Entry);
 public sealed record PreviewNonAuthoritativeAccountingCandidateCommand(ProposedAccountingEntry Entry);

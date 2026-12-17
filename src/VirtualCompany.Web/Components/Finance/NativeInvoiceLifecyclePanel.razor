@@ -59,12 +59,56 @@
             </article>
         </div>
 
-        <article class="invoice-corrections">
-            <div class="invoice-lifecycle__section-heading"><div><h4>@FinanceText["CreditsRefundsWriteOffs"]</h4><p>@FinanceText["CreditsRefundsWriteOffsHelp"]</p></div></div>
-            @if (Corrections.Count > 0)
-            {
-                <div class="correction-list">@foreach (var correction in Corrections){<div><span class="lifecycle-badge @StateTone(correction.Status)">@FriendlyStatus(correction.Status)</span><strong>@FriendlyCorrection(correction.CorrectionType)</strong><span>@Money(correction.Amount, correction.Currency)</span>@if (correction.ApprovalRequestId is Guid approvalId){<a href="@BuildApprovalHref(approvalId)">@FinanceText["OpenApproval"]</a>}@if (!string.IsNullOrWhiteSpace(correction.FailureSummary)){<small>@correction.FailureSummary</small>}</div>}</div>
-            }
+        @if (Corrections.Count > 0)
+        {
+            <div class="correction-list">
+                @foreach (var correction in Corrections)
+                {
+                    <div @key="correction.Id">
+                        <span class="lifecycle-badge @StateTone(correction.Status)">@FriendlyStatus(correction.Status)</span>
+                        <strong>@FriendlyCorrection(correction.CorrectionType)</strong>
+                        <span>@Money(correction.Amount, correction.Currency)</span>
+                        @if (!string.IsNullOrWhiteSpace(correction.FailureSummary))
+                        {
+                            <small>@correction.FailureSummary</small>
+                        }
+                        @if (correction.ApprovalRequestId is Guid approvalId)
+                        {
+                            @if (correction.ApprovalStatus == "pending" && correction.CorrectionType is "refund" or "write_off")
+                            {
+                                <div class="correction-review">
+                                    <p>@correction.Reason</p>
+                                    <details>
+                                        <summary>@FinanceText["EvidenceReference"]</summary>
+                                        <p>@correction.EvidenceReference</p>
+                                        @if (correction.CorrectionType == "refund")
+                                        {
+                                            <p>@FinanceText["BeneficiaryReference"] · @correction.BeneficiaryReference</p>
+                                            <p>@FinanceText["PaymentEvidence"] · @correction.PaymentEvidenceReference</p>
+                                        }
+                                    </details>
+                                    <InlineFinanceApprovalReview @key="approvalId" CompanyId="@CompanyId" ApprovalId="@approvalId"
+                                        ReadOnly="@(!Invoice.Permissions.CanChangeInvoiceApprovalStatus)"
+                                        VerifyApproval="@(approval => VerifyCorrection(correction, approval))"
+                                        FallbackHref="@BuildApprovalHref(approvalId)" OnDecision="@RefreshCorrectionsAsync" />
+                                </div>
+                            }
+                            else if (correction.ApprovalStatus == "pending" && correction.CreditDraftId is Guid draftId)
+                            {
+                                <a href="@FinanceRoutes.BuildInvoiceDraftPath(draftId, CompanyId)">@FinanceText["ReviewInvoice"]</a>
+                            }
+                            else
+                            {
+                                <a href="@BuildApprovalHref(approvalId)">@FinanceText["Approval0", FriendlyStatus(correction.ApprovalStatus)]</a>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        }
+        <details class="invoice-corrections">
+            <summary>@FinanceText["CreditsRefundsWriteOffs"]</summary>
+            <p>@FinanceText["CreditsRefundsWriteOffsHelp"]</p>
             <div class="correction-actions">
                 <label><span>@FinanceText["CorrectionAction"]</span><select class="form-select" @bind="CorrectionType"><option value="refund">@FinanceText["Refund"]</option><option value="write_off">@FinanceText["WriteOff"]</option></select></label>
                 <label><span>@FinanceText["Amount"]</span><input class="form-control" type="number" min="0.01" step="0.01" @bind="CorrectionAmount" /></label>
@@ -78,9 +122,9 @@
                 <div class="correction-decision @(CorrectionPolicy.IsAllowed ? "is-allowed" : "is-blocked")"><strong>@(CorrectionPolicy.IsAllowed ? FinanceText["ActionAvailable"] : FinanceText["ActionUnavailable"])</strong><span>@CorrectionPolicy.Explanation</span><small>@FinanceText["MaximumAvailable", Money(CorrectionPolicy.MaximumAllowedAmount, CorrectionPolicy.Currency)]</small>@if (CorrectionPolicy.IsAllowed && !ConfirmCorrection){<button class="btn btn-outline-danger btn-sm" @onclick="() => ConfirmCorrection = true">@FinanceText["ContinueToConfirmation"]</button>}else if (CorrectionPolicy.IsAllowed){<div><strong>@FinanceText["CorrectionConfirmation"]</strong><button class="btn btn-danger btn-sm" @onclick="ProposeCorrectionAsync" disabled="@IsBusy">@CommonText["Confirm"]</button><button class="btn btn-outline-secondary btn-sm" @onclick="() => ConfirmCorrection = false">@CommonText["Cancel"]</button></div>}</div>
             }
             <p class="credit-guidance">@FinanceText["CreditNoteGuidance"]</p>
-        </article>
+        </details>
 
-        <article class="invoice-timeline"><h4>@FinanceText["Timeline"]</h4>@foreach (var item in Timeline){<div><span aria-hidden="true"></span><p><strong>@item.Title</strong><small>@item.Detail</small><time>@item.AtUtc.ToLocalTime().ToString("g")</time></p></div>}</article>
+        <details class="invoice-timeline"><summary>@FinanceText["Timeline"]</summary>@foreach (var item in Timeline){<div><span aria-hidden="true"></span><p><strong>@item.Title</strong><small>@item.Detail</small><time>@item.AtUtc.ToLocalTime().ToString("g")</time></p></div>}</details>
     </section>
 }
 
@@ -142,7 +186,8 @@
             var capabilityTask = FinanceApiClient.GetCustomerInvoiceElectronicProviderAsync(CompanyId);
             var correctionsTask = FinanceApiClient.GetCustomerInvoiceCorrectionsAsync(CompanyId, Invoice.Id, take: 100);
             await Task.WhenAll(capabilityTask, correctionsTask);
-            ElectronicCapability = await capabilityTask; Corrections = (await correctionsTask)?.Items ?? [];
+            ElectronicCapability = await capabilityTask;
+            SetCorrections(await correctionsTask);
         }
         catch (FinanceApiException ex) { ActionError = ex.Message; }
     }
@@ -191,15 +236,41 @@
     {
         if (!CanManage || CorrectionPolicy?.IsAllowed != true || string.IsNullOrWhiteSpace(CorrectionReason) || string.IsNullOrWhiteSpace(CorrectionEvidence)) { ActionError = FinanceText["CorrectionReasonEvidenceRequired"]; return; }
         IsBusy = true; ActionError = null;
-        try { _correctionKey ??= $"invoice-correction:{CompanyId:N}:{Invoice.Id:N}:{CorrectionType}:{Guid.NewGuid():N}"; var result = await FinanceApiClient.ProposeCustomerInvoiceCorrectionAsync(CompanyId, Invoice.Id, new(CorrectionType, CorrectionAmount, Invoice.Currency, CorrectionReason.Trim(), CorrectionEvidence.Trim(), _correctionKey, string.IsNullOrWhiteSpace(BeneficiaryReference) ? null : BeneficiaryReference.Trim(), string.IsNullOrWhiteSpace(PaymentEvidenceReference) ? null : PaymentEvidenceReference.Trim())); _correctionKey = null; ConfirmCorrection = false; CorrectionPolicy = null; Message = result.ApprovalRequestId.HasValue ? FinanceText["CorrectionApprovalRequested"] : FinanceText["CorrectionProposed"]; Corrections = (await FinanceApiClient.GetCustomerInvoiceCorrectionsAsync(CompanyId, Invoice.Id, take: 100))?.Items ?? []; }
+        try { _correctionKey ??= $"invoice-correction:{CompanyId:N}:{Invoice.Id:N}:{CorrectionType}:{Guid.NewGuid():N}"; var result = await FinanceApiClient.ProposeCustomerInvoiceCorrectionAsync(CompanyId, Invoice.Id, new(CorrectionType, CorrectionAmount, Invoice.Currency, CorrectionReason.Trim(), CorrectionEvidence.Trim(), _correctionKey, string.IsNullOrWhiteSpace(BeneficiaryReference) ? null : BeneficiaryReference.Trim(), string.IsNullOrWhiteSpace(PaymentEvidenceReference) ? null : PaymentEvidenceReference.Trim())); _correctionKey = null; ConfirmCorrection = false; CorrectionPolicy = null; Message = result.ApprovalRequestId.HasValue ? FinanceText["CorrectionApprovalRequested"] : FinanceText["CorrectionProposed"]; SetCorrections(await FinanceApiClient.GetCustomerInvoiceCorrectionsAsync(CompanyId, Invoice.Id, take: 100)); }
         catch (FinanceApiException ex) { ActionError = ex.Message; }
         finally { IsBusy = false; }
     }
 
+    private void SetCorrections(CustomerInvoiceCorrectionListResponse? result) =>
+        Corrections = result?.Items.Where(item => item.CompanyId == CompanyId && item.InvoiceId == Invoice.Id).ToArray() ?? [];
+
+    private bool VerifyCorrection(CustomerInvoiceCorrectionResponse correction, ApprovalRequestViewModel approval) =>
+        correction.CompanyId == CompanyId && correction.InvoiceId == Invoice.Id && correction.ApprovalRequestId == approval.Id &&
+        approval.TargetEntityType == "task" && approval.TargetEntityId != Guid.Empty && approval.TargetEntityId == correction.TaskId &&
+        approval.ApprovalType == $"customer_invoice_{correction.CorrectionType}" &&
+        Guid.TryParse(approval.ThresholdContext.GetValueOrDefault("correctionId")?.ToString(), out var id) && correction.Id == id &&
+        approval.ThresholdContext.GetValueOrDefault("sourceVersion")?.ToString() == correction.SourceVersion &&
+        !string.IsNullOrWhiteSpace(correction.SourceHash) && approval.ThresholdContext.GetValueOrDefault("sourceHash")?.ToString() == correction.SourceHash &&
+        approval.ThresholdContext.GetValueOrDefault("currency")?.ToString() == correction.Currency &&
+        decimal.TryParse(approval.ThresholdContext.GetValueOrDefault("amount")?.ToString(), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var amount) && amount == correction.Amount;
+
+    private async Task RefreshCorrectionsAsync(ApprovalRequestViewModel approval)
+    {
+        if (CompanyId != approval.CompanyId || !Corrections.Any(item => VerifyCorrection(item, approval))) return;
+        Message = FinanceText["ApprovalDecisionComplete"];
+        ActionError = null;
+        try { SetCorrections(await FinanceApiClient.GetCustomerInvoiceCorrectionsAsync(CompanyId, Invoice.Id, take: 100)); }
+        catch (FinanceApiException ex) { ActionError = ex.Message; }
+    }
+
     private string BuildApprovalHref(Guid approvalId) => $"/approvals?companyId={CompanyId:D}&approvalId={approvalId:D}";
-    private static string FriendlyStatus(string? value) => string.IsNullOrWhiteSpace(value) ? "Not set" : string.Join(' ', value.Split('_', StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant() is { Length: > 0 } label ? char.ToUpperInvariant(label[0]) + label[1..] : "Not set";
+    private string FriendlyStatus(string? value) =>
+        SharedStatusPresenter.Resolve(value).IsKnown ? SharedStatusPresenter.Format(value, CommonText) :
+        string.IsNullOrWhiteSpace(value) ? FinanceText["Unavailable"].Value :
+        System.Globalization.CultureInfo.CurrentUICulture.TextInfo.ToTitleCase(value.Replace('_', ' '));
     private string FriendlyCorrection(string value) => value switch { "refund" => FinanceText["Refund"], "write_off" => FinanceText["WriteOff"], "credit_note" or "credit" => FinanceText["CreditNote"], _ => FriendlyStatus(value) };
     private static string StateTone(string? status) => status?.ToLowerInvariant() switch { "rendered" or "accepted" or "delivered" or "completed" or "executed" => "lifecycle-badge--success", "failed" or "permanent_failure" or "rejected" => "lifecycle-badge--danger", "reconciliation_required" or "ambiguous" => "lifecycle-badge--warning", _ => "lifecycle-badge--neutral" };
-    private static string Money(decimal amount, string currency) => $"{currency} {amount:N2}";
+    private string Money(decimal amount, string currency) => LocalMoney.Format(amount, currency);
     private sealed record TimelineItem(string Title, string Detail, DateTime AtUtc);
 }

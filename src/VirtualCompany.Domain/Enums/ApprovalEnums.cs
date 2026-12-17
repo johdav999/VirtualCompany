@@ -31,7 +31,10 @@ public enum ApprovalTargetEntityType
     SalesMeetingChangeProposal = 27,
     MarketingChannelAction = 28,
     AnnualPlanVersion = 29,
-    MarketingVideoReview = 30
+    MarketingVideoReview = 30,
+    MarketingPublicOffer = 31,
+    MarketingLifecycleJourney = 32,
+    CatalogOfferingRevision = 33
 }
 
 public static class ApprovalTargetEntityTypeValues
@@ -67,7 +70,10 @@ public static class ApprovalTargetEntityTypeValues
         [ApprovalTargetEntityType.SalesMeetingChangeProposal] = "sales_meeting_change_proposal",
         [ApprovalTargetEntityType.MarketingChannelAction] = "marketing_channel_action",
         [ApprovalTargetEntityType.AnnualPlanVersion] = "annual_plan_version",
-        [ApprovalTargetEntityType.MarketingVideoReview] = "marketing_video_review"
+        [ApprovalTargetEntityType.MarketingVideoReview] = "marketing_video_review",
+        [ApprovalTargetEntityType.MarketingPublicOffer] = "marketing_public_offer",
+        [ApprovalTargetEntityType.MarketingLifecycleJourney] = "marketing_lifecycle_journey",
+        [ApprovalTargetEntityType.CatalogOfferingRevision] = "catalog_offering_revision"
     };
 
     private static readonly IReadOnlyDictionary<string, ApprovalTargetEntityType> ReverseValues =

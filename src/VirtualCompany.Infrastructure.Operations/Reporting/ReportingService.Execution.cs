@@ -192,14 +192,17 @@ public sealed partial class ReportingService
         }
     }
 
-    private static ReportResult Pack(ReportRun row, IReadOnlyList<ReportResult> results) => new(
+    private static ReportResult Pack(ReportRun row, IReadOnlyList<ReportResult> results) => WithPackContents(new(
         "reporting.pack", row.Title, results.Max(x => x.GeneratedUtc), "retained_management_pack", "report-pack.v1",
-        Items(row).First().Parameters,
-        results.SelectMany(result => result.Sections.Select(section => section with
+        Items(row).First().Parameters, [], [], [], []), results);
+
+    private static ReportResult WithPackContents(ReportResult pack, IReadOnlyList<ReportResult> results) => pack with
+    {
+        Sections = results.SelectMany(result => result.Sections.Select(section => section with
         { Key = $"{result.ReportKey}.{section.Key}", Title = $"{result.Title} — {section.Title}" })).ToArray(),
-        results.SelectMany(x => x.Warnings).ToArray(), results.SelectMany(x => x.Blockers).ToArray(),
-        results.SelectMany(x => x.Sources).Distinct().ToArray(), JsonSerializer.SerializeToElement(results, Json),
-        results.SelectMany(result => (result.Charts ?? []).Select(chart => chart with
+        Warnings = results.SelectMany(x => x.Warnings).ToArray(), Blockers = results.SelectMany(x => x.Blockers).ToArray(),
+        Sources = results.SelectMany(x => x.Sources).Distinct().ToArray(), NativePayload = JsonSerializer.SerializeToElement(results, Json),
+        Charts = results.SelectMany(result => (result.Charts ?? []).Select(chart => chart with
         {
             Key = $"{result.ReportKey}.{chart.Key}", Title = $"{result.Title} — {chart.Title}",
             Series = chart.Series.Select(series => series with
@@ -210,7 +213,8 @@ public sealed partial class ReportingService
                     XSource = point.XSource is { } x ? x with { SectionKey = $"{result.ReportKey}.{x.SectionKey}" } : null
                 }).ToArray()
             }).ToArray()
-        })).ToArray());
+        })).ToArray()
+    };
 
     private async Task UpdateScheduleOutcomeAsync(ReportRun run, CancellationToken ct)
     {

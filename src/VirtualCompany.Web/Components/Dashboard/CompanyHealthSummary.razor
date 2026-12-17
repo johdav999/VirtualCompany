@@ -9,11 +9,11 @@
         </div>
         }
         <div class="company-summary__metrics">
-            <article><span>@CommonText["HealthCash"]</span><strong data-testid="health-cash">@(Workspace.Finance?.IsAvailable == true && Workspace.Finance.CashBalance is decimal cash ? (Workspace.Finance.Currency is { } currency ? LocalMoney.Format(cash, currency) : cash.ToString("N2") + " (" + CommonText["HealthUnavailable"] + ")") : CommonText["HealthUnavailable"].Value)</strong>
+            <article><span>@CommonText["HealthCash"]</span><strong class="vc-amount" data-testid="health-cash">@(Workspace.Finance?.IsAvailable == true && Workspace.Finance.CashBalance is decimal cash ? (Workspace.Finance.Currency is { } currency ? LocalMoney.Format(cash, currency) : cash.ToString("N2") + " (" + CommonText["HealthUnavailable"] + ")") : CommonText["HealthUnavailable"].Value)</strong>
                 <small>@(Workspace.Finance?.IsAvailable == true && Workspace.Finance.RunwayDays is int days ? CommonText["HealthRunway", days] : CommonText["HealthNoRunway"])</small>
                 @if (Workspace.Finance?.IsAvailable == true) { <a href="@Link("/finance/cash-position")">@CommonText["PriorityOpenRecord"] →</a> }
             </article>
-            <article><span>@CommonText["HealthForecast"]</span><strong data-testid="health-forecast">@(Workspace.Sales?.IsAvailable == true ? LocalMoney.Format(Workspace.Sales.ForecastRevenue, Workspace.Sales.Currency) : CommonText["HealthUnavailable"].Value)</strong>
+            <article><span>@CommonText["HealthForecast"]</span><strong class="vc-amount" data-testid="health-forecast">@(Workspace.Sales?.IsAvailable == true ? LocalMoney.Format(Workspace.Sales.ForecastRevenue, Workspace.Sales.Currency) : CommonText["HealthUnavailable"].Value)</strong>
                 <small>@CommonText["HealthForecastMeaning"]</small>
                 @if (Workspace.Sales?.IsAvailable == true) { <a href="@Link("/app/sales")">@CommonText["PriorityOpenRecord"] →</a> }
             </article>

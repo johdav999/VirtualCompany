@@ -9,10 +9,10 @@ public sealed class AccountantPortfolioSurfaceTests
         var client = Read("src", "VirtualCompany.Web", "Services", "AccountantCollaborationApiClient.cs");
         var service = Read("src", "VirtualCompany.Infrastructure.Operations", "Companies", "AccountantCollaborationService.cs");
         Assert.Contains("@page \"/accountant/portfolio\"", page, StringComparison.Ordinal);
-        Assert.Contains("Explicit grants only", page, StringComparison.Ordinal);
-        Assert.Contains("No implicit group access", page, StringComparison.Ordinal);
-        Assert.Contains("Preparers cannot sign off their own work", page, StringComparison.Ordinal);
-        Assert.Contains("inaccessible attachments remain hidden", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"ExplicitGrantsOnly\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"NoImplicitGroupAccessRevokedGrantsDisappear\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"PreparersCannotSignOffTheirOwnWork\"", page, StringComparison.Ordinal);
+        Assert.Contains("FinanceText[\"AccountantResponseCount\"", page, StringComparison.Ordinal);
         Assert.Contains("api/accountant/portfolio", client, StringComparison.Ordinal);
         Assert.Contains("x.AccountantUserId == userId", service, StringComparison.Ordinal);
         Assert.Contains("engagement.GrantId != access.Grant!.Id", service, StringComparison.Ordinal);

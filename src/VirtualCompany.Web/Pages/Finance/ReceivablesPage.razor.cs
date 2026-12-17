@@ -9,8 +9,18 @@ public partial class ReceivablesPage : FinancePageBase
 {
     [Inject] private FinanceApiClient FinanceApiClient { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "view")] public string? RequestedView { get; set; }
+    [SupplyParameterFromQuery(Name = "scheduleId")] public Guid? RequestedScheduleId { get; set; }
 
     private string View => RequestedView?.ToLowerInvariant() switch { "drafts" => "drafts", "recurring" => "recurring", "operations" => "operations", _ => "collections" };
+    private string ViewTitle => FinanceText[View switch
+    {
+        "drafts" => "InvoiceDrafts",
+        "recurring" => "RecurringBilling",
+        "operations" => "Operations",
+        _ => "Receivables"
+    }];
+    private bool CanApprove => FinanceAccess.CanApproveInvoices(AccessState.MembershipRole);
+    private Guid? ApprovedReminderId { get; set; }
     private bool IsWorkspaceLoading { get; set; }
     private bool IsActionBusy { get; set; }
     private string? WorkspaceError { get; set; }
@@ -35,7 +45,10 @@ public partial class ReceivablesPage : FinancePageBase
     private bool ConfirmEndSchedule { get; set; }
     private Guid? _loadedCompany;
     private string? _loadedView;
-    private string? _actionIdempotencyKey;
+    private Guid? _loadedScheduleId;
+    private int _workspaceLoadVersion;
+    private string? _statementKey;
+    private string? _reminderKey;
 
     private bool CanManage => FinanceAccess.CanEdit(AccessState.MembershipRole);
     private string Currency => Aging?.Currency ?? Metrics?.Currency ?? "SEK";
@@ -47,7 +60,7 @@ public partial class ReceivablesPage : FinancePageBase
     private IReadOnlyList<CustomerStatementResponse> CustomerStatements => SelectedAgingItem is null ? [] : Statements.Where(x => x.CustomerId == SelectedAgingItem.CustomerId).OrderByDescending(x => x.CreatedUtc).ToArray();
     private IReadOnlyList<CustomerAgingItemResponse> FilteredAgingItems => (Aging?.Items ?? [])
         .Where(x => string.IsNullOrWhiteSpace(SearchText) || x.CustomerName.Contains(SearchText, StringComparison.OrdinalIgnoreCase) || x.InvoiceNumber.Contains(SearchText, StringComparison.OrdinalIgnoreCase))
-        .Where(x => QueueFilter switch { "promise" => x.PromiseDueDate.HasValue, "dispute" => x.IsDisputed, "hold" => x.IsOnHold, _ => true })
+        .Where(x => QueueFilter switch { "overdue" => x.DaysOverdue > 0, "promise" => x.PromiseDueDate.HasValue, "dispute" => x.IsDisputed, "hold" => x.IsOnHold, _ => true })
         .OrderByDescending(Priority).ThenByDescending(x => x.DaysOverdue).ToArray();
     private IReadOnlyList<TimelineItem> Timeline
     {
@@ -68,34 +81,101 @@ public partial class ReceivablesPage : FinancePageBase
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        if (!AccessState.IsAllowed || AccessState.CompanyId is not Guid companyId || _loadedCompany == companyId && _loadedView == View) return;
-        _loadedCompany = companyId; _loadedView = View;
-        await LoadAsync(companyId);
+        var view = View;
+        var requested = view == "recurring" ? RequestedScheduleId : null;
+        if (!AccessState.IsAllowed || AccessState.CompanyId is not Guid companyId ||
+            _loadedCompany == companyId && _loadedView == view && _loadedScheduleId == requested)
+            return;
+
+        if (_loadedCompany != companyId)
+        {
+            Aging = null;
+            Cases = [];
+            Statements = [];
+            Metrics = null;
+            Drafts = [];
+            Schedules = [];
+            Readiness = null;
+            SearchText = string.Empty;
+            QueueFilter = "all";
+            SelectAgingItem(null);
+        }
+        ActionMessage = null;
+        if (_loadedCompany != companyId || _loadedScheduleId != requested)
+        {
+            SelectedSchedule = null;
+            SchedulePreview = null;
+            ConfirmEndSchedule = false;
+        }
+        _loadedCompany = companyId;
+        _loadedView = view;
+        _loadedScheduleId = requested;
+        await LoadAsync(companyId, requested);
     }
 
-    private async Task LoadAsync(Guid companyId)
+    private async Task LoadAsync(Guid companyId, Guid? requestedScheduleId = null)
     {
+        var loadVersion = ++_workspaceLoadVersion;
         IsWorkspaceLoading = true; WorkspaceError = null;
         try
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            var agingTask = FinanceApiClient.GetCustomerAgingAsync(companyId, today, TimeZoneInfo.Local.Id, take: 200);
-            var metricsTask = FinanceApiClient.GetCustomerCollectionMetricsAsync(companyId, today);
-            var casesTask = FinanceApiClient.GetCustomerCollectionCasesAsync(companyId, take: 200);
-            var statementsTask = FinanceApiClient.GetCustomerStatementsAsync(companyId, take: 200);
-            var draftsTask = FinanceApiClient.GetCustomerInvoiceDraftsAsync(companyId, take: 200);
-            var schedulesTask = FinanceApiClient.GetCustomerInvoiceSchedulesAsync(companyId, take: 200);
-            var readinessTask = FinanceApiClient.GetNativeReceivablesReadinessAsync(companyId);
-            await Task.WhenAll(agingTask, metricsTask, casesTask, statementsTask, draftsTask, schedulesTask, readinessTask);
-            Aging = await agingTask; Metrics = await metricsTask; Cases = (await casesTask)?.Items ?? []; Statements = (await statementsTask)?.Items ?? [];
-            Drafts = (await draftsTask)?.Items ?? []; Schedules = (await schedulesTask)?.Items ?? [];
-            Readiness = await readinessTask;
-            if (SelectedAgingItem is null || Aging?.Items.All(x => x.InvoiceId != SelectedAgingItem.InvoiceId) == true) SelectedAgingItem = Aging?.Items.OrderByDescending(Priority).FirstOrDefault();
-            if (SelectedSchedule is null || Schedules.All(x => x.Id != SelectedSchedule.Id)) SelectedSchedule = Schedules.FirstOrDefault();
-            if (View == "recurring" && SelectedSchedule is not null) await LoadSchedulePreviewAsync(companyId, SelectedSchedule.Id);
+            bool CurrentLoad() => loadVersion == _workspaceLoadVersion && AccessState.IsAllowed && AccessState.CompanyId == companyId;
+            if (View == "collections")
+            {
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                var agingTask = FinanceApiClient.GetCustomerAgingAsync(companyId, today, TimeZoneInfo.Local.Id, take: 200);
+                var metricsTask = FinanceApiClient.GetCustomerCollectionMetricsAsync(companyId, today);
+                var casesTask = FinanceApiClient.GetCustomerCollectionCasesAsync(companyId, take: 200);
+                var statementsTask = FinanceApiClient.GetCustomerStatementsAsync(companyId, take: 200);
+                await Task.WhenAll(agingTask, metricsTask, casesTask, statementsTask);
+                if (!CurrentLoad()) return;
+                Aging = await agingTask;
+                Metrics = await metricsTask;
+                Cases = (await casesTask)?.Items ?? [];
+                Statements = (await statementsTask)?.Items ?? [];
+                SyncSelectionWithFilter();
+            }
+            else if (View == "drafts")
+            {
+                var drafts = await FinanceApiClient.GetCustomerInvoiceDraftsAsync(companyId, take: 200);
+                if (CurrentLoad()) Drafts = drafts?.Items ?? [];
+            }
+            else if (View == "operations")
+            {
+                var readiness = await FinanceApiClient.GetNativeReceivablesReadinessAsync(companyId);
+                if (CurrentLoad()) Readiness = readiness;
+            }
+            else if (View == "recurring")
+            {
+                var schedules = await FinanceApiClient.GetCustomerInvoiceSchedulesAsync(companyId, take: 200);
+                if (!CurrentLoad()) return;
+                Schedules = schedules?.Items ?? [];
+                var target = requestedScheduleId ?? (SelectedSchedule is { } current && current.CompanyId == companyId
+                    ? current.Id : _loadedScheduleId);
+                var schedule = target is Guid id
+                    ? Schedules.SingleOrDefault(item => item.CompanyId == companyId && item.Id == id)
+                        ?? await FinanceApiClient.GetCustomerInvoiceScheduleAsync(companyId, id)
+                    : Schedules.FirstOrDefault(item => item.CompanyId == companyId);
+                if (loadVersion != _workspaceLoadVersion || !AccessState.IsAllowed || AccessState.CompanyId != companyId)
+                    return;
+                SelectedSchedule = schedule is { } found && found.CompanyId == companyId && (target is null || found.Id == target)
+                    ? found : null;
+                if (SelectedSchedule is null && target.HasValue)
+                    WorkspaceError = FinanceText["ReportingScheduleUnavailable"];
+                if (SelectedSchedule is { } selected)
+                {
+                    if (Schedules.All(item => item.Id != selected.Id))
+                        Schedules = [selected, .. Schedules];
+                    await LoadSchedulePreviewAsync(companyId, selected.Id);
+                }
+            }
         }
-        catch (FinanceApiException ex) { WorkspaceError = ex.Message; }
-        finally { IsWorkspaceLoading = false; }
+        catch (FinanceApiException ex)
+        {
+            if (loadVersion == _workspaceLoadVersion)
+                WorkspaceError = ex.Message;
+        }
+        finally { if (loadVersion == _workspaceLoadVersion) IsWorkspaceLoading = false; }
     }
 
     private async Task ReloadAsync() { if (AccessState.CompanyId is Guid companyId) await LoadAsync(companyId); }
@@ -125,18 +205,100 @@ public partial class ReceivablesPage : FinancePageBase
     private string ReadinessValue(NativeReceivablesReadinessSignalResponse signal) => signal.Amount.HasValue
         ? Money(signal.Amount.Value, signal.Currency ?? Currency)
         : signal.Count.ToString(CultureInfo.CurrentCulture);
-    private void SelectAgingItem(CustomerAgingItemResponse item) { SelectedAgingItem = item; PreparedReminder = null; ActionPanel = null; ActionMessage = null; }
-    private async Task SelectScheduleAsync(CustomerInvoiceScheduleResponse schedule) { SelectedSchedule = schedule; ConfirmEndSchedule = false; if (AccessState.CompanyId is Guid companyId) await LoadSchedulePreviewAsync(companyId, schedule.Id); }
-    private async Task LoadSchedulePreviewAsync(Guid companyId, Guid scheduleId) { try { SchedulePreview = await FinanceApiClient.PreviewCustomerInvoiceScheduleAsync(companyId, scheduleId, 6); } catch (FinanceApiException ex) { WorkspaceError = ex.Message; } }
+    private void SyncSelectionWithFilter()
+    {
+        var items = FilteredAgingItems;
+        if (items.FirstOrDefault(x => x.InvoiceId == SelectedAgingItem?.InvoiceId) is { } refreshed)
+            SelectedAgingItem = refreshed;
+        else
+            SelectAgingItem(items.FirstOrDefault());
+    }
+
+    private void SelectAgingItem(CustomerAgingItemResponse? item)
+    {
+        if (item is not null && (IsActionBusy && !IsWorkspaceLoading || SelectedAgingItem?.InvoiceId == item.InvoiceId)) return;
+        SelectedAgingItem = item;
+        PreparedReminder = null;
+        ApprovedReminderId = null;
+        _statementKey = null;
+        _reminderKey = null;
+        CloseActionPanel();
+        ActionMessage = null;
+    }
+
+    private void OpenActionPanel(string action)
+    {
+        CloseActionPanel();
+        PromiseDueDate = DateOnly.FromDateTime(DateTime.Today.AddDays(7));
+        ActionPanel = action;
+    }
+
+    private bool IsCurrentScheduleApproval(ApprovalRequestViewModel approval) =>
+        SelectedSchedule is { Approval: { IsCurrent: true } bound } schedule &&
+        approval.CompanyId == AccessState.CompanyId && approval.Id == bound.Id &&
+        approval.TargetEntityType == "customer_invoice_schedule" && approval.TargetEntityId == schedule.Id &&
+        bound.TemplateVersion == schedule.TemplateVersion && bound.TemplateHash == schedule.TemplateHash &&
+        !string.IsNullOrWhiteSpace(schedule.TemplateHash) &&
+        approval.ThresholdContext.GetValueOrDefault("templateHash")?.ToString() == schedule.TemplateHash &&
+        approval.ThresholdContext.GetValueOrDefault("templateVersion")?.ToString() == schedule.TemplateVersion.ToString(CultureInfo.InvariantCulture);
+
+    private bool IsCurrentReminderApproval(ApprovalRequestViewModel approval) =>
+        PreparedReminder is { } reminder && reminder.InvoiceId == SelectedAgingItem?.InvoiceId &&
+        approval.CompanyId == AccessState.CompanyId && approval.Id == reminder.ApprovalRequestId &&
+        approval.TargetEntityType == "customer_collection_reminder" && approval.TargetEntityId == reminder.Id &&
+        !string.IsNullOrWhiteSpace(reminder.SourceHash) &&
+        approval.ThresholdContext.GetValueOrDefault("sourceHash")?.ToString() == reminder.SourceHash &&
+        Guid.TryParse(approval.ThresholdContext.GetValueOrDefault("invoiceId")?.ToString(), out var invoiceId) && invoiceId == reminder.InvoiceId;
+
+    private async Task OnScheduleDecisionAsync(ApprovalRequestViewModel approval)
+    {
+        if (!IsCurrentScheduleApproval(approval)) return;
+        ActionMessage = FinanceText["ApprovalDecisionComplete"];
+        await ReloadAsync();
+    }
+
+    private void OnReminderDecision(ApprovalRequestViewModel approval)
+    {
+        if (!IsCurrentReminderApproval(approval)) return;
+        ApprovedReminderId = approval.Status == "approved" ? PreparedReminder!.Id : null;
+        ActionMessage = FinanceText["ApprovalDecisionComplete"];
+    }
+
+    private async Task SelectScheduleAsync(CustomerInvoiceScheduleResponse schedule)
+    {
+        if (IsActionBusy || AccessState.CompanyId != schedule.CompanyId) return;
+        SelectedSchedule = schedule;
+        ConfirmEndSchedule = false;
+        WorkspaceError = ActionMessage = null;
+        await LoadSchedulePreviewAsync(schedule.CompanyId, schedule.Id);
+    }
+    private async Task LoadSchedulePreviewAsync(Guid companyId, Guid scheduleId)
+    {
+        SchedulePreview = null;
+        try
+        {
+            var preview = await FinanceApiClient.PreviewCustomerInvoiceScheduleAsync(companyId, scheduleId, 6);
+            if (AccessState.CompanyId == companyId && SelectedSchedule is { } selected && selected.Id == scheduleId &&
+                preview is not null && preview.ScheduleId == scheduleId && preview.ScheduleVersion == selected.Version)
+                SchedulePreview = preview;
+        }
+        catch (FinanceApiException ex)
+        {
+            if (AccessState.CompanyId == companyId && SelectedSchedule?.Id == scheduleId)
+                WorkspaceError = ex.Message;
+        }
+    }
 
     private async Task ChangeScheduleStatusAsync(string action)
     {
-        if (!CanManage || SelectedSchedule is null || AccessState.CompanyId is not Guid companyId) return;
+        if (IsActionBusy || !CanManage || SelectedSchedule is null || AccessState.CompanyId is not Guid companyId) return;
         IsActionBusy = true; WorkspaceError = null;
         try
         {
             var key = $"invoice-schedule-{action}:{companyId:N}:{SelectedSchedule.Id:N}:{SelectedSchedule.Version}:{Guid.NewGuid():N}";
-            SelectedSchedule = await FinanceApiClient.ChangeCustomerInvoiceScheduleStatusAsync(companyId, SelectedSchedule.Id, action, new(SelectedSchedule.Version, key));
+            var updated = await FinanceApiClient.ChangeCustomerInvoiceScheduleStatusAsync(companyId, SelectedSchedule.Id, action, new(SelectedSchedule.Version, key));
+            if (View != "recurring" || AccessState.CompanyId != companyId || updated.CompanyId != companyId || updated.Id != SelectedSchedule?.Id) return;
+            SelectedSchedule = updated;
             ActionMessage = action switch { "pause" => FinanceText["SchedulePaused"], "resume" => FinanceText["ScheduleResumed"], _ => FinanceText["ScheduleEnded"] };
             ConfirmEndSchedule = false; await LoadAsync(companyId);
         }
@@ -146,14 +308,15 @@ public partial class ReceivablesPage : FinancePageBase
 
     private async Task GenerateStatementAsync()
     {
-        if (!CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId) return;
+        if (IsActionBusy || !CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId) return;
         IsActionBusy = true; WorkspaceError = null;
         try
         {
-            _actionIdempotencyKey ??= $"customer-statement:{companyId:N}:{SelectedAgingItem.CustomerId:N}:{DateOnly.FromDateTime(DateTime.Today):yyyyMMdd}:{Guid.NewGuid():N}";
+            _statementKey ??= $"customer-statement:{companyId:N}:{SelectedAgingItem.CustomerId:N}:{DateOnly.FromDateTime(DateTime.Today):yyyyMMdd}:{Guid.NewGuid():N}";
             var today = DateOnly.FromDateTime(DateTime.Today);
-            var result = await FinanceApiClient.GenerateCustomerStatementAsync(companyId, new(SelectedAgingItem.CustomerId, today.AddMonths(-3), today, TimeZoneInfo.Local.Id, CultureInfo.CurrentUICulture.Name, SelectedAgingItem.Currency, _actionIdempotencyKey));
-            _actionIdempotencyKey = null; ActionMessage = FinanceText["StatementCreatedMessage", result.FileName]; await LoadAsync(companyId);
+            var result = await FinanceApiClient.GenerateCustomerStatementAsync(companyId, new(SelectedAgingItem.CustomerId, today.AddMonths(-3), today, TimeZoneInfo.Local.Id, CultureInfo.CurrentUICulture.Name, SelectedAgingItem.Currency, _statementKey));
+            if (View != "collections" || companyId != AccessState.CompanyId || result.CustomerId != SelectedAgingItem?.CustomerId) return;
+            _statementKey = null; ActionMessage = FinanceText["StatementCreatedMessage", result.FileName]; await LoadAsync(companyId);
         }
         catch (FinanceApiException ex) { WorkspaceError = ex.Message; }
         finally { IsActionBusy = false; }
@@ -161,13 +324,17 @@ public partial class ReceivablesPage : FinancePageBase
 
     private async Task PrepareReminderAsync()
     {
-        if (!CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId) return;
+        if (IsActionBusy || !CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId) return;
         IsActionBusy = true; WorkspaceError = null;
         try
         {
-            _actionIdempotencyKey ??= $"customer-reminder-prepare:{companyId:N}:{SelectedAgingItem.InvoiceId:N}:{Guid.NewGuid():N}";
-            PreparedReminder = await FinanceApiClient.PrepareCustomerReminderAsync(companyId, SelectedAgingItem.InvoiceId, new(null, CustomerStatements.FirstOrDefault()?.Id, _actionIdempotencyKey));
-            _actionIdempotencyKey = null; ActionMessage = FinanceText["ReminderPreparedMessage"];
+            _reminderKey ??= $"customer-reminder-prepare:{companyId:N}:{SelectedAgingItem.InvoiceId:N}:{Guid.NewGuid():N}";
+            var reminder = await FinanceApiClient.PrepareCustomerReminderAsync(companyId, SelectedAgingItem.InvoiceId, new(null, CustomerStatements.FirstOrDefault()?.Id, _reminderKey));
+            if (View != "collections" || companyId != AccessState.CompanyId || reminder.InvoiceId != SelectedAgingItem?.InvoiceId) return;
+            PreparedReminder = reminder;
+            ApprovedReminderId = null;
+            _reminderKey = null;
+            ActionMessage = FinanceText["ReminderPreparedMessage"];
         }
         catch (FinanceApiException ex) { WorkspaceError = ex.Message; }
         finally { IsActionBusy = false; }
@@ -175,12 +342,15 @@ public partial class ReceivablesPage : FinancePageBase
 
     private async Task QueueReminderAsync()
     {
-        if (!CanManage || PreparedReminder is null || AccessState.CompanyId is not Guid companyId) return;
+        if (IsActionBusy || !CanManage || PreparedReminder is null || PreparedReminder.InvoiceId != SelectedAgingItem?.InvoiceId ||
+            PreparedReminder.ApprovalRequestId.HasValue && ApprovedReminderId != PreparedReminder.Id ||
+            AccessState.CompanyId is not Guid companyId) return;
         IsActionBusy = true; WorkspaceError = null;
         try
         {
             var key = $"customer-reminder-send:{companyId:N}:{PreparedReminder.Id:N}:{PreparedReminder.Version}:{Guid.NewGuid():N}";
             var delivery = await FinanceApiClient.SendCustomerReminderAsync(companyId, PreparedReminder.Id, new(PreparedReminder.Version, PreparedReminder.SourceHash, key));
+            if (View != "collections" || companyId != AccessState.CompanyId) return;
             ActionMessage = FinanceText["ReminderQueuedMessage", FriendlyStatus(delivery.Status)]; PreparedReminder = null; await LoadAsync(companyId);
         }
         catch (FinanceApiException ex) { WorkspaceError = ex.Message; }
@@ -189,12 +359,14 @@ public partial class ReceivablesPage : FinancePageBase
 
     private async Task RecordDisputeAsync()
     {
-        if (!CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId || ActionAmount <= 0 || string.IsNullOrWhiteSpace(ActionReason)) return;
+        if (IsActionBusy || !CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId || ActionAmount <= 0 || string.IsNullOrWhiteSpace(ActionReason)) return;
         IsActionBusy = true; WorkspaceError = null;
         try
         {
             var key = $"customer-dispute:{companyId:N}:{SelectedAgingItem.InvoiceId:N}:{Guid.NewGuid():N}";
             await FinanceApiClient.RecordCustomerDisputeAsync(companyId, SelectedAgingItem.InvoiceId, new(ActionAmount, ActionReason.Trim(), null, DateTime.UtcNow.AddDays(7), SelectedCase?.Version, key));
+            if (View != "collections" || companyId != AccessState.CompanyId) return;
+            PreparedReminder = null;
             ActionMessage = FinanceText["DisputeRecorded"]; CloseActionPanel(); await LoadAsync(companyId);
         }
         catch (FinanceApiException ex) { WorkspaceError = ex.Message; }
@@ -203,12 +375,14 @@ public partial class ReceivablesPage : FinancePageBase
 
     private async Task RecordPromiseAsync()
     {
-        if (!CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId || ActionAmount <= 0) return;
+        if (IsActionBusy || !CanManage || SelectedAgingItem is null || AccessState.CompanyId is not Guid companyId || ActionAmount <= 0) return;
         IsActionBusy = true; WorkspaceError = null;
         try
         {
             var key = $"customer-promise:{companyId:N}:{SelectedAgingItem.InvoiceId:N}:{Guid.NewGuid():N}";
             await FinanceApiClient.RecordCustomerPromiseAsync(companyId, SelectedAgingItem.InvoiceId, new(ActionAmount, PromiseDueDate, null, PromiseDueDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), SelectedCase?.Version, key));
+            if (View != "collections" || companyId != AccessState.CompanyId) return;
+            PreparedReminder = null;
             ActionMessage = FinanceText["PromiseRecorded"]; CloseActionPanel(); await LoadAsync(companyId);
         }
         catch (FinanceApiException ex) { WorkspaceError = ex.Message; }
@@ -220,15 +394,24 @@ public partial class ReceivablesPage : FinancePageBase
     private static string AgingTone(CustomerAgingItemResponse item) => item.DaysOverdue > 60 ? "row-icon--danger" : item.DaysOverdue > 30 ? "row-icon--warning" : string.Empty;
     private string CollectionStatusLabel(CustomerAgingItemResponse item) => item.IsDisputed ? FinanceText["Disputed"] : item.IsOnHold ? FinanceText["OnHold"] : item.PromiseDueDate.HasValue ? FinanceText["PromiseDue"] : item.ReminderStage > 0 ? FinanceText["ReminderInProgress"] : FinanceText["NeedsFollowUp"];
     private static string CollectionStatusTone(CustomerAgingItemResponse item) => item.IsDisputed || item.IsOnHold ? "status-pill--danger" : item.PromiseDueDate.HasValue || item.DaysOverdue > 30 ? "status-pill--warning" : "status-pill--neutral";
-    private string NextActionLabel(CustomerAgingItemResponse item) => string.IsNullOrWhiteSpace(item.RecommendedAction) ? FinanceText["ReviewNextAction"] : item.RecommendedAction;
     private string AgeLabel(CustomerAgingItemResponse item) => item.DaysOverdue > 0 ? FinanceText["DaysOverdue", item.DaysOverdue] : FinanceText["NotYetDue"];
-    private static string FriendlyStatus(string? value) => string.IsNullOrWhiteSpace(value) ? "Not set" : string.Join(' ', value.Split('_', StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant() is { Length: > 0 } label ? char.ToUpperInvariant(label[0]) + label[1..] : "Not set";
+    private string FriendlyStatus(string? value) => FinanceText[value switch
+    {
+        "active" => "Active", "paused" => "Paused", "ended" or "cancelled" => "Cancelled",
+        "draft" => "Draft", "awaiting_approval" or "submitted" => "AwaitingApproval",
+        "issued" => "InvoiceIssued", "discarded" => "Discarded", "pending" => "Pending",
+        "approved" => "Approved", "rejected" => "Rejected", "expired" => "ApprovalExpired",
+        "failed" => "Failed", "blocked" => "Blocked", "processing" => "InProgress",
+        "generated" or "completed" or "resolved" or "kept" => "Completed",
+        "disputed" => "Disputed", "promise_pending" => "PromiseDue", "open" => "OverviewStatusActive",
+        "broken" => "NeedsFollowUp", "queued" => "Queued", "sent" => "Sent",
+        "manual" => "Manual", "none" => "None", null or "" => "NotSet", _ => "Unknown"
+    }];
     private string FriendlyOptionalStatus(string? value) => string.IsNullOrWhiteSpace(value) ? FinanceText["None"] : FriendlyStatus(value);
-    private static string StatusTone(string? status) => status?.ToLowerInvariant() switch { "active" or "approved" or "completed" or "kept" => "status-pill--success", "blocked" or "failed" or "rejected" or "ended" => "status-pill--danger", "paused" or "pending" or "submitted" or "awaiting_approval" => "status-pill--warning", _ => "status-pill--neutral" };
+    private static string StatusTone(string? status) => status?.ToLowerInvariant() switch { "healthy" or "active" or "approved" or "completed" or "kept" => "status-pill--success", "blocking" or "blocked" or "failed" or "rejected" or "ended" => "status-pill--danger", "attention" or "paused" or "pending" or "submitted" or "awaiting_approval" => "status-pill--warning", _ => "status-pill--neutral" };
     private string FriendlyCadence(string value) => value switch { "monthly" => FinanceText["Monthly"], "weekly" => FinanceText["Weekly"], "quarterly" => FinanceText["Quarterly"], "yearly" => FinanceText["Yearly"], _ => FriendlyStatus(value) };
     private string FriendlyDelivery(string value) => value switch { "email" => FinanceText["EmailWithPdf"], "electronic" or "e_invoice" => FinanceText["ElectronicInvoice"], _ => FriendlyStatus(value) };
     private static string FormatDateTime(DateTime value) => value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-    private string FormatOptionalDate(DateTime? value) => value.HasValue ? FormatDateTime(value.Value) : FinanceText["NotScheduled"];
     private static string Money(decimal amount, string currency) => $"{currency} {amount:N2}";
     private static string FriendlyCitation(string value) => value.Replace('_', ' ').Replace(":", " · ", StringComparison.Ordinal);
     private string CaseSummary(CustomerCollectionCaseResponse value) => value.IsOnHold ? FinanceText["CollectionOnHold"] : !string.IsNullOrWhiteSpace(value.DisputeStatus) ? FinanceText["DisputeStatusLabel", FriendlyStatus(value.DisputeStatus)] : !string.IsNullOrWhiteSpace(value.PromiseStatus) ? FinanceText["PromiseStatusLabel", FriendlyStatus(value.PromiseStatus)] : FriendlyStatus(value.Status);

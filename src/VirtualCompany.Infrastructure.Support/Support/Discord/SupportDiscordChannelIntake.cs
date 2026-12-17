@@ -114,7 +114,11 @@ internal sealed class SupportDiscordChannelIntake(VirtualCompanyDbContext db, ID
         var created = await tickets.CreateAsync(current, message.Id, message.UserId, subject, Shorten(body, 4000),
             message.OccurredUtc, current.SupportChannelId, ct);
         var language = await db.Companies.Where(x => x.Id == current.CompanyId).Select(x => x.Language).SingleAsync(ct);
-        var rationale = language?.StartsWith("sv", StringComparison.OrdinalIgnoreCase) == true
+        var rationale = language?.StartsWith("es", StringComparison.OrdinalIgnoreCase) == true
+            ? "Se ha detectado una solicitud de asistencia en el canal de Discord configurado."
+            : language?.StartsWith("fr", StringComparison.OrdinalIgnoreCase) == true
+            ? "Une demande d’assistance a été identifiée dans le salon Discord configuré."
+            : language?.StartsWith("sv", StringComparison.OrdinalIgnoreCase) == true
             ? "En supportförfrågan identifierades i den valda Discord-kanalen."
             : "A support request was identified in the configured Discord channel.";
         await audit.WriteAsync(new(current.CompanyId, AuditActorTypes.Agent, decision.AgentId, "support.discord.automatic_ticket",

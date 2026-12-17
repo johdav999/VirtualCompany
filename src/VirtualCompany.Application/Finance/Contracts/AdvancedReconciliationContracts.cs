@@ -41,7 +41,14 @@ public sealed record CreateAdvancedReconciliationGroupCommand(
     IReadOnlyList<AdvancedReconciliationEdgeInputDto> Edges,
     Guid ActorUserId,
     string? CorrelationId = null,
-    string? IdempotencyKey = null);
+    string? IdempotencyKey = null,
+    string? ExpectedEvidenceHash = null);
+
+public sealed record AdvancedReconciliationProposalPreview(
+    string EvidenceHash, int RuleVersion, decimal ExpectedBankTotal, decimal AllocatedAmount,
+    decimal FeeAmount, decimal RoundingAmount, decimal ResidualAmount, decimal Variance,
+    decimal ConfidenceScore, bool IsBalanced, bool MeetsRecommendationThreshold, bool RequiresApproval,
+    string Cardinality, IReadOnlyList<AdvancedReconciliationNodeDto> Nodes);
 
 public sealed record AcceptAdvancedReconciliationGroupCommand(
     Guid CompanyId,
@@ -97,6 +104,7 @@ public interface IAdvancedReconciliationReadService
     Task<AdvancedReconciliationWorkspaceDto> ListAsync(ListAdvancedReconciliationGroupsQuery query, CancellationToken cancellationToken);
     Task<AdvancedReconciliationGroupDetailDto?> GetAsync(GetAdvancedReconciliationGroupQuery query, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdvancedReconciliationRuleDto>> ListRulesAsync(Guid companyId, CancellationToken cancellationToken);
+    Task<AdvancedReconciliationProposalPreview> PreviewGroupAsync(CreateAdvancedReconciliationGroupCommand command, CancellationToken cancellationToken);
 }
 
 public interface IAdvancedReconciliationCommandService

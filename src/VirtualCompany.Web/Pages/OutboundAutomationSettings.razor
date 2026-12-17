@@ -1,24 +1,27 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @page "/agents/automation"
 @rendermode InteractiveServer
 @using System.ComponentModel.DataAnnotations
 @inject SalesAutomationApiClient AutomationClient
+@inject OnboardingApiClient Onboarding
 
-<PageTitle>Agent automation settings</PageTitle>
+<PageTitle>@OpsText["AgentAutomationSettings"]</PageTitle>
 
 <section class="py-4 dashboard-hero">
     <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-lg-end mb-4">
         <div>
-            <span class="dashboard-kicker">AGENTS</span>
-            <h1 class="mb-2">Automation controls</h1>
-            <p class="text-body-secondary mb-0">Set when Alex can send outbound email, when messages need review, and how website leads enter follow-up.</p>
+            <span class="dashboard-kicker">@OpsText["AGENTS"]</span>
+            <h1 class="mb-2">@OpsText["AutomationControls"]</h1>
+            <p class="text-body-secondary mb-0">@OpsText["SetWhenAlexCanSendOutboundEmailWhenMessages"]</p>
         </div>
-        <a class="btn btn-outline-primary" href="/outbound-review-queue">Open review queue</a>
+        <a class="btn btn-outline-primary" href="@DashboardRoutes.WithQuery("/outbound-review-queue", ("companyId", companyId?.ToString("D")))">@OpsText["OpenReviewQueue"]</a>
     </div>
 
     <div class="row g-4">
         <div class="col-lg-7">
             <div class="wizard-card">
-                <h2 class="h4 mb-3">Outbound policy</h2>
+                <h2 class="h4 mb-3">@OpsText["OutboundPolicy"]</h2>
 
                 @if (!string.IsNullOrWhiteSpace(statusMessage))
                 {
@@ -31,7 +34,7 @@
 
                 @if (isLoading)
                 {
-                    <p class="text-body-secondary mb-0">Loading automation policy...</p>
+                    <p class="text-body-secondary mb-0">@OpsText["LoadingAutomationPolicy"]</p>
                 }
                 else
                 {
@@ -41,46 +44,46 @@
 
                         <div class="form-check form-switch mb-4">
                             <InputCheckbox id="outbound-enabled" class="form-check-input" @bind-Value="form.OutboundEnabled" />
-                            <label class="form-check-label fw-semibold" for="outbound-enabled">Allow outbound email automation</label>
-                            <div class="form-text">When this is off, sequence messages are blocked before they reach an email provider.</div>
+                            <label class="form-check-label fw-semibold" for="outbound-enabled">@OpsText["AllowOutboundEmailAutomation"]</label>
+                            <div class="form-text">@OpsText["WhenThisIsOffSequenceMessagesAreBlockedBefore"]</div>
                         </div>
 
                         <div class="mb-4">
-                            <label class="form-label" for="max-emails">Maximum emails per day</label>
+                            <label class="form-label" for="max-emails">@OpsText["MaximumEmailsPerDay"]</label>
                             <InputNumber id="max-emails" class="form-control" @bind-Value="form.MaxEmailsPerDay" />
                             <ValidationMessage For="@(() => form.MaxEmailsPerDay)" />
                         </div>
 
                         <fieldset class="mb-4">
-                            <legend class="h6">Messages that need review</legend>
+                            <legend class="h6">@OpsText["MessagesThatNeedReview"]</legend>
                             <div class="vstack gap-3 mt-3">
                                 <label class="form-check">
                                     <InputCheckbox class="form-check-input" @bind-Value="form.RequireApprovalFirstContact" />
-                                    <span class="form-check-label">First contact emails</span>
+                                    <span class="form-check-label">@OpsText["FirstContactEmails"]</span>
                                 </label>
                                 <label class="form-check">
                                     <InputCheckbox class="form-check-input" @bind-Value="form.RequireApprovalPricingDiscussion" />
-                                    <span class="form-check-label">Pricing discussions</span>
+                                    <span class="form-check-label">@OpsText["PricingDiscussions"]</span>
                                 </label>
                                 <label class="form-check">
                                     <InputCheckbox class="form-check-input" @bind-Value="form.RequireApprovalFollowUps" />
-                                    <span class="form-check-label">Follow-up emails</span>
+                                    <span class="form-check-label">@OpsText["FollowUpEmails"]</span>
                                 </label>
                                 <label class="form-check">
                                     <InputCheckbox class="form-check-input" @bind-Value="form.RequireApprovalReEngagement" />
-                                    <span class="form-check-label">Re-engagement emails</span>
+                                    <span class="form-check-label">@OpsText["ReEngagementEmails"]</span>
                                 </label>
                             </div>
                         </fieldset>
 
                         <div class="mb-4">
-                            <label class="form-label" for="dedupe-window">Website lead duplicate window, minutes</label>
+                            <label class="form-label" for="dedupe-window">@OpsText["WebsiteLeadDuplicateWindowMinutes"]</label>
                             <InputNumber id="dedupe-window" class="form-control" @bind-Value="form.WebsiteLeadDeduplicationWindowMinutes" />
                             <ValidationMessage For="@(() => form.WebsiteLeadDeduplicationWindowMinutes)" />
                         </div>
 
                         <div class="dashboard-actions">
-                            <button class="btn btn-primary" type="submit" disabled="@isSaving">Save settings</button>
+                            <button class="btn btn-primary" type="submit" disabled="@(isSaving || companyId is null)">@OpsText["SaveSettings"]</button>
                         </div>
                     </EditForm>
                 }
@@ -89,28 +92,44 @@
 
         <div class="col-lg-5">
             <div class="wizard-card">
-                <h2 class="h4 mb-3">Website form key</h2>
-                <p class="text-body-secondary">Use this key from your website form submission code. It resolves the company without exposing or trusting a company ID.</p>
-                <div class="p-3 border rounded bg-light text-break"><code>@(form.WebsiteLeadFormKey.Length == 0 ? "Not generated yet" : form.WebsiteLeadFormKey)</code></div>
-                <p class="text-body-secondary small mt-3 mb-0">Endpoint: <code>POST /api/website/forms/leads</code></p>
+                <h2 class="h4 mb-3">@OpsText["WebsiteFormKey"]</h2>
+                <p class="text-body-secondary">@OpsText["UseThisKeyFromYourWebsiteFormSubmissionCode"]</p>
+                <div class="p-3 border rounded bg-light text-break"><code>@(form.WebsiteLeadFormKey.Length == 0 ? OperationsResources.Text("NotGeneratedYet") : form.WebsiteLeadFormKey)</code></div>
+                <p class="text-body-secondary small mt-3 mb-0">@OpsText["Endpoint"] <code>POST /api/website/forms/leads</code></p>
             </div>
         </div>
     </div>
 </section>
 
 @code {
+    [SupplyParameterFromQuery] public Guid? CompanyId { get; set; }
+
+    private Guid? companyId;
     private AutomationPolicyForm form = new();
     private bool isLoading = true;
     private bool isSaving;
     private string? statusMessage;
     private string? errorMessage;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
+        isLoading = true;
+        statusMessage = null;
+        errorMessage = null;
+        companyId = null;
+        form = new();
         try
         {
-            var policy = await AutomationClient.GetPolicyAsync();
+            var activeCompany = CompanyId ?? (await Onboarding.GetCurrentUserContextAsync())?.ActiveCompany?.CompanyId;
+            if (activeCompany is null)
+            {
+                errorMessage = CommonText["ProblemCompanyContextRequired"];
+                return;
+            }
+
+            var policy = await AutomationClient.GetPolicyAsync(activeCompany.Value);
             form = AutomationPolicyForm.From(policy);
+            companyId = activeCompany;
         }
         catch (Exception ex)
         {
@@ -124,14 +143,15 @@
 
     private async Task SaveAsync()
     {
+        if (companyId is not Guid activeCompany) return;
         isSaving = true;
         statusMessage = null;
         errorMessage = null;
         try
         {
-            var policy = await AutomationClient.UpdatePolicyAsync(form.ToRequest());
+            var policy = await AutomationClient.UpdatePolicyAsync(activeCompany, form.ToRequest());
             form = AutomationPolicyForm.From(policy);
-            statusMessage = "Automation settings were saved.";
+            statusMessage = OperationsResources.Text("AutomationSettingsWereSaved");
         }
         catch (Exception ex)
         {

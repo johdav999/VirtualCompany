@@ -19,6 +19,8 @@ public sealed class StatementImportsSurfaceTests
         Assert.Contains("CommitStatementImportAsync", code, StringComparison.Ordinal);
         Assert.Contains("OpenReadStream(MaximumFileBytes)", code, StringComparison.Ordinal);
         Assert.Contains("CanManageFinanceIntegrations", code, StringComparison.Ordinal);
+        Assert.Contains("SupplyParameterFromQuery(Name = \"jobId\")", code, StringComparison.Ordinal);
+        Assert.Contains("GetStatementImportJobAsync(companyId, jobId)", code, StringComparison.Ordinal);
         Assert.Contains("@media (max-width: 720px)", css, StringComparison.Ordinal);
         Assert.DoesNotContain("mock", page, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("tenant", page, StringComparison.OrdinalIgnoreCase);
@@ -35,5 +37,13 @@ public sealed class StatementImportsSurfaceTests
     }
 
     private static string Read(params string[] segments) => File.ReadAllText(Path.Combine([Root(), .. segments]));
-    private static string Root() { var directory = new DirectoryInfo(AppContext.BaseDirectory); while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "src"))) directory = directory.Parent; return directory?.FullName ?? throw new DirectoryNotFoundException(); }
+    private static string Root()
+    {
+        var workspace = Environment.GetEnvironmentVariable("VC_TEST_REPOSITORY_ROOT");
+        if (!string.IsNullOrEmpty(workspace) && Directory.Exists(Path.Combine(workspace, "src")))
+            return workspace;
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "src"))) directory = directory.Parent;
+        return directory?.FullName ?? throw new DirectoryNotFoundException();
+    }
 }

@@ -9,6 +9,7 @@ public static class FinanceAccountingDraftAgentToolIds
     public const string CreateReconciliationDecisionDraft = "finance.accounting_drafts.create_reconciliation_decision";
     public const string CreateAccountingTreatmentDraft = "finance.accounting_drafts.create_accounting_treatment";
     public const string SubmitForApproval = "finance.accounting_drafts.submit_for_approval";
+    public const string ReadPostingEvidence = "finance.accounting_drafts.read_posting_evidence";
 
     public static IReadOnlyList<string> RecommendationTools { get; } =
     [
@@ -19,7 +20,7 @@ public static class FinanceAccountingDraftAgentToolIds
     ];
 
     public static IReadOnlyList<string> ExecuteTools { get; } = [SubmitForApproval];
-    public static IReadOnlyList<string> All { get; } = [.. RecommendationTools, .. ExecuteTools];
+    public static IReadOnlyList<string> All { get; } = [.. RecommendationTools, .. ExecuteTools, ReadPostingEvidence];
     public static bool Contains(string toolName) => All.Contains(toolName, StringComparer.OrdinalIgnoreCase);
 }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualCompany.Web.Components.Finance;
@@ -32,6 +33,49 @@ public sealed class SupplierBillProgressFlowComponentTests
     }
 
     [Fact]
+    public void Completed_steps_show_localized_actor_labels_and_link_to_their_identity()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("sv-SE");
+            using var context = CreateContext();
+            var progress = new SupplierBillProgressViewModel(
+            [
+                new("received", "First", "", SupplierBillProgressStates.Completed, "Klar", CompletionActor: new("system", "Fortnox")),
+                new("reviewed", "Second", "", SupplierBillProgressStates.Completed, "Klar", CompletionActor: new("agent", "Laura")),
+                new("approved", "Third", "", SupplierBillProgressStates.Completed, "Klar", CompletionActor: new("user", "Anna Andersson")),
+                new("legacy", "Fourth", "", SupplierBillProgressStates.Completed, "Klar"),
+                new("current", "Fifth", "", SupplierBillProgressStates.Current, "Åtgärd krävs", CompletionActor: new("user", "Pending"))
+            ], "current");
+
+            var cut = context.RenderComponent<SupplierBillProgressFlow>(parameters => parameters
+                .Add(component => component.Progress, progress));
+
+            var badges = cut.FindAll(".supplier-bill-progress__actor");
+            Assert.Equal(3, badges.Count);
+            AssertBadge(0, "System", "system", "Fortnox");
+            AssertBadge(1, "AI-agent", "agent", "Laura");
+            AssertBadge(2, "Användare", "user", "Anna Andersson");
+
+            void AssertBadge(int index, string label, string icon, string name)
+            {
+                var badge = badges[index];
+                Assert.Contains(label, badge.TextContent);
+                Assert.Equal("0", badge.GetAttribute("tabindex"));
+                Assert.NotNull(badge.QuerySelector($"svg.supplier-bill-progress__actor-icon--{icon}[aria-hidden='true']"));
+                Assert.Equal("Klar", badge.NextElementSibling?.TextContent);
+                var tooltip = cut.Find($"#{badge.GetAttribute("aria-describedby")}[role='tooltip']");
+                Assert.Equal(name, tooltip.TextContent.Trim());
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
     public void Flow_exposes_failed_step_as_the_current_recovery_point()
     {
         var progress = new SupplierBillProgressViewModel(
@@ -50,6 +94,35 @@ public sealed class SupplierBillProgressFlowComponentTests
         Assert.Contains("supplier-bill-progress__step--failed", current.GetAttribute("class"));
         Assert.Contains("Retry needed", current.TextContent);
         Assert.Contains("Payment approved", cut.Markup);
+    }
+
+    [Theory]
+    [InlineData("sv-SE", "Fakturans framsteg", "1 av 2 steg klara")]
+    [InlineData("en-GB", "Bill progress", "1 of 2 steps complete")]
+    public void Progress_heading_and_count_follow_the_ui_culture(string culture, string heading, string count)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            using var context = CreateContext();
+            var progress = new SupplierBillProgressViewModel(
+            [
+                new("received", "First", "", SupplierBillProgressStates.Completed, ""),
+                new("approval", "Second", "", SupplierBillProgressStates.Current, "")
+            ], "approval");
+
+            var cut = context.RenderComponent<SupplierBillProgressFlow>(parameters => parameters
+                .Add(component => component.Progress, progress));
+
+            Assert.Equal(heading, cut.Find("h3").TextContent);
+            Assert.Equal(count, cut.Find(".supplier-bill-progress__summary").TextContent.Trim());
+            Assert.Equal("step", cut.Find("[aria-current]").GetAttribute("aria-current"));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     private static TestContext CreateContext()

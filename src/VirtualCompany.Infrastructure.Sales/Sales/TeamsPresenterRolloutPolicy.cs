@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VirtualCompany.Infrastructure.Sales.Sales;
 using Microsoft.Extensions.Options;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Domain.Entities;
@@ -65,45 +66,45 @@ internal sealed class TeamsPresenterRolloutPolicy(
         bool userAllowed, bool tenantAllowed, bool packageCompatible, bool costWithinLimit, int activeCalls, bool firstUat, bool testGrantCurrent)
     {
         if (!options.Enabled) return Block(TeamsPresenterReadinessReasonCodes.Disabled,
-            "Alex for Teams is disabled. Use the typed meeting workflow until an administrator enables it.");
+            TeamsOrganizerText.Get("Disabled"));
         if (options.EmergencyDisabled) return Block(TeamsPresenterReadinessReasonCodes.EmergencyDisabled,
-            "The emergency stop is active. Alex cannot join or use meeting media; typed controls remain available.");
+            TeamsOrganizerText.Get("EmergencyStop"));
         if (!demo.Allowed) return Block(TeamsPresenterReadinessReasonCodes.DemoTenantBlocked,
-            "Teams side effects are blocked for synthetic demo companies.");
+            TeamsOrganizerText.Get("DemoBlocked"));
         if (registration?.Status != TeamsTenantRegistrationStates.Ready)
             return Block(TeamsPresenterReadinessReasonCodes.TenantApprovalNotVerified,
-                "Tenant consent, exact permissions, and Teams policy evidence must all be verified.");
+                TeamsOrganizerText.Get("VerifyConsent"));
         if (!tenantAllowed) return Block(TeamsPresenterReadinessReasonCodes.TenantMismatch,
-            "The signed-in Teams tenant does not match this company's approved tenant or tenant allowlist.");
+            TeamsOrganizerText.Get("TenantMismatch"));
         if (!options.ProductionEnabled && !options.PilotEnabled)
             return Block(TeamsPresenterReadinessReasonCodes.PilotDisabled,
-                "The controlled Teams presenter rollout is disabled. Typed and browser-hosted workflows remain available.");
+                TeamsOrganizerText.Get("PilotDisabled"));
         if (!companyAllowed) return Block(TeamsPresenterReadinessReasonCodes.CompanyNotAllowed,
-            "This company is not included in the approved Teams presenter pilot.");
+            TeamsOrganizerText.Get("CompanyExcluded"));
         if (!userAllowed) return Block(TeamsPresenterReadinessReasonCodes.UserNotAllowed,
-            "This organizer is not included in the approved Teams presenter pilot.");
+            TeamsOrganizerText.Get("OrganizerExcluded"));
         if (!options.AppInstallationAttested) return Block(TeamsPresenterReadinessReasonCodes.PackageInvalid,
-            "A tenant administrator must install the approved Teams app package and record its version.");
+            TeamsOrganizerText.Get("InstallPackage"));
         if (!packageCompatible) return Block(TeamsPresenterReadinessReasonCodes.PackageIncompatible,
-            "The installed Teams app package is missing or outside the supported version range.");
+            TeamsOrganizerText.Get("PackageVersion"));
         if (!options.AutomatedEvidenceApproved) return Block(TeamsPresenterReadinessReasonCodes.AutomatedEvidenceRequired,
-            "Automated release evidence has not been approved for this package.");
-        if (!testGrantCurrent) return Block(TeamsPresenterReadinessReasonCodes.LiveUatRequired, "The first-test authorization expired, was revoked, or changed. End this test call.");
+            TeamsOrganizerText.Get("EvidenceRequired"));
+        if (!testGrantCurrent) return Block(TeamsPresenterReadinessReasonCodes.LiveUatRequired, TeamsOrganizerText.Get("TestExpired"));
         if (!options.LiveUatApproved && !firstUat) return Block(TeamsPresenterReadinessReasonCodes.LiveUatRequired,
-            "Live restrictive-policy Teams UAT has not been approved for this tenant.");
+            TeamsOrganizerText.Get("TestRequired"));
         if (!costWithinLimit) return Block(TeamsPresenterReadinessReasonCodes.CostLimitReached,
-            "The monthly Teams presenter cost limit is missing or exhausted. Update verified billing usage or use the typed fallback.");
+            TeamsOrganizerText.Get("CostLimit"));
         if (activeCalls >= options.MaxActiveCallsGlobal)
             return Block(TeamsPresenterReadinessReasonCodes.GlobalCapacityReached,
-                "The global Teams meeting limit has been reached. Retry after another meeting ends.");
+                TeamsOrganizerText.Get("CapacityLimit"));
         if (firstUat && !options.LiveUatApproved && activeCalls > 0)
-            return Block(TeamsPresenterReadinessReasonCodes.GlobalCapacityReached, "The first live test permits one active meeting only.");
+            return Block(TeamsPresenterReadinessReasonCodes.GlobalCapacityReached, TeamsOrganizerText.Get("SingleTest"));
         return firstUat && !options.LiveUatApproved
-            ? (true, "teams_presenter.first_uat_allowed", "Time-bounded first live test authorized for this meeting; production approval is unchanged.") : Ready();
+            ? (true, "teams_presenter.first_uat_allowed", TeamsOrganizerText.Get("FirstTestGrant")) : Ready();
     }
 
     private static (bool, string, string) Ready() =>
-        (true, TeamsPresenterReadinessReasonCodes.Ready, "All controlled-rollout gates are satisfied for this organizer and tenant.");
+        (true, TeamsPresenterReadinessReasonCodes.Ready, TeamsOrganizerText.Get("Ready"));
     private static (bool, string, string) Block(string code, string message) => (false, code, message);
     private static bool Contains(IEnumerable<string>? values, Guid id) =>
         (values ?? []).Any(value => Guid.TryParse(value, out var parsed) && parsed == id);

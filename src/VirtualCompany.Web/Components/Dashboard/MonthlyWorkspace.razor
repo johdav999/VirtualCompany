@@ -1,3 +1,5 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using System.Globalization
 
 @if (IsLoading)
@@ -28,14 +30,14 @@ else
                 <h1>@CommonText["MonthlyWorkspaceTitle"]</h1>
                 <div class="monthly-header__meta">
                     <strong>@Viewed.Header.CompanyName</strong><span aria-hidden="true"></span>
-                    <MonthlyWorkspaceIcon Kind="calendar" Size="14" /><span>@Viewed.Period.Label</span><span aria-hidden="true"></span>
-                    <span>@CommonText["MonthlyComparison", Viewed.Period.ComparisonLabel]</span>
+                    <MonthlyWorkspaceIcon Kind="calendar" Size="14" /><span>@PeriodEvidenceResources.MonthLabel(Viewed.Period)</span><span aria-hidden="true"></span>
+                    <span>@CommonText["MonthlyComparison", PeriodEvidenceResources.MonthLabel(Viewed.Period, true)]</span>
                 </div>
             </div>
             <div class="monthly-header__tools">
                 <div class="monthly-freshness">
                     <span><i aria-hidden="true"></i>@GeneratedLabel(Viewed.GeneratedAtUtc)</span>
-                    <small>@Viewed.ManagementSummary.CoverageSummary</small>
+                    <small>@PeriodEvidenceResources.Summary(Viewed.ManagementSummary.CoverageSummary, Viewed.ManagementSummary.IsDeterministicFallback)</small>
                 </div>
                 <div class="monthly-month-nav" aria-label="@CommonText["MonthlyPeriodNavigation"]">
                     <button type="button" aria-label="@CommonText["MonthlyPrevious"]" @onclick="() => ShiftMonth(-1)"><MonthlyWorkspaceIcon Kind="chevron-left" Size="15" /><span>@CommonText["MonthlyPrevious"]</span></button>
@@ -49,10 +51,10 @@ else
                 <div class="monthly-controls">
                     <div class="workspace-periods" role="group" aria-label="@CommonText["WorkspacePeriodLabel"]" data-testid="workspace-period-picker">
                         <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("today")'>@CommonText["WorkspacePeriodToday"]</button>
-                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("week")'>Week</button>
+                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("week")'>@WorkspaceText["MonthlyWorkspaceWeek"]</button>
                         <button type="button" class="workspace-periods__active" aria-pressed="true">@CommonText["WorkspacePeriodMonthly"]</button>
-                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("quarter")'>Quarter</button>
-                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("year")'>Year</button><button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("multiyear")'>Multi-year</button>
+                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("quarter")'>@WorkspaceText["MonthlyWorkspaceQuarter"]</button>
+                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("year")'>@WorkspaceText["MonthlyWorkspaceYear"]</button><button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("multiyear")'>@WorkspaceText["MonthlyWorkspaceMultiYear"]</button>
                     </div>
                     @if (Viewed.AvailableLenses.Count > 1)
                     {
@@ -73,9 +75,50 @@ else
                     }
                 </div>
 
+                @if (Viewed.ResponsibilitySetup is { IsConfigured: false } setup)
+                {
+                    <section class="monthly-notice" data-testid="monthly-responsibility-setup">
+                        <div><strong>@CommonText["TodaySetupTitle"]</strong><p>@setup.Message</p></div>
+                        @if (setup.CanManage) { <a href="@Resolve(setup.SettingsDeepLink)">@CommonText["TodaySetupAction"]</a> }
+                    </section>
+                }
+
+                <section class="monthly-summary" data-testid="@(Viewed.IsPartial || ResultsUnavailable ? "monthly-partial" : null)"
+                         role="@(Viewed.IsPartial || ResultsUnavailable ? "status" : null)" aria-labelledby="monthly-summary-title">
+                    <span class="monthly-summary__icon"><MonthlyWorkspaceIcon Kind="@(ResultsUnavailable ? "warning" : "sparkles")" Size="19" /></span>
+                    <div>
+                        <h2 id="monthly-summary-title">@(ResultsUnavailable ? CommonText["MonthlyNoReliableResults"].Value : PeriodEvidenceResources.Summary(Viewed.ManagementSummary.Headline, Viewed.ManagementSummary.IsDeterministicFallback))</h2>
+                        <p>@(ResultsUnavailable ? CommonText["MonthlyPartialDescription"].Value : PeriodEvidenceResources.Summary(Viewed.ManagementSummary.Summary, Viewed.ManagementSummary.IsDeterministicFallback))</p>
+                        <small><i aria-hidden="true"></i>@PeriodEvidenceResources.Summary(Viewed.ManagementSummary.CoverageSummary, Viewed.ManagementSummary.IsDeterministicFallback)</small>
+                    </div>
+                </section>
+
+                <section class="monthly-results" aria-label="@CommonText["MonthlyResultsLabel"]">
+                    @if (Viewed.Results.Count == 0) { <div class="monthly-inline-empty"><strong>@CommonText["MonthlyResultsEmpty"]</strong></div> }
+                    @foreach (var result in Viewed.Results)
+                    {
+                        var comparison = MetricComparison(result);
+                        <a class="monthly-result monthly-result--@Tone(result.Status)" href="@Resolve(result.DeepLink)" @onclick='() => Record("result", result.DeepLink, result.Key, result.EvidenceSourceType, result.Label)'>
+                            <div class="monthly-result__label"><span class="monthly-result__icon monthly-result__icon--@MetricTone(result)"><MonthlyWorkspaceIcon Kind="@MetricIcon(result)" Size="22" /></span><span>@PeriodEvidenceResources.MonthlyMetricLabel(result.Key, result.Label)</span></div>
+                            <strong>@PeriodEvidenceResources.Text(result.DisplayValue)</strong>
+                            @if (result.IsAvailable)
+                            {
+                                <small class="monthly-result__trend monthly-result__trend--@comparison.Tone">@if (comparison.Direction != 0) { <MonthlyWorkspaceIcon Kind="arrow-up" Size="13" /> }<b>@comparison.Change</b><span>@CommonText["MonthlyComparedWith", result.ComparisonDisplayValue]</span></small>
+                                <small class="monthly-result__source">@PeriodEvidenceResources.Summary(Viewed.ManagementSummary.CoverageSummary, Viewed.ManagementSummary.IsDeterministicFallback)</small>
+                            }
+                            else { <small class="monthly-result__unavailable" title="@(PeriodEvidenceResources.Text(result.UnavailableReason ?? CommonText["MonthlyUnavailable"].Value))">@(PeriodEvidenceResources.Text(result.UnavailableReason ?? CommonText["MonthlyUnavailable"].Value))</small> }
+                        </a>
+                    }
+                </section>
+
+                <DashboardPriorityPanel Title="@CommonText["MonthlyPrioritiesTitle"]"
+                    EmptyText="@CommonText["MonthlyPrioritiesEmpty"]" Items="@PriorityItems"
+                    ItemTestId="monthly-priority" EmptyTestId="monthly-priorities-empty" />
+
+
                 @if (Viewed.ActiveLens == "company")
                 {
-                    <CompanyPeriodOverview CompanyName="@Viewed.Header.CompanyName" PeriodLabel="@Viewed.Period.Label" Retained="@(openedReview is not null)"
+                    <CompanyPeriodOverview CompanyName="@Viewed.Header.CompanyName" PeriodLabel="@PeriodEvidenceResources.MonthLabel(Viewed.Period)" Retained="@(openedReview is not null)"
                         Areas="CompanyPeriodOverviewPresentation.Monthly(Viewed, openedReview?.Summary.Id)" />
                 }
 
@@ -87,103 +130,44 @@ else
 
                 @if (Viewed.SalesManagement is not null)
                 {
-                    <section class="monthly-notice"><a href="@Resolve($"/app/sales/reports/management?companyId={CompanyId:D}&year={Viewed.Period.Year}&month={Viewed.Period.Month}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">Sales management analysis and capacity planning</a><p>Recorded cohort definitions and opportunity evidence are retained with this monthly review.</p></section>
+                    <section class="monthly-notice"><a href="@Resolve($"/app/sales/reports/management?companyId={CompanyId:D}&year={Viewed.Period.Year}&month={Viewed.Period.Month}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">@OpsText["SalesManagementAnalysisAndCapacityPlanning"]</a><p>@OpsText["RecordedCohortDefinitionsAndOpportunityEvidenceAreRetainedWith"]</p></section>
                 }
                 @if (Viewed.MarketingManagement is not null)
                 {
-                    <section class="monthly-notice"><a href="@Resolve($"/marketing/reports/management?companyId={CompanyId:D}&year={Viewed.Period.Year}&month={Viewed.Period.Month}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">Marketing performance and budget proposals</a><p>Recorded cost, attribution and experiment evidence is retained with this monthly review.</p></section>
+                    <section class="monthly-notice"><a href="@Resolve($"/marketing/reports/management?companyId={CompanyId:D}&year={Viewed.Period.Year}&month={Viewed.Period.Month}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">@OpsText["MarketingPerformanceAndBudgetProposals"]</a><p>@OpsText["RecordedCostAttributionAndExperimentEvidenceIsRetainedWith"]</p></section>
                 }
                 @if (Viewed.FinancePlanning is { } planning)
                 {
-                    <section class="monthly-notice"><a href="@Resolve($"/finance/reports/variance?companyId={CompanyId:D}&{FinanceRollingPlanningApiClient.Parameters(planning.Query)}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">Finance variance and rolling forecasts</a><p>Posted account actuals, selected native planning versions and explanatory evidence are retained with this review.</p></section>
+                    <section class="monthly-notice"><a href="@Resolve($"/finance/reports/variance?companyId={CompanyId:D}&{FinanceRollingPlanningApiClient.Parameters(planning.Query)}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">@OpsText["FinanceVarianceAndRollingForecasts"]</a><p>@OpsText["PostedAccountActualsSelectedNativePlanningVersionsAndExplanatory"]</p></section>
                 }
                 @if (Viewed.SupportQuality is { } support)
                 {
-                    <section class="monthly-notice"><a href="@Resolve($"/support/reports/quality?companyId={CompanyId:D}&{SupportQualityApiClient.Parameters(support.Query)}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">Support quality and capacity proposals</a><p>Recorded lifecycle cohorts, follow-up dates and historical coverage are retained with this review.</p></section>
+                    <section class="monthly-notice"><a href="@Resolve($"/support/reports/quality?companyId={CompanyId:D}&{SupportQualityApiClient.Parameters(support.Query)}&lens={Viewed.ActiveLens}{(SnapshotId.HasValue?$"&snapshot={SnapshotId:D}":string.Empty)}")">@OpsText["SupportQualityAndCapacityProposals"]</a><p>@OpsText["RecordedLifecycleCohortsFollowUpDatesAndHistoricalCoverage"]</p></section>
                 }
-
-                @if (Viewed.ResponsibilitySetup is { IsConfigured: false } setup)
-                {
-                    <section class="monthly-notice" data-testid="monthly-responsibility-setup">
-                        <div><strong>@CommonText["TodaySetupTitle"]</strong><p>@setup.Message</p></div>
-                        @if (setup.CanManage) { <a href="@Resolve(setup.SettingsDeepLink)">@CommonText["TodaySetupAction"]</a> }
-                    </section>
-                }
-
-                <section class="monthly-summary" data-testid="@(Viewed.IsPartial ? "monthly-partial" : null)" role="@(Viewed.IsPartial ? "status" : null)" aria-labelledby="monthly-summary-title">
-                    <span class="monthly-summary__icon"><MonthlyWorkspaceIcon Kind="sparkles" Size="19" /></span>
-                    <div><h2 id="monthly-summary-title">@Viewed.ManagementSummary.Headline</h2><p>@Viewed.ManagementSummary.Summary</p><small><i aria-hidden="true"></i>@Viewed.ManagementSummary.CoverageSummary</small></div>
-                </section>
-
-                <section class="monthly-results" aria-label="@CommonText["MonthlyResultsLabel"]">
-                    @if (Viewed.Results.Count == 0) { <div class="monthly-inline-empty"><strong>@CommonText["MonthlyResultsEmpty"]</strong></div> }
-                    @foreach (var result in Viewed.Results)
-                    {
-                        var comparison = MetricComparison(result);
-                        <a class="monthly-result monthly-result--@Tone(result.Status)" href="@Resolve(result.DeepLink)" @onclick='() => Record("result", result.DeepLink, result.Key, result.EvidenceSourceType, result.Label)'>
-                            <div class="monthly-result__label"><span class="monthly-result__icon monthly-result__icon--@MetricTone(result)"><MonthlyWorkspaceIcon Kind="@MetricIcon(result)" Size="22" /></span><span>@result.Label</span></div>
-                            <strong>@result.DisplayValue</strong>
-                            @if (result.IsAvailable)
-                            {
-                                <small class="monthly-result__trend monthly-result__trend--@comparison.Tone">@if (comparison.Direction != 0) { <MonthlyWorkspaceIcon Kind="arrow-up" Size="13" /> }<b>@comparison.Change</b><span>@CommonText["MonthlyComparedWith", result.ComparisonDisplayValue]</span></small>
-                                <small class="monthly-result__source">@Viewed.ManagementSummary.CoverageSummary</small>
-                            }
-                            else { <small class="monthly-result__unavailable" title="@(result.UnavailableReason ?? CommonText["MonthlyUnavailable"])">@(result.UnavailableReason ?? CommonText["MonthlyUnavailable"])</small> }
-                        </a>
-                    }
-                </section>
 
                 @if (Viewed.Review is { } review)
                 {
                     <section class="monthly-management-review" data-testid="monthly-management-review">
-                        <h2>Results, targets and variances</h2>
-                        <p>@review.Readiness</p><p>@review.CloseReadiness</p>
-                        @if(Viewed.Sections.Any(x=>x.Lens=="finance")) { <a href="@Resolve("/finance/accounting/close-workspace")">Open Finance close workspace</a> }
-                        <div class="monthly-review-table"><table><thead><tr><th>Measure</th><th>Actual / forecast</th><th>Prior month</th><th>Available target</th><th>Variance to target</th><th>Source</th></tr></thead><tbody>
+                        <h2>@OpsText["ResultsTargetsAndVariances"]</h2>
+                        <p>@PeriodEvidenceResources.Text(review.Readiness)</p><p>@PeriodEvidenceResources.Text(review.CloseReadiness)</p>
+                        @if(Viewed.Sections.Any(x=>x.Lens=="finance")) { <a href="@Resolve("/finance/accounting/close-workspace")">@OpsText["OpenFinanceCloseWorkspace"]</a> }
+                        <div class="monthly-review-table"><table><thead><tr><th>@FinanceText["ReportingColumn_metrics_label"]</th><th>@OpsText["ActualForecast"]</th><th>@OpsText["PriorMonth"]</th><th>@OpsText["AvailableTarget"]</th><th>@OpsText["VarianceToTarget"]</th><th>@FinanceText["Source"]</th></tr></thead><tbody>
                         @foreach(var measure in review.Measures)
                         {
-                            <tr><th scope="row">@measure.Label<small>@measure.Kind</small></th>
+                            <tr><th scope="row">@PeriodEvidenceResources.MonthlyMetricLabel(measure.Key, measure.Label)<small>@PeriodEvidenceResources.Text(measure.Kind)</small></th>
                                 <td>@ReviewValue(measure.Actual,measure.Unit)</td><td>@ReviewValue(measure.Prior,measure.Unit)</td>
-                                <td>@(measure.Target.HasValue ? ReviewValue(measure.Target,measure.Unit) : measure.TargetAvailability)</td>
+                                <td>@(measure.Target.HasValue ? ReviewValue(measure.Target,measure.Unit) : PeriodEvidenceResources.Text(measure.TargetAvailability))</td>
                                 <td>@ReviewValue(measure.TargetVariance,measure.Unit)</td>
-                                <td><a href="@Resolve(measure.SourceLink)">Open source</a><details><summary>Calculation and explanation</summary><p>@measure.Definition</p><p>@measure.Explanation</p><small>Prior-month change: @ReviewValue(measure.Change,measure.Unit)</small></details></td></tr>
+                                <td><a href="@Resolve(measure.SourceLink)">@FinanceText["OpenSource"]</a><details><summary>@OpsText["CalculationAndExplanation"]</summary><p>@PeriodEvidenceResources.Text(measure.Definition)</p><p>@PeriodEvidenceResources.Text(measure.Explanation)</p><small>@OpsText["FormatPriorMonthChange0", ReviewValue(measure.Change,measure.Unit)]</small></details></td></tr>
                         }
                         </tbody></table></div>
-                        <details><summary>Source coverage and review provenance</summary>
-                            <p>Calculation version: @review.CalculationVersion · as of @Viewed.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @Viewed.Period.Timezone</p>
-                            <p>@review.HistoryLimitation</p>
-                            @foreach(var source in Viewed.SourceCoverage) { <p><strong>@source.Label · @source.State</strong> @source.Message</p> }
+                        <details><summary>@OpsText["SourceCoverageAndReviewProvenance"]</summary>
+                            <p>@OpsText["FormatCalculationVersionAsOfUtc012", review.CalculationVersion, Viewed.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm"), Viewed.Period.Timezone]</p>
+                            <p>@PeriodEvidenceResources.Text(review.HistoryLimitation)</p>
+                            @foreach(var source in Viewed.SourceCoverage) { <p><strong>@PeriodEvidenceResources.Text(source.Label) · @PeriodEvidenceResources.Text(source.State)</strong> @PeriodEvidenceResources.Text(source.Message)</p> }
                         </details>
                     </section>
                 }
-
-                <section aria-labelledby="monthly-priorities-title">
-                    <div class="monthly-heading"><h2 id="monthly-priorities-title">@CommonText["MonthlyPrioritiesTitle"]</h2><span>@Viewed.Priorities.Count</span></div>
-                    @if (Viewed.Priorities.Count == 0)
-                    {
-                        <div class="monthly-inline-empty" data-testid="monthly-priorities-empty"><strong>@CommonText["MonthlyPrioritiesEmpty"]</strong><p>@CommonText["MonthlyPrioritiesEmptyDescription"]</p></div>
-                    }
-                    else
-                    {
-                        <div class="monthly-priorities">
-                            @foreach (var priority in Viewed.Priorities.Take(5))
-                            {
-                                <article class="monthly-priority">
-                                    <b class="monthly-priority__rank" aria-label="@CommonText["TodayPriorityRank", priority.Rank]">@priority.Rank</b>
-                                    <span class="monthly-priority__icon monthly-feature-icon--@Tone(priority.Freshness)"><MonthlyWorkspaceIcon Kind="@LensIcon(priority.Lens)" Size="21" /></span>
-                                    <div class="monthly-priority__copy"><h3>@priority.WhatHappened</h3><p>@priority.WhyItMatters</p></div>
-                                    <div class="monthly-priority__person"><small>@CommonText["TodayOwnerLabel"]</small><strong>@priority.ResponsiblePerson</strong></div>
-                                    @if (!string.IsNullOrWhiteSpace(priority.WorkingAgent))
-                                    {
-                                        <div class="monthly-priority__agent"><small>@CommonText["TodayAgentLabel"]</small><span><img src="@AgentPortrait(priority.WorkingAgent)" alt="" /><strong>@priority.WorkingAgent</strong></span></div>
-                                    }
-                                    <a href="@Resolve(priority.DeepLink)" @onclick='() => Record("priority", priority.DeepLink, priority.Key, priority.EvidenceSourceType, priority.WhatHappened, priority.Rank)'>@CommonText["TodayOpenWorkspace"]</a>
-                                    <MonthlyWorkspaceIcon Kind="chevron-right" Size="17" />
-                                </article>
-                            }
-                        </div>
-                    }
-                </section>
 
                 <section aria-labelledby="monthly-features-title">
                     <div class="monthly-heading"><h2 id="monthly-features-title">@CommonText["MonthlyFeatureReviewTitle"]</h2></div>
@@ -191,11 +175,11 @@ else
                         @foreach (var section in Viewed.Sections)
                         {
                             <article class="monthly-section monthly-section--@Tone(section.Status)">
-                                <div class="monthly-section__intro"><span class="monthly-section__icon monthly-feature-icon--@Tone(section.Status)"><MonthlyWorkspaceIcon Kind="@LensIcon(section.Lens)" Size="21" /></span><div><h3>@(section.Title)</h3><p>@(section.Summary)</p></div></div>
+                                <div class="monthly-section__intro"><span class="monthly-section__icon monthly-feature-icon--@Tone(section.Status)"><MonthlyWorkspaceIcon Kind="@LensIcon(section.Lens)" Size="21" /></span><div><h3>@PeriodEvidenceResources.Text(section.Title)</h3><p>@PeriodEvidenceResources.Text(section.Summary)</p></div></div>
                                 <div class="monthly-section__facts">
-                                    @foreach (var fact in section.Facts.Take(10)) { <span class="monthly-fact--@Tone(fact.Status)"><i aria-hidden="true"></i><small>@fact.Label</small><strong>@fact.Value</strong></span> }
+                                    @foreach (var fact in section.Facts.Take(10)) { <span class="monthly-fact--@Tone(fact.Status)"><i aria-hidden="true"></i><small>@PeriodEvidenceResources.FactLabel(section, fact)</small><strong>@PeriodEvidenceResources.FactValue(section, fact)</strong></span> }
                                 </div>
-                                <div class="monthly-section__action"><small class="monthly-coverage monthly-coverage--@Tone(section.Status)"><i aria-hidden="true"></i>@(section.CoverageSummary)</small><a href="@Resolve(section.SetupDeepLink ?? section.DeepLink)" @onclick='() => Record("section", section.SetupDeepLink ?? section.DeepLink, section.Lens, "monthly_section", section.Title)'>@(section.SetupDeepLink is null ? CommonText["TodayOpenWorkspace"] : CommonText["MonthlySetUpSource"])</a><MonthlyWorkspaceIcon Kind="chevron-right" Size="16" /></div>
+                                <div class="monthly-section__action"><small class="monthly-coverage monthly-coverage--@Tone(section.Status)"><i aria-hidden="true"></i>@PeriodEvidenceResources.Text(section.CoverageSummary)</small><a href="@Resolve(section.SetupDeepLink ?? section.DeepLink)" @onclick='() => Record("section", section.SetupDeepLink ?? section.DeepLink, section.Lens, "monthly_section", section.Title)'>@(section.SetupDeepLink is null ? CommonText["TodayOpenWorkspace"] : CommonText["MonthlySetUpSource"])</a><MonthlyWorkspaceIcon Kind="chevron-right" Size="16" /></div>
                             </article>
                         }
                     </div>
@@ -257,6 +241,15 @@ else
         if (reviewContext!=next) { reviewContext=next; openedReview=null; }
     }
     private MonthlyWorkspaceViewModel Viewed => openedReview?.Workspace ?? Workspace!;
+
+    private bool ResultsUnavailable => Viewed.ManagementSummary.IsDeterministicFallback &&
+        Viewed.Results.Count > 0 && Viewed.Results.All(result => !result.IsAvailable);
+
+    private IReadOnlyList<DashboardPriorityItem> PriorityItems => Viewed.Priorities.OrderBy(item => item.Rank)
+        .Select(item => DashboardPriorityPresentation.Recorded(item, Viewed.GeneratedAtUtc,
+            string.IsNullOrWhiteSpace(item.DeepLink) ? null : Resolve(item.DeepLink),
+            () => Record("priority", item.DeepLink, item.EvidenceSourceId ?? item.Key, item.EvidenceSourceType, item.WhatHappened, item.Rank)))
+        .ToArray();
     private Task ReviewOpened(MonthlyReviewSnapshotViewModel? value) { openedReview=value; return Task.CompletedTask; }
     private static string ReviewValue(decimal? value,string? unit) => value.HasValue ? $"{value:0.##} {unit}".Trim() : "Unavailable";
     [Parameter] public bool IsLoading { get; set; }
@@ -291,6 +284,7 @@ else
 
     private static string MetricIcon(MonthlyWorkspaceMetricViewModel metric)
     {
+        if (metric.Key.StartsWith("marketing.", StringComparison.Ordinal)) return "marketing";
         var value = $"{metric.Key} {metric.Label}".ToLowerInvariant();
         if (value.Contains("revenue")) return "revenue";
         if (value.Contains("pipeline") || value.Contains("sales")) return "sales";
@@ -298,7 +292,7 @@ else
         return "finance";
     }
 
-    private static string MetricTone(MonthlyWorkspaceMetricViewModel metric) => MetricIcon(metric) switch { "sales" => "blue", "support" => "purple", _ => "green" };
+    private static string MetricTone(MonthlyWorkspaceMetricViewModel metric) => MetricIcon(metric) switch { "sales" => "blue", "marketing" or "support" => "purple", _ => "green" };
     private static string LensIcon(string? lens) => TodayWorkspaceLensValues.Normalize(lens) switch { "finance" => "finance", "sales" => "sales", "marketing" => "marketing", "customers" => "support", _ => "company" };
 
     private static MetricComparisonView MetricComparison(MonthlyWorkspaceMetricViewModel metric)

@@ -35,6 +35,7 @@ public static class CustomerInvoiceAccountingReasonCodes
     public const string AmountMismatch = "customer_invoice_amount_mismatch";
     public const string CurrencyConversionMissing = "customer_invoice_currency_conversion_missing";
     public const string EvidenceRequired = "customer_invoice_evidence_required";
+    public const string OriginalEvidenceRequired = "customer_invoice_original_evidence_required";
     public const string ApprovalRequired = "customer_invoice_accounting_approval_required";
     public const string ApprovalPending = "customer_invoice_accounting_approval_pending";
     public const string ApprovalStale = "customer_invoice_accounting_approval_stale";

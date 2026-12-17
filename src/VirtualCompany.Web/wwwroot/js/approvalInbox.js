@@ -1,5 +1,5 @@
 export function scrollApprovalIntoView(container, itemId) {
-    if (!container || !itemId) {
+    if (typeof container?.querySelector !== "function" || !itemId) {
         return "missing-container-or-id";
     }
 
@@ -14,11 +14,7 @@ export function scrollApprovalIntoView(container, itemId) {
     const isBelow = itemRect.bottom > containerRect.bottom;
 
     if (isAbove || isBelow) {
-        selectedItem.scrollIntoView({
-            block: "center",
-            inline: "nearest",
-            behavior: "auto"
-        });
+        container.scrollTop += itemRect.top - containerRect.top - (container.clientHeight - itemRect.height) / 2;
         return "scrolled";
     }
 

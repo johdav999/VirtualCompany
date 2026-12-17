@@ -54,7 +54,9 @@ public sealed record ApprovalReviewDto(string Token, bool CanDecide, bool Propos
     DateTime? ExpiresAt, string Reviewer, string VersionEvidence,
     IReadOnlyList<ApprovalComparisonDto> Comparison, IReadOnlyList<ApprovalEvidenceDto> Evidence,
     string? ExecutionStatus = null);
-public sealed record ApprovalComparisonDto(string Field, string? Before, string? Proposed);
+public sealed record ApprovalComparisonDto(string Field, string? Before, string? Proposed,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Key = null);
 public sealed record ApprovalEvidenceDto(string Label, string Href);
 
 public sealed record ApprovalAffectedEntityDto(

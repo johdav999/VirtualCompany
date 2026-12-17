@@ -1,0 +1,47 @@
+@page "/help/{CompanyId:guid}"
+@layout PublicLayout
+@rendermode InteractiveServer
+@using VirtualCompany.Application.Support
+@using VirtualCompany.Web.Components.Support
+@inject IStringLocalizer<SupportCustomerResources> Text
+@inject PublicSupportCustomerApiClient Api
+@implements IDisposable
+
+<PageTitle>@Text["Help"]</PageTitle>
+<section class="help">
+    <header><SupportCaseIcon Name="document" /><h1>@Text["Help"]</h1></header>
+    <form @onsubmit="SearchAsync" @onsubmit:preventDefault>
+        <label for="help-search">@Text["SearchArticles"]</label>
+        <div class="input-group"><input id="help-search" type="search" class="form-control" maxlength="180" @bind="query" @bind:event="oninput" />
+            <button type="submit" class="btn btn-primary" disabled="@busy">@Text["Search"]</button></div>
+    </form>
+    @if (error) { <p role="alert">@Text["Failed"]</p> }
+    else if (busy) { <p role="status">@Text["Loading"]</p> }
+    else if (articles.Count == 0) { <p role="status">@Text["NoArticles"]</p> }
+    else
+    {
+        @foreach (var article in articles)
+        {
+            <details><summary>@article.Question</summary><p>@article.Answer</p></details>
+        }
+    }
+</section>
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    private IReadOnlyList<SupportCustomerArticleView> articles = [];
+    private CancellationTokenSource search = new();
+    private string query = "";
+    private bool busy, error;
+    protected override Task OnParametersSetAsync() { query = ""; return SearchAsync(); }
+    private async Task SearchAsync()
+    {
+        search.Cancel(); search.Dispose(); search = new();
+        var ct = search.Token;
+        busy = true; error = false; articles = [];
+        try { var result = await Api.FindAsync(CompanyId, query, ct); if (!ct.IsCancellationRequested) articles = result; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException) { if (!ct.IsCancellationRequested) error = true; }
+        finally { if (!ct.IsCancellationRequested) busy = false; }
+    }
+    public void Dispose() { search.Cancel(); search.Dispose(); }
+}

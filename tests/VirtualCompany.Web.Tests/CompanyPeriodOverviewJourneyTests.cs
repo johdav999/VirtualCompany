@@ -1,5 +1,7 @@
 using Bunit;
 using System.Web;
+using System.Globalization;
+using VirtualCompany.Web.Localization.Shared;
 using VirtualCompany.Api.Tests;
 using VirtualCompany.Web.Components.Dashboard;
 using VirtualCompany.Web.Services;
@@ -8,6 +10,32 @@ namespace VirtualCompany.Web.Tests;
 
 public sealed class CompanyPeriodOverviewJourneyTests
 {
+    [Theory]
+    [InlineData("sv-SE", "Likvida medel", "Vid månadens slut")]
+    [InlineData("fr-FR", "Trésorerie", "Date d’arrêté de fin de mois")]
+    [InlineData("es-ES", "Tesorería", "Al cierre mensual")]
+    public void Period_figures_translate_system_labels_and_preserve_custom_observations(string locale, string cash, string cutoff)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+            var finance = new MonthlyWorkspaceSectionViewModel("finance", "Finance", "", "current", DateTime.UnixEpoch,
+                [new("Cash", "123 SEK")], [], "/finance", "");
+            var observation = finance with { Lens = "marketing", Facts = [new("Cash", "42 custom units")] };
+            Assert.Equal(cash, PeriodEvidenceResources.FactLabel(finance, finance.Facts[0]));
+            Assert.Equal("Cash", PeriodEvidenceResources.FactLabel(observation, observation.Facts[0]));
+            Assert.Equal("42 custom units", PeriodEvidenceResources.FactValue(observation, observation.Facts[0]));
+            Assert.Equal("Cash", PeriodEvidenceResources.MonthlyMetricLabel("marketing.cash.0", "Cash"));
+            Assert.Equal(cutoff, PeriodEvidenceResources.Text("Month-end cutoff"));
+            Assert.Equal("Cash", PeriodEvidenceResources.Summary("Cash", deterministic: false));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
     [Fact]
     public void Weekly_company_overview_precedes_work_details_and_links_exact_source_evidence()
     {

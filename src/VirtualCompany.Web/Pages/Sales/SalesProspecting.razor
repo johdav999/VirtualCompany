@@ -21,7 +21,7 @@
 <a class="active" href="@BuildPath("/app/sales/prospects")">@SalesText["Prospects"]</a>
 <a href="@BuildPath("/app/sales/pipeline")">@SalesText["Pipeline"]</a>
 <a href="@BuildPath("/app/sales/campaigns")">@SalesText["Campaigns"]</a>
-<a href="@BuildPath("/app/sales/presentation-presets")">Presentation presets</a>
+<a href="@BuildPath("/app/sales/presentation-presets")">@SalesText["PresetTitle"]</a>
             </nav>
         </header>
 
@@ -365,7 +365,7 @@
 <h2>@SalesText["AvailableDataSources"]</h2>@foreach (var p in sourcePolicy?.Providers ?? []) { <div class="settings-row">
 <div>
 <strong>@p.Label</strong>
-<span>@p.Health · @(p.Capabilities.IsPaid ? "Paid source" : "No provider charge")</span>
+<span>@p.Health · @(p.Capabilities.IsPaid ? SalesText["ProspectingPaidSource"].Value : SalesText["ProspectingNoProviderCharge"].Value)</span>
 </div>
 <span class="sales-badge">@(sourceForm.EnabledSources.Contains(p.Key) ? SalesText["Enabled"] : SalesStatusPresenter.Present("Paused", SalesText))</span>
 </div> }<div class="settings-row">

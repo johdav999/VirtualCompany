@@ -1,39 +1,111 @@
 @using VirtualCompany.Web.Services
+@using VirtualCompany.Web.Components.Agents
 @inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 
-<p class="work-board-help" id="agent-work-board-help">@OpsText[Data.IsPartial ? "AgentWorkBoardPartialHelp" : "AgentWorkBoardHelp"]</p>
+<p class="work-board-help" id="agent-work-board-help">
+    <WorkBoardIcon Name="info" />
+    <span>@OpsText[Data.IsPartial ? "AgentWorkBoardPartialHelp" : "AgentWorkBoardHelp"]</span>
+</p>
 @if (Data.Total == 0)
-{ <div class="work-board-empty" role="status"><h2>@OpsText["AgentWorkBoardNoMatching"]</h2><p>@OpsText["AgentWorkBoardAdjust"]</p></div> }
+{
+    <div class="work-board-empty" role="status">
+        <h2>@OpsText["AgentWorkBoardNoMatching"]</h2>
+        <p>@OpsText["AgentWorkBoardAdjust"]</p>
+    </div>
+}
 <div class="work-kanban" role="region" aria-label="@OpsText["AgentWorkBoardRegion"]" aria-describedby="agent-work-board-help" tabindex="0" data-testid="agent-work-kanban">
     @foreach (var state in BoardStates)
     {
         var items = Data.Items.Where(x => x.State == state).ToArray();
         var total = Data.StateCounts.GetValueOrDefault(state);
+        var stateName = AgentWorkRoutes.State(state);
         <section class="work-lane work-lane--@state" aria-labelledby="work-lane-@state" data-state="@state">
             <header class="work-stage-counts">
-                <div><h2 id="work-lane-@state">@AgentWorkRoutes.State(state)</h2><strong class="work-lane__count" aria-label="@OpsText["AgentWorkBoardResultCount", total]">@LocalNumber.Integer(total)</strong></div>
-                <small>@(PerStatePages && items.Length > 0 ? OpsText["AgentWorkBoardRange", LocalNumber.Integer(Data.Skip + 1), LocalNumber.Integer(Data.Skip + items.Length), LocalNumber.Integer(total)].Value : OpsText["AgentWorkBoardPageCount", LocalNumber.Integer(items.Length)].Value)</small>
-                <a href="@StatePath(state)" aria-label="@OpsText["AgentWorkBoardViewStateLabel", AgentWorkRoutes.State(state)]">@OpsText["AgentWorkBoardViewState"]</a>
-                @if (PerStatePages && total > 0)
-                {
-                    <nav class="work-lane__pagination" aria-label="@OpsText["AgentWorkBoardStatePageLabel", AgentWorkRoutes.State(state)]">
-                        @if (Data.Skip > 0) { <a href="@StatePath(state, Math.Max(0, Data.Skip - Data.Take))">@OpsText["AgentWorkBoardPrevious"]</a> }
-                        @if ((long)Data.Skip + Data.Take < total) { <a href="@StatePath(state, Data.Skip + Data.Take)">@OpsText["AgentWorkBoardNext"]</a> }
-                    </nav>
-                }
+                <div class="work-lane__heading">
+                    <span class="work-lane__icon"><WorkBoardIcon Name="@StateIcon(state)" /></span>
+                    <h2 id="work-lane-@state">@stateName</h2>
+                    <strong class="work-lane__count" aria-label="@OpsText["AgentWorkBoardResultCount", total]">@LocalNumber.Integer(total)</strong>
+                </div>
             </header>
-            <div class="work-lane__cards" tabindex="0" role="region" aria-label="@OpsText["AgentWorkBoardStateResultsLabel", AgentWorkRoutes.State(state)]">
+            <div class="work-lane__tools">
+                @if (total > 0)
+                {
+                    <small>@(PerStatePages && items.Length > 0
+                        ? OpsText["AgentWorkBoardRange", LocalNumber.Integer(Data.Skip + 1), LocalNumber.Integer(Data.Skip + items.Length), LocalNumber.Integer(total)]
+                        : OpsText["AgentWorkBoardPageCount", LocalNumber.Integer(items.Length)])</small>
+                }
+                <a class="work-link" href="@StatePath(state)" aria-label="@OpsText["AgentWorkBoardViewStateLabel", stateName]">
+                    @OpsText["AgentWorkBoardViewState"] <WorkBoardIcon Name="arrow" />
+                </a>
+            </div>
+            @if (PerStatePages && total > 0 && (Data.Skip > 0 || (long)Data.Skip + Data.Take < total))
+            {
+                <nav class="work-lane__pagination" aria-label="@OpsText["AgentWorkBoardStatePageLabel", stateName]">
+                    @if (Data.Skip > 0)
+                    {
+                        <a class="work-link" href="@StatePath(state, Math.Max(0, Data.Skip - Data.Take))"><WorkBoardIcon Name="previous" />@OpsText["AgentWorkBoardPrevious"]</a>
+                    }
+                    @if ((long)Data.Skip + Data.Take < total)
+                    {
+                        <a class="work-link" href="@StatePath(state, Data.Skip + Data.Take)">@OpsText["AgentWorkBoardNext"]<WorkBoardIcon Name="next" /></a>
+                    }
+                </nav>
+            }
+            <div class="work-lane__cards" tabindex="@(items.Length > 0 ? "0" : null)" role="region" aria-label="@OpsText["AgentWorkBoardStateResultsLabel", stateName]">
                 @if (items.Length == 0)
                 {
-                    <p class="work-lane__empty">@(total > 0 ? (PerStatePages ? OpsText["AgentWorkBoardEmptyPage"].Value : OpsText["AgentWorkBoardOtherPage"].Value) : OpsText["AgentWorkBoardEmptyState"].Value)</p>
+                    <p class="work-lane__empty">
+                        <WorkBoardIcon Name="inbox" />
+                        <span>@(total > 0 ? OpsText[PerStatePages ? "AgentWorkBoardEmptyPage" : "AgentWorkBoardOtherPage"] : OpsText["AgentWorkBoardEmptyState"])</span>
+                    </p>
                 }
                 @foreach (var item in items)
                 {
-                    <article class="work-card" data-testid="agent-work-item" @key="(item.Kind,item.Id)">
-                        <h3>@item.Title</h3><span class="work-area">@AgentWorkRoutes.Area(item.Responsibility)</span><p>@item.Objective</p>
-                        <dl><dt>@OpsText["AgentWorkBoardHuman"]</dt><dd>@item.AccountableHuman</dd><dt>@OpsText["AgentWorkBoardAgents"]</dt><dd>@(item.Agents.Count>0?string.Join(", ",item.Agents.Select(x=>x.Name)):OpsText["AgentWorkBoardNoAgent"].Value)</dd><dt>@OpsText["AgentWorkBoardLastUpdate"]</dt><dd>@LocalDateTime.DateTime(item.UpdatedUtc)</dd></dl>
-                        <div class="work-card__dependency"><span>@OpsText["AgentWorkBoardDependency"]</span><p>@item.Dependency</p></div>
-                        <a href="@AgentWorkRoutes.Detail(item.Kind,item.Id,Data.CompanyId,Location)">@OpsText["AgentWorkBoardOpen"]</a>
+                    <article class="work-card" data-testid="agent-work-item" @key="(item.Kind, item.Id)">
+                        <h3>@item.Title</h3>
+                        <span class="work-area"><WorkBoardIcon Name="area" />@AgentWorkRoutes.Area(item.Responsibility)</span>
+                        @if (!string.IsNullOrWhiteSpace(item.Objective) && !string.Equals(item.Title?.Trim(), item.Objective.Trim(), StringComparison.Ordinal))
+                        {
+                            <p class="work-card__objective">@item.Objective</p>
+                        }
+                        <dl class="work-card__facts">
+                            <div>
+                                <dt><WorkBoardIcon Name="person" />@OpsText["AgentWorkBoardHuman"]</dt>
+                                <dd>@item.AccountableHuman</dd>
+                            </div>
+                            <div>
+                                <dt><WorkBoardIcon Name="agents" />@OpsText["AgentWorkBoardAgents"]</dt>
+                                <dd>
+                                    @if (item.Agents.Count == 0)
+                                    {
+                                        @OpsText["AgentWorkBoardNoAgent"]
+                                    }
+                                    else
+                                    {
+                                        <ul class="work-card__agents list-unstyled">
+                                            @foreach (var agent in item.Agents)
+                                            {
+                                                <li>
+                                                    <AgentPortrait AvatarUrl="@agent.AvatarUrl" DisplayName="@agent.Name" Department="@item.Responsibility" Compact="true" />
+                                                    <span>@agent.Name</span>
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                </dd>
+                            </div>
+                            <div>
+                                <dt><WorkBoardIcon Name="clock" />@OpsText["AgentWorkBoardLastUpdate"]</dt>
+                                <dd>@LocalDateTime.DateTime(item.UpdatedUtc)</dd>
+                            </div>
+                        </dl>
+                        <div class="work-card__dependency">
+                            <WorkBoardIcon Name="dependency" />
+                            <div><strong>@OpsText["AgentWorkBoardDependency"]</strong><p>@item.Dependency</p></div>
+                        </div>
+                        <a class="work-link work-card__open" href="@AgentWorkRoutes.Detail(item.Kind, item.Id, Data.CompanyId, Location)">
+                            @OpsText["AgentWorkBoardOpen"] <WorkBoardIcon Name="arrow" />
+                        </a>
                     </article>
                 }
             </div>
@@ -47,6 +119,18 @@
     [Parameter] public bool PerStatePages { get; set; }
     private static readonly string[] BoardStates = [AgentWorkStates.Planned, AgentWorkStates.Active, AgentWorkStates.AwaitingApproval,
         AgentWorkStates.Blocked, AgentWorkStates.Failed, AgentWorkStates.Paused, AgentWorkStates.Completed];
+    private static string StateIcon(string state) => state switch
+    {
+        AgentWorkStates.Planned => "calendar",
+        AgentWorkStates.Active => "play",
+        AgentWorkStates.AwaitingApproval => "approval",
+        AgentWorkStates.Blocked => "blocked",
+        AgentWorkStates.Failed => "warning",
+        AgentWorkStates.Paused => "pause",
+        AgentWorkStates.Completed => "check",
+        _ => "info"
+    };
+
     private string StatePath(string state, int skip = 0) => DashboardRoutes.WithQuery(
         AgentWorkRoutes.Board(new Uri(Location).PathAndQuery, Data.CompanyId) ?? $"/agents/staff?companyId={Data.CompanyId:D}",
         ("state", state), ("skip", skip.ToString(System.Globalization.CultureInfo.InvariantCulture)));

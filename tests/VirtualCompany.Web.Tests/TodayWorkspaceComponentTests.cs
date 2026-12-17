@@ -56,7 +56,7 @@ public sealed class TodayWorkspaceComponentTests
         Assert.Empty(cut.FindAll("[data-testid='today-lens-picker']"));
         cut.Find("[data-testid='sales-today-section']");
         Assert.Empty(cut.FindAll("[data-testid='finance-today-section']"));
-        Assert.Contains("Sales", cut.Find(".today-section-heading").TextContent);
+        Assert.Contains("Sales", cut.Find("[data-testid='today-priority'][data-area='sales'] .dashboard-priority__meta").TextContent);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class TodayWorkspaceComponentTests
         using var context = new TestContext().AddVirtualCompanyWebPresentationServices();
         var cut = Render(context, CreateOwnerWorkspace());
 
-        var route = cut.Find("[data-testid='today-priority'] .today-priority__button").GetAttribute("href");
+        var route = cut.Find("[data-testid='today-priority'] .dashboard-priority__action").GetAttribute("href");
 
         Assert.Contains($"companyId={CompanyId:D}", route, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(DashboardRoutes.EnsureWorkspaceContext(CreateOwnerWorkspace().Priorities[0].DeepLink, CompanyId, DashboardRoutes.BuildTodayPath(CompanyId, "company")), route);
@@ -142,12 +142,12 @@ public sealed class TodayWorkspaceComponentTests
             Priorities = [workspace.Priorities[1] with { DeepLink = dealPath }]
         };
         var cut = Render(context, workspace);
-        var review = cut.Find(".today-priority__button").GetAttribute("href")!;
+        var review = cut.Find(".dashboard-priority__action").GetAttribute("href")!;
         Assert.StartsWith(dealPath + "?", review, StringComparison.Ordinal);
         var query = System.Web.HttpUtility.ParseQueryString(new Uri("http://localhost" + review).Query);
         Assert.Equal(CompanyId.ToString("D"), query["companyId"]);
         Assert.Equal(DashboardRoutes.BuildTodayPath(CompanyId, "sales"), query["returnUrl"]);
-        Assert.Empty(cut.FindAll("[data-testid='today-priority-evidence']"));
+        Assert.Empty(cut.FindAll(".dashboard-priority__details[open]"));
         Assert.Equal(DashboardRoutes.BuildTodayPath(CompanyId, "sales"),
             SalesJourneyRoutes.Back("http://localhost" + review, CompanyId));
         var salesReview = cut.Find("[data-testid='sales-today-section'] .today-feature__action").GetAttribute("href")!;
@@ -171,13 +171,13 @@ public sealed class TodayWorkspaceComponentTests
         var cut = context.RenderComponent<TodayWorkspace>(p => p.Add(x => x.CompanyId, CompanyId)
             .Add(x => x.Workspace, workspace)
             .Add(x => x.ActionSelected, EventCallback.Factory.Create<DashboardActionTelemetryContext>(this, value => recorded = value)));
-        var review = cut.Find(".today-priority__button");
+        var review = cut.Find(".dashboard-priority__action");
         var expected = DashboardRoutes.EnsureWorkspaceContext(source, CompanyId, DashboardRoutes.BuildTodayPath(CompanyId, lens));
         Assert.Equal(expected, review.GetAttribute("href"));
         review.Click();
         Assert.NotNull(recorded);
         Assert.Equal(expected, recorded!.Target);
-        Assert.Empty(cut.FindAll("[data-testid='today-priority-evidence']"));
+        Assert.Empty(cut.FindAll(".dashboard-priority__details[open]"));
     }
 
     [Theory]
@@ -191,7 +191,7 @@ public sealed class TodayWorkspaceComponentTests
         workspace = workspace with { ActiveLens = lens, Priorities = [workspace.Priorities[0] with { DeepLink = "" }] };
         var cut = Render(context, workspace);
         Assert.Equal(DashboardRoutes.EnsureWorkspaceContext(CompanyHealthPresentation.Route(CompanyId, workspace.Priorities[0].Lens), CompanyId, DashboardRoutes.BuildTodayPath(CompanyId, lens)),
-            cut.Find(".today-priority__button").GetAttribute("href"));
+            cut.Find(".dashboard-priority__action").GetAttribute("href"));
     }
 
     [Fact]
@@ -286,10 +286,11 @@ public sealed class TodayWorkspaceComponentTests
 
         Assert.Contains("@media (max-width: 1100px)", css, StringComparison.Ordinal);
         Assert.Contains(".today-rail { grid-template-columns: repeat(2", css, StringComparison.Ordinal);
-        Assert.Contains(".today-controls { grid-template-columns: 1fr; }", css, StringComparison.Ordinal);
+        Assert.Contains(".today-controls > * { flex-basis: 100%; }", css, StringComparison.Ordinal);
         Assert.Contains("@media (max-width: 560px)", css, StringComparison.Ordinal);
         Assert.Contains(".today-rail { grid-template-columns: 1fr", css, StringComparison.Ordinal);
-        Assert.Contains("min-height: 44px", css, StringComparison.Ordinal);
+        var priorityStyles = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "VirtualCompany.Web", "Components", "Dashboard", "DashboardPriorityPanel.razor.css"));
+        Assert.Contains(".dashboard-priority__action { grid-column: 2; justify-self: start; min-height: 44px; }", priorityStyles, StringComparison.Ordinal);
     }
 
     [Theory]

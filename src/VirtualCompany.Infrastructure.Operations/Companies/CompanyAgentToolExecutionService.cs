@@ -3,12 +3,17 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Auditing;
+using VirtualCompany.Application.Chat;
 using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
+using VirtualCompany.Application.Mailbox;
+using VirtualCompany.Application.Workflows;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Infrastructure.Auth;
 using VirtualCompany.Infrastructure.Observability;
 using VirtualCompany.Infrastructure.Persistence;
 using VirtualCompany.Infrastructure.Tenancy;
@@ -16,8 +21,32 @@ using VirtualCompany.Shared;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
-public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionService, IFinanceDurableToolExecutionService, IAgentToolPolicyPreviewService, IDurableTaskToolExecutionService
+public sealed partial class CompanyAgentToolExecutionService : IAgentToolExecutionService, IFinanceDurableToolExecutionService, IAgentToolPolicyPreviewService, IDurableTaskToolExecutionService
 {
+    internal const string SharedChatMessageKey = "sharedChatMessageId";
+
+    internal async Task ExecuteSharedChatToolAsync(Guid companyId, Guid agentId, Guid messageId,
+        ExecuteAgentToolCommand command, CancellationToken ct, SharedAgentChatTools.Stage stage = SharedAgentChatTools.Stage.Primary)
+    {
+        var actor = await ResolveSharedChatActorAsync(companyId, agentId, messageId, ct)
+            ?? throw new UnauthorizedAccessException("The originating chat membership or recipient is unavailable.");
+        using var origin = _persistedActor.Begin(companyId, actor);
+        await ExecuteCoreAsync(companyId, agentId, command, actor, ct, messageId, stage);
+    }
+
+    internal async Task<Guid?> ResolveSharedChatActorAsync(Guid companyId, Guid agentId, Guid messageId, CancellationToken ct)
+    {
+        var message = await CompanySharedAgentChatService.ChannelMessages(_dbContext, companyId)
+            .SingleOrDefaultAsync(row => row.Id == messageId && row.SenderType == ChatSenderTypes.User, ct);
+        if (message?.SenderId is not Guid actorId ||
+            CompanySharedAgentChatService.Recipient(message) is Guid recipient && recipient != agentId)
+            return null;
+
+        using var origin = _persistedActor.Begin(companyId, actorId);
+        var membership = await _companyMembershipContextResolver.ResolveAsync(companyId, ct);
+        return membership is { Status: CompanyMembershipStatus.Active } && membership.UserId == actorId ? actorId : null;
+    }
+
     // The explanation uses the executor's existing profile, permission adapters, actor checks and
     // guardrail. No execution attempt, approval, audit write or provider call is created by this read.
     public async Task<AgentToolPolicyPreviewDto> PreviewAsync(Guid companyId, Guid agentId, CancellationToken token)
@@ -47,8 +76,10 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
             }
             var command = new ExecuteAgentToolCommand(tool.ToolName, tool.ActionType, tool.Scope, new(), null, null, null);
             var risk = await ResolveFinanceRiskContextAsync(companyId, command, token);
+            var (toolPermissions, toolScopes) = tool.Scope == AgentMailboxEmailTools.Scope
+                ? ResolvePolicyBoundaries(profile, authority, tool) : (permissions, scopes);
             var decision = _policyGuardrailEngine.Evaluate(new(companyId, agentId, profile.CompanyId,
-                profile.Status, profile.AutonomyLevel, profile.CanReceiveAssignments, permissions, scopes,
+                profile.Status, profile.AutonomyLevel, profile.CanReceiveAssignments, toolPermissions, toolScopes,
                 profile.ApprovalThresholds, profile.EscalationRules, tool.ToolName, action, tool.Scope, new Dictionary<string, JsonNode?>(),
                 null, null, null, IsSensitiveAction(tool.ToolName, false), Guid.Empty, "authority-explanation",
                 IsTrustedToolApprovalRequired(tool.ToolName), profile.TriggerLogic, risk));
@@ -70,6 +101,10 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
     private readonly IFinanceAgentAuthorizationService _financeAgentAuthorizationService;
     private readonly IAgentEffectiveAuthorityResolver _effectiveAuthorityResolver;
     private readonly ITaskTypePolicyEvaluator _taskPolicies;
+    private readonly IDistributedLockProvider _approvalLocks;
+    private readonly PersistedCompanyActorScope _persistedActor;
+    private readonly ILogger<CompanyAgentToolExecutionService>? _logger;
+    private readonly IAgentEmailDraftService? _emailDrafts;
 
     public CompanyAgentToolExecutionService(
         VirtualCompanyDbContext dbContext,
@@ -82,7 +117,11 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
         ICorrelationContextAccessor correlationContextAccessor,
         IFinanceAgentAuthorizationService financeAgentAuthorizationService,
         IAgentEffectiveAuthorityResolver effectiveAuthorityResolver,
-        ITaskTypePolicyEvaluator taskPolicies)
+        ITaskTypePolicyEvaluator taskPolicies,
+        IDistributedLockProvider approvalLocks,
+        PersistedCompanyActorScope? persistedActor = null,
+        ILogger<CompanyAgentToolExecutionService>? logger = null,
+        IAgentEmailDraftService? emailDrafts = null)
     {
         _dbContext = dbContext;
         _companyMembershipContextResolver = companyMembershipContextResolver;
@@ -95,6 +134,10 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
         _financeAgentAuthorizationService = financeAgentAuthorizationService;
         _effectiveAuthorityResolver = effectiveAuthorityResolver;
         _taskPolicies = taskPolicies;
+        _approvalLocks = approvalLocks;
+        _persistedActor = persistedActor ?? new();
+        _logger = logger;
+        _emailDrafts = emailDrafts;
     }
 
     public async Task<ExecuteAgentToolResultDto> ExecuteAsync(
@@ -126,7 +169,8 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
         Guid agentId,
         ExecuteAgentToolCommand command,
         Guid? durableActorUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Guid? sharedChatMessageId = null,
+        SharedAgentChatTools.Stage sharedChatStage = SharedAgentChatTools.Stage.Primary)
     {
         ExecuteAgentToolCommandValidator.ValidateAndThrow(command);
         if (command.TaskId.HasValue && await _dbContext.Set<DecisionWorkOrigin>().IgnoreQueryFilters()
@@ -134,7 +178,8 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
             throw new UnauthorizedAccessException("Planning follow-ups are human work. Use a separately authorized action workflow for agent execution.");
         var correlationId = CreateCorrelationId(command.CorrelationId);
         var startedAtUtc = DateTime.UtcNow;
-        var executionId = Guid.NewGuid();
+        var executionId = sharedChatMessageId is { } chatMessageId
+            ? SharedAgentChatTools.ExecutionId(companyId, chatMessageId, sharedChatStage) : Guid.NewGuid();
         var actionType = ToolActionTypeValues.Parse(command.ActionType);
         var actionTypeValue = actionType.ToStorageValue();
         var toolVersion = ResolveToolVersion(command.ToolName);
@@ -155,6 +200,20 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
             toolVersion: toolVersion);
 
         _dbContext.ToolExecutionAttempts.Add(attempt);
+        if (sharedChatMessageId.HasValue)
+        {
+            // Reserve the execution before the outbox can reach a provider. The primary key also
+            // prevents a duplicate claimant from running a different plan for this chat turn.
+            try { await _dbContext.SaveChangesAsync(cancellationToken); }
+            catch (DbUpdateException)
+            {
+                _dbContext.Entry(attempt).State = EntityState.Detached;
+                if (!await _dbContext.ToolExecutionAttempts.AsNoTracking()
+                    .AnyAsync(row => row.CompanyId == companyId && row.Id == executionId, cancellationToken))
+                    throw;
+                throw new SharedChatToolAlreadyStartedException();
+            }
+        }
 
         VirtualCompany.Application.Auth.ResolvedCompanyMembershipContext? membership = null;
         FinanceAgentAuthorizationDecisionDto? actorAuthorization = null;
@@ -208,6 +267,10 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
             actorUserId = actorAuthorization.ActorId!.Value;
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
+        else if (sharedChatMessageId.HasValue)
+        {
+            actorUserId = durableActorUserId!.Value;
+        }
         else
         {
             membership = durableActorUserId.HasValue ? await RequirePersistedTaskActorAsync(companyId,agentId,command.TaskId,durableActorUserId.Value,cancellationToken) : await RequireMembershipAsync(companyId, cancellationToken);
@@ -217,22 +280,30 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
         var runtimeProfile = await _agentRuntimeProfileResolver.GetCurrentProfileAsync(companyId, agentId, cancellationToken);
         var effectiveAuthority = await _effectiveAuthorityResolver.ResolveAsync(companyId, agentId, cancellationToken);
         var requestedAuthority = effectiveAuthority.Find(command.ToolName, actionType, command.Scope);
-        var enforceEffectiveAuthority = IsLauraFinanceAgent(runtimeProfile) ||
+        var mailboxAuthority = string.Equals(command.Scope, AgentMailboxEmailTools.Scope, StringComparison.OrdinalIgnoreCase);
+        var chatProfileDenies = sharedChatMessageId.HasValue && IsSharedChatToolExplicitlyDenied(
+            runtimeProfile.ConfiguredToolPermissions ?? runtimeProfile.ToolPermissions, command.ToolName, actionTypeValue);
+        var enforceEffectiveAuthority = sharedChatMessageId.HasValue || mailboxAuthority || IsLauraFinanceAgent(runtimeProfile) ||
+                                        string.Equals(command.ToolName, StaticCompanyToolRegistry.SalesPipelineSummary, StringComparison.OrdinalIgnoreCase) ||
+                                        string.Equals(command.ToolName, StaticCompanyToolRegistry.SalesCatalogRead, StringComparison.OrdinalIgnoreCase) ||
+                                        string.Equals(command.ToolName, StaticCompanyToolRegistry.MarketingCatalogRead, StringComparison.OrdinalIgnoreCase) ||
                                         IsFinanceTool(command.ToolName) ||
                                         DocumentKnowledgeToolNames.IsRepositoryReadTool(command.ToolName);
         var staleAuthority = (!string.IsNullOrWhiteSpace(command.ExpectedAuthorityVersion) &&
                               !string.Equals(command.ExpectedAuthorityVersion, effectiveAuthority.AuthorityVersion, StringComparison.Ordinal)) ||
                              (!string.IsNullOrWhiteSpace(command.ExpectedAuthorityHash) &&
                               !string.Equals(command.ExpectedAuthorityHash, effectiveAuthority.AuthorityHash, StringComparison.Ordinal));
-        if (staleAuthority || (enforceEffectiveAuthority && (requestedAuthority is null || !requestedAuthority.IsUsable)))
+        if (staleAuthority || chatProfileDenies || (enforceEffectiveAuthority && (requestedAuthority is null || !requestedAuthority.IsUsable)))
         {
             var reasonCode = staleAuthority
                 ? AgentAuthorityReasonCodes.Stale
-                : requestedAuthority?.ReasonCode ?? AgentAuthorityReasonCodes.ConfigurationRequired;
+                : chatProfileDenies ? AgentAuthorityReasonCodes.ExplicitlyDenied
+                    : requestedAuthority?.ReasonCode ?? AgentAuthorityReasonCodes.ConfigurationRequired;
             var policyReasonCode = staleAuthority ? reasonCode : ToGuardrailCompatibleReasonCode(reasonCode);
             var explanation = staleAuthority
                 ? "The effective agent authority changed after this request was prepared. Refresh and review it again."
-                : requestedAuthority?.Explanation ?? "The requested tool is not present in the effective agent authority.";
+                : chatProfileDenies ? "The persisted agent profile explicitly denies this chat tool or action."
+                    : requestedAuthority?.Explanation ?? "The requested tool is not present in the effective agent authority.";
             var authorityDecision = ToEffectiveAuthorityPolicyDecision(
                 companyId, agentId, executionId, command, actionType, correlationId,
                 effectiveAuthority, policyReasonCode, explanation);
@@ -252,8 +323,12 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
                 EffectiveAuthorityHash: effectiveAuthority.AuthorityHash);
         }
 
-        var (toolPermissions, dataScopes) = ResolvePolicyBoundaries(runtimeProfile, effectiveAuthority);
-        var financeRiskContext = await ResolveFinanceRiskContextAsync(companyId, command, cancellationToken);
+        var (toolPermissions, dataScopes) = ResolvePolicyBoundaries(
+            runtimeProfile, effectiveAuthority, sharedChatMessageId.HasValue || mailboxAuthority ? requestedAuthority : null);
+        var supplierBillPosting = command.ToolName.Equals(SupplierBillAccountingAgentToolIds.PostApproved, StringComparison.OrdinalIgnoreCase);
+        var financeRiskContext = supplierBillPosting
+            ? await FinanceApprovalContinuationBinding.BuildRiskContextAsync(_dbContext, attempt, cancellationToken)
+            : await ResolveFinanceRiskContextAsync(companyId, command, cancellationToken);
         var policyRequest = new PolicyEvaluationRequest(
             companyId,
             agentId,
@@ -275,7 +350,7 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
             command.SensitiveAction,
             executionId,
             correlationId,
-            IsTrustedToolApprovalRequired(command.ToolName),
+            IsTrustedToolApprovalRequired(command.ToolName) || sharedChatMessageId.HasValue,
             CloneNodes(runtimeProfile.TriggerLogic),
             financeRiskContext);
 
@@ -346,12 +421,44 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
                 EffectiveAuthorityHash: effectiveAuthority.AuthorityHash);
         }
 
+        if (supplierBillPosting && financeRiskContext?.BackendVerified != true)
+            return await BlockSupplierBillPostingAsync(attempt, decision, cancellationToken);
+
         if (string.Equals(decision.Outcome, PolicyDecisionOutcomeValues.RequireApproval, StringComparison.OrdinalIgnoreCase))
         {
+            AgentEmailDraftView? mailboxDraft = null;
+            if (AgentMailboxApprovalMaterial.IsSend(command.ToolName))
+            {
+                try
+                {
+                    if (_emailDrafts is null)
+                        throw new AgentEmailDraftException("mailbox_service_unavailable");
+                    mailboxDraft = await AgentMailboxApprovalMaterial.RequireReadyForApprovalAsync(_emailDrafts,
+                        companyId, actorUserId, attempt.RequestPayload, cancellationToken);
+                }
+                catch (Exception ex) when (ex is AgentEmailDraftException or UnauthorizedAccessException)
+                {
+                    var code = ex is AgentEmailDraftException draftError ? draftError.ReasonCode : "mailbox_access_denied";
+                    var summary = MailboxToolMessages.Explain(code);
+                    var failed = ToolExecutionResult.Failed(command.ToolName, actionType,
+                        ToolExecutionStatus.Failed.ToStorageValue(), code, summary,
+                        new() { ["userSafeSummary"] = JsonValue.Create(summary) });
+                    attempt.MarkFailed(serializedDecision, failed.ToStructuredPayload());
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    return new ExecuteAgentToolResultDto(attempt.Id, attempt.Status.ToStorageValue(), null,
+                        decision, failed.ToStructuredPayload(), summary,
+                        EffectiveAuthorityVersion: effectiveAuthority.AuthorityVersion,
+                        EffectiveAuthorityHash: effectiveAuthority.AuthorityHash);
+                }
+            }
+
             FinanceAgentAuthorityTelemetry.RecordApproval(command.ToolName, "approval_required",
                 decision.ReasonCodes.FirstOrDefault() ?? "approval_required");
             var thresholdContext = BuildThresholdContext(command, decision, effectiveAuthority);
+            if (sharedChatMessageId is { } proposedMessageId)
+                thresholdContext[SharedChatMessageKey] = JsonValue.Create(proposedMessageId.ToString("D"));
             var approvalRequestId = Guid.NewGuid();
+            await using var postingApprovalLock = await AcquireSupplierBillPostingApprovalLockAsync(attempt, cancellationToken);
             if (_companyToolRegistry.TryGetTool(command.ToolName, out var approvalTool) &&
                 approvalTool.FinanceRiskClassification is not null)
             {
@@ -367,6 +474,22 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
                     decision.Audit?.EvaluatedAtUtc ?? DateTime.UtcNow,
                     cancellationToken,
                     command.FinanceAutonomyContext);
+                if (supplierBillPosting && !FinanceApprovalContinuationBinding.HasApprovedSupplierBillPostingTarget(approvalBinding))
+                    return await BlockSupplierBillPostingAsync(attempt, decision, cancellationToken);
+
+                if (postingApprovalLock is not null &&
+                    await FindSupplierBillPostingApprovalAsync(attempt, actorUserId, approvalBinding, cancellationToken) is { } existing)
+                {
+                    attempt.MarkAwaitingApproval(existing.Approval.Id, serializedDecision,
+                        new Dictionary<string, JsonNode?> { [ReusedPostingExecutionKey] = JsonValue.Create(existing.Attempt.Id) });
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    return new ExecuteAgentToolResultDto(
+                        existing.Attempt.Id, existing.Attempt.Status.ToStorageValue(), existing.Approval.Id,
+                        decision, existing.Attempt.ResultPayload, BuildCallerMessage(decision),
+                        CloneNodes(existing.Approval.DecisionChain), ActorAuthorization: actorAuthorization,
+                        EffectiveAuthorityVersion: effectiveAuthority.AuthorityVersion,
+                        EffectiveAuthorityHash: effectiveAuthority.AuthorityHash);
+                }
                 thresholdContext["approvalBinding"] = approvalBinding;
                 thresholdContext["normalizedPayloadHash"] = approvalBinding["normalizedPayloadHash"]?.DeepClone();
                 thresholdContext["targetSnapshotHash"] = approvalBinding["targetSnapshotHash"]?.DeepClone();
@@ -388,6 +511,9 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
                 null);
             var decisionChain = BuildApprovalDecisionChain(command, decision, approvalRequest.Id, attempt.Id, actorUserId,
                 effectiveAuthority);
+            if (mailboxDraft is not null)
+                decisionChain["reviewMaterialHash"] = JsonValue.Create(ApprovalReviewMaterialHasher.ComputeHash(approvalRequest,
+                    AgentMailboxApprovalMaterial.ReviewMaterial(attempt, mailboxDraft)));
             approvalRequest.SetDecisionChain(decisionChain);
             var structuredResult = ToolExecutionResult.Failed(
                 command.ToolName,
@@ -546,6 +672,7 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            _logger?.LogError(ex, "Registered tool {ToolName} execution {ExecutionId} failed.", command.ToolName, executionId);
             var failedResult = ToolExecutionResult.Failed(
                 command.ToolName,
                 actionType,
@@ -744,10 +871,21 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
 
     private (Dictionary<string, JsonNode?> ToolPermissions, Dictionary<string, JsonNode?> DataScopes) ResolvePolicyBoundaries(
         AgentRuntimeProfileDto runtimeProfile,
-        AgentEffectiveAuthorityDto effectiveAuthority)
+        AgentEffectiveAuthorityDto effectiveAuthority,
+        EffectiveAgentToolAuthorityDto? verifiedChatAuthority = null)
     {
         var toolPermissions = CloneNodes(runtimeProfile.ToolPermissions);
         var dataScopes = CloneNodes(runtimeProfile.DataScopes);
+        if (verifiedChatAuthority is { IsUsable: true } grant)
+        {
+            // The chat request passed the exact tool/action/scope authority and version checks before this projection.
+            // Keep the profile's denial rules and avoid applying legacy role-wide scopes to the approved combination.
+            toolPermissions["allowed"] = ToJsonArray([grant.ToolName]);
+            toolPermissions["actions"] = ToJsonArray([grant.ActionType]);
+            dataScopes[grant.ActionType] = ToJsonArray([grant.Scope]);
+            return (toolPermissions, dataScopes);
+        }
+
         var repositoryAuthorities = effectiveAuthority.Tools
             .Where(authority =>
                 authority.IsUsable &&
@@ -858,6 +996,22 @@ public sealed class CompanyAgentToolExecutionService : IAgentToolExecutionServic
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         target[key] = ToJsonArray(merged);
+    }
+
+    internal static bool IsSharedChatToolExplicitlyDenied(
+        IReadOnlyDictionary<string, JsonNode?> permissions, string toolName, string action) =>
+        ReadJsonStrings(permissions.GetValueOrDefault("denied"))
+            .Any(value => string.Equals(value.Trim(), toolName, StringComparison.OrdinalIgnoreCase)) ||
+        ReadJsonStrings(permissions.GetValueOrDefault("deniedActions"))
+            .Any(value => string.Equals(value.Trim(), action, StringComparison.OrdinalIgnoreCase));
+
+    internal async Task<bool> IsSharedChatToolExplicitlyDeniedAsync(
+        Guid companyId, Guid agentId, string toolName, string action, CancellationToken ct)
+    {
+        var permissions = await _dbContext.Agents.AsNoTracking()
+            .Where(item => item.CompanyId == companyId && item.Id == agentId)
+            .Select(item => item.Tools).SingleOrDefaultAsync(ct);
+        return permissions is null || IsSharedChatToolExplicitlyDenied(permissions, toolName, action);
     }
 
     private static void RemovePermissionValues(

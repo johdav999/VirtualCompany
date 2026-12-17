@@ -1,0 +1,34 @@
+@using VirtualCompany.Shared.Contracts.Products
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Marketing.MarketingOutcomeResources> Text
+
+<article class="campaign-catalog vc-panel">
+    @if (Offer.ArtworkUrl is { Length: > 0 } artwork)
+    {
+        <img src="@artwork" alt="" loading="lazy" referrerpolicy="no-referrer" />
+    }
+    <div>
+        <h3>@Offer.ProductName</h3>
+        <strong>@Offer.Name</strong>
+        @if (Unavailable || !Offer.IsAvailable)
+        {
+            <p class="text-warning-emphasis" role="alert">@Text["CampaignOfferingUnavailable"]</p>
+        }
+        else
+        {
+            <p class="text-success">@Text["CatalogApproved", Offer.Revision]</p>
+        }
+        <p>@Offer.Summary</p>
+        <p>@Offer.Conditions @Offer.Limitations</p>
+        @if (Offer.Amount is decimal amount)
+        {
+            <p>@amount.ToString("N2") @Offer.Currency / @Offer.Unit</p>
+        }
+        <a href="@($"/products?companyId={CompanyId:D}&revisionId={Offer.RevisionId:D}")">@Text["ViewCatalog"]</a>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter, EditorRequired] public OfferingRevisionDto Offer { get; set; } = default!;
+    [Parameter] public bool Unavailable { get; set; }
+}

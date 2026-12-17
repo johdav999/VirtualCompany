@@ -42,12 +42,40 @@ public sealed class SupportSlaPolicyService : ISupportSlaPolicyService
         .Select(Map)
         .ToList();
 
+    public async Task<IReadOnlyList<SupportCustomerTierDto>> FindCustomersAsync(Guid companyId, string? search, CancellationToken cancellationToken)
+    {
+        var query = _dbContext.CustomerCompanies.AsNoTracking().Where(x => x.CompanyId == companyId && !x.IsDeleted);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.Name.Contains(search.Trim()));
+        return await query.OrderBy(x => x.Name).ThenBy(x => x.Id).Take(50)
+            .Select(x => new SupportCustomerTierDto(x.Id, x.Name, x.SupportTier)).ToListAsync(cancellationToken);
+    }
+
+    public async Task<SupportCustomerTierDto?> SetCustomerTierAsync(Guid companyId, Guid userId, Guid customerId, SetSupportCustomerTierRequest request, CancellationToken cancellationToken)
+    {
+        var customer = await _dbContext.CustomerCompanies.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == customerId && !x.IsDeleted, cancellationToken);
+        if (customer is null) return null;
+        if (request.Tier?.Trim().Length > 80)
+            throw new SupportValidationException(new Dictionary<string,string[]> { [nameof(request.Tier)] = [VirtualCompany.Shared.Contracts.Support.SupportLifecycleText.Get("InvalidTier")] });
+        customer.SetSupportTier(request.Tier);
+        var openCases = await _dbContext.SupportCases.Where(x => x.CompanyId == companyId && x.CustomerCompanyId == customerId &&
+            x.Status != SupportCaseStatuses.Resolved && x.Status != SupportCaseStatuses.Closed).ToListAsync(cancellationToken);
+        foreach (var item in openCases)
+            await SupportCaseTargets.ApplyAsync(this, item, customer.SupportTier, cancellationToken);
+        await _audit.WriteAsync(new AuditEventWriteRequest(companyId, AuditActorTypes.Human, userId, "support.customer_tier.changed", "customer_company",
+            customer.Id.ToString("D"), AuditEventOutcomes.Succeeded, "Customer support agreement updated.", ["support", "settings"]), cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return new(customer.Id, customer.Name, customer.SupportTier);
+    }
+
     public async Task<SupportSlaPolicyDto> UpsertAsync(Guid companyId, Guid userId, UpsertSupportSlaPolicyRequest request, CancellationToken cancellationToken)
     {
         if (request.FirstResponseMinutes <= 0 || request.ResolutionMinutes <= 0 || request.ResolutionMinutes < request.FirstResponseMinutes)
         {
             throw new SupportValidationException(new Dictionary<string, string[]> { [nameof(request.ResolutionMinutes)] = ["Resolution time must be at least the first-response time and both must be positive."] });
         }
+
+        if (request.NextResponseMinutes is <= 0 || request.NextResponseMinutes > request.ResolutionMinutes)
+            throw new SupportValidationException(new Dictionary<string, string[]> { [nameof(request.NextResponseMinutes)] = [VirtualCompany.Shared.Contracts.Support.SupportLifecycleText.Get("InvalidNext")] });
 
         var category = SupportCaseCategories.Normalize(request.Category);
         var priority = SupportPriorities.Normalize(request.Priority);
@@ -77,11 +105,11 @@ public sealed class SupportSlaPolicyService : ISupportSlaPolicyService
         {
             policy = await _dbContext.SupportSlaPolicies.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == policyId, cancellationToken)
                 ?? throw new KeyNotFoundException("SLA policy was not found.");
-            policy.Update(request.Name, category, priority, request.FirstResponseMinutes, request.ResolutionMinutes, tier, request.IsActive, request.TimeBasis, request.RiskThresholdMinutes, recipientRole);
+            policy.Update(request.Name, category, priority, request.FirstResponseMinutes, request.ResolutionMinutes, tier, request.IsActive, request.TimeBasis, request.RiskThresholdMinutes, recipientRole, request.NextResponseMinutes ?? policy.NextResponseMinutes);
         }
         else
         {
-            policy = new SupportSlaPolicy(Guid.NewGuid(), companyId, request.Name, category, priority, request.FirstResponseMinutes, request.ResolutionMinutes, tier, request.IsActive, request.TimeBasis, request.RiskThresholdMinutes, recipientRole);
+            policy = new SupportSlaPolicy(Guid.NewGuid(), companyId, request.Name, category, priority, request.FirstResponseMinutes, request.ResolutionMinutes, tier, request.IsActive, request.TimeBasis, request.RiskThresholdMinutes, recipientRole, request.NextResponseMinutes);
             _dbContext.SupportSlaPolicies.Add(policy);
         }
 
@@ -109,15 +137,17 @@ public sealed class SupportSlaPolicyService : ISupportSlaPolicyService
             .Where(x => x.CompanyId == companyId && x.IsActive && x.Category == category && x.Priority == priority)
             .ToListAsync(cancellationToken);
         var selected = policies
-            .OrderByDescending(x => tier is not null && x.CustomerTier == tier)
+            .OrderByDescending(x => tier is not null && string.Equals(x.CustomerTier, tier, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(x => x.CustomerTier == null)
-            .FirstOrDefault(x => x.CustomerTier == null || x.CustomerTier == tier);
+            .FirstOrDefault(x => x.CustomerTier == null || string.Equals(x.CustomerTier, tier, StringComparison.OrdinalIgnoreCase));
         var defaults = DefaultDurations(priority);
         var first = selected?.FirstResponseMinutes ?? defaults.First;
         var resolution = selected?.ResolutionMinutes ?? defaults.Resolution;
-        var start = startUtc.Kind == DateTimeKind.Utc ? startUtc : startUtc.ToUniversalTime();
+        var start = DateTime.SpecifyKind(startUtc, DateTimeKind.Utc);
         var useBusinessTime = string.Equals(selected?.TimeBasis, "business", StringComparison.OrdinalIgnoreCase);
         var calendar = useBusinessTime ? await GetCalendarAsync(companyId, cancellationToken) : null;
+        var next = selected?.NextResponseMinutes ?? first;
+        var nextDue = calendar is null ? start.AddMinutes(next) : AddBusinessMinutes(start, next, calendar);
         var firstDue = calendar is null ? start.AddMinutes(first) : AddBusinessMinutes(start, first, calendar);
         var resolutionDue = calendar is null ? start.AddMinutes(resolution) : AddBusinessMinutes(start, resolution, calendar);
         return new SupportSlaResolutionDto(
@@ -129,7 +159,7 @@ public sealed class SupportSlaPolicyService : ISupportSlaPolicyService
             resolutionDue,
             selected is null ? "No matching company policy was found, so the documented default target applies." : useBusinessTime ? "Matched the company policy and calculated deadlines in configured working time." : "Matched category, priority, and customer tier using the company SLA policy.",
             selected?.RiskThresholdMinutes ?? Math.Min(240, Math.Max(15, resolution / 4)),
-            selected?.EscalationRecipientRole ?? "support_supervisor");
+            selected?.EscalationRecipientRole ?? "support_supervisor", next, nextDue);
     }
 
     public async Task<SupportBusinessCalendarDto> GetCalendarAsync(Guid companyId, CancellationToken cancellationToken)
@@ -234,5 +264,5 @@ public sealed class SupportSlaPolicyService : ISupportSlaPolicyService
     };
 
     private static SupportSlaPolicyDto Map(SupportSlaPolicy policy) =>
-        new(policy.Id, policy.Name, policy.Category, SupportLabels.Category(policy.Category), policy.Priority, SupportLabels.Priority(policy.Priority), policy.CustomerTier, policy.FirstResponseMinutes, policy.ResolutionMinutes, policy.IsActive, policy.UpdatedUtc, policy.TimeBasis, policy.RiskThresholdMinutes, policy.EscalationRecipientRole);
+        new(policy.Id, policy.Name, policy.Category, SupportLabels.Category(policy.Category), policy.Priority, SupportLabels.Priority(policy.Priority), policy.CustomerTier, policy.FirstResponseMinutes, policy.ResolutionMinutes, policy.IsActive, policy.UpdatedUtc, policy.TimeBasis, policy.RiskThresholdMinutes, policy.EscalationRecipientRole, policy.NextResponseMinutes ?? policy.FirstResponseMinutes);
 }

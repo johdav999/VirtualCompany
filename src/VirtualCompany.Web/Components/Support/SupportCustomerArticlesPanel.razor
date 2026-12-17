@@ -1,0 +1,74 @@
+@using VirtualCompany.Application.Support
+@inject IStringLocalizer<SupportCustomerResources> Text
+@inject IServiceProvider Services
+
+<section class="border rounded p-3 mt-4">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+        <button class="btn btn-link p-0" aria-expanded="@open" @onclick="ToggleAsync"><SupportCaseIcon Name="document" /> @Text["ManageArticles"]</button>
+        <a href="@($"/help/{CompanyId:D}")">@Text["PublicHelp"]</a>
+    </div>
+    @if (open)
+    {
+        @if (notice is not null) { <p role="status" class="mt-2 mb-0">@Text[notice]</p> }
+        @if (data is not null)
+        {
+            @foreach (var article in data.Articles)
+            {
+                <div class="d-flex align-items-center justify-content-between gap-2 border-bottom py-2">
+                    <span>@article.Question</span>
+                    <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => WithdrawAsync(article.Id)">@Text["Withdraw"]</button>
+                </div>
+            }
+            @if (data.Sources.Count == 0) { <p class="mt-3">@Text["NoSources"]</p> }
+            else
+            {
+                <form class="mt-3" @onsubmit="PublishAsync" @onsubmit:preventDefault>
+                    <label class="form-label" for="help-source">@Text["ApprovedSource"]</label>
+                    <select class="form-select" id="help-source" @bind="source"><option value="">@Text["Choose"]</option>@foreach (var s in data.Sources) { <option value="@s.Id">@s.Title</option> }</select>
+                    <label class="form-label mt-2" for="help-question">@Text["PublicQuestion"]</label>
+                    <input class="form-control" id="help-question" maxlength="180" @bind="question" @bind:event="oninput" />
+                    <label class="form-label mt-2" for="help-answer">@Text["PublicAnswer"]</label>
+                    <textarea class="form-control" id="help-answer" rows="3" maxlength="4000" @bind="answer" @bind:event="oninput"></textarea>
+                    <p class="small mt-1">@Text["PublishHint"]</p>
+                    <button class="btn btn-primary" disabled="@(busy || !Guid.TryParse(source, out _) || string.IsNullOrWhiteSpace(question) || string.IsNullOrWhiteSpace(answer))">@Text["Publish"]</button>
+                </form>
+            }
+        }
+    }
+</section>
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    private Guid selected;
+    private SupportCustomerArticleManagement? data;
+    private bool open, busy;
+    private string? notice;
+    private string source = "", question = "", answer = "";
+    private SupportCustomerApiClient Api => Services.GetRequiredService<SupportCustomerApiClient>();
+
+    protected override void OnParametersSet()
+    {
+        if (selected == CompanyId) return;
+        selected = CompanyId; open = false; busy = false; data = null; notice = null; source = question = answer = "";
+    }
+    private async Task ToggleAsync() { open = !open; if (open) await RunAsync(null); }
+    private Task WithdrawAsync(Guid id) => RunAsync(company => Api.WithdrawAsync(company, id, default));
+    private Task PublishAsync() => RunAsync(company => Api.PublishAsync(company, new(Guid.Parse(source), question, answer), default));
+    private async Task RunAsync(Func<Guid, Task>? mutation)
+    {
+        if (busy) return;
+        var company = selected; busy = true; notice = mutation is null ? "Loading" : null;
+        try
+        {
+            if (mutation is not null) await mutation(company);
+            var next = await Api.ManageAsync(company, default);
+            if (selected != company) return;
+            data = next; notice = mutation is null ? null : "Saved";
+            if (mutation is not null) { source = question = answer = ""; }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        { if (selected == company) { data = null; notice = "AdminOnly"; } }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException)
+        { if (selected == company) notice = "Failed"; }
+        finally { if (selected == company) busy = false; }
+    }
+}

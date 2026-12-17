@@ -40,6 +40,43 @@ public sealed class FinanceReportProviderTests
     }
 
     [Fact]
+    public async Task Swedish_profit_report_preserves_source_figures_and_renders_swedish_captions()
+    {
+        var original = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("sv-SE");
+            var source = Statement();
+            var result = await Provider(source).GenerateAsync(Company, Actor, "finance.profit_loss", Parameters, default);
+            Assert.Equal("Resultaträkning", result.Title);
+            var statement = Assert.Single(result.Sections, section => section.Key == "statement");
+            Assert.Contains(statement.Columns, column => column.Key == "amount" && column.Label == "Belopp");
+            var net = Assert.Single(statement.Rows, row => row.Key == "net");
+            Assert.Equal(560000m, net.Cells["amount"].Number);
+            Assert.Equal("SEK", net.Cells["amount"].Currency);
+
+            // The period name and row evidence remain exactly as retained, even for
+            // company-supplied names that happen to match a resource value.
+            var retained = result with { Title = "Profit and loss",
+                Sections = [statement with { Title = "Amount", Columns = [new("amount", "Amount", "money")] }] };
+            var provider = Provider(source);
+            var swedish = provider.LocalizeForExport(retained);
+            Assert.Equal("Resultaträkning", swedish.Title);
+            Assert.Equal("Amount", swedish.Sections[0].Title);
+            Assert.Equal("Belopp", swedish.Sections[0].Columns[0].Label);
+            Assert.Same(retained.Sections[0].Rows, swedish.Sections[0].Rows);
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+            var english = provider.LocalizeForExport(swedish);
+            Assert.Equal("Amount", english.Sections[0].Columns[0].Label);
+            Assert.Equal("Profit and loss", english.Title);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = original;
+        }
+    }
+
+    [Fact]
     public async Task Cost_report_reverses_signed_expenses_and_preserves_comparison_availability()
     {
         var result = await Provider(Statement()).GenerateAsync(Company, Actor, "finance.cost_analysis", Parameters, default);

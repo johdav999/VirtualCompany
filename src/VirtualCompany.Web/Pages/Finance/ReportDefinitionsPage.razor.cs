@@ -126,7 +126,7 @@ public partial class ReportDefinitionsPage : FinancePageBase
         if (Selected is null) return;
         Selected = await FinanceApiClient.CreateReportDefinitionVersionAsync(companyId, Selected.DefinitionId, Selected.VersionId);
         SelectedLine = Selected.Sections.SelectMany(x => x.Lines).FirstOrDefault(); Preview = null;
-        await RefreshDefinitionsAsync(companyId); ActionMessage = "A new editable version was created from the selected version.";
+        await RefreshDefinitionsAsync(companyId); ActionMessage = FinanceText["ANewEditableVersionWasCreatedFrom"].Value;
     });
 
     private async Task PreviewAsync() => await ActAsync(async companyId =>

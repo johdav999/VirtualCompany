@@ -1,0 +1,47 @@
+@inject IStringLocalizer<MarketingRecordResources> RecordText
+
+@if (Job is { } job)
+{
+    @if (job.State == "uploading")
+    {
+        var progress = job.Total > 0 ? Math.Clamp((int)(job.Uploaded * 100d / job.Total), 0, 100) : 0;
+        <p class="record-hint" role="status">@RecordText[job.Busy ? "ProcessingUploading" : "ProcessingUploadPaused", progress]</p>
+        <progress class="w-100" max="100" value="@progress" aria-label="@RecordText["ProcessingUploading", progress]"></progress>
+    }
+    else if (job.State is "queued" or "running" or "completed" or "failed" or "cancelled" or "expired")
+    {
+        <p class="record-hint" role="status">@RecordText[StatusKey(job.State)]</p>
+    }
+    @if (job.Issue is { } issue && issue != "ProcessingFailed")
+    {
+        <p class="record-alert record-error" role="alert">@RecordText[issue]</p>
+    }
+    <div class="record-actions">
+        @if (job.State == "uploading" && !job.Busy && job.Id.HasValue)
+        {
+            <button type="button" class="btn btn-sm btn-outline-primary" data-record-action="process-resume" data-value="@Operation"
+                    disabled="@Disabled">@RecordText["ProcessingResume"]</button>
+        }
+        @if (job.VideoUrl is { } url)
+        {
+            <a class="btn btn-sm btn-outline-primary" href="@url" data-record-server-video download>@RecordText["ProcessingDownload"]</a>
+        }
+        @if (job.Id.HasValue && job.State is not ("cancelled" or "expired"))
+        {
+            <button type="button" class="btn btn-sm btn-outline-danger" data-record-action="process-cancel" data-value="@Operation"
+                    disabled="@Disabled">@RecordText[job.State is "completed" or "failed" ? "ProcessingDelete" : "ProcessingCancel"]</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public MarketingRecord.ProcessingJobState? Job { get; set; }
+    [Parameter, EditorRequired] public string Operation { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+
+    private static string StatusKey(string value) => value switch
+    {
+        "queued" => "ProcessingQueued", "running" => "ProcessingRunning", "completed" => "ProcessingCompleted",
+        "failed" => "ProcessingFailed", "cancelled" => "ProcessingCancelled", _ => "ProcessingExpired"
+    };
+}

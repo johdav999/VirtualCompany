@@ -196,12 +196,17 @@ public sealed class CustomerInvoiceFortnoxActionService : IFinanceCustomerInvoic
         }
     }
 
-    private async Task<FinanceInvoice> LoadInvoiceAsync(Guid companyId, Guid invoiceId, CancellationToken cancellationToken) =>
-        await _dbContext.FinanceInvoices
+    private async Task<FinanceInvoice> LoadInvoiceAsync(Guid companyId, Guid invoiceId, CancellationToken cancellationToken)
+    {
+        var invoice = await _dbContext.FinanceInvoices
             .IgnoreQueryFilters()
+            .AsTracking()
             .Include(x => x.Counterparty)
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == invoiceId, cancellationToken)
-        ?? throw new KeyNotFoundException("Customer invoice was not found.");
+            ?? throw new KeyNotFoundException("Customer invoice was not found.");
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(invoice), FinanceIntegrationProviderKeys.Fortnox);
+        return invoice;
+    }
 
     private static void ValidateCanCreate(FinanceInvoice invoice)
     {

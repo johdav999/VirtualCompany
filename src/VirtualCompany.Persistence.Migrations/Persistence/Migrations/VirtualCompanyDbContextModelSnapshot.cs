@@ -8471,6 +8471,90 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.ToTable("agent_ai_quality_events", (string)null);
                 });
 
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.AgentEmailDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AcceptedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ApprovalRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(12000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CreateOperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DeliveryAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Recipient")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<Guid>("SenderConnectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SenderEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<Guid>("StateStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CompanyId", "UserId", "CreateOperationId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "UserId", "UpdatedUtc");
+
+                    b.ToTable("agent_email_drafts", (string)null);
+                });
+
             modelBuilder.Entity("VirtualCompany.Domain.Entities.AgentExecutionAdmission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9266,7 +9350,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                             SortOrder = 20,
                             TemplateId = "sales",
                             Thresholds = "{\"discount\":{\"maxPercent\":10}}",
-                            Tools = "{\"allowed\":[\"sales.plan_prospecting_run\",\"sales.start_prospecting_run\",\"sales.list_prospects\",\"sales.research_prospect\",\"sales.recommend_prospect_decision\"],\"actions\":[\"read\",\"recommend\",\"execute\"],\"denied\":[],\"deniedActions\":[]}",
+                            Tools = "{\"allowed\":[\"sales.plan_prospecting_run\",\"sales.start_prospecting_run\",\"sales.list_prospects\",\"sales.research_prospect\",\"sales.recommend_prospect_decision\",\"sales.read_product_catalog\"],\"actions\":[\"read\",\"recommend\",\"execute\"],\"denied\":[],\"deniedActions\":[]}",
                             UpdatedUtc = new DateTime(2026, 3, 31, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -9287,7 +9371,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                             SortOrder = 30,
                             TemplateId = "marketing",
                             Thresholds = "{\"budget\":{\"monthlyPaidSpendUsd\":15000}}",
-                            Tools = "{\"allowed\":[\"marketing.read_workspace\",\"marketing.read_objectives\",\"marketing.read_campaigns\",\"marketing.read_content_calendar\",\"marketing.read_audience_evidence\",\"marketing.read_channel_observations\",\"marketing.read_attribution_summary\",\"marketing.search_approved_knowledge\",\"marketing.read_segments\",\"marketing.read_segment_evidence\",\"marketing.prepare_plan\",\"marketing.analyze_audience\",\"marketing.prepare_content_brief\",\"marketing.recommend_campaign_change\",\"marketing.prepare_performance_review\",\"marketing.prepare_experiment\",\"marketing.prepare_operating_review\",\"marketing.prepare_segmentation\",\"marketing.recommend_target_segments\",\"marketing.assess_segment_strategy_impact\"],\"denied\":[],\"actions\":[\"read\",\"recommend\"],\"deniedActions\":[\"execute\"]}",
+                            Tools = "{\"allowed\":[\"marketing.read_workspace\",\"marketing.read_product_catalog\",\"marketing.read_objectives\",\"marketing.read_campaigns\",\"marketing.read_content_calendar\",\"marketing.read_audience_evidence\",\"marketing.read_channel_observations\",\"marketing.read_attribution_summary\",\"marketing.search_approved_knowledge\",\"marketing.read_segments\",\"marketing.read_segment_evidence\",\"marketing.prepare_plan\",\"marketing.analyze_audience\",\"marketing.prepare_content_brief\",\"marketing.recommend_campaign_change\",\"marketing.prepare_performance_review\",\"marketing.prepare_experiment\",\"marketing.prepare_operating_review\",\"marketing.prepare_segmentation\",\"marketing.recommend_target_segments\",\"marketing.assess_segment_strategy_impact\"],\"denied\":[],\"actions\":[\"read\",\"recommend\"],\"deniedActions\":[\"execute\"]}",
                             UpdatedUtc = new DateTime(2026, 3, 31, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -12949,7 +13033,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_bank_transactions_reconciled_amount", "reconciled_amount >= 0 AND reconciled_amount <= ABS(amount)");
 
-                            t.HasCheckConstraint("CK_bank_transactions_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_bank_transactions_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
 
                             t.HasCheckConstraint("CK_bank_transactions_status", "status IN ('unreconciled', 'partially_reconciled', 'reconciled')");
                         });
@@ -13667,6 +13751,258 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogOffering", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("CompanyId", "Id");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("catalog_offerings", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogOfferingRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("ApprovalId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("approval_id");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("channel");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Conditions")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("conditions");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_utc");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("ImportHash")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("import_hash");
+
+                    b.Property<string>("Market")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("market");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("offering_id");
+
+                    b.Property<string>("PriceType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("price_type");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("ProductRevisionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("product_revision_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("TaxBasis")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("tax_basis");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTime?>("ValidFromUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("valid_from_utc");
+
+                    b.Property<DateTime?>("ValidToUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("valid_to_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "ImportHash")
+                        .IsUnique()
+                        .HasFilter("[import_hash] IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "OfferingId", "Revision")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "ProductId", "OfferingId");
+
+                    b.HasIndex("CompanyId", "ProductId", "ProductRevisionId");
+
+                    b.ToTable("catalog_offering_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("company_id");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid?>("SourceDocumentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("source_document_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("catalog_products", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogProductRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ArtworkUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)")
+                        .HasColumnName("artwork_url");
+
+                    b.Property<string>("Capabilities")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("capabilities");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Limitations")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("limitations");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("product_type");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("CompanyId", "Id");
+
+                    b.ToTable("catalog_product_revisions", (string)null);
+                });
+
             modelBuilder.Entity("VirtualCompany.Domain.Entities.CollaborationArtifactHandoff", b =>
                 {
                     b.Property<Guid>("Id")
@@ -14109,7 +14445,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.ToTable("company_bank_accounts", null, t =>
                         {
-                            t.HasCheckConstraint("CK_company_bank_accounts_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_company_bank_accounts_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
                         });
                 });
 
@@ -19972,6 +20308,11 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("nvarchar(32)")
                         .HasColumnName("status");
 
+                    b.Property<string>("SupportTier")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("support_tier");
+
                     b.Property<DateTime>("UpdatedUtc")
                         .HasColumnType("datetime2")
                         .HasColumnName("updated_at");
@@ -23372,6 +23713,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<decimal>("Amount")
+                        .IsConcurrencyToken()
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("amount");
 
@@ -23425,15 +23767,25 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("decimal(5,4)")
                         .HasColumnName("probability");
 
+                    b.Property<Guid?>("SourceInquiryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("source_inquiry_id");
+
                     b.Property<Guid?>("SourceLeadId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("source_lead_id");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)")
                         .HasColumnName("status");
+
+                    b.Property<int>("TermsVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int")
+                        .HasColumnName("terms_version");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -23458,6 +23810,8 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.HasIndex("CompanyId", "CustomerCompanyId");
 
                     b.HasIndex("CompanyId", "PrimaryContactId");
+
+                    b.HasIndex("CompanyId", "SourceInquiryId");
 
                     b.HasIndex("CompanyId", "SourceLeadId");
 
@@ -23586,6 +23940,74 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_deal_intelligence_signals_explanation_required", "LEN(LTRIM(RTRIM(explanation))) > 0");
                         });
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.DealLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<Guid>("DealId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Discount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("OfferingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TaxBasis")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "DealId");
+
+                    b.HasIndex("CompanyId", "OfferingId");
+
+                    b.HasIndex("CompanyId", "RevisionId");
+
+                    b.ToTable("deal_lines", (string)null);
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.DealRiskScoreSnapshot", b =>
@@ -25578,7 +26000,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.ToTable("finance_accounts", null, t =>
                         {
-                            t.HasCheckConstraint("CK_finance_accounts_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_finance_accounts_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
                         });
                 });
 
@@ -25913,7 +26335,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_finance_assets_funding_settlement_status", "funding_settlement_status IN ('unpaid', 'partially_paid', 'paid', 'credited')");
 
-                            t.HasCheckConstraint("CK_finance_assets_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_finance_assets_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
 
                             t.HasCheckConstraint("CK_finance_assets_status", "status IN ('active', 'disposed')");
                         });
@@ -27717,7 +28139,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.ToTable("finance_balances", null, t =>
                         {
-                            t.HasCheckConstraint("CK_finance_balances_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_finance_balances_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
                         });
                 });
 
@@ -27905,7 +28327,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_finance_bills_settlement_status", "settlement_status IN ('unpaid', 'partially_paid', 'paid', 'credited')");
 
-                            t.HasCheckConstraint("CK_finance_bills_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_finance_bills_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
                         });
                 });
 
@@ -28651,7 +29073,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.ToTable("finance_counterparties", null, t =>
                         {
-                            t.HasCheckConstraint("CK_finance_counterparties_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_finance_counterparties_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
                         });
                 });
 
@@ -29664,7 +30086,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_finance_invoices_settlement_status", "settlement_status IN ('unpaid', 'partially_paid', 'paid', 'credited')");
 
-                            t.HasCheckConstraint("CK_finance_invoices_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_finance_invoices_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
                         });
                 });
 
@@ -30080,7 +30502,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.ToTable("finance_transactions", null, t =>
                         {
-                            t.HasCheckConstraint("CK_FinanceTransactions_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_FinanceTransactions_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
                         });
                 });
 
@@ -37506,6 +37928,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("sales_campaign_id");
 
+                    b.Property<Guid?>("SourceInquiryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("source_inquiry_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -37536,6 +37962,8 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "IdempotencyKey")
                         .IsUnique();
+
+                    b.HasIndex("CompanyId", "SourceInquiryId");
 
                     b.HasIndex("CompanyId", "Status", "ExpiresUtc");
 
@@ -40338,7 +40766,7 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.ToTable("finance_payments", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Payments_source_type", "source_type IN ('manual', 'simulation', 'fortnox')");
+                            t.HasCheckConstraint("CK_Payments_source_type", "source_type IN ('manual', 'simulation', 'fortnox', 'integration')");
 
                             t.HasCheckConstraint("CK_finance_payments_amount_positive", "amount > 0");
 
@@ -42525,6 +42953,81 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("processed_workflow_trigger_events", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.ProductFeedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "ProductId", "CreatedAtUtc");
+
+                    b.ToTable("product_feedback", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.ProductRoadmapItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Horizon")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NextAction")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("TrackerUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "OwnerId");
+
+                    b.HasIndex("CompanyId", "ProductId", "IsCompleted", "Horizon", "UpdatedAtUtc");
+
+                    b.ToTable("product_roadmap_items", (string)null);
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.ProspectAccount", b =>
@@ -44719,6 +45222,11 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("deleted_at");
 
+                    b.Property<Guid?>("FeedbackProductId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("feedback_product_id");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -44772,6 +45280,8 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.HasIndex("CompanyId", "CustomerCompanyId");
 
                     b.HasIndex("CompanyId", "DealId");
+
+                    b.HasIndex("CompanyId", "FeedbackProductId");
 
                     b.HasIndex("CompanyId", "LeadId");
 
@@ -46178,6 +46688,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasColumnName("no_offer_required");
 
+                    b.Property<Guid?>("OfferingRevisionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("offering_revision_id");
+
                     b.Property<Guid>("SalesCampaignId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("sales_campaign_id");
@@ -46199,6 +46713,8 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.HasAlternateKey("CompanyId", "Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("CompanyId", "OfferingRevisionId");
 
                     b.HasIndex("CompanyId", "SalesCampaignId");
 
@@ -54581,6 +55097,11 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("nvarchar(4000)")
                         .HasColumnName("description");
 
+                    b.Property<Guid?>("FeedbackProductId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("feedback_product_id");
+
                     b.Property<DateTime?>("FirstResponseDueUtc")
                         .HasColumnType("datetime2")
                         .HasColumnName("first_response_due_at");
@@ -54621,12 +55142,25 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("last_internal_activity_at");
 
+                    b.Property<Guid?>("LastTriagedMessageId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("last_triaged_message_id");
+
                     b.Property<string>("Metadata")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("metadata_json")
                         .HasDefaultValueSql("N'{}'");
+
+                    b.Property<DateTime?>("NextResponseDueUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("next_response_due_at");
+
+                    b.Property<DateTime?>("PendingResponseSinceUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("pending_response_since");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -54720,6 +55254,8 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.HasIndex("CompanyId", "ContactId");
 
                     b.HasIndex("CompanyId", "CustomerCompanyId");
+
+                    b.HasIndex("CompanyId", "FeedbackProductId");
 
                     b.HasIndex("CompanyId", "FirstResponseDueUtc");
 
@@ -54941,6 +55477,82 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("support_case_resolutions", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportCustomerAccess", b =>
+                {
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeliveredUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("RevokedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("Score")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("CaseId");
+
+                    b.HasIndex("CompanyId", "CaseId");
+
+                    b.HasIndex("CompanyId", "DeliveredUtc");
+
+                    b.ToTable("support_customer_access", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportCustomerArticle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<int>("SourceVersion")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("CompanyId", "DocumentId");
+
+                    b.ToTable("support_customer_articles", (string)null);
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportDiscordConnection", b =>
@@ -55293,6 +55905,51 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.ToTable("support_discord_tickets", (string)null);
                 });
 
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportIntakeFailure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ConnectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime?>("RetryUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "ItemId", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("support_intake_failures", (string)null);
+                });
+
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportIssueGroupingRevision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -55436,6 +56093,44 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.HasIndex("CompanyId", "Status", "Category");
 
                     b.ToTable("support_knowledge_gaps", (string)null);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportMailAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentSha256")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProviderId")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<long?>("Size")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "MessageId", "ProviderId")
+                        .IsUnique();
+
+                    b.ToTable("support_mail_attachments", (string)null);
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportMemoryObservation", b =>
@@ -55602,9 +56297,12 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AgentWorkPending")
+                        .HasColumnType("bit")
+                        .HasColumnName("agent_work_pending");
+
                     b.Property<string>("Body")
                         .IsRequired()
-                        .HasMaxLength(8000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("body");
 
@@ -55613,6 +56311,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)")
                         .HasColumnName("channel");
+
+                    b.Property<Guid?>("ClaimedCaseId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("claimed_case_id");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier")
@@ -55631,6 +56333,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.Property<Guid?>("EmailMessageSnapshotId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("email_message_snapshot_id");
+
+                    b.Property<Guid?>("MailboxConnectionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("mailbox_connection_id");
 
                     b.Property<DateTime>("OccurredUtc")
                         .HasColumnType("datetime2")
@@ -55669,17 +56375,27 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("nvarchar(256)")
                         .HasColumnName("sender");
 
+                    b.Property<DateTime?>("SenderReviewedUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("sender_reviewed_utc");
+
                     b.Property<Guid>("SupportCaseId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("support_case_id");
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("CompanyId", "Id");
+                    b.HasIndex("AgentWorkPending", "CreatedUtc")
+                        .HasFilter("agent_work_pending = 1");
 
                     b.HasIndex("CompanyId", "ProviderMessageId")
                         .IsUnique()
-                        .HasFilter("provider_message_id IS NOT NULL");
+                        .HasFilter("provider_message_id IS NOT NULL AND mailbox_connection_id IS NULL");
+
+                    b.HasIndex("CompanyId", "MailboxConnectionId", "ProviderMessageId")
+                        .IsUnique()
+                        .HasFilter("provider_message_id IS NOT NULL AND mailbox_connection_id IS NOT NULL");
 
                     b.HasIndex("CompanyId", "SupportCaseId", "OccurredUtc");
 
@@ -55973,6 +56689,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("nvarchar(160)")
                         .HasColumnName("name");
+
+                    b.Property<int?>("NextResponseMinutes")
+                        .HasColumnType("int")
+                        .HasColumnName("next_response_minutes");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -58732,6 +59452,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<int?>("BriefVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("brief_version");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("company_id");
@@ -58779,6 +59503,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("lead_id");
 
+                    b.Property<Guid?>("MarketingVariantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("marketing_variant_id");
+
                     b.Property<Guid?>("MergedIntoSubmissionId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("merged_into_submission_id");
@@ -58799,6 +59527,14 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasColumnType("nvarchar(256)")
                         .HasColumnName("normalized_email");
 
+                    b.Property<Guid?>("OfferApprovalId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("offer_approval_id");
+
+                    b.Property<Guid?>("OfferingRevisionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("offering_revision_id");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)")
@@ -58807,6 +59543,10 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.Property<DateTime>("ReceivedUtc")
                         .HasColumnType("datetime2")
                         .HasColumnName("received_at");
+
+                    b.Property<Guid?>("SalesCampaignId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("sales_campaign_id");
 
                     b.Property<string>("SequenceEnrollmentStatus")
                         .IsRequired()
@@ -58841,13 +59581,13 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("CompanyId", "Id");
-
                     b.HasIndex("CompanyId", "ExternalSubmissionId")
                         .IsUnique()
                         .HasFilter("[external_submission_id] IS NOT NULL");
 
                     b.HasIndex("CompanyId", "LeadId");
+
+                    b.HasIndex("CompanyId", "OfferingRevisionId");
 
                     b.HasIndex("CompanyId", "SequenceExecutionId")
                         .HasFilter("[sequence_execution_id] IS NOT NULL");
@@ -58855,6 +59595,8 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.HasIndex("CompanyId", "FollowUpSequenceId", "SequenceEnrollmentStatus");
 
                     b.HasIndex("CompanyId", "NormalizedEmail", "ReceivedUtc");
+
+                    b.HasIndex("CompanyId", "SalesCampaignId", "OfferingRevisionId");
 
                     b.HasIndex("CompanyId", "Status", "ReceivedUtc");
 
@@ -61954,6 +62696,21 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.AgentEmailDraft", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("VirtualCompany.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("VirtualCompany.Domain.Entities.AgentExecutionAdmission", b =>
                 {
                     b.HasOne("VirtualCompany.Domain.Entities.Company", null)
@@ -63077,6 +63834,59 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogOffering", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ProductId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogOfferingRevision", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ProductId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogOffering", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ProductId", "OfferingId")
+                        .HasPrincipalKey("CompanyId", "ProductId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProductRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ProductId", "ProductRevisionId")
+                        .HasPrincipalKey("CompanyId", "ProductId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogProduct", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.CatalogProductRevision", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ProductId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.CollaborationArtifactHandoff", b =>
@@ -64823,6 +65633,12 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasPrincipalKey("CompanyId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("VirtualCompany.Domain.Entities.WebsiteLeadSubmission", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "SourceInquiryId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("VirtualCompany.Domain.Entities.Lead", "SourceLead")
                         .WithMany("Deals")
                         .HasForeignKey("CompanyId", "SourceLeadId")
@@ -64857,6 +65673,23 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("Deal");
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.DealLine", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.Deal", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("CompanyId", "DealId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogOfferingRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "RevisionId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.DealRiskScoreSnapshot", b =>
@@ -67664,6 +68497,15 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.MarketingSalesHandoff", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.WebsiteLeadSubmission", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "SourceInquiryId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("VirtualCompany.Domain.Entities.MarketingSegmentArtifactMapping", b =>
                 {
                     b.HasOne("VirtualCompany.Domain.Entities.MarketingCustomerSegmentVersion", null)
@@ -68724,6 +69566,35 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.Navigation("WorkflowTrigger");
                 });
 
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.ProductFeedback", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ProductId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.ProductRoadmapItem", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.CompanyMembership", "Owner")
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "OwnerId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ProductId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
             modelBuilder.Entity("VirtualCompany.Domain.Entities.QuarterlyInitiativeLink", b =>
                 {
                     b.HasOne("VirtualCompany.Domain.Entities.OperatingInitiative", null)
@@ -69150,6 +70021,12 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasPrincipalKey("CompanyId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "FeedbackProductId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("VirtualCompany.Domain.Entities.Lead", "Lead")
                         .WithMany("Activities")
                         .HasForeignKey("CompanyId", "LeadId")
@@ -69333,6 +70210,12 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SalesCampaignOffer", b =>
                 {
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogOfferingRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "OfferingRevisionId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("VirtualCompany.Domain.Entities.SalesCampaign", "SalesCampaign")
                         .WithMany("Offers")
                         .HasForeignKey("CompanyId", "SalesCampaignId")
@@ -71304,6 +72187,12 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasForeignKey("CompanyId", "CustomerCompanyId")
                         .HasPrincipalKey("CompanyId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "FeedbackProductId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportCaseAssignment", b =>
@@ -71346,6 +72235,25 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("SupportCase");
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportCustomerAccess", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.SupportCase", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "CaseId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportCustomerArticle", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.CompanyKnowledgeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportDiscordConnection", b =>
@@ -71410,6 +72318,15 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportIntakeFailure", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportIssueGroupingRevision", b =>
                 {
                     b.HasOne("VirtualCompany.Domain.Entities.Company", null)
@@ -71445,6 +72362,16 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                         .HasForeignKey("CompanyId", "SupportReplyDraftId")
                         .HasPrincipalKey("CompanyId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportMailAttachment", b =>
+                {
+                    b.HasOne("VirtualCompany.Domain.Entities.SupportMessage", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "MessageId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VirtualCompany.Domain.Entities.SupportMemoryObservation", b =>
@@ -72074,6 +73001,12 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.HasOne("VirtualCompany.Domain.Entities.Lead", "Lead")
                         .WithMany()
                         .HasForeignKey("CompanyId", "LeadId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("VirtualCompany.Domain.Entities.CatalogOfferingRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "OfferingRevisionId")
                         .HasPrincipalKey("CompanyId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -72772,6 +73705,8 @@ namespace VirtualCompany.Persistence.Migrations.Persistence.Migrations
                     b.Navigation("Activities");
 
                     b.Navigation("IntelligenceSignals");
+
+                    b.Navigation("Lines");
 
                     b.Navigation("Recommendations");
                 });

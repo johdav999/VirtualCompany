@@ -15,7 +15,7 @@ public sealed class MarketingWorkNeedAssessment(VirtualCompanyDbContext db) : IM
         asOfUtc = asOfUtc.Kind == DateTimeKind.Utc ? asOfUtc : asOfUtc.ToUniversalTime();
         var horizon = asOfUtc.AddDays(90); var needs = new List<MarketingWorkNeedDto>();
         var strategies = await db.MarketingStrategies.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId && (x.Status == MarketingStrategicStatuses.Active || x.Status == MarketingStrategicStatuses.Approved)).ToArrayAsync(ct);
-        var strategy = strategies.Where(x => x.ValidFromUtc <= asOfUtc && x.ValidToUtc >= horizon).OrderByDescending(x => x.Version).FirstOrDefault();
+        var strategy = strategies.Where(x => x.ValidFromUtc <= asOfUtc && x.ValidToUtc > asOfUtc).OrderByDescending(x => x.Version).FirstOrDefault();
         if (strategy is null) Add("strategy_missing_or_expired", "Strategy needed", "high", true, [], "No approved Marketing strategy covers today.", MarketingToolIds.PreparePlan, true);
         Guid[] segmentVersionIds = [];
         if (strategy is not null)
@@ -33,7 +33,7 @@ public sealed class MarketingWorkNeedAssessment(VirtualCompanyDbContext db) : IM
         var planCampaignIds = planCampaigns.Select(x => x.Id).ToArray();
         var campaignSegmentLinks = await db.MarketingPlanCampaignSegments.IgnoreQueryFilters().AsNoTracking().Where(x => x.CompanyId == companyId && planCampaignIds.Contains(x.MarketingPlanCampaignId)).ToArrayAsync(ct);
         foreach (var objective in objectives.Where(o => planObjectives.All(p => p.MarketingObjectiveId != o.Id))) Add("objective_without_plan", "Objective needs a plan", "high", true, [objective.Id], $"{objective.Name} is active but has no covering Marketing plan.", MarketingToolIds.PreparePlan, false);
-        if (strategy is not null && objectives.Length > 0 && plans.Length == 0 && needs.All(x => x.ReasonCode != "objective_without_plan")) Add("plan_missing_for_horizon", "Plan needed", "high", true, [strategy.Id], "No Marketing plan covers the next 90 days.", MarketingToolIds.PreparePlan, false);
+        if (strategy is not null && objectives.Length > 0 && plans.Length == 0 && needs.All(x => x.ReasonCode != "objective_without_plan")) Add("plan_missing_for_horizon", "Plan needed", "high", true, [strategy.Id], "No Marketing plan covers the planning period.", MarketingToolIds.PreparePlan, false);
         foreach (var plan in plans)
         {
             var links = planCampaigns.Where(x => x.MarketingPlanId == plan.Id).ToArray();

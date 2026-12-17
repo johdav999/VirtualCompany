@@ -23,7 +23,7 @@ public sealed class ReportCsvRenderer : IReportRenderer
                 Write(section.Columns.Select(column => ReportExportContent.Text(row.Cells.GetValueOrDefault(column.Key))));
         }
         Write([""]);
-        Write(["Evidence kind", "Reference", "Description", "Source link"]);
+        Write([ReportExportLabels.Get("EvidenceKind"), ReportExportLabels.Get("Reference"), ReportExportLabels.Get("Description"), ReportExportLabels.Get("SourceLink")]);
         foreach (var source in result.Sources.Concat(result.Sections.SelectMany(s => s.Rows).SelectMany(r => r.Sources ?? [])).Distinct())
             Write([source.Kind, source.Reference, source.Label, source.Url ?? ""]);
         return ReportExportContent.Download(run, Format, "text/csv; charset=utf-8", Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(output.ToString())).ToArray());

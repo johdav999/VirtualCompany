@@ -1,0 +1,126 @@
+@using VirtualCompany.Shared.Contracts.Products
+@using VirtualCompany.Web.Localization.Products
+@inject IStringLocalizer<ProductPlanningResources> Text
+
+@{
+    var productNames = Products.ToDictionary(product => product.ProductId, product => product.ProductName);
+    var lanes = Planning.Items
+        .Where(item => productNames.ContainsKey(item.ProductId)
+            && (productFilter is null || item.ProductId == productFilter)
+            && (ownerFilter is null || item.OwnerId == ownerFilter)
+            && (showCompleted || !item.IsCompleted))
+        .OrderBy(item => item.IsCompleted)
+        .ThenByDescending(item => item.UpdatedAtUtc)
+        .ThenBy(item => item.Id)
+        .ToLookup(item => item.Horizon);
+}
+
+<div class="roadmap-toolbar">
+    <label class="roadmap-filter">
+        <span>@Text["RoadmapProduct"]</span>
+        <select class="form-select" @bind="productFilter">
+            <option value="">@Text["RoadmapAllProducts"]</option>
+            @foreach (var product in Products)
+            {
+                <option value="@product.ProductId">@product.ProductName</option>
+            }
+        </select>
+    </label>
+    <label class="roadmap-filter">
+        <span>@Text["RoadmapOwner"]</span>
+        <select class="form-select" @bind="ownerFilter">
+            <option value="">@Text["RoadmapAllOwners"]</option>
+            @foreach (var owner in Planning.Owners)
+            {
+                <option value="@owner.Id">@owner.Name</option>
+            }
+        </select>
+    </label>
+    <label class="roadmap-toggle">
+        <input type="checkbox" class="form-check-input" @bind="showCompleted" />
+        <span>@Text["RoadmapIncludeCompleted"]</span>
+    </label>
+    @if (Planning.CanManage && Products.Count > 0)
+    {
+        <button type="button" class="btn btn-primary roadmap-create" disabled="@Busy" @onclick="() => OnCreate.InvokeAsync(productFilter)">@Text["RoadmapNewAction"]</button>
+    }
+</div>
+
+<div class="roadmap-board">
+    @foreach (var (horizon, headingKey) in Horizons)
+    {
+        <section class="roadmap-lane" @key="horizon">
+            <h2>@Text[headingKey]</h2>
+            @if (!lanes.Contains(horizon))
+            {
+                <p class="roadmap-empty">@Text["RoadmapEmpty"]</p>
+            }
+            else
+            {
+                <ul class="roadmap-list">
+                    @foreach (var item in lanes[horizon])
+                    {
+                        <li class="roadmap-card" @key="item.Id">
+                            <h3>@item.Title</h3>
+                            <dl class="roadmap-details">
+                                <dt>@Text["RoadmapProduct"]</dt>
+                                <dd>@productNames[item.ProductId]</dd>
+                                <dt>@Text["RoadmapOwner"]</dt>
+                                <dd>@item.OwnerName</dd>
+                                <dt>@Text["RoadmapNextAction"]</dt>
+                                <dd class="roadmap-action">@item.NextAction</dd>
+                            </dl>
+                            @if (ProductsPlanning.TrackerHref(item.TrackerUrl) is { } trackerLink)
+                            {
+                                <a class="roadmap-tracker" href="@trackerLink" target="_blank" rel="noopener noreferrer" aria-label="@Text["RoadmapTrackerAccessible", item.Title]">
+                                    @Text["RoadmapTracker"] <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                </a>
+                            }
+                            @if (item.IsCompleted || Planning.CanManage)
+                            {
+                                <div class="roadmap-card-footer">
+                                    @if (item.IsCompleted)
+                                    {
+                                        <span class="roadmap-completed"><i class="bi bi-check-circle" aria-hidden="true"></i> @Text["RoadmapCompleted"]</span>
+                                    }
+                                    @if (Planning.CanManage)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary roadmap-edit" disabled="@Busy" @onclick="() => OnEdit.InvokeAsync(item)">@Text["RoadmapEdit"]</button>
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<OfferingRevisionDto> Products { get; set; } = [];
+    [Parameter, EditorRequired] public ProductPlanningDto Planning { get; set; } = new(false, [], [], []);
+    [Parameter] public EventCallback<ProductRoadmapItemDto> OnEdit { get; set; }
+    [Parameter] public EventCallback<Guid?> OnCreate { get; set; }
+    [Parameter] public bool Busy { get; set; }
+
+    private static readonly (ProductRoadmapHorizon Horizon, string HeadingKey)[] Horizons =
+    [
+        (ProductRoadmapHorizon.Now, "RoadmapNow"),
+        (ProductRoadmapHorizon.Next, "RoadmapNext"),
+        (ProductRoadmapHorizon.Later, "RoadmapLater")
+    ];
+
+    private Guid? productFilter;
+    private Guid? ownerFilter;
+    private bool showCompleted;
+
+    protected override void OnParametersSet()
+    {
+        if (productFilter.HasValue && !Products.Any(product => product.ProductId == productFilter))
+            productFilter = null;
+        if (ownerFilter.HasValue && !Planning.Owners.Any(owner => owner.Id == ownerFilter))
+            ownerFilter = null;
+    }
+
+}

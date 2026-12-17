@@ -41,6 +41,7 @@ public sealed class PaidSupplierBillExpensePostingService : IPaidSupplierBillExp
         var bill = await LoadBillAsync(command.CompanyId, command.BillId, cancellationToken);
         await ValidateBillCanBePostedAsPaidExpenseAsync(bill, cancellationToken);
         var providerKey = await ResolveProviderKeyAsync(command, bill, cancellationToken);
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
         var connection = await ResolveConnectedFinanceIntegrationAsync(command.CompanyId, providerKey, cancellationToken);
         if (string.Equals(providerKey, FinanceIntegrationProviderKeys.Fortnox, StringComparison.OrdinalIgnoreCase))
         {
@@ -124,7 +125,7 @@ public sealed class PaidSupplierBillExpensePostingService : IPaidSupplierBillExp
         await _dbContext.FinanceBills
             .IgnoreQueryFilters()
             .Include(x => x.Counterparty)
-            .AsNoTracking()
+            .AsTracking()
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == billId, cancellationToken)
         ?? throw new KeyNotFoundException("Supplier bill not found.");
 

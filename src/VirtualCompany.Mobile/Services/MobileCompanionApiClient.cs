@@ -13,6 +13,7 @@ public sealed class MobileCompanionApiClient
     public MobileCompanionApiClient(HttpClient httpClient)
     {
         this.httpClient = httpClient;
+        httpClient.DefaultRequestHeaders.AcceptLanguage.ParseAdd(MobileTextExtension.InterfaceCulture.Name);
     }
 
     public Uri? BaseAddress

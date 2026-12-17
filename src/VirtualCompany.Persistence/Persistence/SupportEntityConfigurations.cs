@@ -16,6 +16,9 @@ internal sealed class SupportCaseConfiguration : IEntityTypeConfiguration<Suppor
         builder.Property(x => x.CompanyId).HasColumnName("company_id").IsRequired();
         builder.Property(x => x.CaseNumber).HasColumnName("case_number").HasMaxLength(40).IsRequired();
         builder.Property(x => x.Subject).HasColumnName("subject").HasMaxLength(240).IsRequired();
+        builder.Property(x => x.FeedbackProductId).HasColumnName("feedback_product_id").IsConcurrencyToken();
+        builder.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => new { x.CompanyId, x.FeedbackProductId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.Summary).HasColumnName("summary").HasMaxLength(1000).IsRequired();
         builder.Property(x => x.Description).HasColumnName("description").HasMaxLength(4000);
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(80).IsRequired();
@@ -33,6 +36,9 @@ internal sealed class SupportCaseConfiguration : IEntityTypeConfiguration<Suppor
         builder.Property(x => x.RelatedPaymentId).HasColumnName("related_payment_id");
         builder.Property(x => x.AssignedAgentId).HasColumnName("assigned_agent_id");
         builder.Property(x => x.AssignedUserId).HasColumnName("assigned_user_id");
+        builder.Property(x => x.NextResponseDueUtc).HasColumnName("next_response_due_at");
+        builder.Property(x => x.PendingResponseSinceUtc).HasColumnName("pending_response_since");
+        builder.Property(x => x.LastTriagedMessageId).HasColumnName("last_triaged_message_id").IsConcurrencyToken();
         builder.Property(x => x.FirstResponseDueUtc).HasColumnName("first_response_due_at");
         builder.Property(x => x.ResolutionDueUtc).HasColumnName("resolution_due_at");
         builder.Property(x => x.LastCustomerMessageUtc).HasColumnName("last_customer_message_at");
@@ -86,7 +92,12 @@ internal sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Sup
         builder.Property(x => x.Channel).HasColumnName("channel").HasMaxLength(80).IsRequired();
         builder.Property(x => x.Sender).HasColumnName("sender").HasMaxLength(256).IsRequired();
         builder.Property(x => x.Recipient).HasColumnName("recipient").HasMaxLength(256);
-        builder.Property(x => x.Body).HasColumnName("body").HasColumnType("nvarchar(max)").HasMaxLength(8000).IsRequired();
+        builder.Property(x => x.Body).HasColumnName("body").HasColumnType("nvarchar(max)").IsRequired();
+        builder.Property(x => x.MailboxConnectionId).HasColumnName("mailbox_connection_id");
+        builder.Property(x => x.ClaimedCaseId).HasColumnName("claimed_case_id");
+        builder.Property(x => x.SenderReviewedUtc).HasColumnName("sender_reviewed_utc").IsConcurrencyToken();
+        builder.Property(x => x.AgentWorkPending).HasColumnName("agent_work_pending");
+        builder.HasIndex(x => new { x.AgentWorkPending, x.CreatedUtc }).HasFilter("agent_work_pending = 1");
         builder.Property(x => x.EmailMessageSnapshotId).HasColumnName("email_message_snapshot_id");
         builder.Property(x => x.ProviderMessageId).HasColumnName("provider_message_id").HasMaxLength(256);
         builder.Property(x => x.ProviderThreadId).HasColumnName("provider_thread_id").HasMaxLength(256);
@@ -96,7 +107,8 @@ internal sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Sup
         builder.Property(x => x.OccurredUtc).HasColumnName("occurred_at").IsRequired();
         builder.Property(x => x.CreatedUtc).HasColumnName("created_at").IsRequired();
         builder.HasIndex(x => new { x.CompanyId, x.SupportCaseId, x.OccurredUtc });
-        builder.HasIndex(x => new { x.CompanyId, x.ProviderMessageId }).IsUnique().HasFilter("provider_message_id IS NOT NULL");
+        builder.HasIndex(x => new { x.CompanyId, x.ProviderMessageId }).IsUnique().HasFilter("provider_message_id IS NOT NULL AND mailbox_connection_id IS NULL");
+        builder.HasIndex(x => new { x.CompanyId, x.MailboxConnectionId, x.ProviderMessageId }).IsUnique().HasFilter("provider_message_id IS NOT NULL AND mailbox_connection_id IS NOT NULL");
         builder.HasOne(x => x.SupportCase).WithMany(x => x.Messages).HasForeignKey(x => new { x.CompanyId, x.SupportCaseId }).HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -161,6 +173,7 @@ internal sealed class SupportSlaPolicyConfiguration : IEntityTypeConfiguration<S
         builder.Property(x => x.Category).HasColumnName("category").HasMaxLength(80).IsRequired();
         builder.Property(x => x.Priority).HasColumnName("priority").HasMaxLength(80).IsRequired();
         builder.Property(x => x.CustomerTier).HasColumnName("customer_tier").HasMaxLength(80);
+        builder.Property(x => x.NextResponseMinutes).HasColumnName("next_response_minutes");
         builder.Property(x => x.FirstResponseMinutes).HasColumnName("first_response_minutes").IsRequired();
         builder.Property(x => x.ResolutionMinutes).HasColumnName("resolution_minutes").IsRequired();
         builder.Property(x => x.IsActive).HasColumnName("is_active").HasDefaultValue(true).IsRequired();

@@ -110,9 +110,14 @@ public sealed class MarketingDeliveryService(
         if (action.ActionType == MarketingVideoPublicationGuard.Action) await videoPublications.ReadAsync(companyId, action.PayloadJson, ct);
         if (action.Status == "awaiting_approval" && action.ApprovalRequestId.HasValue) return Map(action);
         if (action.Status != "proposed") throw new InvalidOperationException("Only a proposed delivery can request launch approval.");
+        var catalog = await CampaignCatalog.ForDeliveryAsync(db, action, ct);
+        if (!catalog.Available) throw new InvalidOperationException("CampaignOfferingUnavailable");
+        var context = new Dictionary<string, JsonNode?> { ["contentBriefVersion"] = JsonValue.Create(action.ContentBriefVersion),
+            ["actionVersion"] = JsonValue.Create(action.Version + 1) };
+        if (catalog.RevisionId is Guid id) context["offeringRevisionId"] = id.ToString("D");
         var approval = await approvals.CreateAsync(companyId, new CreateApprovalRequestCommand(
             "marketing_channel_action", action.Id, "user", userId, "marketing_external_delivery",
-            new Dictionary<string, JsonNode?> { ["contentBriefVersion"] = JsonValue.Create(action.ContentBriefVersion), ["actionVersion"] = JsonValue.Create(action.Version + 1) }, "company_manager"), ct);
+            context, "company_manager"), ct);
         action.Submit(approval.Id);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw new InvalidOperationException("Delivery changed. Reload before requesting launch approval again."); }
@@ -132,6 +137,7 @@ public sealed class MarketingDeliveryService(
         {
             var hasEvidence = !action.MarketingContentBriefId.HasValue || await db.MarketingContentBriefs.AsNoTracking()
                 .AnyAsync(x => x.CompanyId == companyId && x.Id == action.MarketingContentBriefId && x.Status == MarketingStatuses.Approved && x.Version == action.ContentBriefVersion, ct);
+            hasEvidence = hasEvidence && await MarketingCalendarCopyEvidence.IsCurrentAsync(db, action, ct);
             var decision = policies.Evaluate(new MarketingPolicyRequest(MarketingPolicyActions.ContentPublication,
                 "marketing_channel_action", action.Id, action.Version, hasEvidence, ApprovalCompleted: true));
             if (!decision.Allowed) throw new InvalidOperationException(decision.Explanation);
@@ -257,9 +263,13 @@ public sealed class MarketingDeliveryService(
     {
         var journey = await db.MarketingLifecycleJourneys.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == journeyId, ct);
         if (journey is null) return null;
+        if (journey.Status == "in_review" && journey.ApprovalRequestId.HasValue) return Map(journey);
+        var validation = await ValidateJourneyAsync(companyId,journeyId,ct);
+        if (validation is null || !validation.Valid) throw new InvalidOperationException(string.Join(" ",validation?.Errors ?? ["journey_invalid"]));
         var approval = await approvals.CreateAsync(companyId, new CreateApprovalRequestCommand(
-            "marketing_lifecycle_journey", journey.Id, "user", userId, "marketing_lifecycle_activation", null, "company_manager"), ct);
-        journey.Submit(approval.Id);
+            "marketing_lifecycle_journey", journey.Id, "user", userId, "marketing_lifecycle_activation",
+            new() { ["version"] = journey.Version }, "manager"), ct);
+        if (journey.ApprovalRequestId != approval.Id) journey.Submit(approval.Id);
         await db.SaveChangesAsync(ct);
         return Map(journey);
     }
@@ -346,8 +356,16 @@ public sealed class MarketingDeliveryService(
         return Map(enrollment);
     }
 
-    public async Task<IReadOnlyList<MarketingCreativeAssetDto>> ListCreativeAssetsAsync(Guid companyId, CancellationToken ct) =>
-        await db.MarketingCreativeAssets.AsNoTracking().Where(x => x.CompanyId == companyId).OrderByDescending(x => x.UpdatedUtc)
+    private IQueryable<MarketingCreativeAsset> QueryStudioAssets(Guid companyId, Guid? campaignId)
+    {
+        var assets = db.MarketingCreativeAssets.AsNoTracking().Where(x => x.CompanyId == companyId);
+        if (campaignId == null) return assets;
+        var briefs = db.MarketingContentBriefs.Where(x => x.CompanyId == companyId && x.SalesCampaignId == campaignId).Select(x => x.Id);
+        return assets.Where(x => x.SalesCampaignId == campaignId || briefs.Contains(x.MarketingContentBriefId));
+    }
+
+    public async Task<IReadOnlyList<MarketingCreativeAssetDto>> ListCreativeAssetsAsync(Guid companyId, CancellationToken ct, Guid? campaignId = null) =>
+        await QueryStudioAssets(companyId, campaignId).OrderByDescending(x => x.UpdatedUtc)
             .Select(x => new MarketingCreativeAssetDto(x.Id, x.AssetFamilyId, x.VersionNumber, x.MarketingContentBriefId, x.SalesCampaignId, x.Name,
                 x.MediaType, x.Dimensions, x.Language, x.GenerationSummary, x.PromptVersion, x.ProviderReference,
                 x.BrandProfileVersion, x.SafetyResult, x.AltText, x.StorageReference, x.Checksum, x.Status,
@@ -531,6 +549,18 @@ public sealed class MarketingDeliveryService(
         await db.MarketingCreativeAssetScans.AsNoTracking().Where(x => x.CompanyId == companyId && x.MarketingCreativeAssetId == assetId)
             .OrderByDescending(x => x.ScannedUtc).Select(x => new MarketingCreativeAssetScanDto(x.Id, x.MarketingCreativeAssetId,
                 x.Provider, x.ProviderReference, x.ScannerVersion, x.Result, x.ReasonCode, x.EvidenceJson, x.ScannedUtc)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<MarketingCreativeAssetScanDto>> ListLatestCreativeAssetScansAsync(Guid companyId, Guid? campaignId, CancellationToken ct)
+    {
+        var scans = db.MarketingCreativeAssetScans.AsNoTracking().Where(x => x.CompanyId == companyId);
+        var latestIds = QueryStudioAssets(companyId, campaignId).Select(asset => scans
+            .Where(x => x.MarketingCreativeAssetId == asset.Id).OrderByDescending(x => x.ScannedUtc).ThenByDescending(x => x.Id)
+            .Select(x => (Guid?)x.Id).FirstOrDefault());
+        return await scans.Where(x => latestIds.Contains(x.Id)).Select(x => new MarketingCreativeAssetScanDto(
+            x.Id, x.MarketingCreativeAssetId, x.Provider, x.ProviderReference, x.ScannerVersion, x.Result,
+            x.ReasonCode, x.EvidenceJson, x.ScannedUtc)).ToListAsync(ct);
+    }
+
     public async Task<MarketingCreativeAssetScanDto?> RescanCreativeAssetAsync(Guid companyId, Guid userId, Guid assetId, CancellationToken ct)
     {
         var asset = await db.MarketingCreativeAssets.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == assetId, ct);
@@ -570,10 +600,8 @@ public sealed class MarketingDeliveryService(
         ChangeAssetAsync(companyId, assetId, x => x.Retire(), ct);
 
     public async Task<IReadOnlyList<MarketingAttributionDto>> ListAttributionAsync(Guid companyId, CancellationToken ct) =>
-        await db.MarketingAttributionResults.AsNoTracking().Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedUtc)
-            .Select(x => new MarketingAttributionDto(x.Id, x.SubjectType, x.SubjectId, x.Model, x.Classification,
-                x.AttributedValue, x.Unit, x.EvidenceJson, x.Confidence, x.PeriodStartUtc, x.PeriodEndUtc,
-            x.CreatedUtc)).ToListAsync(ct);
+        MarketingOutcomeCoverage.Classify((await db.MarketingAttributionResults.AsNoTracking()
+            .Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedUtc).ToListAsync(ct)).Select(Map));
 
     public IReadOnlyList<MarketingMetricDefinitionDto> ListMetricCatalog() => MetricCatalog;
 
@@ -801,7 +829,7 @@ public sealed class MarketingDeliveryService(
     }
     private static MarketingJourneyDto Map(MarketingLifecycleJourney x) => new(x.Id, x.Name, x.AudienceEligibilityJson, x.EntryExitCriteriaJson, x.StepsJson, x.GuardrailsJson, x.FrequencyCap, x.ValidFromUtc, x.ValidToUtc, x.Status, x.ApprovalRequestId, x.Version, x.SupersedesJourneyId, x.ConcurrencyVersion, x.MarketingCustomerSegmentVersionId);
     private static MarketingCreativeAssetDto Map(MarketingCreativeAsset x) => new(x.Id, x.AssetFamilyId, x.VersionNumber, x.MarketingContentBriefId, x.SalesCampaignId, x.Name, x.MediaType, x.Dimensions, x.Language, x.GenerationSummary, x.PromptVersion, x.ProviderReference, x.BrandProfileVersion, x.SafetyResult, x.AltText, x.StorageReference, x.Checksum, x.Status, x.Version, x.CreatedUtc, x.UpdatedUtc, x.MarketingContentVariantId, x.SourceAssetIdsJson, x.ProvenanceJson, x.AuditReference);
-    private static MarketingAttributionDto Map(MarketingAttributionResult x) => new(x.Id, x.SubjectType, x.SubjectId, x.Model, x.Classification, x.AttributedValue, x.Unit, x.EvidenceJson, x.Confidence, x.PeriodStartUtc, x.PeriodEndUtc, x.CreatedUtc);
+    private static MarketingAttributionDto Map(MarketingAttributionResult x) => new(x.Id, x.SubjectType, x.SubjectId, x.Model, x.Classification, x.AttributedValue, x.Unit, x.EvidenceJson, x.Classification == "configured_rule" ? null : x.Confidence, x.PeriodStartUtc, x.PeriodEndUtc, x.CreatedUtc);
     private static MarketingJourneyEnrollmentDto Map(MarketingJourneyEnrollment x) => new(x.Id,
         x.MarketingLifecycleJourneyId, x.ContactId, x.JourneyVersion, x.ConsentEvidenceReference, x.Status,
         x.NextStepIndex, x.NextStepUtc, x.ActionsInWindow, x.LastChannelActionId, x.FailureCode, x.UpdatedUtc);
@@ -837,6 +865,7 @@ public sealed class MarketingDeliveryService(
 public abstract class BoundedSocialChannelAdapter(string provider, int maximumTextLength, IReadOnlySet<string> actions) : IMarketingChannelAdapter
 {
     public string Provider { get; } = provider;
+    public int CharacterLimit => maximumTextLength;
     public MarketingProviderValidationResult Validate(string actionType, string payloadJson, string capabilitiesJson)
     {
         if (!actions.Contains(actionType)) return new(false, "action_unsupported", $"{Provider} does not support this action through the configured Marketing connection.", []);

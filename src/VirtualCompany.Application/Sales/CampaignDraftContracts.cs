@@ -7,7 +7,7 @@ public sealed record CreateSalesCampaignDraftCommand(Guid CompanyId, Guid OwnerU
     decimal? PlannedBudget, string? BudgetCurrency, string? CommunicationLanguage, string IdempotencyKey,
     string OfferName = "Planning basis", string OfferSourceType = "marketing_plan", string OfferSourceReference = "internal-plan",
     Guid? OfferKnowledgeDocumentId = null, bool NoOfferRequired = false,
-    IReadOnlyList<SalesCampaignDraftActivityCommand>? Activities = null);
+    IReadOnlyList<SalesCampaignDraftActivityCommand>? Activities = null, Guid? CampaignId = null, Guid? OfferingRevisionId = null);
 
 public sealed record SalesCampaignDraftActivityCommand(string Name, string ActivityType, string Channel,
     DateTime PlannedStartUtc, DateTime DueUtc, string TimeZoneId);

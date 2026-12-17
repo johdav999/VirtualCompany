@@ -1,6 +1,8 @@
 @page "/finance/invoices/new"
 @page "/finance/invoices/drafts/{DraftId:guid}"
+@rendermode InteractiveServer
 @inherits FinancePageBase
+@using VirtualCompany.Shared
 
 <PageTitle>@FinanceText[DraftId.HasValue ? "EditInvoiceDraft" : "NewCustomerInvoice"]</PageTitle>
 
@@ -12,19 +14,12 @@
     Description="@FinanceText["InvoiceDraftDescription"]"
     LoadingMessage="@FinanceText["LoadingInvoiceDraft"]"
     ShowShellHeader="false"
-    ShowShellNavigation="false">
-    <section class="native-draft-page" aria-labelledby="native-draft-title">
-        <header class="native-draft-header">
-            <div>
-                <span class="finance-overview-kicker">@FinanceText["FinanceModule"]</span>
-                <h1 id="native-draft-title">@FinanceText[DraftId.HasValue ? "EditInvoiceDraft" : "NewCustomerInvoice"]</h1>
-                <p>@FinanceText["InvoiceDraftDescription"]</p>
-            </div>
-            <a class="btn btn-outline-secondary" href="@FinanceRoutes.WithCompanyContext(FinanceRoutes.Receivables + "?view=drafts", AccessState.CompanyId)">@FinanceText["BackToReceivables"]</a>
-        </header>
-
-        <FinanceSectionNav CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole" />
-        <ReceivablesNavigation CompanyId="@AccessState.CompanyId!.Value" ActiveView="drafts" />
+    ShowShellNavigation="false"
+    ShowShellJourney="false">
+    <div class="native-draft-page">
+        <CustomerInvoiceWorkflowHeader CompanyId="@AccessState.CompanyId!.Value" MembershipRole="@AccessState.MembershipRole"
+                                       Title="@FinanceText[DraftId.HasValue ? "EditInvoiceDraft" : "NewCustomerInvoice"].Value"
+                                       ActiveView="drafts" BackHref="@BuildFinancePath(FinanceRoutes.Receivables + "?view=drafts")" />
 
         @if (!string.IsNullOrWhiteSpace(WorkflowMessage))
         {
@@ -35,25 +30,25 @@
             <div class="alert alert-danger" role="alert">@ValidationMessage</div>
         }
 
-        <div class="native-draft-grid">
-            <ol class="native-draft-steps" aria-label="@FinanceText["InvoiceDraftSteps"]">
-                @foreach (var step in Steps)
-                {
-                    <li class="@(step.IsCurrent ? "is-current" : step.IsComplete ? "is-complete" : null)">
-                        <span>@step.Number</span>
-                        <strong>@step.Label</strong>
-                    </li>
-                }
-            </ol>
+        <ol class="native-draft-steps" aria-label="@FinanceText["InvoiceDraftSteps"]">
+            @foreach (var step in Steps)
+            {
+                <li class="@(step.Number == ActiveStep ? "is-current" : step.IsComplete ? "is-complete" : null)">
+                    <button type="button" aria-current="@(step.Number == ActiveStep ? "step" : null)"
+                            disabled="@(!CanOpenStep(step.Number) || IsWorking)" @onclick="() => ActiveStep = step.Number">
+                        <span aria-hidden="true">@if (step.IsComplete) { <i class="bi bi-check-lg"></i> } else { @step.Number }</span>
+                        @step.Label
+                    </button>
+                </li>
+            }
+        </ol>
 
-            <EditForm Model="@Editor" OnValidSubmit="@SaveAndPreviewAsync" class="native-draft-editor" style="display:grid;gap:1rem;min-width:0">
-                <section class="receivables-card">
+        <div class="native-draft-grid">
+            <div class="native-draft-editor">
+            <EditForm @key="EditorContext" EditContext="@EditorContext" OnValidSubmit="@SaveAndPreviewAsync" hidden="@(ActiveStep > 2)">
+                <section class="receivables-card" hidden="@(ActiveStep != 1)">
                     <div class="receivables-card__heading">
-                        <div><h2>@FinanceText["InvoiceDetails"]</h2><p>@FinanceText["InvoiceDetailsHelp"]</p></div>
-                        @if (Draft is not null)
-                        {
-                            <span class="status-pill status-pill--neutral">@FormatStatus(Draft.Status)</span>
-                        }
+                        <h2>@FinanceText["InvoiceDetails"]</h2>
                     </div>
                     <div class="native-form-grid">
                         <label><span>@FinanceText["Customer"]</span>
@@ -73,73 +68,65 @@
                             </InputSelect>
                         </label>
                         <label><span>@FinanceText["BuyerReference"]</span><InputText class="form-control" @bind-Value="Editor.BuyerReference" disabled="@(!CanEditDraft)" /></label>
-                        <label><span>@FinanceText["Currency"]</span><InputSelect class="form-select" @bind-Value="Editor.Currency" disabled="@(!CanEditDraft)"><option value="SEK">SEK</option><option value="USD">USD</option><option value="EUR">EUR</option></InputSelect></label>
-                        <label class="native-form-grid__wide"><span>@FinanceText["EvidenceDocumentIds"]</span><InputText class="form-control" @bind-Value="Editor.EvidenceDocumentIds" disabled="@(!CanEditDraft)" /><small>@FinanceText["EvidenceDocumentIdsHelp"]</small></label>
-                        <label class="native-form-grid__wide"><span>@FinanceText["Notes"]</span><InputTextArea class="form-control" @bind-Value="Editor.Notes" disabled="@(!CanEditDraft)" /></label>
+                        <label><span>@FinanceText["Currency"]</span><InputSelect class="form-select" @bind-Value="Editor.Currency" disabled="@(!CanEditDraft)">
+                            <option value="SEK">SEK</option><option value="USD">USD</option><option value="EUR">EUR</option>
+                            @if (IsUnitedKingdom || Editor.Currency == "GBP") { <option value="GBP">GBP</option> }
+                        </InputSelect></label>
+                    </div>
+                    <details class="native-draft-disclosure">
+                        <summary>@FinanceText["SupportingContext"]</summary>
+                        <div class="native-form-grid">
+                            <label class="native-form-grid__wide"><span>@FinanceText["EvidenceDocumentIds"]</span><InputText class="form-control" @bind-Value="Editor.EvidenceDocumentIds" disabled="@(!CanEditDraft)" /><small>@FinanceText["EvidenceDocumentIdsHelp"]</small></label>
+                            <label class="native-form-grid__wide"><span>@FinanceText["Notes"]</span><InputTextArea class="form-control" @bind-Value="Editor.Notes" disabled="@(!CanEditDraft)" /></label>
+                        </div>
+                    </details>
+                    <div class="native-draft-editor__actions">
+                        <button type="button" class="btn btn-primary" @onclick="() => ActiveStep = 2">@FinanceText["ContinueToInvoiceLines"] <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
                     </div>
                 </section>
 
-                <section class="receivables-card native-lines-card">
+                <section class="receivables-card native-lines-card" hidden="@(ActiveStep != 2)">
                     <div class="receivables-card__heading">
-                        <div><h2>@FinanceText["LineItems"]</h2><p>@FinanceText["LineItemsHelp"]</p></div>
+                        <h2>@FinanceText["LineItems"]</h2>
                         <button type="button" class="btn btn-outline-primary btn-sm" @onclick="AddLine" disabled="@(!CanEditDraft)">@FinanceText["AddLine"]</button>
                     </div>
-                    <div class="table-responsive">
-                        <table class="native-lines-table">
-                            <thead><tr><th>@FinanceText["Description"]</th><th>@FinanceText["Quantity"]</th><th>@FinanceText["UnitPrice"]</th><th>@FinanceText["Discount"]</th><th>@FinanceText["VatTreatment"]</th><th>@FinanceText["Dimension"]</th><th><span class="visually-hidden">@FinanceText["Actions"]</span></th></tr></thead>
-                            <tbody>
-                                @for (var index = 0; index < Editor.Lines.Count; index++)
-                                {
-                                    var line = Editor.Lines[index];
-                                    <tr @key="line.Key">
-                                        <td><InputText class="form-control" aria-label="@FinanceText["Description"]" @bind-Value="line.Description" disabled="@(!CanEditDraft)" /></td>
-                                        <td><InputNumber class="form-control" aria-label="@FinanceText["Quantity"]" @bind-Value="line.Quantity" disabled="@(!CanEditDraft)" /></td>
-                                        <td><InputNumber class="form-control" aria-label="@FinanceText["UnitPrice"]" @bind-Value="line.UnitPrice" disabled="@(!CanEditDraft)" /></td>
-                                        <td><InputNumber class="form-control" aria-label="@FinanceText["Discount"]" @bind-Value="line.DiscountPercent" disabled="@(!CanEditDraft)" /></td>
-                                        <td><InputSelect class="form-select" aria-label="@FinanceText["VatTreatment"]" @bind-Value="line.TaxRuleKey" disabled="@(!CanEditDraft)">@if (IsUnitedKingdom) { <option value="gb_domestic_sales_20">@FinanceText["UkDomesticVat20"]</option> } else { <option value="se_domestic_sales_25">@FinanceText["DomesticVat25"]</option> }</InputSelect>@if (IsUnitedKingdom) { <label><InputCheckbox @bind-Value="line.UkVatAttested" disabled="@(!CanEditDraft)" /> @FinanceText["UkVatAttestation"]</label> }</td>
-                                        <td><InputText class="form-control" aria-label="@FinanceText["Dimension"]" @bind-Value="line.DimensionCode" disabled="@(!CanEditDraft)" /></td>
-                                        <td><button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveLine(line)" disabled="@(!CanEditDraft || Editor.Lines.Count == 1)" aria-label="@FinanceText["RemoveLine"]">×</button></td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="native-draft-editor__actions">
-                        <button type="submit" class="btn btn-primary" disabled="@(!CanEditDraft || IsWorking)">@(IsWorking ? FinanceText["Saving"] : FinanceText["SaveAndRecalculate"])</button>
-                        @if (Draft is not null)
+                    <ol class="native-line-list">
+                        @foreach (var line in Editor.Lines)
                         {
-                            <button type="button" class="btn btn-outline-secondary" @onclick="SubmitForApprovalAsync" disabled="@(!CanSubmitForApproval)">@FinanceText["RequestApproval"]</button>
+                            <li @key="line.Key">
+                                <div class="native-form-grid">
+                                    <label class="native-form-grid__wide"><span>@FinanceText["Description"]</span><InputText class="form-control" @bind-Value="line.Description" disabled="@(!CanEditDraft)" /></label>
+                                    <label><span>@FinanceText["Quantity"]</span><InputNumber class="form-control" @bind-Value="line.Quantity" disabled="@(!CanEditDraft)" /></label>
+                                    <label><span>@FinanceText["UnitPrice"]</span><InputNumber class="form-control" @bind-Value="line.UnitPrice" disabled="@(!CanEditDraft)" /></label>
+                                    <label class="native-form-grid__wide"><span>@FinanceText["VatTreatment"]</span><InputSelect class="form-select" @bind-Value="line.TaxRuleKey" disabled="@(!CanEditDraft)">@if (IsUnitedKingdom) { <option value="gb_domestic_sales_20">@FinanceText["UkDomesticVat20"]</option> } else { <option value="se_domestic_sales_25">@FinanceText["DomesticVat25"]</option> }</InputSelect></label>
+                                    @if (IsUnitedKingdom)
+                                    {
+                                        <label class="native-form-grid__wide native-draft-checkbox"><InputCheckbox @bind-Value="line.UkVatAttested" disabled="@(!CanEditDraft)" /> @FinanceText["UkVatAttestation"]</label>
+                                    }
+                                </div>
+                                <details class="native-draft-disclosure">
+                                    <summary>@FinanceText["Details"]</summary>
+                                    <div class="native-form-grid">
+                                        <label><span>@FinanceText["Discount"]</span><InputNumber class="form-control" @bind-Value="line.DiscountPercent" disabled="@(!CanEditDraft)" /></label>
+                                        <label><span>@FinanceText["Dimension"]</span><InputText class="form-control" @bind-Value="line.DimensionCode" disabled="@(!CanEditDraft)" /></label>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-danger mt-2" @onclick="() => RemoveLine(line)" disabled="@(!CanEditDraft || Editor.Lines.Count == 1)">
+                                        <i class="bi bi-trash" aria-hidden="true"></i> @FinanceText["RemoveLine"]
+                                    </button>
+                                </details>
+                            </li>
                         }
+                    </ol>
+                    <div class="native-draft-editor__actions">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => ActiveStep = 1">@FinanceText["Back"]</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(!CanEditDraft || IsWorking)">@(IsWorking ? FinanceText["Saving"] : FinanceText["SaveAndRecalculate"])</button>
                     </div>
                 </section>
             </EditForm>
-
-            <aside class="native-draft-sidebar">
-                <section class="receivables-card native-preview" aria-live="polite">
-                    <div class="receivables-card__heading">
-                        <div><h2>@FinanceText["InvoicePreview"]</h2><p>@FinanceText["CalculatedByVirtualCompany"]</p></div>
-                        @if (IsPreviewStale)
-                        {
-                            <span class="status-pill status-pill--warning">@FinanceText["PreviewOutOfDate"]</span>
-                        }
-                    </div>
-                    @if (Draft is null)
-                    {
-                        <FinanceEmptyState Title="@FinanceText["PreviewNotReady"]" Message="@FinanceText["PreviewNotReadyHelp"]" />
-                    }
-                    else
-                    {
-                        <dl class="native-totals">
-                            <div><dt>@FinanceText["NetTotal"]</dt><dd>@Money(Draft.Totals.NetTotal, Draft.Currency)</dd></div>
-                            <div><dt>@FinanceText["Vat"]</dt><dd>@Money(Draft.Totals.TaxTotal, Draft.Currency)</dd></div>
-                            <div><dt>@FinanceText["Rounding"]</dt><dd>@Money(Draft.Totals.RoundingAmount, Draft.Currency)</dd></div>
-                            <div class="native-totals__grand"><dt>@FinanceText["InvoiceTotal"]</dt><dd>@Money(Draft.Totals.GrossTotal, Draft.Currency)</dd></div>
-                        </dl>
-                    }
-                </section>
-
+            @if (ActiveStep == 3)
+            {
                 <section class="receivables-card">
-                    <div class="receivables-card__heading"><div><h2>@FinanceText["Readiness"]</h2><p>@FinanceText["ReadinessHelp"]</p></div></div>
+                    <div class="receivables-card__heading"><h2>@FinanceText["Readiness"]</h2></div>
                     @if (Readiness is null)
                     {
                         <p class="text-body-secondary">@FinanceText["SaveToCheckReadiness"]</p>
@@ -160,27 +147,54 @@
                     {
                         <div class="native-warning"><strong>@FinanceText["ReviewBeforeContinuing"]</strong><span>@warning.Explanation</span></div>
                     }
+                    <div class="native-draft-editor__actions">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => ActiveStep = 2">@FinanceText["Lines"]</button>
+                        <button type="button" class="btn btn-primary" @onclick="SubmitForApprovalAsync" disabled="@(!CanSubmitForApproval)">@FinanceText["RequestApproval"]</button>
+                    </div>
                 </section>
-
-                <section class="receivables-card">
-                    <div class="receivables-card__heading"><div><h2>@FinanceText["ApprovalAndIssue"]</h2><p>@FinanceText["ApprovalAndIssueHelp"]</p></div></div>
-                    @if (Draft?.Approval is { } approval)
+            }
+            @if (ActiveStep == 4)
+            {
+                <section class="receivables-card" id="invoice-draft-approval">
+                    @if (Draft is { } draft && RequestedApprovalId is Guid historicalId && draft.Approval?.Id != historicalId)
+                    {
+                        <InlineFinanceApprovalReview @key="historicalId" CompanyId="@draft.CompanyId" ApprovalId="@historicalId"
+                            VerifyApproval="@MatchesRequestedDraftApproval" ReadOnly="true" ShowFallback="false" />
+                    }
+                    @if (Draft?.Approval is { } approval && AccessState.CompanyId is Guid companyId)
                     {
                         <div class="approval-summary"><span class="status-pill @StatusTone(approval.Status)">@FormatStatus(approval.Status)</span><span>@(approval.IsCurrent ? FinanceText["ApprovalMatchesDraft"] : FinanceText["ApprovalOutOfDate"])</span></div>
-                        <a class="btn btn-outline-secondary btn-sm" href="@BuildApprovalHref(approval.Id)">@FinanceText["OpenApproval"]</a>
+                        <InlineFinanceApprovalReview @key="approval.Id" CompanyId="@companyId" ApprovalId="@approval.Id"
+                                                     VerifyApproval="@MatchesDraftApproval" ReadOnly="@(!approval.IsCurrent || HasUnsavedChanges)"
+                                                     ShowFallback="false" OnDecision="@RefreshAfterApprovalAsync" />
+                        @if (HasApprovedDraft)
+                        {
+                            <div class="native-draft-editor__actions">
+                                <button type="button" class="btn btn-primary" @onclick="() => ActiveStep = 5">@FinanceText["Issue"] <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                            </div>
+                        }
                     }
-                    else
+                </section>
+            }
+            @if (ActiveStep == 5 && IssueResult is null)
+            {
+                <section class="receivables-card">
+                    <div class="receivables-card__heading"><h2>@FinanceText["IssueInvoice"]</h2></div>
+                    @if (Readiness is { IsAllowed: false })
                     {
-                        <p class="text-body-secondary">@FinanceText["ApprovalNotRequested"]</p>
+                        <p class="readiness-message readiness-message--warning" role="status">@Readiness.Explanation</p>
                     }
-                    <div class="native-issue-fields">
+                    <div class="native-form-grid">
                         <label><span>@FinanceText["InvoiceNumberSeries"]</span><select class="form-select" @bind="SelectedSeriesId"><option value="@Guid.Empty">@FinanceText["SelectNumberSeries"]</option>@foreach (var series in Series){<option value="@series.Id">@series.Code · @series.Prefix</option>}</select></label>
                         <label><span>@FinanceText["AccountingPeriod"]</span><select class="form-select" @bind="SelectedPeriodId"><option value="@Guid.Empty">@FinanceText["SelectAccountingPeriod"]</option>@foreach (var period in Periods){<option value="@period.Id">@period.Name</option>}</select></label>
                         <label><span>@FinanceText["VoucherSeries"]</span><input class="form-control" @bind="VoucherSeriesCode" /></label>
                     </div>
-                    <button type="button" class="btn btn-primary w-100" @onclick="IssueAsync" disabled="@(!CanIssue)">@FinanceText["IssueInvoice"]</button>
-                    <small>@FinanceText["IssueInvoiceConfirmationHelp"]</small>
+                    <div class="native-draft-editor__actions">
+                        <small class="text-body-secondary">@FinanceText["IssueInvoiceConfirmationHelp"]</small>
+                        <button type="button" class="btn btn-primary" @onclick="IssueAsync" disabled="@(!CanIssue)">@FinanceText["IssueInvoice"]</button>
+                    </div>
                 </section>
+            }
 
                 @if (IssueResult is not null)
                 {
@@ -191,7 +205,43 @@
                         <a class="btn btn-outline-primary" href="@FinanceRoutes.BuildInvoiceDetailPath(IssueResult.InvoiceId, AccessState.CompanyId)">@FinanceText["OpenIssuedInvoice"]</a>
                     </section>
                 }
+            </div>
+            <aside class="native-draft-sidebar">
+                <section class="receivables-card native-preview" aria-live="polite">
+                    <div class="receivables-card__heading"><h2>@FinanceText["InvoicePreview"]</h2></div>
+                    @if (Draft is null)
+                    {
+                        <p class="text-body-secondary mb-0">@FinanceText["PreviewNotReadyHelp"]</p>
+                    }
+                    else
+                    {
+                        <dl class="native-totals">
+                            <div><dt>@FinanceText["NetTotal"]</dt><dd>@Money(Draft.Totals.NetTotal, Draft.Currency)</dd></div>
+                            <div><dt>@FinanceText["Vat"]</dt><dd>@Money(Draft.Totals.TaxTotal, Draft.Currency)</dd></div>
+                            @if (Draft.Totals.RoundingAmount != 0)
+                            {
+                                <div><dt>@FinanceText["Rounding"]</dt><dd>@Money(Draft.Totals.RoundingAmount, Draft.Currency)</dd></div>
+                            }
+                            <div class="native-totals__grand"><dt>@FinanceText["InvoiceTotal"]</dt><dd>@Money(Draft.Totals.GrossTotal, Draft.Currency)</dd></div>
+                        </dl>
+                        <div class="native-preview__status">
+                            <span class="status-pill status-pill--neutral">@FormatStatus(IssueResult is null ? Draft.Status : "issued")</span>
+                            @if (IsPreviewStale)
+                            {
+                                <span class="status-pill status-pill--warning">@FinanceText["PreviewOutOfDate"]</span>
+                            }
+                        </div>
+                    }
+                </section>
             </aside>
         </div>
-    </section>
+        @if (Draft is { Currency: "GBP", PolicyPackKey: "uk-domestic-vat-candidate" } savedDraft &&
+             AccessState.CompanyId == savedDraft.CompanyId && savedDraft.Status != "discarded")
+        {
+            <XeroInvoiceExportPanel @key="(savedDraft.CompanyId, savedDraft.Id, savedDraft.ResultHash)"
+                CompanyId="@savedDraft.CompanyId" DraftId="@savedDraft.Id" ResultHash="@savedDraft.ResultHash"
+                RequestedApprovalId="@ExportApprovalId"
+                CanManage="@FinanceAccess.CanManageFinanceIntegrations(AccessState.MembershipRole)" />
+        }
+    </div>
 </FinancePageLayout>

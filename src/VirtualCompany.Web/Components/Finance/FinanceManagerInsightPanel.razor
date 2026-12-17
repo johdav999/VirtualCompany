@@ -4,7 +4,7 @@
 <aside class="finance-manager-insight-panel__profile" aria-label="@FinanceText["FinanceManager"]">
         @if (!string.IsNullOrWhiteSpace(Insight.AvatarUrl))
         {
-            <img class="agent-avatar finance-manager-insight-panel__avatar" src="@Insight.AvatarUrl" alt="Laura avatar" />
+            <img class="agent-avatar finance-manager-insight-panel__avatar" src="@Insight.AvatarUrl" alt="@FinanceText["LauraAvatar"]" />
         }
         <div>
             <h2 class="h5 mb-1">@Insight.Name</h2>

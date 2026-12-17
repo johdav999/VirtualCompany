@@ -79,6 +79,6 @@ public partial class TransparencyEventsPage : FinanceTransparencyPageBase
 
         try { SelectedEvent = await SandboxAdminService.GetTransparencyEventDetailAsync(companyId, eventId); }
         catch (FinanceApiException ex) { DetailErrorMessage = ex.Message; }
-        finally { DetailErrorMessage ??= SelectedEvent is null ? "The selected finance event could not be found in the active company context." : null; IsDetailLoading = false; }
+        finally { DetailErrorMessage ??= SelectedEvent is null ? FinanceText["TheSelectedFinanceEventCouldNotBe"].Value : null; IsDetailLoading = false; }
     }
 }

@@ -214,7 +214,8 @@ public sealed record ToolExecutionRequest(
     string? CorrelationId = null,
     Guid ExecutionId = default,
     string? ToolVersion = null,
-    Guid? ActorUserId = null);
+    Guid? ActorUserId = null,
+    Guid? ApprovedRequestId = null);
 
 public sealed record ToolExecutionResult(
     bool Success,

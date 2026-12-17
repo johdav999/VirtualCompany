@@ -101,6 +101,8 @@ public interface ISupportSlaMonitor
 
 public interface ISupportSlaPolicyService
 {
+    Task<IReadOnlyList<SupportCustomerTierDto>> FindCustomersAsync(Guid companyId, string? search, CancellationToken cancellationToken);
+    Task<SupportCustomerTierDto?> SetCustomerTierAsync(Guid companyId, Guid userId, Guid customerId, SetSupportCustomerTierRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<SupportSlaPolicyDto>> ListAsync(Guid companyId, CancellationToken cancellationToken);
     Task<SupportSlaPolicyDto> UpsertAsync(Guid companyId, Guid userId, UpsertSupportSlaPolicyRequest request, CancellationToken cancellationToken);
     Task<SupportSlaPolicyDto?> DeactivateAsync(Guid companyId, Guid userId, Guid policyId, CancellationToken cancellationToken);
@@ -289,7 +291,10 @@ public sealed record SupportMailboxMessageInput(
     string Body,
     string? ProviderMessageId,
     string? ProviderThreadId,
-    DateTime OccurredUtc);
+    DateTime OccurredUtc,
+    IReadOnlyList<SupportMailboxAttachmentInput>? Attachments = null);
+
+public sealed record SupportMailboxAttachmentInput(string ProviderId, string FileName, long? Size);
 
 public sealed record SupportMailboxIngestionResult(Guid SupportCaseId, Guid SupportMessageId, bool CreatedCase, bool Deduplicated);
 

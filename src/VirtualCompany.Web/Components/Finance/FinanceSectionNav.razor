@@ -4,7 +4,7 @@
     @foreach (var route in Routes)
     {
         <a class="@GetLinkClass(route)" href="@FinanceJourneyRoutes.Build(route.Path, CompanyId, Navigation.Uri)">
-            @route.Title
+            @(route.TitleResourceKey is { } key ? FinanceText[key].Value : route.Title)
         </a>
     }
 </nav>
@@ -64,8 +64,8 @@
     private string AriaLabel =>
         Area switch
         {
-            "SimulationLab" => "Simulation Lab pages",
-            "SystemAdmin" => "System and admin pages",
-            _ => "Finance pages"
+            "SimulationLab" => FinanceText["SimulationLabPages"].Value,
+            "SystemAdmin" => FinanceText["SystemAndAdminPages"].Value,
+            _ => FinanceText["FinancePages"].Value
         };
 }

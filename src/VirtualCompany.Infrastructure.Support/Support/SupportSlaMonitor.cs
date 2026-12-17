@@ -9,6 +9,7 @@ using VirtualCompany.Application.Approvals;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtualCompany.Application.Auditing;
+using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Companies;
 using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
@@ -27,25 +28,41 @@ public sealed class SupportSlaMonitor : ISupportSlaMonitor
     private readonly ILogger<SupportSlaMonitor> _logger;
     private readonly ISupportSlaPolicyService? _slaPolicies;
     private readonly ICompanyOutboxEnqueuer? _outbox;
+    private readonly ICompanyExecutionScopeFactory? _companyScopes;
 
-    public SupportSlaMonitor(VirtualCompanyDbContext dbContext, ILogger<SupportSlaMonitor> logger, ISupportSlaPolicyService? slaPolicies = null, ICompanyOutboxEnqueuer? outbox = null)
+    public SupportSlaMonitor(VirtualCompanyDbContext dbContext, ILogger<SupportSlaMonitor> logger, ISupportSlaPolicyService? slaPolicies = null, ICompanyOutboxEnqueuer? outbox = null, ICompanyExecutionScopeFactory? companyScopes = null)
     {
         _dbContext = dbContext;
         _logger = logger;
         _slaPolicies = slaPolicies;
         _outbox = outbox;
+        _companyScopes = companyScopes;
     }
 
-    public Task<SupportSlaMonitorResult> RunAsync(DateTime nowUtc, CancellationToken cancellationToken) => RunCoreAsync(null, nowUtc, cancellationToken);
+    public async Task<SupportSlaMonitorResult> RunAsync(DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var companies = await _dbContext.SupportCases.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.Status != SupportCaseStatuses.Closed && x.Status != SupportCaseStatuses.Resolved)
+            .Select(x => x.CompanyId).Distinct().ToListAsync(cancellationToken);
+        var total = new SupportSlaMonitorResult(0, 0, 0, 0);
+        foreach (var company in companies)
+        {
+            using var scope = _companyScopes?.BeginScope(company);
+            var result = await RunCoreAsync(company, nowUtc, cancellationToken);
+            total = new(total.CasesScanned + result.CasesScanned, total.RisksCreated + result.RisksCreated,
+                total.BreachesCreated + result.BreachesCreated, total.NotificationsCreated + result.NotificationsCreated);
+        }
+        return total;
+    }
     public Task<SupportSlaMonitorResult> RunForCompanyAsync(Guid companyId, DateTime nowUtc, CancellationToken cancellationToken)
     {
         SupportValidationException.ThrowIfEmpty(companyId, nameof(companyId));
         return RunCoreAsync(companyId, nowUtc, cancellationToken);
     }
-    private async Task<SupportSlaMonitorResult> RunCoreAsync(Guid? companyId, DateTime nowUtc, CancellationToken cancellationToken)
+    private async Task<SupportSlaMonitorResult> RunCoreAsync(Guid companyId, DateTime nowUtc, CancellationToken cancellationToken)
     {
         var cases = await _dbContext.SupportCases.IgnoreQueryFilters().Include(x => x.Events)
-            .Where(x => (companyId == null || x.CompanyId == companyId) && x.Status != SupportCaseStatuses.Closed && x.Status != SupportCaseStatuses.Resolved)
+            .Where(x => x.CompanyId == companyId && x.Status != SupportCaseStatuses.Closed && x.Status != SupportCaseStatuses.Resolved)
             .ToListAsync(cancellationToken);
         var risks = 0;
         var breaches = 0;
@@ -57,7 +74,8 @@ public sealed class SupportSlaMonitor : ISupportSlaMonitor
             SupportSlaResolutionDto? appliedPolicy = null;
             if (_slaPolicies is not null)
             {
-                appliedPolicy = await _slaPolicies.ResolveAsync(supportCase.CompanyId, supportCase.Category, supportCase.Priority, null, supportCase.CreatedUtc, cancellationToken);
+                var tier = await SupportCaseTargets.GetTierAsync(_dbContext, supportCase, cancellationToken);
+                appliedPolicy = await _slaPolicies.ResolveAsync(supportCase.CompanyId, supportCase.Category, supportCase.Priority, tier, supportCase.CreatedUtc, cancellationToken);
                 riskThresholdMinutes = appliedPolicy.RiskThresholdMinutes;
                 recipientRole = appliedPolicy.EscalationRecipientRole;
             }
@@ -95,14 +113,15 @@ public sealed class SupportSlaMonitor : ISupportSlaMonitor
                 var transition = breached ? "breached" : risk ? "risk" : "recovered";
                 var priority = breached ? CompanyNotificationPriority.Critical : CompanyNotificationPriority.High;
                 var title = breached ? $"Support case {supportCase.CaseNumber} breached its target" : risk ? $"Support case {supportCase.CaseNumber} is at risk" : $"Support case {supportCase.CaseNumber} SLA recovered";
-                var dueVersion = supportCase.ResolutionDueUtc?.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none";
+                var dueVersion = state.NextDeadlineUtc?.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none";
                 var dedupe = $"support-sla:{supportCase.Id:N}:{transition}:{dueVersion}";
                 _outbox.Enqueue(supportCase.CompanyId, CompanyOutboxTopics.NotificationDeliveryRequested,
                     new NotificationDeliveryRequestedMessage(supportCase.CompanyId, CompanyNotificationType.Escalation.ToStorageValue(), priority.ToStorageValue(), title, $"Open {supportCase.CaseNumber} to review its response and resolution target.", "support_case", supportCase.Id, $"/support/cases/{supportCase.Id:D}", supportCase.AssignedUserId, supportCase.AssignedUserId.HasValue ? null : recipientRole, null, null, dedupe, null),
                     idempotencyKey: $"notification:{dedupe}", causationId: supportCase.Id.ToString("N"));
                 notifications++;
             }
-            supportCase.MarkSlaState(risk, breached);
+            if (previousRisk != risk || previousBreach != breached)
+                supportCase.MarkSlaState(risk, breached);
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);

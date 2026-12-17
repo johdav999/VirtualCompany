@@ -146,6 +146,14 @@ public sealed class MarketingController : ControllerBase
     public Task<MarketingPlanDetailDto> CreateGroundedPlanAsync(CreateGroundedMarketingPlanRequest request, CancellationToken ct) =>
         _marketing.CreateGroundedPlanAsync(CompanyId(), UserId(), request, ct);
 
+    [HttpPost("plans/{planId:guid}/campaign-portfolio/suggest")]
+    public async Task<ActionResult<PrepareMarketingCampaignPortfolioRequest>> SuggestCampaignDraftAsync(Guid planId,
+        MarketingCampaignDraftInputs inputs, CancellationToken ct)
+    {
+        try { return Ok(await _marketing.SuggestCampaignDraftAsync(CompanyId(), planId, inputs, null, DateTime.UtcNow.Date, ct)); }
+        catch (MarketingDraftContextException ex) { return Problem(detail: ex.Code, statusCode: 400); }
+    }
+
     [HttpPost("plans/{planId:guid}/campaign-portfolio/proposal")]
     public Task<MarketingCampaignPortfolioProposalDto> PrepareCampaignPortfolioAsync(Guid planId,
         PrepareMarketingCampaignPortfolioRequest request, CancellationToken ct)
@@ -305,6 +313,8 @@ public sealed class MarketingController : ControllerBase
         {
             return Ok(await _analysis.AnalyzeAsync(CompanyId(), agentId, UserId(), request, ct));
         }
+        catch (ArgumentException exception) when (exception.ParamName == nameof(request.WorkspaceScope)) { return BadRequest(); }
+        catch (KeyNotFoundException) when (request.WorkspaceScope is not null) { return NotFound(); }
         catch (MarketingAgentAccessException exception)
         {
             return Problem(
@@ -572,7 +582,8 @@ public sealed class MarketingController : ControllerBase
     { try { return Ok(await _journeyInboundEvents.ProcessAsync(CompanyId(), request, ct)); } catch (InvalidOperationException ex) { return Conflict(new ProblemDetails { Status = 409, Title = "Journey event cannot be processed", Detail = ex.Message }); } }
 
     [HttpGet("creative-assets")]
-    public Task<IReadOnlyList<MarketingCreativeAssetDto>> CreativeAssetsAsync(CancellationToken ct)=>_delivery.ListCreativeAssetsAsync(CompanyId(),ct);
+    public Task<IReadOnlyList<MarketingCreativeAssetDto>> CreativeAssetsAsync(CancellationToken ct, [FromQuery] Guid? campaignId = null) =>
+        _delivery.ListCreativeAssetsAsync(CompanyId(), ct, campaignId);
     [HttpPost("creative-assets")]
     [Authorize(Policy = CompanyPolicies.CompanyManager)]
     public async Task<ActionResult<MarketingCreativeAssetDto>> RegisterCreativeAssetAsync(RegisterMarketingCreativeAssetRequest request,CancellationToken ct)=>Ok(await _delivery.RegisterCreativeAssetAsync(CompanyId(),UserId(),request,ct));
@@ -600,6 +611,9 @@ public sealed class MarketingController : ControllerBase
     [HttpGet("creative-assets/{assetId:guid}/scans")]
     public Task<IReadOnlyList<MarketingCreativeAssetScanDto>> CreativeAssetScansAsync(Guid assetId,CancellationToken ct) =>
         _delivery.ListCreativeAssetScansAsync(CompanyId(),assetId,ct);
+    [HttpGet("creative-assets/latest-scans")]
+    public Task<IReadOnlyList<MarketingCreativeAssetScanDto>> LatestCreativeAssetScansAsync([FromQuery] Guid? campaignId, CancellationToken ct) =>
+        _delivery.ListLatestCreativeAssetScansAsync(CompanyId(), campaignId, ct);
     [HttpPost("creative-assets/{assetId:guid}/rescan")]
     [Authorize(Policy = CompanyPolicies.CompanyManager)]
     public async Task<ActionResult<MarketingCreativeAssetScanDto>> RescanCreativeAssetAsync(Guid assetId,CancellationToken ct)

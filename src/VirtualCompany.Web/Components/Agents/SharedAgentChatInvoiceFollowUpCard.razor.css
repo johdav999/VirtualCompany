@@ -1,0 +1,150 @@
+.chat-invoice-follow-up {
+    min-width: 0;
+    padding: .8rem;
+    border: 1px solid #dce5f1;
+    border-radius: 12px;
+    background: #fff;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+}
+
+.chat-invoice-follow-up__header {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+}
+
+.chat-invoice-follow-up__icon {
+    display: grid;
+    flex: 0 0 2rem;
+    height: 2rem;
+    place-items: center;
+    border-radius: 8px;
+    background: #eaf1ff;
+    color: #1d5bc5;
+}
+
+.chat-invoice-follow-up svg {
+    width: .92em;
+    height: .92em;
+    vertical-align: -.1em;
+}
+
+.chat-invoice-follow-up__icon svg {
+    width: 1.12rem;
+    height: 1.12rem;
+}
+
+.chat-invoice-follow-up__details {
+    margin: 0 .75rem .75rem;
+}
+
+.chat-invoice-follow-up__details summary {
+    padding-block: .35rem;
+    color: #1452b4;
+    font-size: .79rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.chat-invoice-follow-up h3 {
+    margin: 0 0 .15rem;
+    font-size: .94rem;
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+.chat-invoice-follow-up p {
+    margin: 0;
+}
+
+.chat-invoice-follow-up__header p,
+.chat-invoice-follow-up__customer,
+.chat-invoice-follow-up__row-customer,
+.chat-invoice-follow-up__row-meta,
+.chat-invoice-follow-up__balance small,
+.chat-invoice-follow-up__notice {
+    color: #475569;
+    font-size: .78rem;
+}
+
+.chat-invoice-follow-up p.chat-invoice-follow-up__customer,
+.chat-invoice-follow-up p.chat-invoice-follow-up__notice {
+    margin-top: .55rem;
+}
+
+.chat-invoice-follow-up__customer,
+.chat-invoice-follow-up__payment {
+    font-weight: 600;
+}
+
+.chat-invoice-follow-up__rows {
+    display: grid;
+    gap: .4rem;
+    margin: .55rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chat-invoice-follow-up__rows li {
+    min-width: 0;
+    padding: .5rem .55rem;
+    border: 1px solid #e1e8f2;
+    border-radius: 8px;
+}
+
+.chat-invoice-follow-up__row-top,
+.chat-invoice-follow-up__row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .18rem .55rem;
+}
+
+.chat-invoice-follow-up__row-top {
+    font-size: .83rem;
+}
+
+.chat-invoice-follow-up a {
+    min-width: 0;
+    color: #1452b4;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .13em;
+}
+
+.chat-invoice-follow-up__balance {
+    margin-inline-start: auto;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.chat-invoice-follow-up__balance small {
+    display: block;
+}
+
+.chat-invoice-follow-up p.chat-invoice-follow-up__row-meta {
+    margin-top: .16rem;
+}
+
+.chat-invoice-follow-up__step,
+.chat-invoice-follow-up__shared-step {
+    margin-top: .46rem;
+    font-size: .84rem;
+}
+
+.chat-invoice-follow-up__step {
+    padding-top: .4rem;
+    border-top: 1px solid #e8edf5;
+}
+
+.chat-invoice-follow-up__shared-step {
+    padding: .5rem .55rem;
+    border-radius: 8px;
+    background: #f1f5fb;
+}
+
+.chat-invoice-follow-up__step strong,
+.chat-invoice-follow-up__shared-step strong {
+    font-weight: 650;
+}

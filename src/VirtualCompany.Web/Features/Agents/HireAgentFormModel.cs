@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Agents;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -47,14 +48,14 @@ public sealed class HireAgentFormModel : IValidatableObject
               trimmed.StartsWith("R0lGOD", StringComparison.Ordinal) ||
               trimmed.StartsWith("PHN2Zy", StringComparison.Ordinal))))
         {
-            yield return new ValidationResult("AvatarUrl must be an external http/https URL or a file/storage reference, not inline image data.", [nameof(AvatarUrl)]);
+            yield return new ValidationResult(AgentResourceText.Get("AvatarurlMustBeAnExternalHttpHttpsUrlOr"), [nameof(AvatarUrl)]);
             yield break;
         }
 
         if ((trimmed.Contains("://", StringComparison.Ordinal) || trimmed.StartsWith("http:", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("https:", StringComparison.OrdinalIgnoreCase)) &&
             (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
         {
-            yield return new ValidationResult("AvatarUrl must be a valid absolute http/https URL or a file/storage reference.", [nameof(AvatarUrl)]);
+            yield return new ValidationResult(AgentResourceText.Get("AvatarurlMustBeAValidAbsoluteHttpHttpsUrl"), [nameof(AvatarUrl)]);
         }
     }
 

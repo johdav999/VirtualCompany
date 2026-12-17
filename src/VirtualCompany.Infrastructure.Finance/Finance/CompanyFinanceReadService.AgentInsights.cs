@@ -44,7 +44,10 @@ public sealed partial class CompanyFinanceReadService
                 x.DocumentId,
                 EF.Property<string>(x, "SourceType"),
                 EF.Property<string?>(x, "ProviderKey"),
-                false))
+                false)
+            {
+                SourceDetectedBillId = x.SourceDetectedBillId
+            })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (row is null)
@@ -75,6 +78,8 @@ public sealed partial class CompanyFinanceReadService
         var correctionActions = await LoadSupplierInvoiceCorrectionActionsAsync(query.CompanyId, [row.Id], cancellationToken);
         var enrichmentActions = await LoadSupplierInvoiceEnrichmentActionsAsync(query.CompanyId, [row.Id], cancellationToken);
         var enrichmentAction = enrichmentActions.GetValueOrDefault(row.Id);
+        var paymentProposal = paymentProposals.GetValueOrDefault(row.Id);
+        var draftAction = draftActions.GetValueOrDefault(row.Id);
         var paidExpenseAccount = PaidSupplierBillExpensePostingEligibility.ResolveExpenseAccountCode(
             enrichmentAction,
             row.CounterpartyDefaultAccountMapping);
@@ -112,14 +117,18 @@ public sealed partial class CompanyFinanceReadService
             row.ProcessingStatus,
             paymentContext,
             relatedTransactions,
-            paymentProposals.GetValueOrDefault(row.Id),
+            paymentProposal,
             sourceDocumentAttachments.GetValueOrDefault(row.Id),
-            draftActions.GetValueOrDefault(row.Id),
+            draftAction,
             correctionActions.GetValueOrDefault(row.Id),
             enrichmentAction,
             paidExpenseAvailability,
             null,
-            ResolveFinanceSource(row.SourceType, row.ProviderKey, hasFortnoxReference));
+            ResolveFinanceSource(row.SourceType, row.ProviderKey, hasFortnoxReference))
+        {
+            CompletionActors = await LoadSupplierBillCompletionActorsAsync(
+                query.CompanyId, row, paymentProposal, draftAction, hasFortnoxReference, isFullyPaid, cancellationToken)
+        };
     }
 
     private async Task<IReadOnlyList<NormalizedFinanceInsightDto>> LoadEntityAgentInsightsAsync(

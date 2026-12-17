@@ -146,6 +146,23 @@ public sealed class SalesCampaign : ICompanyOwnedEntity
         Touch();
     }
 
+    public void ChangePlanningGoal(string goal, string metric, decimal target, string unit, DateTime targetUtc,
+        decimal? budget, string? currency)
+    {
+        if (LifecycleStatus is not (CampaignLifecycleStatuses.Draft or CampaignLifecycleStatuses.Planning))
+            throw new InvalidOperationException("Only a draft or planning campaign can change its goal.");
+        if (target <= 0 || budget < 0 || targetUtc < ScheduledLaunchUtc)
+            throw new ArgumentException("Check the goal, budget and target date.");
+        Description = SalesEntityText.NormalizeRequired(goal, nameof(goal), 1000);
+        PrimaryObjectiveType = SalesEntityText.NormalizeRequired(metric, nameof(metric), 64).ToLowerInvariant();
+        PrimaryObjectiveTarget = target;
+        PrimaryObjectiveUnit = SalesEntityText.NormalizeRequired(unit, nameof(unit), 40).ToLowerInvariant();
+        PrimaryObjectiveTargetUtc = SalesEntityText.NormalizeUtc(targetUtc, nameof(targetUtc));
+        PlannedBudget = budget;
+        BudgetCurrency = budget.HasValue ? SalesEntityText.NormalizeRequired(currency!, nameof(currency), 3).ToUpperInvariant() : null;
+        Touch();
+    }
+
     public IReadOnlyList<string> ReadinessGaps()
     {
         var gaps = new List<string>();

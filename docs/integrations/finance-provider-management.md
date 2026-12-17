@@ -10,6 +10,8 @@ Virtual Company separates the shared provider application from each company's au
 
 The implementation is provider-neutral. A provider appears in **System / Admin → Finance providers** when it supplies an `IFinanceIntegrationApplicationDefinition` and its normal finance integration adapter. Fortnox is the first registered provider.
 
+For Spiris Bokföring & Fakturering, use the [Swedish sandbox and production setup](spiris.md#sandbox-and-production-access) for the Web callback, required read scopes and partner access request.
+
 ## Platform administration
 
 The management page is:

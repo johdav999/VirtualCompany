@@ -1,8 +1,8 @@
 .supplier-bill-progress {
-    margin-top: 1.25rem;
-    padding: 1.25rem;
+    margin-top: .75rem;
+    padding: .8rem;
     border: 1px solid var(--vc-border, #e5e7eb);
-    border-radius: 16px;
+    border-radius: 12px;
     background: #fff;
     box-shadow: 0 8px 24px rgb(15 23 42 / 5%);
 }
@@ -15,28 +15,77 @@
     gap: .75rem;
 }
 
-.supplier-bill-progress__eyebrow {
-    margin: 0 0 .2rem;
-    color: #2563eb;
-    font-size: .72rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
-
 .supplier-bill-progress__header h3 {
     margin: 0;
     color: #0f172a;
-    font-size: 1.1rem;
+    font-size: .875rem;
+    font-weight: 650;
 }
 
 .supplier-bill-progress__summary {
-    max-width: 9rem;
-    color: #64748b;
-    font-size: .78rem;
+    color: #475569;
+    font-size: .74rem;
     font-weight: 700;
     line-height: 1.35;
     text-align: right;
+}
+
+.supplier-bill-progress__current {
+    margin-top: .55rem;
+    padding: .65rem .7rem;
+    border: 1px solid #d5e4fa;
+    border-radius: .55rem;
+    background: #f5f9ff;
+}
+
+.supplier-bill-progress__current--blocked,
+.supplier-bill-progress__current--failed {
+    border-color: #efcfaf;
+    background: #fff8f0;
+}
+
+.supplier-bill-progress__current p {
+    margin: .25rem 0 0;
+    color: #334155;
+    font-size: .8rem;
+}
+
+.supplier-bill-progress__current small {
+    display: block;
+    margin-top: .2rem;
+    color: #475569;
+    font-size: .75rem;
+}
+
+.supplier-bill-progress__strip {
+    display: flex;
+    gap: .25rem;
+    margin-block: .65rem .35rem;
+}
+
+.supplier-bill-progress__marker {
+    flex: 1;
+    height: .25rem;
+    border-radius: 1rem;
+    background: #dce5ef;
+}
+
+.supplier-bill-progress__marker--completed { background: #16a34a; }
+.supplier-bill-progress__marker--current { background: #2563eb; }
+.supplier-bill-progress__marker--blocked,
+.supplier-bill-progress__marker--failed { background: #c2410c; }
+
+.supplier-bill-progress__disclosure > summary {
+    padding: .3rem .1rem;
+    color: #1d4ed8;
+    font-size: .775rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.supplier-bill-progress__title-row {
+    flex-wrap: wrap;
+    gap: .25rem .55rem;
 }
 
 .supplier-bill-progress__steps {
@@ -50,7 +99,7 @@
     display: grid;
     grid-template-columns: 2rem minmax(0, 1fr);
     gap: .75rem;
-    min-height: 5rem;
+    min-height: 3.5rem;
 }
 
 .supplier-bill-progress__step:last-child {
@@ -121,14 +170,62 @@
 
 .supplier-bill-progress__body {
     min-width: 0;
-    padding: .15rem 0 1.25rem;
+    padding: .1rem 0 .65rem;
 }
 
 .supplier-bill-progress__title-row h4 {
     margin: 0;
     color: #0f172a;
-    font-size: .92rem;
+    font-size: .84rem;
     line-height: 1.35;
+}
+
+.supplier-bill-progress__step-meta {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    margin-inline-start: auto;
+}
+
+.supplier-bill-progress__actor {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    color: #475569;
+    font-size: .72rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.supplier-bill-progress__actor-icon {
+    width: .9rem;
+    height: .9rem;
+}
+
+.supplier-bill-progress__actor-icon--agent {
+    color: #6d28d9;
+}
+
+.supplier-bill-progress__actor-tooltip {
+    position: absolute;
+    z-index: 2;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    width: max-content;
+    max-width: min(12rem, 55vw);
+    padding: .3rem .5rem;
+    border-radius: .35rem;
+    background: #0f172a;
+    color: #fff;
+    visibility: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.supplier-bill-progress__actor:hover .supplier-bill-progress__actor-tooltip,
+.supplier-bill-progress__actor:focus .supplier-bill-progress__actor-tooltip {
+    visibility: visible;
 }
 
 .supplier-bill-progress__body > p {
@@ -172,11 +269,13 @@
 }
 
 .supplier-bill-progress__current-actions {
-    margin-top: .85rem;
-    padding: .9rem;
-    border: 1px solid #bfdbfe;
-    border-radius: 12px;
-    background: #f8fbff;
+    margin-top: .45rem;
+}
+
+.supplier-bill-progress__current-actions ::deep .btn {
+    font-size: .8rem;
+    line-height: 1.3;
+    max-width: 100%;
 }
 
 .supplier-bill-progress__current-actions :deep(.btn) {

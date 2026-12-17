@@ -1,0 +1,66 @@
+@page "/account"
+@layout PublicLayout
+@inject IHttpContextAccessor HttpContextAccessor
+@inject LocalAccountSessions LocalAccounts
+
+<PageTitle>@CommonText[title]</PageTitle>
+
+<section class="local-account-picker">
+    <h1>@CommonText[title]</h1>
+    @if (accounts.Count == 0)
+    {
+        <p>@CommonText["Account.External"]</p>
+    }
+    else
+    {
+        @if (currentKey is null)
+        {
+            <p>@CommonText["Account.SignedOut"]</p>
+        }
+        else if (accounts.Count == 1)
+        {
+            <p>@CommonText["Account.NoAlternatives"]</p>
+        }
+        <form method="post" action="@LocalAccountSessions.SelectPath" class="local-account-picker__choices">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@SafeReturnUrl" />
+            @foreach (var account in accounts)
+            {
+                <button type="submit" name="account" value="@account.Key" disabled="@(account.Key == currentKey)">
+                    <span><strong>@(account.Identity.DisplayName ?? account.Identity.Email ?? account.Identity.Subject)</strong><small>@account.Identity.Email</small></span>
+                    @if (account.Key == currentKey)
+                    {
+                        <small class="local-account-picker__current">@CommonText["Account.Current"]</small>
+                    }
+                </button>
+            }
+        </form>
+    }
+    @if (currentKey is not null || accounts.Count == 0)
+    {
+        <a href="@SafeReturnUrl" data-enhance-nav="false">@CommonText["Account.Back"]</a>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+
+    private IReadOnlyList<LocalAccount> accounts = [];
+    private string? currentKey;
+    private string title => currentKey is null ? "Account.SignIn" : "Account.Switch";
+    private string SafeReturnUrl => ReturnUrlNavigation.NormalizeLocalReturnUrl(ReturnUrl) ?? "/";
+
+    protected override void OnInitialized()
+    {
+        var context = HttpContextAccessor.HttpContext;
+        if (LocalAccounts.IsAvailable(context))
+        {
+            currentKey = LocalAccounts.GetRequestSession(context)?.Account.Key;
+            accounts = LocalAccounts.GetAccounts();
+        }
+        else if (context is not null)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+}

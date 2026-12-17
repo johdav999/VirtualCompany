@@ -27,7 +27,7 @@
         @if (ViewModel is not null)
         {
             <div class="treasury-workspace" aria-labelledby="treasury-heading" data-testid="daily-treasury-workspace">
-                @if (ViewModel.Liquidity.Currency == "MIXED") { <div class="alert alert-warning" role="status">Cash sources use different currencies. <a href="@BuildFinancePath("/finance/cash-forecast")">Review currency-separated cash and forecast sources</a>.</div> }
+                @if (ViewModel.Liquidity.Currency == "MIXED") { <div class="alert alert-warning" role="status">@FinanceText["CashSourcesUseDifferentCurrencies"] <a href="@BuildFinancePath("/finance/cash-forecast")">@FinanceText["ReviewCurrencySeparatedCashAndForecastSources"]</a>.</div> }
                 <header class="treasury-header">
                     <div>
                         <span class="treasury-kicker">@FinanceText["FinanceModule"]</span>

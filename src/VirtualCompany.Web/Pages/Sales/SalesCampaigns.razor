@@ -19,7 +19,7 @@
                 <a href="@BuildPath("/app/sales/prospects")">@SalesText["Prospects"]</a>
                 <a href="@BuildPath("/app/sales/pipeline")">@SalesText["Pipeline"]</a>
                 <a class="active" href="@BuildPath("/app/sales/campaigns")">@SalesText["Campaigns"]</a>
-                <a href="@BuildPath("/app/sales/presentation-presets")">Presentation presets</a>
+                <a href="@BuildPath("/app/sales/presentation-presets")">@SalesText["PresetTitle"]</a>
             </nav>
         </header>
 
@@ -118,8 +118,8 @@
                                 <div>
                                     <div class="sales-campaign-detail__header">
                                         <span class="@BadgeClass(initiative?.LifecycleStatus ?? selectedCampaign.Status)">@PresentCampaignState(initiative?.LifecycleStatus ?? selectedCampaign.Status)</span>
-                                        <span>@selectedCampaign.Audience.Count contacts</span>
-                                        <span>@activities.Count activities</span>
+                                        <span>@SalesText["ContactCount", selectedCampaign.Audience.Count]</span>
+                                        <span>@SalesText["ActivitiesFormat", activities.Count]</span>
                                     </div>
                                     @if (initiative?.PrimaryObjective is not null)
                                     {
@@ -127,18 +127,18 @@
                                     }
                                     else
                                     {
-                                        <p class="campaign-objective campaign-objective--missing">Add an objective, owner, offer, dates, and activity plan before approval.</p>
+                                        <p class="campaign-objective campaign-objective--missing">@SalesText["AddAnObjectiveOwnerOfferDatesAndActivityPlan"]</p>
                                     }
                                     @if (initiative?.MarketingContext is { } marketingContext && ResolvedCompanyId is Guid salesCompanyId)
                                     {
-                                        <p class="campaign-objective">Part of <a href="@($"/marketing?companyId={salesCompanyId:D}&section=Plans&planId={marketingContext.PlanId:D}")">@marketingContext.PlanName</a> · plan version @marketingContext.PlanVersion · @marketingContext.SegmentVersionIds.Count audience version@(marketingContext.SegmentVersionIds.Count == 1 ? "" : "s")</p>
+                                        <p class="campaign-objective">@SalesText["PartOf"] <a href="@($"/marketing?companyId={salesCompanyId:D}&section=Plans&planId={marketingContext.PlanId:D}")">@marketingContext.PlanName</a> · @SalesText[marketingContext.SegmentVersionIds.Count == 1 ? "MarketingPlanOneAudience" : "MarketingPlanManyAudiences", marketingContext.PlanVersion, marketingContext.SegmentVersionIds.Count]</p>
                                     }
                                 </div>
                                 @if (readiness is not null)
                                 {
                                     <div class="campaign-readiness">
-                                        <strong>@(readiness.IsReady ? "Ready for approval" : $"{readiness.MissingRequirements.Count} setup items remaining")</strong>
-                                        <span>@(readiness.IsReady ? "Governance checks passed." : readiness.MissingRequirements.FirstOrDefault())</span>
+                                        <strong>@(readiness.IsReady ? SalesText["ReadyForApproval"].Value : $"{readiness.MissingRequirements.Count} setup items remaining")</strong>
+                                        <span>@(readiness.IsReady ? SalesText["GovernanceChecksPassed"].Value : readiness.MissingRequirements.FirstOrDefault())</span>
                                     </div>
                                 }
                             </div>
@@ -153,7 +153,7 @@
                                 <button class="sales-button" disabled="@isSubmitting" @onclick='() => ChangeCampaignStateAsync("stop")'>@SalesText["Stop"]</button>
                             </div>
 
-                            <nav class="campaign-detail-tabs" aria-label="Campaign details">
+                            <nav class="campaign-detail-tabs" aria-label="@SalesText["CampaignDetails"]">
                                 @foreach (var tab in CampaignTabs)
                                 {
                                     <button class="@(activeTab == tab ? "active" : null)" @onclick="() => activeTab = tab">@tab</button>
@@ -164,24 +164,24 @@
                             {
                                 <div class="campaign-overview-grid">
                                     <section>
-                                        <span>Objective progress</span>
+                                        <span>@SalesText["ObjectiveProgress"]</span>
                                         <strong>@ObjectiveProgressLabel</strong>
-                                        <small>@(performance?.Objective is null ? "No measurable objective configured" : performance.Objective.Unit)</small>
+                                        <small>@(performance?.Objective is null ? SalesText["NoMeasurableObjectiveConfigured"].Value : performance.Objective.Unit)</small>
                                     </section>
                                     <section>
-                                        <span>Audience</span>
+                                        <span>@SalesText["EditorAudience"]</span>
                                         <strong>@(performance?.Audience ?? selectedCampaign.Audience.Count)</strong>
-                                        <small>Consent is checked again before sending</small>
+                                        <small>@SalesText["ConsentIsCheckedAgainBeforeSending"]</small>
                                     </section>
                                     <section>
-                                        <span>Planned budget</span>
+                                        <span>@SalesText["PlannedBudget"]</span>
                                         <strong>@BudgetLabel</strong>
-                                        <small>Currency values are never combined</small>
+                                        <small>@SalesText["CurrencyValuesAreNeverCombined"]</small>
                                     </section>
                                     <section>
-                                        <span>Schedule</span>
+                                        <span>@SalesText["Schedule"]</span>
                                         <strong>@ScheduleLabel</strong>
-                                        <small>@(initiative?.TimeZoneId ?? "Timezone not configured")</small>
+                                        <small>@(initiative?.TimeZoneId ?? SalesText["TimezoneNotConfigured"].Value)</small>
                                     </section>
                                 </div>
                                 <dl class="sales-definition-list">
@@ -192,10 +192,10 @@
                             else if (activeTab == "Audience")
                             {
                                 <div class="campaign-audience-summary">
-                                    <h3>Saved audience segments</h3>
+                                    <h3>@SalesText["SavedAudienceSegments"]</h3>
                                     @if (segments.Count == 0)
                                     {
-                                        <p>No reusable audience segment has been configured. Existing explicit contacts remain available.</p>
+                                        <p>@SalesText["NoReusableAudienceSegmentHasBeenConfiguredExistingExplicit"]</p>
                                     }
                                     else
                                     {
@@ -209,14 +209,14 @@
                             else if (activeTab == "Activity plan")
                             {
                                 <div class="campaign-tab-toolbar">
-                                    <div><strong>Campaign activity plan</strong><span>Email delivery and presentation preparation use separate governed execution paths.</span></div>
-                                    <button class="sales-button sales-button--primary" disabled="@isSubmitting" @onclick="AddPresentationActivityAsync">Add presentation</button>
+                                    <div><strong>@SalesText["CampaignActivityPlan"]</strong><span>@SalesText["EmailDeliveryAndPresentationPreparationUseSeparateGovernedExecution"]</span></div>
+                                    <button class="sales-button sales-button--primary" disabled="@isSubmitting" @onclick="AddPresentationActivityAsync">@SalesText["AddPresentation"]</button>
                                 </div>
                                 <div class="campaign-activity-table">
-                                    <div class="campaign-activity-table__head"><span>Activity</span><span>Channel</span><span>Execution</span><span>Due</span><span>Status</span></div>
+                                    <div class="campaign-activity-table__head"><span>@SalesText["Activity"]</span><span>@SalesText["Channel"]</span><span>@SalesText["Execution"]</span><span>@SalesText["Due"]</span><span>@SalesText["Status"]</span></div>
                                     @if (activities.Count == 0)
                                     {
-                                        <p>No campaign activities are planned yet.</p>
+                                        <p>@SalesText["NoCampaignActivitiesArePlannedYet"]</p>
                                     }
                                     @foreach (var activity in activities.OrderBy(x => x.PlannedStartUtc))
                                     {
@@ -240,28 +240,28 @@
                             {
                                 <div class="campaign-tab-toolbar">
                                     <div>
-                                        <strong>Campaign review evidence</strong>
-                                        <span>Save the current KPI values with their definition versions and evidence.</span>
+                                        <strong>@SalesText["CampaignReviewEvidence"]</strong>
+                                        <span>@SalesText["SaveTheCurrentKPIValuesWithTheirDefinitionVersions"]</span>
                                     </div>
                                     <button class="sales-button" disabled="@isSubmitting" @onclick="CapturePerformanceSnapshotAsync">
-                                        Save review snapshot
+                                        @SalesText["SaveReviewSnapshot"]
                                     </button>
                                 </div>
                                 <div class="campaign-performance">
-                                    <div><span>Sent</span><strong>@(performance?.Sent.ToString() ?? "Unavailable")</strong></div>
-                                    <div><span>Delivered</span><strong>@(performance?.Delivered.ToString() ?? "Unavailable")</strong></div>
-                                    <div><span>Replies</span><strong>@(performance?.Replied.ToString() ?? "Unavailable")</strong></div>
-                                    <div><span>Opportunities</span><strong>@(performance?.Opportunities.ToString() ?? "Unavailable")</strong></div>
-                                    <div><span>Won deals</span><strong>@(performance?.WonDeals.ToString() ?? "Unavailable")</strong></div>
-                                    <div><span>Direct revenue</span><strong>@RevenueLabel</strong></div>
+                                    <div><span>@SalesText["StatusSent"]</span><strong>@(performance?.Sent.ToString() ?? SalesText["RoomUnavailable"].Value)</strong></div>
+                                    <div><span>@SalesText["StatusDelivered"]</span><strong>@(performance?.Delivered.ToString() ?? SalesText["RoomUnavailable"].Value)</strong></div>
+                                    <div><span>@SalesText["Replies"]</span><strong>@(performance?.Replied.ToString() ?? SalesText["RoomUnavailable"].Value)</strong></div>
+                                    <div><span>@SalesText["Opportunities"]</span><strong>@(performance?.Opportunities.ToString() ?? SalesText["RoomUnavailable"].Value)</strong></div>
+                                    <div><span>@SalesText["WonDeals"]</span><strong>@(performance?.WonDeals.ToString() ?? SalesText["RoomUnavailable"].Value)</strong></div>
+                                    <div><span>@SalesText["DirectRevenue"]</span><strong>@RevenueLabel</strong></div>
                                 </div>
                             }
                             else
                             {
                                 <div class="campaign-alex-panel">
-                                    <h3>Alex campaign review</h3>
+                                    <h3>@SalesText["AlexCampaignReview"]</h3>
                                     <p>@AlexCampaignSummary</p>
-                                    <a class="sales-button" href="@BuildPath("/agents/manage")">Review Alex's access</a>
+                                    <a class="sales-button" href="@BuildPath("/agents/manage")">@SalesText["ReviewAlexSAccess"]</a>
                                 </div>
                             }
                         </div>
@@ -777,39 +777,39 @@
     private string BuildPath(string path) => BuildSalesPath(path);
     private string CampaignRowClass(Guid campaignId) => $"sales-list-row sales-list-row--button{(selectedCampaign?.Id == campaignId ? " sales-list-row--selected" : "")}";
     private static string BadgeClass(string status) => $"sales-badge sales-badge--{status.Replace(" ", "-", StringComparison.Ordinal).ToLowerInvariant()}";
-    private static string PolicySummary(OutboundPolicyResponse policy) => $"{(policy.OutboundEnabled ? "Outbound enabled" : "Outbound disabled")}, {policy.MaxEmailsPerDay} emails per day, {(policy.ApprovalRequired ? "approval required" : "no launch approval required")}";
+    private string PolicySummary(OutboundPolicyResponse policy) => SalesText["CampaignEmailPolicy", policy.OutboundEnabled ? SalesText["CampaignOutboundEnabled"].Value : SalesText["CampaignOutboundDisabled"].Value, policy.MaxEmailsPerDay, policy.ApprovalRequired ? SalesText["CampaignApprovalRequired"].Value : SalesText["CampaignNoLaunchApproval"].Value].Value;
     private string TrimDraft(string? value) => string.IsNullOrWhiteSpace(value) ? SalesText["NoDraftContent"] : value.Length <= 180 ? value : $"{value[..180]}...";
-    private string ObjectiveProgressLabel => performance?.ObjectiveProgress is decimal value ? $"{Math.Clamp(value, 0, 999):0.#}%" : "Unavailable";
+    private string ObjectiveProgressLabel => performance?.ObjectiveProgress is decimal value ? $"{Math.Clamp(value, 0, 999):0.#}%" : SalesText["RoomUnavailable"].Value;
     private string BudgetLabel => initiative?.PlannedBudget is decimal amount && !string.IsNullOrWhiteSpace(initiative.BudgetCurrency)
         ? $"{amount:N0} {initiative.BudgetCurrency}"
-        : "Not configured";
+        : SalesText["NotConfigured"].Value;
     private string ScheduleLabel => initiative?.ScheduledLaunchUtc is DateTime launch && initiative.EndsUtc is DateTime end
         ? $"{LocalDateTime.DateTime(launch)} - {LocalDateTime.DateTime(end)}"
-        : "Not scheduled";
+        : SalesText["NotScheduled"].Value;
     private string RevenueLabel => performance is null || performance.DirectRevenue.Count == 0
-        ? "Unavailable"
+        ? SalesText["RoomUnavailable"].Value
         : string.Join(" / ", performance.DirectRevenue.Select(x => $"{x.Amount:N0} {x.Currency}"));
     private string AlexCampaignSummary => readiness is null
-        ? "Campaign evidence is unavailable. Refresh before requesting advice."
+        ? SalesText["CampaignAdviceUnavailable"].Value
         : readiness.IsReady
-            ? "The deterministic readiness checks passed. Alex can review timing, audience quality, and message evidence without changing eligibility or launching the campaign."
-            : $"Complete the campaign setup first: {readiness.MissingRequirements.FirstOrDefault()}";
-    private static string ObjectiveLabel(CampaignObjectiveResponse objective) =>
-        $"{PresentValue(objective.Type)}: {objective.Target:N0} {objective.Unit} by {objective.TargetUtc:d}";
-    private static string PresentExecutionMode(string value) => value switch
+            ? SalesText["CampaignAdviceReady"].Value
+            : SalesText["CampaignSetupMissing", readiness.MissingRequirements.FirstOrDefault()].Value;
+    private string ObjectiveLabel(CampaignObjectiveResponse objective) =>
+        SalesText["CampaignObjectiveDeadline", PresentValue(objective.Type), objective.Target, objective.Unit, objective.TargetUtc].Value;
+    private string PresentExecutionMode(string value) => value switch
     {
-        "executable" => "Automatic",
-        "manual" => "Tracked task",
-        "approval" => "Human approval",
-        "handoff" => "Agent handoff",
+        "executable" => SalesText["Automatic"].Value,
+        "manual" => SalesText["TrackedTask"].Value,
+        "approval" => SalesText["HumanApproval"].Value,
+        "handoff" => SalesText["AgentHandoff"].Value,
         _ => PresentValue(value)
     };
-    private static string PresentSegmentKind(string value) => value switch
+    private string PresentSegmentKind(string value) => value switch
     {
-        "b2b_account" => "B2B accounts",
-        "b2b_contact" => "B2B contacts",
-        "b2c_customer" => "B2C customers",
-        "explicit_list" => "Explicit contact list",
+        "b2b_account" => SalesText["B2BAccounts"].Value,
+        "b2b_contact" => SalesText["B2BContacts"].Value,
+        "b2c_customer" => SalesText["B2CCustomers"].Value,
+        "explicit_list" => SalesText["ExplicitContactList"].Value,
         _ => PresentValue(value)
     };
     private static string PresentCampaignState(string value) => PresentValue(value);

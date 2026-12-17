@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Agents;
 using VirtualCompany.Web.Services;
 
 namespace VirtualCompany.Web.Features.Agents;
@@ -84,7 +85,7 @@ public sealed class AgentRoleAnalysisState
             {
                 if (SelectedAccountingBillId == Guid.Empty)
                 {
-                    ErrorMessage = "Choose a supplier bill before running accounting treatment analysis.";
+                    ErrorMessage = AgentResourceText.Get("ChooseASupplierBillBeforeRunningAccountingTreatmentAnalysis");
                     return;
                 }
                 FinanceAccountingTreatment = await FinanceApiClient.AnalyzeAccountingTreatmentAsync(companyId, agentId,
@@ -95,7 +96,7 @@ public sealed class AgentRoleAnalysisState
             {
                 if (SelectedClosePeriodId == Guid.Empty)
                 {
-                    ErrorMessage = "Choose a fiscal period before running close readiness analysis.";
+                    ErrorMessage = AgentResourceText.Get("ChooseAFiscalPeriodBeforeRunningCloseReadinessAnalysis");
                     return;
                 }
                 FinanceCloseRequest.FiscalPeriodId = SelectedClosePeriodId;
@@ -206,22 +207,22 @@ public sealed class AgentRoleAnalysisState
     {
         "finance" =>
         [
-            new("cash_liquidity", "Cash and liquidity"), new("payables", "Payables"),
-            new("receivables", "Receivables"), new("accounting_treatment", "Accounting treatment"),
-            new("close_analysis", "Close readiness"), new("operating_cadence", "Finance priorities")
+            new("cash_liquidity", AgentResourceText.Get("CashAndLiquidity")), new("payables", AgentResourceText.Get("Payables")),
+            new("receivables", AgentResourceText.Get("Receivables")), new("accounting_treatment", AgentResourceText.Get("AccountingTreatment")),
+            new("close_analysis", AgentResourceText.Get("CloseReadiness")), new("operating_cadence", AgentResourceText.Get("FinancePriorities"))
         ],
         "sales" =>
         [
-            new("lead_intelligence", "Lead intelligence"), new("next_best_action", "Next best actions"),
-            new("deal_risk", "Deal risk"), new("forecast_analysis", "Forecast"),
-            new("campaign_optimization", "Campaigns"), new("proposal_advice", "Proposal advice"),
-            new("operating_cadence", "Sales priorities")
+            new("lead_intelligence", AgentResourceText.Get("LeadIntelligence")), new("next_best_action", AgentResourceText.Get("NextBestActions")),
+            new("deal_risk", AgentResourceText.Get("DealRisk")), new("forecast_analysis", AgentResourceText.Get("Forecast")),
+            new("campaign_optimization", AgentResourceText.Get("Campaigns")), new("proposal_advice", AgentResourceText.Get("ProposalAdvice")),
+            new("operating_cadence", AgentResourceText.Get("SalesPriorities"))
         ],
         "support" or "customer support" =>
         [
-            new("triage_analysis", "Queue triage"), new("grounded_reply", "Grounded reply"),
-            new("risk_escalation", "Risk and escalation"), new("root_cause_analysis", "Recurring issues"),
-            new("knowledge_coverage", "Knowledge coverage"), new("operating_cadence", "Support priorities")
+            new("triage_analysis", AgentResourceText.Get("QueueTriage")), new("grounded_reply", AgentResourceText.Get("GroundedReply")),
+            new("risk_escalation", AgentResourceText.Get("RiskAndEscalation")), new("root_cause_analysis", AgentResourceText.Get("RecurringIssues")),
+            new("knowledge_coverage", AgentResourceText.Get("KnowledgeCoverage")), new("operating_cadence", AgentResourceText.Get("SupportPriorities"))
         ],
         _ => []
     };

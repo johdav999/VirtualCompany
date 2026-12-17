@@ -1,0 +1,178 @@
+@using VirtualCompany.Shared.Contracts.Products
+@using VirtualCompany.Web.Localization.Products
+@inject IStringLocalizer<ProductsResources> Text
+@inject ProductsApiClient Api
+@implements IDisposable
+
+<section class="file-import" aria-labelledby="file-import-title" aria-busy="@Busy">
+    <header class="file-import-header">
+        <div>
+            <h2 id="file-import-title" tabindex="-1" @ref="heading">@Text["ImportFileTitle"]</h2>
+            <p>@Text["ImportFileHelp"]</p>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@Busy" @onclick="OnClose">@CommonText["Close"]</button>
+    </header>
+
+    <fieldset class="file-import-fields" disabled="@Busy" aria-label="@Text["ImportSettings"]">
+        <label>
+            @Text["ImportFile"]
+            <InputFile class="form-control" accept=".csv,.xlsx" OnChange="ChangeFile" aria-describedby="file-import-limit" />
+            <small id="file-import-limit">@Text["ImportFileLimit", CatalogFileImportLimits.Rows]</small>
+        </label>
+        <label>
+            @Text["ImportPreset"]
+            <select class="form-select" @bind="preset" @bind:after="ChangePreset">
+                <option value="generic">@Text["ImportGeneric"]</option>
+                <option value="shopify">Shopify</option>
+                <option value="woocommerce">WooCommerce</option>
+                <option value="quickbooks">QuickBooks Online</option>
+            </select>
+        </label>
+        @if (sheets.Count > 0)
+        {
+            <label>
+                @Text["ImportSheet"]
+                <select class="form-select" @bind="sheet" @bind:after="ChangeSheet">
+                    @foreach (var name in sheets)
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+            </label>
+        }
+        <label>
+            @Text["ImportNumberFormat"]
+            <select class="form-select" @bind="numberCulture" @bind:after="InvalidatePreview">
+                <option value="">@Text["ImportNumbersAutomatic"]</option>
+                <option value="en-US">@Text["ImportNumbersEnglish"]</option>
+                <option value="sv-SE">@Text["ImportNumbersSwedish"]</option>
+                <option value="de-DE">@Text["ImportNumbersGerman"]</option>
+                <option value="fr-FR">@Text["ImportNumbersFrench"]</option>
+            </select>
+        </label>
+        <label>
+            @Text["ImportCurrency"]
+            <input class="form-control file-import-currency" maxlength="3" placeholder="USD" spellcheck="false"
+                   @bind="currency" @bind:event="oninput" @bind:after="InvalidatePreview" />
+        </label>
+        <label>
+            @Text["ImportTaxBasis"]
+            <select class="form-select" @bind="taxBasis" @bind:after="InvalidatePreview">
+                <option value="">@Text["ImportUseFile"]</option>
+                <option value="exclusive">@Text["Exclusive"]</option>
+                <option value="inclusive">@Text["Inclusive"]</option>
+            </select>
+        </label>
+    </fieldset>
+
+    <div class="file-import-actions">
+        <button class="btn btn-primary" type="button" disabled="@(Busy || file is null)" @onclick="PreviewAsync">@Text["ImportPreview"]</button>
+        @if (Busy)
+        {
+            <span class="file-import-muted" role="status">@Text[committing ? "ImportSaving" : "ImportReading"]</span>
+        }
+        else if (needsPreview)
+        {
+            <span class="file-import-muted" role="status">@Text["ImportPreviewAgain"]</span>
+        }
+    </div>
+
+    @if (error is not null)
+    {
+        <p class="alert alert-danger" role="alert">@error</p>
+    }
+
+    @if (columns.Count > 0)
+    {
+        <details class="file-import-mapping">
+            <summary>@Text["ImportMapping"]</summary>
+            <fieldset class="file-import-fields" disabled="@Busy" aria-label="@Text["ImportMapping"]">
+                @foreach (var field in MappingFields)
+                {
+                    <label>
+                        @FieldLabel(field)
+                        <select class="form-select" @bind:get="MappingValue(field)" @bind:set="value => ChangeMapping(field, value)">
+                            <option value="-1">@Text["ImportNoColumn"]</option>
+                            @foreach (var column in columns)
+                            {
+                                <option value="@column.Index">@Text["ImportColumn", column.Index + 1, column.Name]</option>
+                            }
+                        </select>
+                    </label>
+                }
+            </fieldset>
+        </details>
+    }
+
+    @if (preview is not null)
+    {
+        @if (preview.Issues.Count > 0)
+        {
+            <ul class="alert alert-warning file-import-issues" role="alert">
+                @foreach (var issue in preview.Issues)
+                {
+                    <li>@IssueText(issue)</li>
+                }
+            </ul>
+        }
+        @if (preview.Rows.Count > 0)
+        {
+            <p class="file-import-muted" id="file-import-preview-summary" role="status">
+                @Text["ImportPreviewSummary", ChangedCount, UnchangedCount, BlockedCount]
+            </p>
+            <div class="file-import-table-wrap" tabindex="0" role="region" aria-label="@Text["ImportPreviewTable"]">
+                <table class="file-import-table" aria-describedby="file-import-preview-summary">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Text["ImportRow"]</th>
+                            <th scope="col">@Text["ImportProduct"]</th>
+                            <th scope="col">@Text["ImportOffering"]</th>
+                            <th scope="col">@Text["Price"]</th>
+                            <th scope="col">@Text["ImportResult"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in preview.Rows)
+                        {
+                            <tr>
+                                <th scope="row">@row.RowNumber</th>
+                                <td><strong>@(row.ProductName ?? row.Name ?? "—")</strong> <small>@row.ProductCode</small></td>
+                                <td>
+                                    @if (row.ProductName is not null && row.ProductName != row.Name)
+                                    {
+                                        <span>@row.Name</span>
+                                        <small>@row.OfferingCode</small>
+                                    }
+                                    else
+                                    {
+                                        @(row.OfferingCode ?? "—")
+                                    }
+                                </td>
+                                <td>@Price(row) <small>@TaxBasis(row.TaxBasis)</small></td>
+                                <td>
+                                    <span class="file-import-status" data-action="@row.Action">@ActionLabel(row.Action)</span>
+                                    @if (row.Issues.Count > 0)
+                                    {
+                                        <ul class="file-import-row-issues">
+                                            @foreach (var issue in row.Issues)
+                                            {
+                                                <li>@IssueText(issue)</li>
+                                            }
+                                        </ul>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p>@Text["ImportApprovalHelp"]</p>
+            @if (preview.PreviewToken is not null && ChangedCount > 0)
+            {
+                <button class="btn btn-primary" type="button" disabled="@Busy" @onclick="CommitAsync">
+                    @Text["ImportCreateDrafts", ChangedCount]
+                </button>
+            }
+        }
+    }
+</section>

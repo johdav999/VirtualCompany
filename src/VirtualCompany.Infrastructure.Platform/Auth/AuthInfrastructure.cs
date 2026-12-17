@@ -146,13 +146,19 @@ public sealed class HttpContextCurrentUserAccessor : ICurrentUserAccessor
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ClaimsPrincipalExternalUserIdentityFactory _externalUserIdentityFactory;
+    private readonly PersistedCompanyActorScope? _persistedActor;
+    private readonly ICompanyContextAccessor? _companyContext;
 
     public HttpContextCurrentUserAccessor(
         IHttpContextAccessor httpContextAccessor,
-        ClaimsPrincipalExternalUserIdentityFactory externalUserIdentityFactory)
+        ClaimsPrincipalExternalUserIdentityFactory externalUserIdentityFactory,
+        PersistedCompanyActorScope? persistedActor = null,
+        ICompanyContextAccessor? companyContext = null)
     {
         _httpContextAccessor = httpContextAccessor;
         _externalUserIdentityFactory = externalUserIdentityFactory;
+        _persistedActor = persistedActor;
+        _companyContext = companyContext;
     }
 
     public ClaimsPrincipal Principal => _httpContextAccessor.HttpContext?.User ?? new ClaimsPrincipal(new ClaimsIdentity());
@@ -163,6 +169,8 @@ public sealed class HttpContextCurrentUserAccessor : ICurrentUserAccessor
     {
         get
         {
+            if (_persistedActor?.GetUserId(_companyContext?.CompanyId) is Guid actorId)
+                return actorId;
             var value = Principal.FindFirstValue(CurrentUserClaimTypes.UserId);
             return Guid.TryParse(value, out var userId) ? userId : null;
         }

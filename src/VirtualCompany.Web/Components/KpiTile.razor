@@ -1,7 +1,9 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using Microsoft.AspNetCore.Components
 @using VirtualCompany.Web.Services
 
-<a class="summary-pill text-decoration-none text-reset" href="@SafeDrillRoute(Item.Route, FallbackRoute)" aria-label="@($"Open {Item.Label}")">
+<a class="summary-pill text-decoration-none text-reset" href="@SafeDrillRoute(Item.Route, FallbackRoute)" aria-label="@WorkspaceText["OpenMetric", Item.Label]">
     <div class="cockpit-card__header">
         <strong>@Item.Label</strong>
         <span class="@TrendClass(Item.TrendDirection)">@TrendGlyph(Item.TrendDirection)</span>
@@ -9,15 +11,15 @@
     <div class="text-body-secondary">@Item.Department</div>
     <dl class="cockpit-kpi-list mb-0 mt-3">
         <div>
-            <dt>Current</dt>
+            <dt>@CommonText["TodayStatusCurrent"]</dt>
             <dd>@FormatMetric(Item.CurrentValue, Item.Unit)</dd>
         </div>
         <div>
-            <dt>Baseline</dt>
+            <dt>@OpsText["Baseline"]</dt>
             <dd>@FormatMetric(Item.BaselineValue, Item.Unit)</dd>
         </div>
         <div>
-            <dt>Delta</dt>
+            <dt>@OpsText["Delta"]</dt>
             <dd>@FormatDelta(Item)</dd>
         </div>
     </dl>
@@ -44,8 +46,8 @@
 
     private static string TrendGlyph(string? direction) =>
         string.Equals(direction, "up", StringComparison.OrdinalIgnoreCase) ? "Up" :
-        string.Equals(direction, "down", StringComparison.OrdinalIgnoreCase) ? "Down" :
-        string.Equals(direction, "flat", StringComparison.OrdinalIgnoreCase) ? "Flat" :
+        string.Equals(direction, "down", StringComparison.OrdinalIgnoreCase) ? OperationsResources.Text("Down") :
+        string.Equals(direction, "flat", StringComparison.OrdinalIgnoreCase) ? OperationsResources.Text("Flat") :
         "Trend";
 
     private static string FormatMetric(decimal? value, string? unit)

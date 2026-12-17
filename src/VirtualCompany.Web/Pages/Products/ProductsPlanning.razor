@@ -1,0 +1,236 @@
+@using VirtualCompany.Shared.Contracts.Products
+@using VirtualCompany.Web.Localization.Products
+@inject IStringLocalizer<ProductPlanningResources> Text
+
+<div class="product-planning">
+    @if (Notice is not null)
+    {
+        <p class="alert alert-success" role="status">@Notice</p>
+    }
+    @if (Error is not null)
+    {
+        <div class="alert alert-danger planning-notice" role="alert">
+            <span>@Error</span>
+            @if (NeedsReload)
+            {
+                <button class="btn btn-sm btn-outline-danger" type="button" @onclick="ReloadAsync">@Text["ReloadPlanning"]</button>
+            }
+        </div>
+    }
+
+    @if (Editor is { } editor && Planning is { } planning)
+    {
+        <form class="planning-card" @onsubmit="SaveActionAsync" @onsubmit:preventDefault>
+            <h2>@Text[editor.Id.HasValue ? "EditAction" : "RoadmapNewAction"]</h2>
+            <fieldset class="planning-form" disabled="@Busy">
+                <label>@Text["RoadmapProduct"]
+                    <select class="form-select" required @bind="editor.ProductId">
+                        <option value="">@Text["SelectProduct"]</option>
+                        @foreach (var product in Products)
+                        {
+                            <option value="@product.ProductId">@product.ProductName</option>
+                        }
+                    </select>
+                </label>
+                <label>@Text["RoadmapOwner"]
+                    <select class="form-select" required @bind="editor.OwnerId">
+                        <option value="">@Text["SelectOwner"]</option>
+                        @foreach (var owner in planning.Owners.Where(x => x.IsActive || x.Id == editor.OriginalOwnerId))
+                        {
+                            <option value="@owner.Id">@(owner.IsActive ? owner.Name : Text["InactiveOwner", owner.Name].Value)</option>
+                        }
+                    </select>
+                </label>
+                <label>@Text["ActionTitle"]<input @ref="actionTitleInput" class="form-control" required maxlength="@ProductPlanningLimits.TitleLength" @bind="editor.Title" /></label>
+                <label>@Text["Horizon"]
+                    <select class="form-select" @bind="editor.Horizon">
+                        @foreach (var horizon in Enum.GetValues<ProductRoadmapHorizon>())
+                        {
+                            <option value="@horizon">@Text[$"Roadmap{horizon}"]</option>
+                        }
+                    </select>
+                </label>
+                <label class="planning-span">@Text["RoadmapNextAction"]<textarea class="form-control" required rows="2" maxlength="@ProductPlanningLimits.NextActionLength" @bind="editor.NextAction"></textarea></label>
+                <label class="planning-span">@Text["TrackerUrl"]<input class="form-control" type="url" placeholder="https://" maxlength="@ProductPlanningLimits.TrackerUrlLength" @bind="editor.TrackerUrl" /></label>
+                @if (editor.Id.HasValue)
+                {
+                    <label class="planning-check planning-span"><input class="form-check-input" type="checkbox" @bind="editor.IsCompleted" /> @Text["MarkComplete"]</label>
+                }
+            </fieldset>
+            <div class="planning-actions">
+                <button class="btn btn-primary" type="submit" disabled="@(Busy || NeedsReload)">@Text["Save"]</button>
+                <button class="btn btn-outline-secondary" type="button" disabled="@Busy" @onclick="CloseEditor">@CommonText["Cancel"]</button>
+            </div>
+        </form>
+    }
+
+    @if (ShowRoadmap)
+    {
+        @if (Planning is { } roadmap)
+        {
+            <ProductRoadmap Products="Products" Planning="roadmap" OnCreate="OpenAction" OnEdit="EditAction" Busy="@(Busy || NeedsReload)" />
+        }
+        else
+        {
+            @PlanningState
+        }
+    }
+    else
+    {
+        <label class="planning-product-field">@Text["RoadmapProduct"]
+            <select class="form-select" value="@SelectedProduct" @onchange="ChangeProduct" disabled="@Busy">
+                @foreach (var product in Products)
+                {
+                    <option value="@product.ProductId">@product.ProductName</option>
+                }
+            </select>
+        </label>
+        <div class="planning-overview">
+            <div class="planning-primary">
+                <section class="planning-card" aria-labelledby="planning-offers-heading">
+                    <h2 id="planning-offers-heading">@Text["CurrentOffers"]</h2>
+                    @if (Offers.Count == 0)
+                    {
+                        <p class="planning-muted">@Text["NoOffers"]</p>
+                    }
+                    else
+                    {
+                        <ul class="planning-list">
+                            @foreach (var offer in Offers)
+                            {
+                                <li class="planning-offer" @key="offer.RevisionId">
+                                    <div><a href="@($"/products?companyId={CompanyId:D}&revisionId={offer.RevisionId:D}")">@offer.Name</a>
+                                        @if (!string.IsNullOrWhiteSpace(offer.Summary)) { <p>@offer.Summary</p> }
+                                    </div>
+                                    <strong>@FormatPrice(offer)</strong>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+                <section class="planning-card" aria-labelledby="planning-feedback-heading">
+                    <div class="planning-heading">
+                        <h2 id="planning-feedback-heading">@Text["Feedback"]</h2>
+                        @if (Planning?.CanManage == true && !AddingFeedback)
+                        {
+                            <button class="btn btn-sm btn-outline-primary" type="button" disabled="@(Busy || NeedsReload)" @onclick="OpenFeedback">@Text["AddFeedback"]</button>
+                        }
+                    </div>
+                    @if (AddingFeedback)
+                    {
+                        <form class="planning-feedback-form" @onsubmit="SaveFeedbackAsync" @onsubmit:preventDefault>
+                            <label>@Text["FeedbackSummary"]<textarea @ref="feedbackSummaryInput" class="form-control" required rows="3" maxlength="@ProductPlanningLimits.FeedbackLength" disabled="@Busy" @bind="FeedbackSummary"></textarea></label>
+                            <div class="planning-actions">
+                                <button class="btn btn-sm btn-primary" type="submit" disabled="@(Busy || NeedsReload)">@Text["Save"]</button>
+                                <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@Busy" @onclick="CloseFeedback">@CommonText["Cancel"]</button>
+                            </div>
+                        </form>
+                    }
+                    @if (Planning is null)
+                    {
+                        @PlanningState
+                    }
+                    else if (Feedback.Count == 0 && !AddingFeedback)
+                    {
+                        <p class="planning-muted">@Text["NoFeedback"]</p>
+                    }
+                    else if (Feedback.Count > 0)
+                    {
+                        <ul class="planning-list">
+                            @foreach (var feedback in Feedback)
+                            {
+                                <li class="planning-feedback-entry" @key="(feedback.Source?.Kind, feedback.Id)">
+                                    @if (feedback.Source is { } source)
+                                    {
+                                        <div class="planning-feedback-source">
+                                            <div>
+                                                <strong>@Text[source.Kind == ProductFeedbackSourceKind.SalesNote ? "SalesFeedbackSource" : "SupportFeedbackSource"]</strong>
+                                                <div class="planning-muted planning-feedback-meta">@LocalDateTime.DateTime(feedback.OccurredAtUtc)</div>
+                                            </div>
+                                            <div>
+                                                @if (source.Title is not null) { <strong>@source.Title</strong> }
+                                                @if (!string.IsNullOrWhiteSpace(feedback.Summary)) { <p>@feedback.Summary</p> }
+                                            </div>
+                                            @if (SourceHref(source) is { } sourceHref)
+                                            {
+                                                <a href="@sourceHref">@Text[source.Kind == ProductFeedbackSourceKind.SalesNote ? "OpenSalesFeedback" : "OpenSupportFeedback"]</a>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="planning-feedback-source">
+                                            <div>
+                                                <strong>@Text["ManualFeedbackSource"]</strong>
+                                                <div class="planning-muted planning-feedback-meta">@LocalDateTime.DateTime(feedback.OccurredAtUtc)</div>
+                                            </div>
+                                            <p>@feedback.Summary</p>
+                                        </div>
+                                        @if (Planning.CanManage && ConfirmRemove == feedback.Id)
+                                        {
+                                            <div class="planning-feedback-meta">
+                                                <span>@Text["ConfirmRemoveFeedback"]</span>
+                                                <button class="btn btn-sm btn-outline-danger" type="button" disabled="@(Busy || NeedsReload)" @onclick="() => RemoveFeedbackAsync(feedback.Id)">@Text["RemoveFeedback"]</button>
+                                                <button class="btn btn-sm btn-outline-secondary" type="button" disabled="@Busy" @onclick="() => ConfirmRemove = null">@CommonText["Cancel"]</button>
+                                            </div>
+                                        }
+                                        else if (Planning.CanManage)
+                                        {
+                                            <button class="btn btn-sm btn-link" type="button" disabled="@(Busy || NeedsReload)" @onclick="() => ConfirmRemove = feedback.Id">@Text["RemoveFeedback"]</button>
+                                        }
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            </div>
+            <section class="planning-card planning-next" aria-labelledby="planning-next-heading">
+                <h2 id="planning-next-heading">@Text["RoadmapNextAction"]</h2>
+                @if (NextAction is { } action)
+                {
+                    <h3>@action.Title</h3>
+                    <p>@action.NextAction</p>
+                    <dl class="planning-facts">
+                        <dt>@Text["RoadmapOwner"]</dt><dd>@action.OwnerName</dd>
+                        <dt>@Text["Horizon"]</dt><dd>@Text[$"Roadmap{action.Horizon}"]</dd>
+                    </dl>
+                    @if (TrackerHref(action.TrackerUrl) is { } tracker)
+                    {
+                        <a href="@tracker" target="_blank" rel="noopener noreferrer" aria-label="@Text["RoadmapTrackerAccessible", action.Title]">@Text["RoadmapTracker"] <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                    }
+                    @if (Planning?.CanManage == true)
+                    {
+                        <div class="planning-actions"><button class="btn btn-sm btn-outline-primary" type="button" disabled="@(Busy || NeedsReload)" @onclick="() => EditAction(action)">@Text["EditAction"]</button></div>
+                    }
+                }
+                else if (Planning is null)
+                {
+                    @PlanningState
+                }
+                else
+                {
+                    <p class="planning-muted">@Text["NoNextAction"]</p>
+                    @if (Planning.CanManage)
+                    {
+                        <div class="planning-actions"><button class="btn btn-sm btn-primary" type="button" disabled="@(Busy || NeedsReload)" @onclick="() => OpenAction(SelectedProduct)">@Text["RoadmapNewAction"]</button></div>
+                    }
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private RenderFragment PlanningState => @<div class="planning-load">
+        @if (Loading)
+        {
+            <p class="planning-muted" role="status">@Text["Loading"]</p>
+        }
+        else
+        {
+            <p class="planning-muted">@Text["LoadFailed"]</p>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadAsync">@Text["Retry"]</button>
+        }
+    </div>;
+}

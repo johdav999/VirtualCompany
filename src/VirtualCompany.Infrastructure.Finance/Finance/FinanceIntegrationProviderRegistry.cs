@@ -52,6 +52,20 @@ internal sealed class FinanceIntegrationProviderRegistry : IFinanceIntegrationPr
             : providerKey.Trim();
 }
 
+public sealed class SpirisFinanceIntegrationProvider(
+    SpirisOAuthService oauth,
+    SpirisFinanceIntegrationSyncService sync,
+    SpirisFinanceIntegrationMapper mapper) : IFinanceIntegrationProvider
+{
+    public string ProviderKey => FinanceIntegrationProviderKeys.Spiris;
+    public string DisplayName => "Spiris Bokföring & Fakturering";
+    public IReadOnlyCollection<string> Capabilities { get; } = ["customers", "suppliers", "invoices", "bills"];
+    public IFinanceIntegrationOAuthService OAuth => oauth;
+    public IFinanceIntegrationSyncService Sync => sync;
+    public IFinanceIntegrationWriteCommandService? WriteCommands => null;
+    public IFinanceIntegrationMapper Mapper => mapper;
+}
+
 public sealed class FortnoxFinanceIntegrationProvider : IFinanceIntegrationProvider
 {
     public FortnoxFinanceIntegrationProvider(

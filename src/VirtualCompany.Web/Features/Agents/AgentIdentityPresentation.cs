@@ -46,9 +46,12 @@ public static class AgentIdentityPresentation
         !string.Equals(status, "paused", StringComparison.OrdinalIgnoreCase) &&
         !string.Equals(status, "archived", StringComparison.OrdinalIgnoreCase);
 
-    public static string BuildChatUri(Guid companyId, Guid agentId)
+    public static string BuildChatUri(Guid? companyId, Guid agentId, string? workspaceUri = null)
     {
-        return $"/agents/{agentId}/chat?companyId={companyId}";
+        var workspace = Uri.TryCreate(workspaceUri, UriKind.Absolute, out var uri)
+            ? Services.ReturnUrlNavigation.NormalizeLocalReturnUrl(uri.PathAndQuery) ?? "/agents"
+            : "/agents";
+        return Services.DashboardRoutes.WithQuery(workspace, ("companyId", companyId?.ToString("D")), ("chatAgent", agentId.ToString("D")));
     }
 
 

@@ -11,6 +11,7 @@ public static class WebApiClientRegistration
         IConfiguration configuration)
     {
         services.AddScoped<ICompanyApiTransport, CompanyApiTransport>();
+        services.AddScoped(sp => new ProductsApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new ReportingApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new CompanyDocumentApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new DecisionWorkApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
@@ -22,6 +23,9 @@ public static class WebApiClientRegistration
         services.AddScoped(sp => new MarketingManagementApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new FinanceRollingPlanningApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new SupportQualityApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
+        services.AddScoped<SupportCustomerApiClient>();
+        services.AddScoped(sp => new PublicSupportCustomerApiClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        { BaseAddress = sp.GetRequiredService<ICompanyApiTransport>().BaseAddress, Timeout = TimeSpan.FromSeconds(15) }));
         services.AddScoped(sp => new SalesOperationalApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped<DocumentRepositoryApiClient>(sp => new(
             sp.GetRequiredService<ICompanyApiTransport>(),
@@ -31,11 +35,13 @@ public static class WebApiClientRegistration
         services.AddScoped(sp => new SalesBrowserRoomApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new SalesBrowserGuestApiClient(new HttpClient
         { BaseAddress = sp.GetRequiredService<ICompanyApiTransport>().BaseAddress, Timeout = TimeSpan.FromSeconds(10) }));
+        services.AddScoped<CompanyContextDiagnostics>();
         services.AddScoped(sp => new OnboardingApiClient(
             sp.GetRequiredService<HttpClient>(),
             IsOffline(sp),
             sp.GetRequiredService<ICompanyPresentationContext>(),
-            sp.GetRequiredService<IApiProblemMessageResolver>()));
+            sp.GetRequiredService<IApiProblemMessageResolver>(),
+            sp.GetRequiredService<CompanyContextDiagnostics>()));
         services.AddScoped(sp => new AgentApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp), sp.GetRequiredService<IApiProblemMessageResolver>()));
         services.AddScoped(sp => new WorkflowApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
         services.AddScoped(sp => new ApprovalApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
@@ -43,6 +49,8 @@ public static class WebApiClientRegistration
         services.AddScoped(sp => new AuditApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
         services.AddScoped(sp => new TaskApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
         services.AddScoped(sp => new DirectChatApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
+        services.AddScoped(sp => new SharedAgentChatApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp),
+            diagnostics: sp.GetRequiredService<CompanyContextDiagnostics>()));
         services.AddScoped(sp => new ExecutiveCockpitApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
         services.AddScoped(sp => new AgentStaffOverviewApiClient(
             sp.GetRequiredService<ICompanyApiTransport>(),
@@ -143,7 +151,7 @@ public static class WebApiClientRegistration
         services.AddScoped(sp => new MarketingOperationalApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp),
             sp.GetRequiredService<IStringLocalizer<MarketingResources>>()));
         services.AddScoped(sp => new GuidedWorkApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
-        services.AddScoped(sp => new SalesAutomationApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp)));
+        services.AddScoped(sp => new SalesAutomationApiClient(sp.GetRequiredService<ICompanyApiTransport>(), IsOffline(sp)));
         services.AddScoped(sp => new SupportApiClient(sp.GetRequiredService<HttpClient>(), IsOffline(sp), sp.GetRequiredService<IApiProblemMessageResolver>(), sp.GetRequiredService<ICompanyApiTransport>()));
         services.AddScoped<FinanceIntegrationApplicationApiClient>();
         services.AddScoped<AccountantCollaborationApiClient>();

@@ -125,6 +125,7 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
         "https://www.googleapis.com/auth/gmail.readonly",
         "https://www.googleapis.com/auth/gmail.send"
     ];
+    public IReadOnlyCollection<string> SendRequiredScopes { get; } = ["https://www.googleapis.com/auth/gmail.send"];
 
     public Uri BuildAuthorizationUrl(MailboxAuthorizationRequest request)
     {
@@ -494,7 +495,10 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
     private async Task<MailboxReplyExecutionResult> SendReplyAsyncCoreAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
     {
         await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Gmail, accessToken, false, cancellationToken);
-        var payload = JsonSerializer.Serialize(new { raw = BuildGmailRawReply(request), threadId = request.ProviderThreadId });
+        var raw = BuildGmailRawReply(request);
+        var payload = string.IsNullOrWhiteSpace(request.ProviderThreadId)
+            ? JsonSerializer.Serialize(new { raw })
+            : JsonSerializer.Serialize(new { raw, threadId = request.ProviderThreadId });
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{Options.MessagesEndpoint}/send");
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         httpRequest.Headers.TryAddWithoutValidation("X-Idempotency-Key", request.IdempotencyKey);
@@ -560,7 +564,8 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
     {
         var from = MailboxEmailAddressParser.Parse(TryReadGmailHeader(root, "From"));
         var recipients = MailboxEmailAddressParser.ParseMany(TryReadGmailHeader(root, "To")).ToArray();
-        return new MailboxInboundMessage(root.GetProperty("id").GetString()!, root.TryGetProperty("threadId", out var threadId) ? threadId.GetString() : null, TryReadGmailHeader(root, "Message-ID"), TryReadGmailHeader(root, "Subject"), DecodeGmailBody(root, "text/plain"), DecodeGmailBody(root, "text/html"), from, recipients, TryParseGmailReceivedUtc(root, TryReadGmailHeader(root, "Date")), ReadGmailHeaders(root));
+        return new MailboxInboundMessage(root.GetProperty("id").GetString()!, root.TryGetProperty("threadId", out var threadId) ? threadId.GetString() : null, TryReadGmailHeader(root, "Message-ID"), TryReadGmailHeader(root, "Subject"), DecodeGmailBody(root, "text/plain"), DecodeGmailBody(root, "text/html"), from, recipients, TryParseGmailReceivedUtc(root, TryReadGmailHeader(root, "Date")), ReadGmailHeaders(root))
+        { Attachments = ReadGmailAttachments(root).ToArray() };
     }
 
     private async Task<MailboxOAuthTokenResult> SendTokenRequestAsync(Dictionary<string, string> form, CancellationToken cancellationToken)
@@ -809,9 +814,28 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
 
     private static string BuildGmailRawReply(MailboxReplyExecutionRequest request)
     {
-        if (new[] { request.ToEmail, request.ToDisplayName, request.Subject, request.InternetMessageId }
+        if (new[] { request.ToEmail, request.ToDisplayName, request.Subject, request.InternetMessageId,
+                request.SenderEmailAddress, request.SubmissionMessageId }
             .Any(value => value?.Contains('\r') == true || value?.Contains('\n') == true))
             throw new MailboxProviderExecutionException("mailbox_invalid_header", "Email address, subject, and threading headers must be single-line values.", false);
+
+        if (string.IsNullOrWhiteSpace(request.OriginalMessageId) && request.SenderEmailAddress is { } sender)
+        {
+            var message = new MimeKit.MimeMessage
+            {
+                Subject = request.Subject,
+                Body = new MimeKit.TextPart("plain") { Text = request.BodyText, ContentTransferEncoding = MimeKit.ContentEncoding.Base64 }
+            };
+            message.From.Add(new MimeKit.MailboxAddress(string.Empty, sender));
+            message.To.Add(new MimeKit.MailboxAddress(request.ToDisplayName ?? string.Empty, request.ToEmail));
+            if (request.SubmissionMessageId is { } messageId)
+                message.MessageId = messageId.Trim('<', '>');
+
+            using var mimeStream = new MemoryStream();
+            message.WriteTo(new MimeKit.FormatOptions { NewLineFormat = MimeKit.NewLineFormat.Dos }, mimeStream);
+            return EncodeGmailMime(mimeStream.ToArray());
+        }
+
         var subject = request.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? request.Subject : $"Re: {request.Subject}";
         var headers = new List<string>
         {
@@ -828,8 +852,11 @@ public sealed class GmailMailboxProviderClient : IMailboxProviderClient
         }
 
         var mime = string.Join("\r\n", headers) + "\r\n\r\n" + request.BodyText;
-        return Convert.ToBase64String(Encoding.UTF8.GetBytes(mime)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        return EncodeGmailMime(Encoding.UTF8.GetBytes(mime));
     }
+
+    private static string EncodeGmailMime(byte[] mime) =>
+        Convert.ToBase64String(mime).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     private static string FormatAddress(string email, string? displayName) =>
         string.IsNullOrWhiteSpace(displayName) ? email : $"\"{displayName.Replace("\"", string.Empty, StringComparison.Ordinal)}\" <{email}>";
@@ -856,6 +883,7 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
     // Mail.Read reads message and attachment metadata; User.Read binds the signed-in mailbox; offline_access enables refresh tokens.
     public IReadOnlyCollection<string> DefaultScopes { get; } = ["offline_access", "User.Read", "Mail.Read", "Mail.ReadWrite", "Mail.Send"];
     public IReadOnlyCollection<string> ReplyRequiredScopes { get; } = ["Mail.Read", "Mail.Send"];
+    public IReadOnlyCollection<string> SendRequiredScopes { get; } = ["Mail.Send"];
     public IReadOnlyCollection<string> ReadRequiredScopes { get; } = ["Mail.Read"];
 
     public Uri BuildAuthorizationUrl(MailboxAuthorizationRequest request)
@@ -936,26 +964,36 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
                 ["$select"] = "id,subject,bodyPreview,hasAttachments",
                 ["$filter"] = $"receivedDateTime ge {query.FromUtc:O} and receivedDateTime le {query.ToUtc:O}"
             });
-            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            using var response = await _httpClientFactory.CreateClient(ClientName).SendAsync(request, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            if (!json.RootElement.TryGetProperty("value", out var messages) || messages.ValueKind != JsonValueKind.Array)
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            var origin = new Uri(endpoint);
+            while (visited.Add(uri))
             {
-                continue;
-            }
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                using var response = await _httpClientFactory.CreateClient(ClientName).SendAsync(request, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+                if (!json.RootElement.TryGetProperty("value", out var messages) || messages.ValueKind != JsonValueKind.Array)
+                {
+                    break;
+                }
 
-            foreach (var message in messages.EnumerateArray())
-            {
-                var id = message.GetProperty("id").GetString()!;
-                result.Add(new MailboxMessageSummary(
-                    id,
-                    message.TryGetProperty("subject", out var subject) ? subject.GetString() : null,
-                    null,
-                    message.TryGetProperty("bodyPreview", out var bodyPreview) ? bodyPreview.GetString() : null,
-                    []));
+                foreach (var message in messages.EnumerateArray())
+                {
+                    var id = message.GetProperty("id").GetString()!;
+                    result.Add(new MailboxMessageSummary(
+                        id,
+                        message.TryGetProperty("subject", out var subject) ? subject.GetString() : null,
+                        null,
+                        message.TryGetProperty("bodyPreview", out var bodyPreview) ? bodyPreview.GetString() : null,
+                        []));
+                }
+                if (!json.RootElement.TryGetProperty("@odata.nextLink", out var next) || next.GetString() is not { Length: > 0 } nextLink) break;
+                if (!Uri.TryCreate(nextLink, UriKind.Absolute, out var nextUri) || nextUri.Scheme != origin.Scheme ||
+                    nextUri.Authority != origin.Authority || !string.IsNullOrEmpty(nextUri.UserInfo))
+                    throw new InvalidDataException("Mailbox paging returned an invalid continuation.");
+                uri = nextUri.AbsoluteUri;
             }
         }
 
@@ -966,15 +1004,39 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
     {
         var uri = QueryHelpers.AddQueryString($"https://graph.microsoft.com/v1.0/me/messages/{Uri.EscapeDataString(request.MessageId)}", new Dictionary<string, string?>
         {
-            ["$select"] = "id,conversationId,internetMessageId,subject,body,bodyPreview,from,toRecipients,receivedDateTime,internetMessageHeaders"
+            ["$select"] = "id,conversationId,internetMessageId,subject,body,bodyPreview,from,toRecipients,receivedDateTime,internetMessageHeaders",
+            ["$expand"] = "attachments($select=id,name,contentType,size,isInline)"
         });
         using var httpRequest = new HttpRequestMessage(HttpMethod.Get, uri);
+        httpRequest.Headers.TryAddWithoutValidation("Prefer", "outlook.body-content-type=\"text\"");
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await _httpClientFactory.CreateClient(ClientName).SendAsync(httpRequest, cancellationToken);
         response.EnsureSuccessStatusCode();
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        return ParseMicrosoftInboundMessage(json.RootElement);
+        var root = json.RootElement;
+        var attachments = root.TryGetProperty("attachments", out var items) && items.ValueKind == JsonValueKind.Array
+            ? items.EnumerateArray().Where(a => a.TryGetProperty("id", out _) &&
+                (!a.TryGetProperty("isInline", out var inline) || inline.ValueKind != JsonValueKind.True) &&
+                (!a.TryGetProperty("@odata.type", out var type) || type.GetString() == "#microsoft.graph.fileAttachment"))
+                .Select(a => new MailboxAttachmentSummary(a.GetProperty("id").GetString()!,
+                    a.TryGetProperty("name", out var name) ? name.GetString() : null,
+                    a.TryGetProperty("contentType", out var mime) ? mime.GetString() : null,
+                    a.TryGetProperty("size", out var size) && size.TryGetInt64(out var length) ? length : null)).ToArray()
+            : [];
+        return ParseMicrosoftInboundMessage(root) with { Attachments = attachments };
+    }
+
+    public async Task<MailboxAttachmentContent?> GetAttachmentContentAsync(string accessToken, MailboxAttachmentFetchRequest request, CancellationToken cancellationToken)
+    {
+        var uri = $"https://graph.microsoft.com/v1.0/me/messages/{Uri.EscapeDataString(request.MessageId)}/attachments/{Uri.EscapeDataString(request.AttachmentId)}/$value";
+        using var get = new HttpRequestMessage(HttpMethod.Get, uri);
+        get.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await _httpClientFactory.CreateClient(ClientName).SendAsync(get, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return new(request.AttachmentId, request.FileName, response.Content.Headers.ContentType?.MediaType,
+            await response.Content.ReadAsByteArrayAsync(cancellationToken));
     }
 
     public async Task<MailboxInboundThread> GetThreadAsync(string accessToken, MailboxThreadFetchRequest request, CancellationToken cancellationToken)
@@ -1044,6 +1106,9 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
     private async Task<MailboxReplyExecutionResult> SendReplyAsyncCoreAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
     {
         await TestCompanyMailboxProtection.EnsureReplyAllowedAsync(_testCompanyGuard, request, MailboxProvider.Microsoft365, accessToken, false, cancellationToken);
+        if (string.IsNullOrWhiteSpace(request.OriginalMessageId))
+            return await SendNewMessageAsync(accessToken, request, cancellationToken);
+
         var payload = JsonSerializer.Serialize(new
         {
             comment = request.BodyText,
@@ -1064,6 +1129,34 @@ public sealed class Microsoft365MailboxProviderClient : IMailboxProviderClient
             null,
             request.ProviderThreadId,
             "sent");
+    }
+
+    private async Task<MailboxReplyExecutionResult> SendNewMessageAsync(string accessToken, MailboxReplyExecutionRequest request, CancellationToken cancellationToken)
+    {
+        var clientRequestId = new Guid(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(request.IdempotencyKey)).AsSpan(0, 16));
+        using var send = new HttpRequestMessage(HttpMethod.Post, "https://graph.microsoft.com/v1.0/me/sendMail");
+        send.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        send.Headers.TryAddWithoutValidation("client-request-id", clientRequestId.ToString("D"));
+        send.Content = new StringContent(JsonSerializer.Serialize(new
+        {
+            message = new
+            {
+                subject = request.Subject,
+                body = new { contentType = "Text", content = request.BodyText },
+                toRecipients = new[] { new { emailAddress = new { address = request.ToEmail } } }
+            },
+            saveToSentItems = true
+        }), Encoding.UTF8, "application/json");
+
+        using var response = await _httpClientFactory.CreateClient(ClientName).SendAsync(send, cancellationToken);
+        await MailboxProviderHttpResponse.EnsureProviderSuccessAsync(response, "microsoft365_send_message", cancellationToken);
+        if (response.StatusCode != HttpStatusCode.Accepted)
+            throw new MailboxProviderExecutionException("mail_provider_unconfirmed", "The email provider did not confirm submission.", false);
+
+        var reference = response.Headers.TryGetValues("request-id", out var requestIds)
+            ? requestIds.FirstOrDefault()
+            : null;
+        return new MailboxReplyExecutionResult(reference ?? clientRequestId.ToString("D"), null, null, "sent");
     }
 
     private static MailboxInboundMessage ParseMicrosoftInboundMessage(JsonElement root)
@@ -1156,7 +1249,7 @@ internal static class MailboxProviderHttpResponse
         var detail = string.IsNullOrWhiteSpace(body)
             ? $"Email provider returned {(int)response.StatusCode} ({response.ReasonPhrase})."
             : $"Email provider returned {(int)response.StatusCode} ({response.ReasonPhrase}).";
-        throw new MailboxProviderExecutionException(code, detail, retryable);
+        throw new MailboxProviderExecutionException(code, detail, retryable) { HttpStatusCode = response.StatusCode };
     }
 }
 

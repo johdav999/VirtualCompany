@@ -6,6 +6,7 @@
 <PageTitle>@SupportText["QualityTitle"]</PageTitle>
 <SupportQualityShell Title="@SupportText["QualityTitle"]" Subtitle="@SupportText["QualitySubtitle"]" Back="@BackPath" Cases="@BuildPath("/support")" Knowledge="@BuildPath("/support/knowledge")" Quality="@QualityPath("quality")" Issues="@QualityPath("issues")" Capacity="@QualityPath("capacity")" Busy="Busy" Error="@(Error??ShellErrorMessage)" Retry="Reload">
     <section class="vc-panel quality-filters"><label>@SupportText["QualityYear"]<input type="number" min="2000" max="2100" @bind="year" disabled="@Retained" /></label><label>@SupportText["QualityMonth"]<input type="number" min="1" max="12" @bind="month" disabled="@Retained" /></label><label>@SupportText["Category"]<select @bind="category" disabled="@Retained"><option value="">@SupportText["QualityCategoryAll"]</option>@foreach(var c in categories){<option value="@c">@Label(c)</option>}</select></label><div class="quality-actions"><button class="btn btn-primary" disabled="@(Busy||Retained)" @onclick="Apply">@SupportText["QualityApplyCohort"]</button><button disabled="@Busy" @onclick="Reload">@SupportText["QualityReload"]</button></div></section>
+    @if (!Retained && Company != Guid.Empty) { <VirtualCompany.Web.Components.Support.SupportCustomerFeedbackPanel CompanyId="Company" /> }
     @if(Report is not null){
         @if(Retained){<p class="quality-notice">@SupportText["QualityRetainedEvidence"]</p>}
         <SupportQualityEvidence Report="Report" Source="ContextLink" />

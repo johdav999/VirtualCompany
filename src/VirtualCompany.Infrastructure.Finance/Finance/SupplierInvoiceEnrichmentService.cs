@@ -45,6 +45,8 @@ public sealed class SupplierInvoiceEnrichmentService : IFinanceSupplierInvoiceEn
     {
         EnsureTenant(command.CompanyId);
         var bill = await LoadBillAsync(command.CompanyId, command.BillId, cancellationToken);
+        var providerKey = NormalizeProviderKey(command.ProviderKey);
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
         ValidateSupplierInvoice(bill);
         var action = await LoadOrCreateActionAsync(command.CompanyId, command.BillId, cancellationToken);
 
@@ -53,7 +55,6 @@ public sealed class SupplierInvoiceEnrichmentService : IFinanceSupplierInvoiceEn
             return MapAction(action);
         }
 
-        var providerKey = NormalizeProviderKey(command.ProviderKey);
         var (suggestion, accountWarnings) = await BuildSuggestionPayloadAsync(bill, providerKey, cancellationToken);
         var warnings = await BuildReconciliationWarningsAsync(bill, cancellationToken);
         foreach (var warning in accountWarnings)
@@ -132,6 +133,7 @@ public sealed class SupplierInvoiceEnrichmentService : IFinanceSupplierInvoiceEn
         var providerKey = NormalizeProviderKey(command.ProviderKey);
         var provider = ResolveProvider(providerKey);
         var bill = await LoadBillAsync(command.CompanyId, command.BillId, cancellationToken);
+        FinanceRecordSourcePolicy.EnsureProviderCanAct(_dbContext.Entry(bill), providerKey);
         ValidateSupplierInvoice(bill);
         var action = await LoadExistingActionAsync(command.CompanyId, command.BillId, cancellationToken);
         await EnsureApprovedAsync(action, command.ActorUserId, cancellationToken);

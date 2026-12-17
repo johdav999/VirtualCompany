@@ -43,7 +43,8 @@ public sealed record ProposeCustomerInvoiceCorrectionCommand(Guid CompanyId, Gui
 public sealed record ExecuteCustomerInvoiceCorrectionCommand(Guid CompanyId, Guid CorrectionId,
     long ExpectedVersion, string ExpectedSourceHash, string IdempotencyKey, Guid ActorUserId,
     Guid? SeriesId = null, Guid? FiscalPeriodId = null, DateOnly? AccountingDate = null,
-    string? VoucherSeriesCode = null, Guid? ExpenseAccountId = null, string? CorrelationId = null);
+    string? VoucherSeriesCode = null, Guid? ExpenseAccountId = null, string? CorrelationId = null,
+    Guid? ToolExecutionAttemptId = null);
 
 public sealed record ReconcileCustomerInvoiceRefundCommand(Guid CompanyId, Guid CorrectionId,
     long ExpectedVersion, bool ProviderConfirmedSucceeded, bool ProviderConfirmedAbsent,

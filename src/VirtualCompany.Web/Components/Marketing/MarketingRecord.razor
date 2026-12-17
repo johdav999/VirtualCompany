@@ -1,0 +1,615 @@
+@implements IAsyncDisposable
+@inject IStringLocalizer<MarketingRecordResources> RecordText
+@inject IJSRuntime JS
+@inject IStringLocalizer<MultitrackResources> MultitrackText
+
+@if (AgentId is Guid currentAgent)
+{
+    <div class="record-actions mb-3">
+        <button type="button" class="btn btn-outline-primary" aria-expanded="@(showMultitrack ? "true" : "false")"
+                disabled="@(state.Capturing || agentBusy)" @onclick="ToggleMultitrack">
+            @MultitrackText[showMultitrack ? "Back" : "Title"]
+        </button>
+    </div>
+    @if (openedMultitrack)
+    {
+        <div hidden="@(!showMultitrack)">
+            <MarketingMultitrack @key="(CompanyId, currentAgent, UserId)" CompanyId="@CompanyId" AgentId="@currentAgent" UserId="@UserId" CanManage="@CanManage" />
+        </div>
+    }
+}
+
+<div hidden="@(showMultitrack && AgentId.HasValue)">
+<section class="record-workspace" @ref="workspace" aria-labelledby="record-heading">
+    <header class="record-title">
+        <div>
+            <h2 id="record-heading">@RecordText["Record"]</h2>
+            <p>@RecordText["Description"]</p>
+        </div>
+        <div class="record-actions">
+            <a class="btn btn-outline-primary" href="@RecorderUri">@RecordText["OpenWindows"]</a>
+            @if (state.Capturing)
+            {
+                <button class="btn btn-danger" type="button" data-record-action="stop" disabled="@(!Ready)">
+                    <span class="stop-icon" aria-hidden="true"></span>@RecordText["Stop"]
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-primary" type="button" data-record-action="capture" aria-describedby="record-browser-help" disabled="@(!CaptureReady)">
+                    <span class="record-dot" aria-hidden="true"></span>@RecordText["RecordTab"]
+                </button>
+            }
+        </div>
+    </header>
+
+    @if (state.Issue is { } issue)
+    {
+        <p class="record-alert record-error" role="alert">@RecordText[issue]</p>
+    }
+    @if (state.Note is { } note)
+    {
+        <p class="record-alert record-success" role="status">@RecordText[note]</p>
+    }
+    @if (!Ready)
+    {
+        <div class="record-alert" role="status">
+            @(state.Phase == "Rendering" ? RecordText["Rendering", state.Progress] : RecordText[state.Phase])
+            @if (state.Phase == "Rendering")
+            {
+                <progress value="@state.Progress" max="100" aria-label="@RecordText["Rendering", state.Progress]"></progress>
+            }
+        </div>
+    }
+
+    <div class="record-grid">
+        <div class="record-main">
+            <section class="record-card record-program" aria-label="@RecordText["Preview"]">
+                <div class="record-screen @(Draft.Format == "portrait" ? "portrait" : "")">
+                    <canvas data-record-monitor role="img" aria-label="@RecordText["Preview"]" hidden="@(!state.HasPlayback || state.Capturing || state.WindowsLive)"></canvas>
+                    <video data-record-live-video autoplay muted playsinline aria-label="@RecordText["LiveBrowserPicture"]" hidden="@(!state.Capturing || state.BrowserPreviewUnavailable)"></video>
+                    <img data-record-windows-picture alt="@RecordText["LiveWindowsPicture"]" hidden="@(state.Capturing || !state.WindowsLive)" />
+                    @if (state.Capturing && state.BrowserPreviewUnavailable)
+                    {
+                        <div class="preview-empty" role="status">
+                            <p>@RecordText["LiveBrowserPreviewUnavailable"]</p>
+                        </div>
+                    }
+                    else if (state.Capturing || state.WindowsLive)
+                    {
+                        <span class="record-live-badge" role="status">@RecordText[state.Capturing ? "LiveBrowserPicture" : "LiveWindowsPicture"]</span>
+                    }
+                    else if (!state.HasPlayback)
+                    {
+                        <div class="preview-empty">
+                            <MarketingStudioIcon Name="video" />
+                            <strong>@RecordText[state.SelectedId.HasValue ? "Preview" : "NoTake"]</strong>
+                            <p>@RecordText[state.SelectedId.HasValue ? "PreviewUnavailable" : "NoTakeHelp"]</p>
+                        </div>
+                    }
+                </div>
+                <div class="record-transport">
+                    <button class="btn btn-primary" type="button" data-record-action="play" disabled="@(!EditorReady || state.WindowsLive)"
+                            aria-label="@RecordText[state.Playing ? "Pause" : "Play"]">
+                        <span class="@(state.Playing ? "pause-icon" : "play-icon")" aria-hidden="true"></span>
+                    </button>
+                    @if (state.Capturing)
+                    {
+                        <span class="record-clock" aria-live="off">@Time(state.ElapsedMs)</span>
+                    }
+                    else
+                    {
+                        <span class="record-clock" hidden="@state.WindowsLive"><span data-record-elapsed>00:00:00</span> / @Time(CutDuration)</span>
+                    }
+                    <div class="record-formats" role="group" aria-label="@RecordText["Format"]">
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="format" data-value="landscape"
+                                disabled="@(!EditorReady)" aria-pressed="@(Draft.Format == "landscape" ? "true" : "false")">16:9</button>
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="format" data-value="portrait"
+                                disabled="@(!EditorReady)" aria-pressed="@(Draft.Format == "portrait" ? "true" : "false")">9:16</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="record-card record-timeline" aria-labelledby="record-timeline-heading">
+                <div class="record-section-heading">
+                    <h3 id="record-timeline-heading">@RecordText["Timeline"]</h3>
+                    @if (state.Capturing || state.SelectedId.HasValue)
+                    {
+                        <div class="record-marker-controls">
+                            <input class="form-control form-control-sm" data-record-marker-label aria-label="@RecordText["MarkerLabel"]"
+                                   placeholder="@RecordText["MarkerLabel"]" maxlength="200" disabled="@(!EditorReady && !state.Capturing)" />
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="mark"
+                                    disabled="@(!Ready || agentBusy || (!state.Capturing && !EditorReady))">@RecordText["Mark"]</button>
+                        </div>
+                    }
+                </div>
+                @if (state.Capturing)
+                {
+                    <p class="record-live" role="status" aria-live="off"><span class="record-dot" aria-hidden="true"></span>
+                        @RecordText["Recording", Time(state.ElapsedMs), state.MarkerCount]
+                    </p>
+                }
+                @if (state.SelectedId.HasValue)
+                {
+                    <div class="timeline-ruler">
+                        <span>00:00:00</span>
+                        <input data-record-seek type="range" min="0" max="@Seconds(state.DurationMs)" step=".033" value="0"
+                               aria-label="@RecordText["Seek"]" disabled="@(!EditorReady)" />
+                        <span>@Time(state.DurationMs)</span>
+                    </div>
+                    @if (state.Markers.Count > 0)
+                    {
+                        <div class="timeline-markers" aria-label="@RecordText["Timeline"]">
+                            @foreach (var marker in state.Markers)
+                            {
+                                <button class="timeline-marker" type="button" data-record-action="seek" data-value="@marker.AtMs"
+                                        title="@MarkerTitle(marker)" style="@($"left:{Percent(marker.AtMs)}%")"
+                                        aria-label="@MarkerTitle(marker)" disabled="@(!EditorReady)"></button>
+                            }
+                        </div>
+                    }
+                    <div class="timeline-tracks">
+                        <div class="timeline-playhead" data-record-playhead aria-hidden="true"></div>
+                        @foreach (var track in state.Tracks)
+                        {
+                            var name = TrackName(track.Kind);
+                            var video = track.Kind is "screen" or "webcam";
+                            <div class="track-row" @key="track.Id">
+                                <div class="track-label">
+                                    <span class="track-name" title="@track.Name">@name</span>
+                                    <button class="btn btn-sm track-toggle @(track.Muted ? "muted" : "")" type="button" data-record-action="toggle-track"
+                                            data-value="@track.Id" aria-pressed="@(track.Muted ? "true" : "false")"
+                                            aria-label="@RecordText[video ? track.Muted ? "Include" : "Exclude" : track.Muted ? "Unmute" : "Mute", name]"
+                                            disabled="@(!EditorReady)">
+                                        <span aria-hidden="true">@(track.Muted ? "⊘" : video ? "◉" : "♫")</span>
+                                    </button>
+                                </div>
+                                <div class="track-lane">
+                                    @foreach (var placement in TrackPlacements(track))
+                                    {
+                                        <button class="track-clip @(video ? "video-clip" : "audio-clip") @(track.Muted ? "muted" : "")" type="button"
+                                                data-record-action="seek" data-value="@placement.StartMs" style="@TrackPosition(placement)"
+                                                aria-label="@RecordText["ClipLabel", name, Time(placement.StartMs)]"
+                                                title="@track.Name" disabled="@(!EditorReady)"></button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <details class="record-details">
+                        <summary>@RecordText["Levels"]</summary>
+                        @foreach (var track in state.Tracks)
+                        {
+                            <div class="track-tools" @key="track.Id">
+                                <span><strong>@TrackName(track.Kind)</strong><small>@track.Name</small>
+                                    @if (track.TimeBase == "cut") { <small>@RecordText["CutTimelineTrack"]</small> }
+                                </span>
+                                @if (track.Kind is not ("screen" or "webcam"))
+                                {
+                                    <label>@RecordText["TrackGain", TrackName(track.Kind)]
+                                        <input class="form-control form-control-sm" type="number" min="0" max="100" step="1"
+                                               value="@Gain(track.Gain)" data-record-level data-value="@track.Id" disabled="@(!EditorReady)" />
+                                    </label>
+                                }
+                                <label>@RecordText["TrackDelay", TrackName(track.Kind)]
+                                    <input class="form-control form-control-sm" type="number" min="-30" max="30" step=".001"
+                                           value="@Seconds(track.DelayMs)" data-record-delay data-value="@track.Id" disabled="@(!EditorReady)" />
+                                </label>
+                                <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="track-file"
+                                        data-value="@track.Id" disabled="@(!Ready || state.Capturing || agentBusy)">@RecordText["Original"]</button>
+                            </div>
+                        }
+                    </details>
+                }
+                else if (!state.Capturing)
+                {
+                    <p class="record-hint">@RecordText["EditHelp"]</p>
+                }
+            </section>
+
+            <section class="record-card record-library" aria-labelledby="record-library-heading">
+                <div class="record-section-heading">
+                    <h3 id="record-library-heading">@RecordText["Library"]</h3>
+                    @if (state.SelectedId.HasValue)
+                    {
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="manifest"
+                                disabled="@(!Ready || state.Capturing || agentBusy)">@RecordText["Manifest"]</button>
+                    }
+                </div>
+                @if (state.Projects.Count == 0)
+                {
+                    <p class="record-hint">@RecordText["NoSaved"]</p>
+                }
+                else
+                {
+                    <div class="record-table-wrap">
+                        <table>
+                            <thead><tr><th scope="col">@RecordText["TakeName"]</th><th scope="col">@RecordText["Duration"]</th>
+                                <th scope="col">@RecordText["Created"]</th><th scope="col">@RecordText["Source"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var take in state.Projects)
+                                {
+                                    <tr class="@(take.Id == state.SelectedId ? "selected" : "")" @key="take.Id">
+                                        <th scope="row">
+                                            <button type="button" class="take-link" data-record-action="take" data-value="@take.Id"
+                                                    disabled="@(!Ready || state.Capturing || state.Voiceover || agentBusy)"
+                                                    aria-current="@(take.Id == state.SelectedId ? "true" : null)">@take.Title</button>
+                                            @if (take.State == "partial") { <small>@RecordText["Partial"]</small> }
+                                        </th>
+                                        <td>@Time(take.DurationMs)</td>
+                                        <td><time datetime="@take.StartedUtc.ToString("O")">@(take.CreatedLocal ?? Created(take.StartedUtc))</time></td>
+                                        <td>@Mode(take.CaptureMode)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (state.MoreProjects)
+                    {
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="more-takes">@RecordText["ShowMore"]</button>
+                    }
+                    @if (state.ShowingOlder)
+                    {
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="newest-takes">@RecordText["ShowLess"]</button>
+                    }
+                    @if (state.SelectedId.HasValue)
+                    {
+                        <details class="record-details remove-take">
+                            <summary>@RecordText["RemoveTitle"]</summary>
+                            <p>@RecordText["RemoveConfirm"]</p>
+                            <button class="btn btn-sm btn-outline-danger" type="button" data-record-action="remove"
+                                    disabled="@(!Ready || state.Capturing || state.Voiceover || agentBusy)">@RecordText["RemoveButton"]</button>
+                        </details>
+                    }
+                }
+            </section>
+        </div>
+
+        <aside class="record-sidebar">
+            <section class="record-card record-setup" aria-labelledby="record-setup-heading">
+                <h3 id="record-setup-heading">@RecordText["Setup"]</h3>
+                <div class="capture-choice">
+                    <MarketingStudioIcon Name="video" />
+                    <div><strong>@RecordText["BrowserTab"]</strong><small id="record-browser-help">@RecordText["BrowserHelp"]</small></div>
+                </div>
+                <label class="capture-choice import-choice">
+                    <MarketingStudioIcon Name="package" />
+                    <span><strong>@RecordText["WindowsImport"]</strong><small>@RecordText["WindowsHelp"]</small></span>
+                    <input type="file" data-record-import webkitdirectory multiple disabled="@(!CaptureReady)" />
+                </label>
+                <label class="record-field">@RecordText["TakeName"]
+                    <input class="form-control form-control-sm" data-record-option="title" maxlength="200"
+                           value="@takeTitle" placeholder="@RecordText["DefaultTitle"]" disabled="@(!CaptureReady)" />
+                </label>
+                <input type="hidden" data-record-option="format" value="@(plan?.Preset.Format ?? "landscape")" />
+                <label class="record-switch">
+                    <span><strong>@RecordText["Microphone"]</strong><small>@RecordText["MicHelp"]</small></span>
+                    <input type="checkbox" class="form-check-input" data-record-option="mic" role="switch" disabled="@(!CaptureReady)" />
+                </label>
+                <label class="record-switch">
+                    <span><strong>@RecordText["Webcam"]</strong><small>@RecordText["WebcamHelp"]</small></span>
+                    <input type="checkbox" class="form-check-input" data-record-option="cam" role="switch" disabled="@(!CaptureReady)" />
+                </label>
+                @if (state.NoAudio) { <p class="record-alert record-warning" role="status">@RecordText["NoBrowserAudio"]</p> }
+                <details class="record-details">
+                    <summary>@RecordText["WindowsControls"]</summary>
+                    <p class="record-hint">@RecordText["WindowsControlsHelp"]</p>
+                    <label class="record-field">@RecordText["WindowsPairingCode"]
+                        <input type="password" class="form-control form-control-sm" data-record-pairing
+                               maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" />
+                    </label>
+                    <div class="record-actions">
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="windows" data-value="start">@RecordText["WindowsStart"]</button>
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="windows" data-value="stop">@RecordText["WindowsStop"]</button>
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="windows" data-value="test">@RecordText["WindowsTest"]</button>
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="windows" data-value="mark">@RecordText["Mark"]</button>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="windows-preview"
+                            aria-pressed="@(state.WindowsPreviewConnected ? "true" : "false")">
+                        @RecordText[state.WindowsPreviewConnected ? "HideWindowsPreview" : "ShowWindowsPreview"]
+                    </button>
+                    @if (state.WindowsPreviewStatus is { } previewStatus)
+                    {
+                        <p class="record-hint" role="status">@RecordText[previewStatus]</p>
+                    }
+                </details>
+                <p class="record-hint">@RecordText["LocalNotice"]</p>
+            </section>
+
+            <section class="record-card record-draft" aria-labelledby="record-draft-heading" @key="state.SelectedId">
+                <h3 id="record-draft-heading">@RecordText["Draft"]</h3>
+                @if (!state.SelectedId.HasValue)
+                {
+                    <p class="record-hint">@RecordText["EditHelp"]</p>
+                }
+                else
+                {
+                    <fieldset disabled="@(!EditorReady)" class="record-subform">
+                        <legend>@RecordText["Trim"]</legend>
+                        <div class="record-fields-row">
+                            <label class="record-field">@RecordText["StartSeconds"]<input class="form-control form-control-sm" data-record-in
+                                type="number" value="@Seconds(Draft.InMs)" min="0" max="@Seconds(state.DurationMs)" step=".001" /></label>
+                            <label class="record-field">@RecordText["EndSeconds"]<input class="form-control form-control-sm" data-record-out
+                                type="number" value="@Seconds(Draft.OutMs)" min="0" max="@Seconds(state.DurationMs)" step=".001" /></label>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="save-trim">@RecordText["SaveTrim"]</button>
+                    </fieldset>
+                    <div class="record-subform">
+                        <h4>@RecordText["Narration"]</h4>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-record-action="voiceover"
+                                disabled="@(!EditorReady && !state.Voiceover)">@RecordText[state.Voiceover ? "StopVoiceover" : "RecordVoiceover"]</button>
+                        @if (state.Voiceover) { <p class="record-live" role="status">@RecordText["RecordingVoice"]</p> }
+                        <label class="record-field record-upload">@RecordText["AddMusic"]
+                            <input type="file" class="form-control form-control-sm" data-record-music accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg"
+                                   disabled="@(!EditorReady)" />
+                        </label>
+                    </div>
+                    <details class="record-details">
+                        <summary>@RecordText["LayoutMix"]</summary>
+                        <fieldset disabled="@(!EditorReady)" class="record-subform">
+                            <label class="record-field">@RecordText["Crop"]<input type="range" class="form-range" data-record-crop
+                                     min="0" max="100" value="@Draft.CropX" /></label>
+                            <label class="record-field">@RecordText["CameraPosition"]
+                                <select class="form-select form-select-sm" data-record-camera>
+                                    @foreach (var (value, label) in CameraPositions)
+                                    {
+                                        <option value="@value" selected="@(Draft.Webcam == value)">@RecordText[label]</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="record-check"><input class="form-check-input" type="checkbox" data-record-duck checked="@Draft.Duck" />@RecordText["Duck"]</label>
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="save-mix">@RecordText["SaveMix"]</button>
+                        </fieldset>
+                    </details>
+                    <details class="record-details">
+                        <summary>@RecordText["Cuts"]</summary>
+                        <p class="record-hint">@RecordText["CutsHelp"]</p>
+                        <fieldset disabled="@(!EditorReady)" class="record-subform">
+                            @for (var index = 0; index < Draft.Cuts.Count + extraSegments; index++)
+                            {
+                                var segment = Draft.Cuts.ElementAtOrDefault(index);
+                                <div class="record-segment" data-record-cut @key="index">
+                                    <div class="record-fields-row">
+                                        <label class="record-field">@RecordText["StartSeconds"]<input class="form-control form-control-sm" type="number"
+                                            data-record-cut-start min="0" max="@Seconds(state.DurationMs)" step=".001"
+                                            value="@Seconds(segment?.StartMs ?? 0)" /></label>
+                                        <label class="record-field">@RecordText["EndSeconds"]<input class="form-control form-control-sm" type="number"
+                                            data-record-cut-end min="0" max="@Seconds(state.DurationMs)" step=".001"
+                                            value="@Seconds(segment?.EndMs ?? state.DurationMs)" /></label>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-danger" type="button" data-record-action="remove-cut"
+                                            data-value="@index">@RecordText["RemoveSegment"]</button>
+                                </div>
+                            }
+                            <div class="record-actions">
+                                <button class="btn btn-sm btn-outline-primary" type="button" disabled="@(Draft.Cuts.Count + extraSegments >= 12)"
+                                        @onclick="() => extraSegments++">@RecordText["AddSegment"]</button>
+                                @if (Draft.Cuts.Count + extraSegments > 0)
+                                {
+                                    <button class="btn btn-sm btn-primary" type="button" data-record-action="save-cut">@RecordText["SaveSegments"]</button>
+                                    <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="clear-cut">@RecordText["ClearSegments"]</button>
+                                }
+                            </div>
+                        </fieldset>
+                    </details>
+                    <details class="record-details">
+                        <summary>@RecordText["Captions"]</summary>
+                        <fieldset disabled="@(!EditorReady)" class="record-subform">
+                            <label class="record-field">@RecordText["CaptionText"]<input class="form-control form-control-sm" data-record-caption-text maxlength="200" /></label>
+                            <div class="record-fields-row">
+                                <label class="record-field">@RecordText["CaptionStart"]<input class="form-control form-control-sm" type="number"
+                                    min="0" max="@Seconds(CutDuration)" step=".001" data-record-caption-start /></label>
+                                <label class="record-field">@RecordText["CaptionEnd"]<input class="form-control form-control-sm" type="number"
+                                    min="0" max="@Seconds(CutDuration)" step=".001" data-record-caption-end /></label>
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="save-caption">@RecordText["AddCaption"]</button>
+                            @for (var index = 0; index < Draft.Captions.Count; index++)
+                            {
+                                var caption = Draft.Captions[index];
+                                <p class="record-caption">@Time(caption.StartMs) · @caption.Text
+                                    <button class="btn btn-sm btn-outline-danger" type="button" data-record-action="remove-caption"
+                                            data-value="@index">@RecordText["RemoveCaption"]</button>
+                                </p>
+                            }
+                        </fieldset>
+                    </details>
+                    <p class="record-hint">@RecordText["RenderHelp"]</p>
+                    <div class="record-actions">
+                        <button class="btn btn-primary" type="button" data-record-action="render" disabled="@(!EditorReady)">@RecordText["Render"]</button>
+                        @if (state.Rendered)
+                        {
+                            <button class="btn btn-outline-primary" type="button" data-record-action="download" disabled="@(!Ready)">@RecordText["Download"]</button>
+                        }
+                    </div>
+                }
+            </section>
+
+            @if (state.SelectedId.HasValue)
+            {
+                <section class="record-card record-transcript" aria-labelledby="record-transcript-heading" @key="@($"transcript-{state.SelectedId}")">
+                    <h3 id="record-transcript-heading">@RecordText["AudioTranscript"]</h3>
+                    @if (CanManage && state.Processing?.TranscriptionEnabled == true && SpeechTracks.Count == 0)
+                    {
+                        <p class="record-hint">@RecordText["TranscriptionNoSource"]</p>
+                    }
+                    @if (CanManage && state.Processing?.TranscriptionEnabled == true && SpeechTracks.Count > 0)
+                    {
+                        <fieldset class="record-subform" disabled="@(!ServerReady || !MayStart(state.Processing.Transcribe))">
+                            <div class="record-fields-row">
+                                <label class="record-field">@RecordText["Source"]
+                                    <select class="form-select form-select-sm" data-record-transcribe-source>
+                                        @foreach (var track in SpeechTracks)
+                                        {
+                                            <option value="@track.Id">@TrackName(track.Kind) · @track.Name</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label class="record-field">@RecordText["TranscriptionLanguage"]
+                                    <select class="form-select form-select-sm" data-record-transcribe-language>
+                                        <option value="auto">@RecordText["TranscriptionLanguageAuto"]</option>
+                                        <option value="en">@RecordText["TranscriptionLanguageEnglish"]</option>
+                                        <option value="sv">@RecordText["TranscriptionLanguageSwedish"]</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <label class="record-check">
+                                <input type="checkbox" class="form-check-input" data-record-process-consent="transcribe" @bind="transcriptionConsent" />
+                                @RecordText["TranscriptionConsent"]
+                            </label>
+                            <button class="btn btn-primary" type="button" data-record-action="process-transcribe"
+                                    disabled="@(!transcriptionConsent)">@RecordText["TranscriptionStart"]</button>
+                        </fieldset>
+                    }
+                    <MarketingRecordProcessingStatus Job="state.Processing?.Transcribe" Operation="transcribe" Disabled="@(!ServerReady)" />
+                    <label class="record-field">@RecordText["Transcript"]
+                        <textarea class="form-control form-control-sm" rows="4" maxlength="16000" data-record-transcript
+                                  placeholder="@RecordText["TranscriptHelp"]">@transcript</textarea>
+                    </label>
+                    <div class="record-actions">
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="save-transcript"
+                                disabled="@(!ServerReady)">@RecordText["TranscriptSave"]</button>
+                        @if (state.Processing?.Transcribe?.Transcript is { Length: > 0 })
+                        {
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="use-transcript"
+                                    disabled="@(!ServerReady)">@RecordText["TranscriptUseGenerated"]</button>
+                        }
+                    </div>
+                    @if (state.Processing?.Transcribe is { CaptionCount: > 0, State: "completed" })
+                    {
+                        <p class="record-hint">@RecordText["TranscriptCaptionsHelp"]</p>
+                        @if (Draft.Captions.Count > 0)
+                        {
+                            <label class="record-check">
+                                <input type="checkbox" class="form-check-input" data-record-caption-replace @bind="replaceCaptions" />
+                                @RecordText["TranscriptReplaceCaptions"]
+                            </label>
+                        }
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="transcript-captions"
+                                disabled="@(!EditorReady || (Draft.Captions.Count > 0 && !replaceCaptions))">@RecordText["TranscriptAddCaptions"]</button>
+                    }
+                </section>
+
+                @if (CanManage)
+                {
+                    <section class="record-card record-server-export" aria-labelledby="record-export-heading" @key="@($"export-{state.SelectedId}")">
+                        <h3 id="record-export-heading">@RecordText["ServerExport"]</h3>
+                        @if (state.Processing?.ConfigurationError is { } configurationError)
+                        {
+                            <p class="record-alert record-warning" role="status">@RecordText[configurationError]</p>
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-record-action="process-refresh"
+                                    disabled="@(!ServerReady)">@RecordText["ProcessingRefresh"]</button>
+                        }
+                        else if (state.Processing?.RenderingEnabled == true)
+                        {
+                            <fieldset class="record-subform" disabled="@(!ServerReady || !MayStart(state.Processing.Render))">
+                                <p class="record-hint">@RecordText["ServerExportHelp", RecordText[Draft.Format == "portrait" ? "Portrait" : "Landscape"]]</p>
+                                <label class="record-check">
+                                    <input type="checkbox" class="form-check-input" data-record-process-consent="render" @bind="renderConsent" />
+                                    @RecordText["ServerExportConsent"]
+                                </label>
+                                <button class="btn btn-primary w-100" type="button" data-record-action="process-render"
+                                        disabled="@(!renderConsent)">@RecordText["ServerExportStart"]</button>
+                            </fieldset>
+                        }
+                        else
+                        {
+                            <p class="record-hint">@RecordText["ProcessingUnavailable"]</p>
+                        }
+                        <MarketingRecordProcessingStatus Job="state.Processing?.Render" Operation="render" Disabled="@(!ServerReady)" />
+                        @if (state.Processing?.Render?.FrozenRevision is int revision && revision != state.Revision &&
+                             state.Processing.Render.State is "uploading" or "queued" or "running" or "completed")
+                        {
+                            <p class="record-hint">@RecordText["ProcessingEarlierDraft"]</p>
+                        }
+                    </section>
+                }
+            }
+
+            <section class="record-card record-agent" aria-labelledby="record-agent-heading">
+                <h3 id="record-agent-heading"><MarketingStudioIcon Name="maya" /> @RecordText["Agent"]</h3>
+                @if (!AgentId.HasValue)
+                {
+                    <p class="record-hint">@RecordText["AgentUnavailable"]</p>
+                }
+                else
+                {
+                    <fieldset class="record-subform" disabled="@(agentBusy || !Ready || state.Capturing || state.Voiceover)">
+                        <label class="record-field">@RecordText["Brief"]<textarea class="form-control form-control-sm" rows="3"
+                            maxlength="2000" @bind="brief" placeholder="@RecordText["BriefHint"]"></textarea></label>
+                        <div class="record-fields-row">
+                            <label class="record-field">@RecordText["TargetDuration"]<input type="number" class="form-control form-control-sm"
+                                                                                min="5" max="180" @bind="targetDuration" /></label>
+                            <label class="record-field">@RecordText["Format"]<select class="form-select form-select-sm" @bind="targetFormat">
+                                <option value="landscape">@RecordText["Landscape"]</option><option value="portrait">@RecordText["Portrait"]</option>
+                            </select></label>
+                        </div>
+                        <label class="record-check"><input type="checkbox" class="form-check-input" @bind="wantNarration" />@RecordText["IncludeNarration"]</label>
+                        <button class="btn btn-sm btn-outline-primary" type="button" @onclick="CreatePlanAsync">@RecordText["Plan"]</button>
+                        @if (plan is { } proposedPlan)
+                        {
+                            <div class="record-result">
+                                <strong>@RecordText["Preset"]</strong>
+                                <p>@RecordText["PresetSummary", proposedPlan.Preset.DurationSeconds,
+                                    RecordText[proposedPlan.Preset.Format == "portrait" ? "Portrait" : "Landscape"],
+                                    proposedPlan.Preset.Width, proposedPlan.Preset.Height, proposedPlan.Preset.FramesPerSecond]</p>
+                                <p>@proposedPlan.Summary</p>
+                                <ol>
+                                    @foreach (var shot in proposedPlan.Shots)
+                                    {
+                                        <li><strong>@shot.Title</strong> (@Time(shot.DurationSeconds * 1000L)) <span>@shot.Direction</span></li>
+                                    }
+                                </ol>
+                            </div>
+                        }
+                        @if (state.SelectedId.HasValue)
+                        {
+                            <label class="record-check"><input type="checkbox" class="form-check-input" @bind="analysisConsent" />@RecordText["AnalysisConsent"]</label>
+                            <button class="btn btn-sm btn-outline-primary" type="button" @onclick="SuggestCutAsync"
+                                    disabled="@(!analysisConsent || !EditorReady || !AnalysisLengthSupported)">@RecordText["Analyze"]</button>
+                            @if (!AnalysisLengthSupported) { <p class="record-hint">@RecordText["AnalysisLength"]</p> }
+                            @if (cut is { } suggestedCut && cutId == state.SelectedId)
+                            {
+                                <div class="record-result">
+                                    <p>@suggestedCut.Summary</p>
+                                    <ol>
+                                        @foreach (var segment in suggestedCut.Segments)
+                                        {
+                                            <li><strong>@Time(segment.StartMs) – @Time(segment.EndMs)</strong> @segment.Reason</li>
+                                        }
+                                    </ol>
+                                    <button class="btn btn-sm btn-primary" type="button" @onclick="ApplyCutAsync"
+                                            disabled="@(!EditorReady)">@RecordText["ApplyCut"]</button>
+                                    @if (!string.IsNullOrWhiteSpace(narrationScript))
+                                    {
+                                        <label class="record-field">@RecordText["NarrationScript"]<textarea class="form-control form-control-sm"
+                                            rows="4" @bind="narrationScript"></textarea></label>
+                                        @if (narrationEnabled)
+                                        {
+                                            <p class="record-hint">@RecordText["ScriptLimit"]</p>
+                                            <label class="record-check"><input type="checkbox" class="form-check-input"
+                                                @bind="narrationConsent" />@RecordText["NarrationConsent"]</label>
+                                            <button class="btn btn-sm btn-outline-primary" type="button" @onclick="GenerateNarrationAsync"
+                                                    disabled="@(!narrationConsent || !EditorReady || narrationScript.Length > 650)">@RecordText["GenerateVoice"]</button>
+                                        }
+                                    }
+                                </div>
+                            }
+                        }
+                    </fieldset>
+                }
+                @if (agentBusy) { <p class="record-hint" role="status">@RecordText["CutPending"]</p> }
+                @if (agentError is { } agentIssue) { <p class="record-alert record-error" role="alert">@RecordText[agentIssue]</p> }
+            </section>
+        </aside>
+    </div>
+</section>
+</div>
+
+@code {
+    private bool openedMultitrack, showMultitrack;
+    private void ToggleMultitrack()
+    {
+        openedMultitrack = true;
+        showMultitrack = !showMultitrack;
+    }
+}

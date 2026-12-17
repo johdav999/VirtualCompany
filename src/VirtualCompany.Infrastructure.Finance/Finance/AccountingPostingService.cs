@@ -379,7 +379,8 @@ public sealed class AccountingPostingService : IAccountingPostingService
                 ["sourceVersion"] = entry.SourceVersion,
                 ["policyPack"] = $"{policyKey}@{policyVersion}",
                 ["approvalRequestId"] = entry.ApprovalRequestId?.ToString("N"),
-                ["originalLedgerEntryId"] = originalLedgerEntryId?.ToString("N")
+                ["originalLedgerEntryId"] = originalLedgerEntryId?.ToString("N"),
+                ["executingAgentId"] = entry.ExecutingAgentId?.ToString("N")
             },
             correlationId,
             nowUtc), cancellationToken);
@@ -428,6 +429,9 @@ public sealed class AccountingPostingService : IAccountingPostingService
                 profile.ApprovalRequest.TargetEntityId != profile.Id)
                 throw Error(AccountingPostingReasonCodes.ApprovalInvalid, "The customer invoice changed after accounting approval.", true);
             profile.MarkPosted(ledgerEntryId, entry.ActorUserId, nowUtc);
+            var invoice = await _dbContext.FinanceInvoices.SingleAsync(candidate =>
+                candidate.CompanyId == entry.CompanyId && candidate.Id == customerInvoiceId, cancellationToken);
+            invoice.RecordLedgerPosting(nowUtc);
         }
         else if (string.Equals(entry.SourceType, "supplier_bill", StringComparison.OrdinalIgnoreCase) &&
                  Guid.TryParse(entry.SourceId, out var supplierBillId))

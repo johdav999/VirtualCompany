@@ -1,83 +1,88 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using VirtualCompany.Web.Services
 @inject QuarterlyPlanningApiClient Planning
 @inject NavigationManager Navigation
 @implements IDisposable
 
 <div class="planning-workspace" data-testid="quarter-planning" data-interactive-ready="@interactive.ToString().ToLowerInvariant()">
-    <header><span class="planning-kicker">Company planning · Quarter</span><h1>@(Editor ? "Objective and resource proposal" : "Quarterly objectives and resources")</h1>
-        <p>Review accountable objectives, retained department measures and explicit capacity commitments.</p></header>
-    <nav class="workspace-periods" aria-label="Overview period">
-        <a href="@DashboardRoutes.BuildTodayPath(CompanyId, "company")">Today</a><a href="@DashboardRoutes.BuildWeeklyPath(CompanyId, "company")">Week</a>
-        <a href="@DashboardRoutes.BuildMonthlyPath(CompanyId, "company")">Month</a><a class="workspace-periods__active" aria-current="page" href="@OverviewPath">Quarter</a><a href="@($"/dashboard?companyId={CompanyId}&period=year&year={year}&lens=company")">Year</a>
-    <a href="@($"/dashboard?companyId={CompanyId}&period=multiyear&year={year}&lens=company")">Multi-year</a></nav>
-    <div class="planning-filters"><label>Fiscal year <input type="number" min="2000" max="2099" @bind="year" disabled="@busy" /></label>
-        <label>Quarter <select @bind="quarter" disabled="@busy">@for (var q = 1; q <= 4; q++) { <option value="@q">Q@(q)</option> }</select></label>
-        <button class="btn btn-outline-primary" disabled="@busy" @onclick="SelectPeriod">Open quarter</button><button class="btn btn-outline-secondary" disabled="@busy" @onclick="Reload">Reload</button></div>
-    @if (busy) { <p role="status">Loading quarterly planning…</p> }
+    <header><span class="planning-kicker">@OpsText["CompanyPlanningQuarter"]</span><h1>@(Editor ? OperationsResources.Text("ObjectiveAndResourceProposal") : WorkspaceText["QuarterlyObjectivesAndResources"])</h1>
+        <p>@OpsText["ReviewAccountableObjectivesRetainedDepartmentMeasuresAndExplicitCapacity"]</p></header>
+    <nav class="workspace-periods" aria-label="@CommonText["WorkspacePeriodLabel"]">
+        <a href="@DashboardRoutes.BuildTodayPath(CompanyId, InitialArea)">@CommonText["Today"]</a><a href="@DashboardRoutes.BuildWeeklyPath(CompanyId, InitialArea)">@OpsText["Week"]</a>
+        <a href="@DashboardRoutes.BuildMonthlyPath(CompanyId, InitialArea)">@FinanceText["PlanningUiMonth"]</a><a class="workspace-periods__active" aria-current="page" href="@OverviewPath">@OpsText["Quarter"]</a><a href="@($"/dashboard?companyId={CompanyId}&period=year&year={year}&lens={DashboardRoutes.PlanningLens(InitialArea)}")">@FinanceText["PlanningUiYear"]</a>
+    <a href="@($"/dashboard?companyId={CompanyId}&period=multiyear&year={year}&lens={DashboardRoutes.PlanningLens(InitialArea)}")">@OpsText["MultiYear"]</a></nav>
+    <div class="planning-filters"><label>@FinanceText["FiscalYear"] <input type="number" min="2000" max="2099" @bind="year" disabled="@busy" /></label>
+        <label>@OpsText["Quarter"] <select @bind="quarter" disabled="@busy">@for (var q = 1; q <= 4; q++) { <option value="@q">@OpsText["FormatQ0", (q)]</option> }</select></label>
+        <button class="btn btn-outline-primary" disabled="@busy" @onclick="SelectPeriod">@OpsText["OpenQuarter"]</button><button class="btn btn-outline-secondary" disabled="@busy" @onclick="Reload">@FinanceText["PlanningUiReload"]</button></div>
+    @if (busy) { <p role="status">@OpsText["LoadingQuarterlyPlanning"]</p> }
     @if (error is not null) { <div role="alert" class="alert alert-danger">@error</div> }
     @if (options is not null)
     {
-        <p class="planning-context">FY @options.Period.FiscalYear · Q@(options.Period.Quarter) · @LocalDate(options.Period.StartUtc) to @LocalDate(options.Period.EndUtc) (end exclusive) · @options.Period.Timezone · @options.Period.Currency</p>
+        <p class="planning-context">@OpsText["FormatFyQToEndExclusive012345", options.Period.FiscalYear, (options.Period.Quarter), LocalDate(options.Period.StartUtc), LocalDate(options.Period.EndUtc), options.Period.Timezone, options.Period.Currency]</p>
         <div class="planning-layout"><main>
             <div class="planning-kpis">
-                <article><small>Objectives with actual evidence</small><strong>@(view?.Objectives.Count(x => x.Actual.HasValue) ?? 0) / @(view?.Objectives.Count ?? 0)</strong></article>
-                <article><small>Quarter milestones</small><strong>@(view?.Proposal.Objectives.Sum(x => x.Milestones.Count) ?? 0)</strong></article>
-                <article><small>Resource conflicts</small><strong>@(view?.Conflicts.Count(x => x.Shortfall > 0 || x.Explanation.Contains("disagree")) ?? 0)</strong></article>
-                <article><small>Reviewed revision</small><strong>@(saved?.Summary.Revision.ToString() ?? "Unsaved proposal")</strong></article>
+                <article><small>@OpsText["ObjectivesWithActualEvidence"]</small><strong>@(view?.Objectives.Count(x => x.Actual.HasValue) ?? 0) / @(view?.Objectives.Count ?? 0)</strong></article>
+                <article><small>@OpsText["QuarterMilestones"]</small><strong>@(view?.Proposal.Objectives.Sum(x => x.Milestones.Count) ?? 0)</strong></article>
+                <article><small>@OpsText["ResourceConflicts"]</small><strong>@(view?.Conflicts.Count(x => x.Shortfall > 0 || x.Explanation.Contains("disagree")) ?? 0)</strong></article>
+                <article><small>@OpsText["ReviewedRevision"]</small><strong>@(saved?.Summary.Revision.ToString() ?? OperationsResources.Text("UnsavedProposal"))</strong></article>
             </div>
+            <DashboardPriorityPanel Title="@CommonText["TodayPrioritiesTitle"]"
+                EmptyText="@CommonText["DashboardNoRecordedPriorities"]" Items="@PriorityItems"
+                FilterByArea="true" InitialArea="@InitialArea" ItemTestId="quarterly-priority" />
             @if (view is not null)
             {
-                <section class="planning-card"><h2>Objective progress</h2><div class="planning-table"><table><thead><tr><th>Objective / owner</th><th>Actual / target</th><th>Outcome</th><th>Milestones and dependencies</th><th>Evidence</th></tr></thead><tbody>
+                <section class="planning-card"><h2>@SalesText["ObjectiveProgress"]</h2><div class="planning-table"><table><thead><tr><th>@OpsText["ObjectiveOwner"]</th><th>@OpsText["ActualTarget"]</th><th>@OpsText["AuditOutcome"]</th><th>@OpsText["MilestonesAndDependencies"]</th><th>@FinanceText["Evidence"]</th></tr></thead><tbody>
                     @foreach (var o in view.Objectives)
                     {
-                        <tr><td><strong>@o.Name</strong><br />@o.Owner</td><td>@Number(o.Actual) / @Number(o.Objective.Target) @o.Objective.Unit<br /><small>Baseline @Number(o.Objective.Baseline) · @Number(o.ProgressPercent)% progress</small></td>
-                            <td>@o.Outcome</td><td>@foreach (var m in o.Objective.Milestones) { <p>@m.Title · @LocalDate(m.DueUtc) · @m.Status</p> }@foreach (var r in o.DependencyRisks) { <p class="planning-warning">@r</p> }</td>
-                            <td><small>@o.EvidenceState</small>@foreach (var link in o.EvidenceLinks) { <p><a href="@ContextLink(link)">Open retained monthly evidence</a></p> }@if(saved != null && preview == null){<p><a href="@DecisionWorkRoutes.Create(CompanyId,"quarter",saved.Summary.Id,o.Objective.GoalId.ToString("D"))">Create work</a></p>}</td></tr>
+                        <tr id="@($"quarter-objective-{o.Objective.GoalId:N}")"><td><strong>@o.Name</strong><br />@o.Owner</td><td>@Number(o.Actual) / @Number(o.Objective.Target) @o.Objective.Unit<br /><small>@OpsText["FormatBaselineProgress01", Number(o.Objective.Baseline), Number(o.ProgressPercent)]</small></td>
+                            <td>@PeriodEvidenceResources.Text(o.Outcome)</td><td>@foreach (var m in o.Objective.Milestones) { <p>@m.Title · @LocalDate(m.DueUtc) · @m.Status</p> }@foreach (var r in o.DependencyRisks) { <p class="planning-warning">@r</p> }</td>
+                            <td><small>@o.EvidenceState</small>@foreach (var link in o.EvidenceLinks) { <p><a href="@ContextLink(link)">@OpsText["OpenRetainedMonthlyEvidence"]</a></p> }@if(saved != null && preview == null){<p><a href="@DecisionWorkRoutes.Create(CompanyId,"quarter",saved.Summary.Id,o.Objective.GoalId.ToString("D"))">@OpsText["CreateWork"]</a></p>}</td></tr>
                     }
                 </tbody></table></div></section>
-                <section class="planning-card"><h2>Explicit resource commitments</h2>
-                    @if (view.Conflicts.Count == 0) { <p>No resource allocation assumptions recorded.</p> }
-                    @foreach (var c in view.Conflicts) { <p class="@(c.Shortfall > 0 || c.Explanation.Contains("disagree") ? "planning-warning" : "")"><strong>@c.Pool</strong> · @Number(c.CommittedHours) proposed / @Number(c.AvailableHours) available hours · shortfall @Number(c.Shortfall). @c.Explanation</p> }
-                    @foreach (var r in view.Proposal.Resources) { <p>@r.Pool · @Number(r.ProposedHours) hours · @r.Rationale</p> }
+                <section class="planning-card" id="quarter-resource-commitments"><h2>@OpsText["ExplicitResourceCommitments"]</h2>
+                    @if (view.Conflicts.Count == 0) { <p>@OpsText["NoResourceAllocationAssumptionsRecorded"]</p> }
+                    @foreach (var c in view.Conflicts) { <p class="@(c.Shortfall > 0 || c.Explanation.Contains("disagree") ? "planning-warning" : "")"><strong>@c.Pool</strong> @OpsText["FormatProposedAvailableHoursShortfall0123", Number(c.CommittedHours), Number(c.AvailableHours), Number(c.Shortfall), c.Explanation]</p> }
+                    @foreach (var r in view.Proposal.Resources) { <p>@OpsText["FormatHours012", r.Pool, Number(r.ProposedHours), r.Rationale]</p> }
                 </section>
             }
-            else { <section class="planning-card"><h2>No reviewed objectives yet</h2><p>Choose native company objectives and link their retained monthly evidence. Unavailable evidence will remain explicit.</p><a href="@EditorPath">Prepare objectives and resources</a></section> }
+            else { <section class="planning-card"><h2>@OpsText["NoReviewedObjectivesYet"]</h2><p>@OpsText["ChooseNativeCompanyObjectivesAndLinkTheirRetainedMonthly"]</p><a href="@EditorPath">@OpsText["PrepareObjectivesAndResources"]</a></section> }
             @if (Editor && editing)
             {
-                <section class="planning-card"><h2>Quarter objectives</h2><p>These targets, owners and milestones apply to this quarter. Native company objectives and operating work keep their own lifecycle.</p>
-                    <label>Add company objective <select aria-label="Add company objective" @bind="selectedGoal"><option value="">Choose an objective</option>@foreach (var g in options.Goals.Where(x => !rows.Any(r => r.GoalId == x.Id))) { <option value="@g.Id">@g.Name · @g.MetricKey</option> }</select></label><button class="btn btn-outline-primary" disabled="@busy" @onclick="AddObjective">Add objective</button>
-                    @if (options.Goals.Count == 0) { <p>No native objectives exist. <a href="@($"/company-operation?companyId={CompanyId:D}")">Create a company objective</a>.</p> }
+                <section class="planning-card"><h2>@OpsText["QuarterObjectives"]</h2><p>@OpsText["TheseTargetsOwnersAndMilestonesApplyToThisQuarter"]</p>
+                    <label>@OpsText["AddCompanyObjective"] <select aria-label="@OpsText["AddCompanyObjective"]" @bind="selectedGoal"><option value="">@OpsText["ChooseAnObjective"]</option>@foreach (var g in options.Goals.Where(x => !rows.Any(r => r.GoalId == x.Id))) { <option value="@g.Id">@g.Name · @g.MetricKey</option> }</select></label><button class="btn btn-outline-primary" disabled="@busy" @onclick="AddObjective">@OpsText["AddObjective"]</button>
+                    @if (options.Goals.Count == 0) { <p>@OpsText["NoNativeObjectivesExist"] <a href="@($"/company-operation?companyId={CompanyId:D}")">@OpsText["CreateACompanyObjective"]</a>.</p> }
                     @foreach (var r in rows)
                     {
                         <article class="planning-objective" @key="r"><h3>@r.Name</h3><div class="planning-fields">
-                            <label>Quarter accountable owner <select aria-label="Quarter accountable owner" @bind="r.Owner" @bind:after="Dirty"><option value="@Guid.Empty">Choose an active owner</option>@foreach (var o in options.Owners) { <option value="@o.Id">@o.Name</option> }</select></label>
-                            <label>Baseline <input aria-label="Baseline" type="number" step="0.0001" @bind="r.Baseline" @bind:after="Dirty" /></label><label>Quarter target (@r.Unit) <input aria-label="@($"Quarter target ({r.Unit})")" type="number" step="0.0001" @bind="r.Target" @bind:after="Dirty" /></label>
-                            <label>Target direction <select aria-label="Target direction" @bind="r.Direction" @bind:after="Dirty"><option value="at_least">At least</option><option value="at_most">At most</option></select></label>
+                            <label>@OpsText["QuarterAccountableOwner"] <select aria-label="@OpsText["QuarterAccountableOwner"]" @bind="r.Owner" @bind:after="Dirty"><option value="@Guid.Empty">@OpsText["ChooseAnActiveOwner"]</option>@foreach (var o in options.Owners) { <option value="@o.Id">@o.Name</option> }</select></label>
+                            <label>@OpsText["Baseline"] <input aria-label="@OpsText["Baseline"]" type="number" step="0.0001" @bind="r.Baseline" @bind:after="Dirty" /></label><label>@OpsText["FormatQuarterTarget0", r.Unit] <input aria-label="@WorkspaceText["QuarterTarget", r.Unit]" type="number" step="0.0001" @bind="r.Target" @bind:after="Dirty" /></label>
+                            <label>@OpsText["TargetDirection"] <select aria-label="@OpsText["TargetDirection"]" @bind="r.Direction" @bind:after="Dirty"><option value="at_least">@OpsText["AtLeast"]</option><option value="at_most">@OpsText["AtMost"]</option></select></label>
                         </div>
-                        <h4>Retained monthly measures</h4><p>Measure: @r.Key. Link each of the three months for additive quarterly actuals.</p>
-                        @foreach (var l in r.Measures.ToArray()) { <p>@EvidenceName(l.SnapshotId) <button class="btn btn-sm btn-outline-secondary" @onclick="() => RemoveMeasure(r, l)">Remove evidence</button></p> }
-                        <label>Monthly snapshot <select aria-label="Monthly snapshot" @bind="r.Evidence"><option value="@Guid.Empty">Choose retained evidence</option>@foreach (var e in options.Evidence) { <option value="@e.Id">@EvidenceName(e.Id)</option> }</select></label>
-                        <button class="btn btn-outline-secondary" disabled="@(busy || r.Measures.Count >= 3)" @onclick="() => AddMeasure(r)">Link measure</button>
-                        <h4>Quarter milestones</h4>
-                        @foreach (var m in r.Milestones) { <div class="planning-fields" @key="m"><label>Milestone title <input aria-label="Milestone title" @bind="m.Title" maxlength="200" @bind:after="Dirty" /></label><label>Due date (@options.Period.Timezone) <input aria-label="@($"Due date ({options.Period.Timezone})")" type="date" @bind="m.Due" @bind:after="Dirty" /></label><label>Milestone status <select aria-label="Milestone status" @bind="m.Status" @bind:after="Dirty"><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="blocked">Blocked</option></select></label><button class="btn btn-outline-secondary" @onclick="() => RemoveMilestone(r, m)">Remove milestone</button></div> }
-                        <button class="btn btn-outline-secondary" @onclick="() => AddMilestone(r)">Add milestone</button>
-                        <h4>Native initiatives and cross-plan dependencies</h4>
-                        @foreach (var i in options.Initiatives.Where(x => x.GoalId == r.GoalId)) { <label class="planning-check"><input aria-label="@($"{i.Title} · {i.Status} · {i.DependsOn.Count} dependencies")" type="checkbox" checked="@r.Initiatives.Contains(i.Id)" @onchange="e => ToggleInitiative(r, i.Id, e)" />@i.Title · @i.Status · @i.DependsOn.Count dependencies</label> }
-                        <button class="btn btn-outline-danger" @onclick="() => RemoveObjective(r)">Remove objective from proposal</button></article>
+                        <h4>@OpsText["RetainedMonthlyMeasures"]</h4><p>@OpsText["FormatMeasureLinkEachOfTheThreeMonths0", r.Key]</p>
+                        @foreach (var l in r.Measures.ToArray()) { <p>@EvidenceName(l.SnapshotId) <button class="btn btn-sm btn-outline-secondary" @onclick="() => RemoveMeasure(r, l)">@WorkspaceText["QuarterlyPlanningWorkspaceRemoveEvidence"]</button></p> }
+                        <label>@OpsText["MonthlySnapshot"] <select aria-label="@OpsText["MonthlySnapshot"]" @bind="r.Evidence"><option value="@Guid.Empty">@OpsText["ChooseRetainedEvidence"]</option>@foreach (var e in options.Evidence) { <option value="@e.Id">@EvidenceName(e.Id)</option> }</select></label>
+                        <button class="btn btn-outline-secondary" disabled="@(busy || r.Measures.Count >= 3)" @onclick="() => AddMeasure(r)">@WorkspaceText["QuarterlyPlanningWorkspaceLinkMeasure"]</button>
+                        <h4>@OpsText["QuarterMilestones"]</h4>
+                        @foreach (var m in r.Milestones) { <div class="planning-fields" @key="m"><label>@OpsText["MilestoneTitle"] <input aria-label="@OpsText["MilestoneTitle"]" @bind="m.Title" maxlength="200" @bind:after="Dirty" /></label><label>@OpsText["FormatDueDate0", options.Period.Timezone] <input aria-label="@WorkspaceText["WorkDueInTimezone", options.Period.Timezone]" type="date" @bind="m.Due" @bind:after="Dirty" /></label><label>@OpsText["MilestoneStatus"] <select aria-label="@OpsText["MilestoneStatus"]" @bind="m.Status" @bind:after="Dirty"><option value="planned">@OpsText["AgentWorkStatePlanned"]</option><option value="in_progress">@OpsText["AgentWorkStateInProgress"]</option><option value="completed">@OpsText["AgentWorkStateCompleted"]</option><option value="blocked">@OpsText["AgentWorkStateBlocked"]</option></select></label><button class="btn btn-outline-secondary" @onclick="() => RemoveMilestone(r, m)">@WorkspaceText["QuarterlyPlanningWorkspaceRemoveMilestone"]</button></div> }
+                        <button class="btn btn-outline-secondary" @onclick="() => AddMilestone(r)">@WorkspaceText["QuarterlyPlanningWorkspaceAddMilestone"]</button>
+                        <h4>@OpsText["NativeInitiativesAndCrossPlanDependencies"]</h4>
+                        @foreach (var i in options.Initiatives.Where(x => x.GoalId == r.GoalId)) { <label class="planning-check"><input aria-label="@WorkspaceText["InitiativeDependencies", i.Title, i.Status, i.DependsOn.Count]" type="checkbox" checked="@r.Initiatives.Contains(i.Id)" @onchange="e => ToggleInitiative(r, i.Id, e)" />@WorkspaceText["InitiativeDependencies", i.Title, i.Status, i.DependsOn.Count]</label> }
+                        <button class="btn btn-outline-danger" @onclick="() => RemoveObjective(r)">@WorkspaceText["QuarterlyPlanningWorkspaceRemoveObjectiveFromProposal"]</button></article>
                     }
                 </section>
-                <section class="planning-card"><h2>Resource allocation proposal</h2><p>Pool capacity is an explicit assumption. Repeated pool names share capacity; disagreement and overcommitment appear in Preview.</p>
-                    @foreach (var r in resources) { <article class="planning-objective" @key="r"><div class="planning-fields"><label>Objective <select aria-label="Resource objective" @bind="r.Goal" @bind:after="Dirty"><option value="@Guid.Empty">Choose objective</option>@foreach (var o in rows) { <option value="@o.GoalId">@o.Name</option> }</select></label><label>Pool <input aria-label="Pool" @bind="r.Pool" maxlength="128" @bind:after="Dirty" /></label><label>Available hours <input aria-label="Available hours" type="number" min="0" step="0.0001" @bind="r.Available" @bind:after="Dirty" /></label><label>Proposed hours <input aria-label="Proposed hours" type="number" min="0" step="0.0001" @bind="r.Proposed" @bind:after="Dirty" /></label><label>Supporting monthly snapshot <select aria-label="Supporting monthly snapshot" @bind="r.Evidence" @bind:after="Dirty"><option value="@Guid.Empty">Choose evidence</option>@foreach (var e in options.Evidence) { <option value="@e.Id">@EvidenceName(e.Id)</option> }</select></label><label>Resource rationale <input aria-label="Resource rationale" @bind="r.Rationale" maxlength="2000" @bind:after="Dirty" /></label></div><button class="btn btn-outline-secondary" @onclick="() => RemoveResource(r)">Remove allocation</button></article> }
-                    <button class="btn btn-outline-primary" @onclick="AddResource">Add resource allocation</button>
+                <section class="planning-card"><h2>@OpsText["ResourceAllocationProposal"]</h2><p>@OpsText["PoolCapacityIsAnExplicitAssumptionRepeatedPoolNames"]</p>
+                    @foreach (var r in resources) { <article class="planning-objective" @key="r"><div class="planning-fields"><label>@OpsText["AgentStaffOverviewObjective"] <select aria-label="@OpsText["ResourceObjective"]" @bind="r.Goal" @bind:after="Dirty"><option value="@Guid.Empty">@OpsText["ChooseObjective"]</option>@foreach (var o in rows) { <option value="@o.GoalId">@o.Name</option> }</select></label><label>@OpsText["Pool"] <input aria-label="@OpsText["Pool"]" @bind="r.Pool" maxlength="128" @bind:after="Dirty" /></label><label>@OpsText["AvailableHours"] <input aria-label="@OpsText["AvailableHours"]" type="number" min="0" step="0.0001" @bind="r.Available" @bind:after="Dirty" /></label><label>@OpsText["ProposedHours"] <input aria-label="@OpsText["ProposedHours"]" type="number" min="0" step="0.0001" @bind="r.Proposed" @bind:after="Dirty" /></label><label>@OpsText["SupportingMonthlySnapshot"] <select aria-label="@OpsText["SupportingMonthlySnapshot"]" @bind="r.Evidence" @bind:after="Dirty"><option value="@Guid.Empty">@OpsText["ChooseEvidence"]</option>@foreach (var e in options.Evidence) { <option value="@e.Id">@EvidenceName(e.Id)</option> }</select></label><label>@OpsText["ResourceRationale"] <input aria-label="@OpsText["ResourceRationale"]" @bind="r.Rationale" maxlength="2000" @bind:after="Dirty" /></label></div><button class="btn btn-outline-secondary" @onclick="() => RemoveResource(r)">@WorkspaceText["AnnualPlanningWorkspaceRemoveAllocation"]</button></article> }
+                    <button class="btn btn-outline-primary" @onclick="AddResource">@OpsText["AddResourceAllocation"]</button>
                 </section>
             }
         </main><aside>
-            <section class="planning-card"><h2>Review decisions</h2><p>Planning records intent. It does not authorize spending, payments, publication, customer commitments or data access.</p>
-                @if (saved is not null) { <p>Reviewed revision @saved.Summary.Revision · @saved.Summary.SavedUtc.ToString("yyyy-MM-dd HH:mm") UTC</p><ul>@foreach (var c in saved.Changes) { <li>@c</li> }</ul> }
-                @if (Editor && editing) { <label>Outlook and decision notes <textarea aria-label="Outlook and decision notes" @bind="notes" maxlength="4000" @bind:after="Dirty"></textarea></label><button class="btn btn-primary" disabled="@busy" @onclick="Preview">Preview objectives and conflicts</button><button class="btn btn-primary" disabled="@(busy || preview is null)" @onclick="Save">Save reviewed revision</button> }
-                else { <p>@saved?.Summary.Notes</p><a class="btn btn-primary" href="@EditorPath">@(saved is null ? "Prepare objective and resources" : "Propose a new revision")</a> }
+            <section class="planning-card"><h2>@OpsText["ReviewDecisions"]</h2><p>@OpsText["PlanningRecordsIntentItDoesNotAuthorizeSpendingPayments"]</p>
+                @if (saved is not null) { <p>@OpsText["FormatReviewedRevisionUtc01", saved.Summary.Revision, saved.Summary.SavedUtc.ToString("yyyy-MM-dd HH:mm")]</p><ul>@foreach (var c in saved.Changes) { <li>@c</li> }</ul> }
+                @if (Editor && editing) { <label>@OpsText["OutlookAndDecisionNotes"] <textarea aria-label="@OpsText["OutlookAndDecisionNotes"]" @bind="notes" maxlength="4000" @bind:after="Dirty"></textarea></label><button class="btn btn-primary" disabled="@busy" @onclick="Preview">@OpsText["PreviewObjectivesAndConflicts"]</button><button class="btn btn-primary" disabled="@(busy || preview is null)" @onclick="Save">@OpsText["SaveReviewedRevision"]</button> }
+                else { <p>@saved?.Summary.Notes</p><a class="btn btn-primary" href="@EditorPath">@(saved is null ? OperationsResources.Text("PrepareObjectiveAndResources") : OperationsResources.Text("ProposeANewRevision"))</a> }
             </section>
-            <section class="planning-card"><h2>Reviewed history</h2>@if (history.Count == 0) { <p>No reviewed revisions for this quarter.</p> }@foreach (var h in history) { <p><a href="@ReviewPath(h.Id)">Revision @h.Revision · @h.SavedUtc.ToString("yyyy-MM-dd") UTC</a></p> }<p>Latest 50 revisions. Reviewed versions remain readable.</p></section>
+            <section class="planning-card"><h2>@OpsText["ReviewedHistory"]</h2>@if (history.Count == 0) { <p>@OpsText["NoReviewedRevisionsForThisQuarter"]</p> }@foreach (var h in history) { <p><a href="@ReviewPath(h.Id)">@OpsText["FormatRevisionUtc01", h.Revision, h.SavedUtc.ToString("yyyy-MM-dd")]</a></p> }<p>@OpsText["Latest50RevisionsReviewedVersionsRemainReadable"]</p></section>
         </aside></div>
     }
 </div>
@@ -92,6 +97,46 @@
     private QuarterReviewDocument? saved;
     private QuarterReviewPreview? preview;
     private QuarterReviewPreview? view => preview ?? saved?.Review;
+    [Parameter] public string? InitialArea { get; set; }
+
+    private IReadOnlyList<DashboardPriorityItem> PriorityItems
+    {
+        get
+        {
+            if (view is not { } review) return [];
+
+            var conflicts = review.Conflicts.Where(conflict => conflict.Shortfall > 0)
+                .OrderByDescending(conflict => conflict.Shortfall)
+                .Select((conflict, index) => new DashboardPriorityItem($"resource:{index}", "company", conflict.Pool,
+                    CommonText["DashboardPriorityCapacityHours", LocalNumber.Decimal(conflict.Shortfall)],
+                    "#quarter-resource-commitments", "high", Detail: conflict.Explanation));
+
+            var objectives = review.Objectives.OrderBy(objective => ObjectiveOrder(objective.Outcome, objective.DependencyRisks.Count))
+                .Select(objective =>
+                {
+                    var area = objective.Objective.Measures.Select(measure => DashboardPriorityPresentation.LensForMetric(measure.MeasureKey))
+                        .Distinct().ToArray();
+                    var order = ObjectiveOrder(objective.Outcome, objective.DependencyRisks.Count);
+                    return new DashboardPriorityItem(objective.Objective.GoalId.ToString("N"),
+                        area is [var lens] ? lens : "company", objective.Name,
+                        objective.Actual is decimal actual
+                            ? CommonText["DashboardPriorityActualTarget", Number(actual), Number(objective.Objective.Target), objective.Objective.Unit]
+                            : CommonText["DashboardPriorityTarget", Number(objective.Objective.Target), objective.Objective.Unit],
+                        $"#quarter-objective-{objective.Objective.GoalId:N}",
+                        order switch { 0 => "high", 1 => "medium", 2 => "missing_evidence", _ => null },
+                        Detail: PeriodEvidenceResources.Text(objective.Outcome), Owner: objective.Owner);
+                });
+            return conflicts.Concat(objectives).ToArray();
+        }
+    }
+
+    private static int ObjectiveOrder(string outcome, int dependencies) => outcome switch
+    {
+        "Missed target" => 0,
+        "Below target; quarter open" => 1,
+        "Evidence unavailable" => 2,
+        _ => dependencies > 0 ? 1 : 3
+    };
     private IReadOnlyList<QuarterReviewSummary> history = [];
     private int year, quarter;
     private bool busy, editing, interactive;
@@ -101,9 +146,9 @@
     private List<ResourceEdit> resources = [];
     private CancellationTokenSource reads = new();
     private Guid request = Guid.NewGuid();
-    private string OverviewPath => DashboardRoutes.BuildQuarterlyPath(CompanyId, year, quarter, saved?.Summary.Id);
+    private string OverviewPath => DashboardRoutes.BuildQuarterlyPath(CompanyId, year, quarter, saved?.Summary.Id, InitialArea);
     private string EditorPath => $"/dashboard/planning/quarter?companyId={CompanyId:D}&year={year}&quarter={quarter}{(saved is null ? "" : $"&review={saved.Summary.Id:D}")}";
-    private string ReviewPath(Guid id) => DashboardRoutes.BuildQuarterlyPath(CompanyId, year, quarter, id);
+    private string ReviewPath(Guid id) => DashboardRoutes.BuildQuarterlyPath(CompanyId, year, quarter, id, InitialArea);
     private string ContextLink(string path) => DashboardRoutes.EnsureWorkspaceContext(path, CompanyId, OverviewPath);
     protected override async Task OnParametersSetAsync() { year = FiscalYear ?? DateTime.UtcNow.Year; quarter = Quarter ?? 1; await Reload(); }
     protected override Task OnAfterRenderAsync(bool firstRender) { if (firstRender) { interactive = true; StateHasChanged(); } return Task.CompletedTask; }
@@ -114,15 +159,15 @@
         {
             var o = await Planning.Options(CompanyId, year, quarter, ct); var h = await Planning.History(CompanyId, year, quarter, ct);
             var doc = ReviewId.HasValue ? await Planning.Open(CompanyId, ReviewId.Value, ct) : h.Count > 0 ? await Planning.Open(CompanyId, h[0].Id, ct) : null;
-            if (doc is not null && (doc.Summary.FiscalYear != year || doc.Summary.Quarter != quarter)) throw new InvalidDataException("Review period differs from the selected quarter.");
+            if (doc is not null && (doc.Summary.FiscalYear != year || doc.Summary.Quarter != quarter)) throw new InvalidDataException(OperationsResources.Text("ReviewPeriodDiffersFromTheSelectedQuarter"));
             if (ct.IsCancellationRequested) return; options = o; history = h; saved = doc; editing = Editor; notes = doc?.Summary.Notes ?? "";
             if (doc is not null) LoadEdits(doc.Review.Proposal); request = Guid.NewGuid();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex) when (ex is TodayWorkspaceAccessException or InvalidOperationException or InvalidDataException or ArgumentException or HttpRequestException) { if (!ct.IsCancellationRequested) error = ex is TodayWorkspaceAccessException ? "Company planning responsibility and manager access are required. Department evidence retains its own access rules." : ex.Message; }
+        catch (Exception ex) when (ex is TodayWorkspaceAccessException or InvalidOperationException or InvalidDataException or ArgumentException or HttpRequestException) { if (!ct.IsCancellationRequested) error = ex is TodayWorkspaceAccessException ? OperationsResources.Text("CompanyPlanningResponsibilityAndManagerAccessAreRequiredDepartment") : ex.Message; }
         finally { if (!ct.IsCancellationRequested) busy = false; }
     }
-    private Task SelectPeriod() { Navigation.NavigateTo(Editor ? $"/dashboard/planning/quarter?companyId={CompanyId:D}&year={year}&quarter={quarter}" : DashboardRoutes.BuildQuarterlyPath(CompanyId, year, quarter)); return Task.CompletedTask; }
+    private Task SelectPeriod() { Navigation.NavigateTo(Editor ? $"/dashboard/planning/quarter?companyId={CompanyId:D}&year={year}&quarter={quarter}" : DashboardRoutes.BuildQuarterlyPath(CompanyId, year, quarter, lens: InitialArea)); return Task.CompletedTask; }
     private async Task Run(Func<CancellationToken, Task> action)
     { if (busy) return; busy = true; error = null; var ct = reads.Token; try { await action(ct); } catch (OperationCanceledException) when (ct.IsCancellationRequested) { } catch (Exception ex) when (ex is TodayWorkspaceAccessException or InvalidOperationException or InvalidDataException or ArgumentException or HttpRequestException) { if (!ct.IsCancellationRequested) { preview = null; error = ex.Message; if (ex is TodayWorkspaceAccessException) { options = null; saved = null; } } } finally { if (!ct.IsCancellationRequested) busy = false; } }
     private PreviewQuarterReview Input() => new(year, quarter, rows.Select(r => new QuarterObjectiveInput(r.GoalId, r.Version, r.Owner, r.Baseline, r.Target, r.Unit, r.Direction,
@@ -145,7 +190,7 @@
         Owner = o.OwnerUserId, Baseline = o.Baseline, Target = o.Target, Unit = o.Unit, Direction = o.Direction, Key = options?.Goals.SingleOrDefault(x => x.Id == o.GoalId)?.MetricKey ?? o.Measures.FirstOrDefault()?.MeasureKey ?? "", Measures = o.Measures.ToList(), Initiatives = o.InitiativeIds.ToHashSet(),
         Milestones = o.Milestones.Select(m => new MilestoneEdit { Title = m.Title, Due = TimeZoneInfo.ConvertTimeFromUtc(m.DueUtc, TimeZoneInfo.FindSystemTimeZoneById(options!.Period.Timezone)).Date, OriginalUtc = m.DueUtc, Status = m.Status }).ToList() }).ToList();
         resources = p.Resources.Select(r => new ResourceEdit { Goal = r.GoalId, Pool = r.Pool, Available = r.AvailableHours, Proposed = r.ProposedHours, Evidence = r.SnapshotId, Rationale = r.Rationale }).ToList(); }
-    private string EvidenceName(Guid id) { var e = options?.Evidence.SingleOrDefault(x => x.Id == id); return e is null ? "Previously linked evidence (current access may be unavailable)" : $"{e.Lens} · {e.Year}-{e.Month:D2} · revision {e.Revision}"; }
+    private string EvidenceName(Guid id) { var e = options?.Evidence.SingleOrDefault(x => x.Id == id); return e is null ? OperationsResources.Text("PreviouslyLinkedEvidenceCurrentAccessMayBeUnavailable") : $"{e.Lens} · {e.Year}-{e.Month:D2} · revision {e.Revision}"; }
     private string LocalDate(DateTime d) => TimeZoneInfo.ConvertTimeFromUtc(d, TimeZoneInfo.FindSystemTimeZoneById(options!.Period.Timezone)).ToString("yyyy-MM-dd");
     private DateTime DueInstant(MilestoneEdit m)
     { var zone = TimeZoneInfo.FindSystemTimeZoneById(options!.Period.Timezone); return m.OriginalUtc.HasValue && TimeZoneInfo.ConvertTimeFromUtc(m.OriginalUtc.Value, zone).Date == m.Due.Date ? m.OriginalUtc.Value : TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(m.Due.Date, DateTimeKind.Unspecified), zone); }

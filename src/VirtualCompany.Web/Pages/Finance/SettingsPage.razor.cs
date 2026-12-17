@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.JSInterop;
 using VirtualCompany.Shared;
 using VirtualCompany.Web.Services;
 
@@ -56,7 +57,9 @@ public partial class SettingsPage : FinancePageBase, IDisposable
         : FinanceText["FinanceSettingsDescription"];
     private string SelectedProviderKey => string.IsNullOrWhiteSpace(ProviderKey) ? DefaultIntegrationProviderKey : ProviderKey.Trim();
     private string SelectedProviderDisplayName => SelectedFinanceIntegrationProvider?.DisplayName ?? FormatProviderName(SelectedProviderKey);
-    private string LastFailureSummary => FortnoxIntegrationDisplayMapper.FormatSafeText(FinanceIntegrationStatus?.LastErrorSummary, "No recent sync issues.");
+    private bool IsXero => string.Equals(SelectedProviderKey, "xero", StringComparison.OrdinalIgnoreCase);
+    private bool IsSpiris => string.Equals(SelectedProviderKey, "spiris", StringComparison.OrdinalIgnoreCase);
+    private string LastFailureSummary => FortnoxIntegrationDisplayMapper.FormatSafeText(FinanceIntegrationStatus?.LastErrorSummary, FinanceText["NoRecentSyncIssues"].Value);
 
     protected override void OnInitialized()
     {
@@ -106,6 +109,10 @@ public partial class SettingsPage : FinancePageBase, IDisposable
         GmailClientSecret = string.Empty;
         Microsoft365ClientSecret = string.Empty;
         FinanceIntegrationStatus = null;
+        FinanceIntegrationProviders = [];
+        SelectedFinanceIntegrationProvider = null;
+        FinanceIntegrationSuccessMessage = null;
+        FinanceIntegrationActionErrorMessage = null;
         FinanceIntegrationHistory = null;
         ShowFinanceIntegrationHistory = true;
         FinanceIntegrationHistoryErrorMessage = null;
@@ -223,8 +230,8 @@ public partial class SettingsPage : FinancePageBase, IDisposable
             GmailClientSecret = string.Empty;
             Microsoft365ClientSecret = string.Empty;
             SuccessMessage = Settings.RequiresRestart
-                ? "Email settings saved. Restart the API before connecting a mailbox."
-                : "Email settings saved. You can connect a mailbox now.";
+                ? FinanceText["EmailSettingsSavedRestartTheAPIBefore"].Value
+                : FinanceText["EmailSettingsSavedYouCanConnectA"].Value;
         }
         catch (FinanceApiException ex)
         {
@@ -249,29 +256,24 @@ public partial class SettingsPage : FinancePageBase, IDisposable
 
     private async Task LoadFinanceIntegrationStatusAsync(Guid companyId)
     {
+        var key = SelectedProviderKey;
         IsFinanceIntegrationLoading = true;
         FinanceIntegrationErrorMessage = null;
 
         try
         {
-            FinanceIntegrationProviders = await FinanceApiClient.GetFinanceIntegrationProvidersAsync(companyId);
-            SelectedFinanceIntegrationProvider = FinanceIntegrationProviders.FirstOrDefault(provider =>
-                string.Equals(provider.ProviderKey, SelectedProviderKey, StringComparison.OrdinalIgnoreCase));
-
-            if (SelectedFinanceIntegrationProvider is null)
+            var providers = await FinanceApiClient.GetFinanceIntegrationProvidersAsync(companyId);
+            var selected = providers.FirstOrDefault(p => string.Equals(p.ProviderKey, key, StringComparison.OrdinalIgnoreCase));
+            var status = selected?.Status ?? await FinanceApiClient.GetFinanceIntegrationStatusAsync(companyId, key);
+            if (!IsCurrentIntegration(companyId, key)) return;
+            FinanceIntegrationProviders = providers;
+            FinanceIntegrationStatus = status;
+            SelectedFinanceIntegrationProvider = selected ?? new FinanceIntegrationProviderResponse
             {
-                FinanceIntegrationStatus = await FinanceApiClient.GetFinanceIntegrationStatusAsync(companyId, SelectedProviderKey);
-                SelectedFinanceIntegrationProvider = new FinanceIntegrationProviderResponse
-                {
-                    ProviderKey = SelectedProviderKey,
-                    DisplayName = FormatProviderName(SelectedProviderKey),
-                    Status = FinanceIntegrationStatus
-                };
-            }
-            else
-            {
-                FinanceIntegrationStatus = SelectedFinanceIntegrationProvider.Status;
-            }
+                ProviderKey = key,
+                DisplayName = FormatProviderName(key),
+                Status = status
+            };
 
             ApplyFinanceIntegrationCallbackMessage();
 
@@ -282,12 +284,13 @@ public partial class SettingsPage : FinancePageBase, IDisposable
         }
         catch (FinanceApiException ex)
         {
+            if (!IsCurrentIntegration(companyId, key)) return;
             FinanceIntegrationStatus = null;
-            FinanceIntegrationErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, "Financial integrations are unavailable. Please try again.");
+            FinanceIntegrationErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["FinancialIntegrationsAreUnavailablePleaseTryAgain"].Value);
         }
         finally
         {
-            IsFinanceIntegrationLoading = false;
+            if (IsCurrentIntegration(companyId, key)) IsFinanceIntegrationLoading = false;
         }
     }
 
@@ -309,13 +312,20 @@ public partial class SettingsPage : FinancePageBase, IDisposable
 
         try
         {
-            var returnUri = Navigation.ToAbsoluteUri(IntegrationSettingsHref).ToString();
+            if (IsXero || IsSpiris)
+            {
+                await using var module = await IntegrationBrowser.InvokeAsync<IJSObjectReference>("import", "./js/finance-connection.js");
+                await module.InvokeVoidAsync("rememberCompany", SelectedProviderKey.ToLowerInvariant(), companyId);
+            }
+            var returnUri = IsXero || IsSpiris ? null : Navigation.ToAbsoluteUri(IntegrationSettingsHref).ToString();
             var response = await FinanceApiClient.StartFinanceIntegrationConnectionAsync(companyId, SelectedProviderKey, returnUri, reconnect);
             Navigation.NavigateTo(response.AuthorizationUrl, forceLoad: true);
         }
-        catch (FinanceApiException ex)
+        catch (Exception ex) when (ex is FinanceApiException or JSException)
         {
-            FinanceIntegrationActionErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, reconnect ? "Couldn't start Fortnox reconnection. Please try again." : "Couldn't start Fortnox connection. Please try again.");
+            FinanceIntegrationActionErrorMessage = ex is FinanceApiException
+                ? FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["ProviderConnectFailed", SelectedProviderDisplayName])
+                : FinanceText["ProviderConnectFailed", SelectedProviderDisplayName];
             await RefreshFinanceIntegrationStateAsync(companyId);
         }
         finally
@@ -334,7 +344,7 @@ public partial class SettingsPage : FinancePageBase, IDisposable
         if (FinanceIntegrationState is not "connected" and not "syncing" ||
             FinanceIntegrationStatus?.ConnectionId is null)
         {
-            FinanceIntegrationActionErrorMessage = "Fortnox must be connected before syncing.";
+            FinanceIntegrationActionErrorMessage = FinanceText["ProviderConnectBeforeSync", SelectedProviderDisplayName];
             await RefreshFinanceIntegrationStateAsync(companyId);
             return;
         }
@@ -346,12 +356,15 @@ public partial class SettingsPage : FinancePageBase, IDisposable
         try
         {
             var result = await FinanceApiClient.SyncFinanceIntegrationNowAsync(companyId, SelectedProviderKey, FinanceIntegrationStatus?.ConnectionId);
-            FinanceIntegrationSuccessMessage = $"Sync finished: {result.Created} created, {result.Updated} updated, {result.Skipped} skipped.";
+            if (result.Errors > 0 || result.Status is "failed" or "partial")
+                FinanceIntegrationActionErrorMessage = FinanceText["ProviderSyncFailed"];
+            else
+                FinanceIntegrationSuccessMessage = FinanceText["ProviderSyncCounts", result.Created, result.Updated, result.Skipped];
             await RefreshFinanceIntegrationStateAsync(companyId);
         }
         catch (FinanceApiException ex)
         {
-            FinanceIntegrationActionErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, "Sync failed. Review the latest sync history entry for a safe summary.");
+            FinanceIntegrationActionErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["SyncFailedReviewTheLatestSyncHistory"].Value);
             await RefreshFinanceIntegrationStateAsync(companyId);
         }
         finally
@@ -375,12 +388,12 @@ public partial class SettingsPage : FinancePageBase, IDisposable
         try
         {
             var result = await FinanceApiClient.DisconnectFinanceIntegrationAsync(companyId, SelectedProviderKey);
-            FinanceIntegrationSuccessMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(result.Message, $"{SelectedProviderDisplayName} has been disconnected.");
+            FinanceIntegrationSuccessMessage = FinanceText["ProviderDisconnected", SelectedProviderDisplayName];
             await RefreshFinanceIntegrationStateAsync(companyId);
         }
         catch (FinanceApiException ex)
         {
-            FinanceIntegrationActionErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, "Couldn't disconnect Fortnox. Please try again.");
+            FinanceIntegrationActionErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["ProviderDisconnectFailed", SelectedProviderDisplayName]);
             await RefreshFinanceIntegrationStateAsync(companyId);
         }
         finally
@@ -411,26 +424,32 @@ public partial class SettingsPage : FinancePageBase, IDisposable
     private Task RefreshFinanceIntegrationStateAsync(Guid companyId) =>
         LoadFinanceIntegrationStatusAsync(companyId);
 
+    private bool IsCurrentIntegration(Guid companyId, string providerKey) => AccessState.CompanyId == companyId &&
+        string.Equals(SelectedProviderKey, providerKey, StringComparison.OrdinalIgnoreCase) && IsIntegrationSettingsRoute;
+
     private async Task LoadFinanceIntegrationHistoryAsync(Guid companyId, bool surfaceErrors)
     {
+        var key = SelectedProviderKey;
         IsFinanceIntegrationHistoryLoading = true;
         FinanceIntegrationHistoryErrorMessage = null;
         try
         {
-            FinanceIntegrationHistory = await FinanceApiClient.GetFinanceIntegrationSyncHistoryAsync(companyId, SelectedProviderKey);
+            var history = await FinanceApiClient.GetFinanceIntegrationSyncHistoryAsync(companyId, key);
+            if (IsCurrentIntegration(companyId, key)) FinanceIntegrationHistory = history;
         }
         catch (FinanceApiException ex)
         {
+            if (!IsCurrentIntegration(companyId, key)) return;
             FinanceIntegrationHistory = null;
-            FinanceIntegrationHistoryErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, "Sync history is unavailable. Please try again.");
+            FinanceIntegrationHistoryErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["SyncHistoryIsUnavailablePleaseTryAgain"].Value);
             if (surfaceErrors)
             {
-                FinanceIntegrationErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, "Financial integrations are unavailable. Please try again.");
+                FinanceIntegrationErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(ex.Message, FinanceText["FinancialIntegrationsAreUnavailablePleaseTryAgain"].Value);
             }
         }
         finally
         {
-            IsFinanceIntegrationHistoryLoading = false;
+            if (IsCurrentIntegration(companyId, key)) IsFinanceIntegrationHistoryLoading = false;
         }
     }
 
@@ -454,51 +473,66 @@ public partial class SettingsPage : FinancePageBase, IDisposable
              query.TryGetValue("fortnoxConnection", out state)) &&
             string.Equals(state, "connected", StringComparison.OrdinalIgnoreCase))
         {
-            FinanceIntegrationSuccessMessage = $"{SelectedProviderDisplayName} is connected.";
+            FinanceIntegrationSuccessMessage = FinanceText["ProviderIsConnected", SelectedProviderDisplayName];
         }
         else if (query.TryGetValue("integrationMessage", out var message) ||
                  query.TryGetValue("fortnoxMessage", out message))
         {
-            FinanceIntegrationActionErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(message.ToString(), "Finance integration authorization could not be completed.");
+            FinanceIntegrationActionErrorMessage = FortnoxIntegrationDisplayMapper.FormatSafeText(message.ToString(), FinanceText["FinanceIntegrationAuthorizationCouldNotBeCompleted"].Value);
         }
     }
 
-    private static string GetProviderStatus(FinanceEmailProviderSettingsResponse? provider) =>
+    private string GetProviderStatus(FinanceEmailProviderSettingsResponse? provider) =>
         provider?.IsClientIdConfigured == true && provider.IsClientSecretConfigured
             ? "Configured"
-            : "Missing settings";
+            : FinanceText["MissingSettings"].Value;
 
     private static string GetProviderBadgeClass(FinanceEmailProviderSettingsResponse? provider) =>
         provider?.IsClientIdConfigured == true && provider.IsClientSecretConfigured
             ? "badge text-bg-success"
             : "badge text-bg-warning";
 
-    private static string GetSecretPlaceholder(FinanceEmailProviderSettingsResponse? provider) =>
+    private string GetSecretPlaceholder(FinanceEmailProviderSettingsResponse? provider) =>
         provider?.IsClientSecretConfigured == true
-            ? "Already configured. Leave blank to keep existing secret."
+            ? FinanceText["AlreadyConfiguredLeaveBlankToKeepExisting"].Value
             : "Required";
 
     private string FinanceIntegrationState =>
         FortnoxIntegrationDisplayMapper.NormalizeConnectionState(FinanceIntegrationStatus?.ConnectionStatus, IsFinanceIntegrationSyncing);
 
-    private string FinanceIntegrationStateLabel =>
-        FortnoxIntegrationDisplayMapper.FormatConnectionLabel(FinanceIntegrationState);
+    private string FinanceIntegrationStateLabel => FinanceText[FinanceIntegrationState switch
+    {
+        "not_connected" => "NotConnected",
+        "connecting" => "ProviderConnectingState",
+        "connected" => "Connected",
+        "syncing" => "ProviderSyncingState",
+        "needs_reconnect" => "ProviderReconnectState",
+        _ => "NeedsAttention"
+    }];
 
-    private string FinanceIntegrationStateDescription =>
-        FortnoxIntegrationDisplayMapper.FormatConnectionDescription(
-            SelectedProviderDisplayName,
-            FinanceIntegrationState,
-            FinanceIntegrationStatus?.LastErrorSummary);
+    private string FinanceIntegrationStateDescription => FinanceIntegrationState switch
+    {
+        "not_connected" when IsXero => FinanceText["XeroConnectionHelp"],
+        "not_connected" when IsSpiris => FinanceText["SpirisImportHelp"],
+        "not_connected" => FinanceText["ProviderImportHelp", SelectedProviderDisplayName],
+        "connecting" => FinanceText["ProviderAuthorizing", SelectedProviderDisplayName],
+        "connected" => FinanceText["ProviderReady", SelectedProviderDisplayName],
+        "syncing" => FinanceText["ProviderSyncing", SelectedProviderDisplayName],
+        "needs_reconnect" => FinanceText["ProviderAuthorizationRequired", SelectedProviderDisplayName],
+        _ => FortnoxIntegrationDisplayMapper.FormatSafeText(FinanceIntegrationStatus?.LastErrorSummary,
+            FinanceText["ProviderConnectionIssue", SelectedProviderDisplayName])
+    };
 
     private string FinanceIntegrationConnectionSummary => FinanceIntegrationStatus?.ConnectionId is not null
         ? FinanceIntegrationStateLabel
-        : "No accounting connection is stored.";
+        : FinanceText["NoAccountingConnectionIsStored"].Value;
 
     private string FinanceIntegrationBadgeClass =>
         FortnoxIntegrationDisplayMapper.GetConnectionBadgeClass(FinanceIntegrationState);
 
     private bool ShowConnectAction => FinanceIntegrationState is "not_connected";
-    private bool ShowReconnectAction => FinanceIntegrationState is "needs_reconnect" or "error";
+    private bool ShowReconnectAction => FinanceIntegrationState is "needs_reconnect" or "error" ||
+        IsXero && FinanceIntegrationState == "connecting";
     private bool ShowSyncAction => FinanceIntegrationState is "connected" or "syncing";
     private bool ShowDisconnectAction => FinanceIntegrationStatus?.ConnectionId is not null && FinanceIntegrationState is not "not_connected";
     private bool IsFinanceIntegrationSyncDisabled =>
@@ -514,64 +548,87 @@ public partial class SettingsPage : FinancePageBase, IDisposable
         {
             if (IsFinanceIntegrationSyncing)
             {
-                return "Sync is already running.";
+                return FinanceText["SyncIsAlreadyRunning"].Value;
             }
 
             if (IsFinanceIntegrationConnecting)
             {
-                return "Finish connecting Fortnox before syncing.";
+                return FinanceText["ProviderFinishConnect", SelectedProviderDisplayName];
             }
 
             if (IsFinanceIntegrationDisconnecting)
             {
-                return "Finish disconnecting Fortnox before syncing.";
+                return FinanceText["ProviderFinishDisconnect", SelectedProviderDisplayName];
             }
 
             if (FinanceIntegrationState is not "connected" and not "syncing" ||
                 FinanceIntegrationStatus?.ConnectionId is null)
             {
-                return "Connect Fortnox before syncing.";
+                return FinanceText["ProviderConnectBeforeSync", SelectedProviderDisplayName];
             }
 
-            return "Sync data from Fortnox.";
+            return FinanceText["ProviderSyncFrom", SelectedProviderDisplayName];
         }
     }
 
-    private static string FormatProviderName(string providerKey) =>
+    private string FormatProviderName(string providerKey) =>
         string.IsNullOrWhiteSpace(providerKey)
-            ? "Accounting system"
+            ? FinanceText["AccountingSystem"].Value
             : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(providerKey.Replace("-", " ").Replace("_", " "));
 
     private string FormatDateTime(DateTime? value) =>
         value.HasValue
             ? LocalDateTime.DateTime(value.Value)
-            : "Not synced yet";
+            : FinanceText["NotSyncedYet"].Value;
 
-    private static string FormatDuration(DateTime startedUtc, DateTime? completedUtc)
+    private string FormatDuration(DateTime startedUtc, DateTime? completedUtc)
     {
         if (!completedUtc.HasValue)
         {
-            return "Still running";
+            return FinanceText["StillRunning"].Value;
         }
 
         var duration = completedUtc.Value - startedUtc;
         if (duration.TotalSeconds < 1)
         {
-            return "Under 1 second";
+            return FinanceText["Under1Second"].Value;
         }
 
         if (duration.TotalMinutes < 1)
         {
-            return $"{Math.Round(duration.TotalSeconds):0} seconds";
+            return FinanceText["00Seconds", Math.Round(duration.TotalSeconds)].Value;
         }
 
         return duration.TotalHours < 1
-            ? $"{Math.Round(duration.TotalMinutes):0} minutes"
-            : $"{duration.TotalHours:0.#} hours";
+            ? FinanceText["00Minutes", Math.Round(duration.TotalMinutes)].Value
+            : FinanceText["00Hours", duration.TotalHours].Value;
     }
 
-    private static string FormatSafeErrorSummary(FinanceIntegrationSyncHistoryItemResponse item)
-        => FortnoxIntegrationDisplayMapper.FormatSafeHistoryError(item);
+    private string FormatSafeErrorSummary(FinanceIntegrationSyncHistoryItemResponse item) =>
+        string.IsNullOrWhiteSpace(item.ErrorSummary)
+            ? item.Errors > 0 ? FinanceText["ProviderIssuesCount", item.Errors] : FinanceText["ProviderNoIssues"]
+            : FortnoxIntegrationDisplayMapper.FormatSafeText(item.ErrorSummary, FinanceText["ProviderReviewSync"]);
+
+    private string FormatSyncStatus(string? status) => FinanceText[status?.ToLowerInvariant() switch
+    {
+        "succeeded" or "completed" => "Completed",
+        "failed" => "Failed",
+        "partial" or "completed_with_errors" or "completed-with-errors" => "ProviderPartial",
+        "running" or "in_progress" or "in-progress" => "SandboxRunning",
+        "pending" => "ProviderWaiting",
+        _ => "NeedsReview"
+    }];
+
+    private string FormatEntityType(string type) => type switch
+    {
+        "accounts" or "bank_accounts" or "bank_balances" => FinanceText["Accounts"],
+        "customers" => FinanceText["Customers"],
+        "suppliers" => FinanceText["Suppliers"],
+        "invoice" or "invoices" or "customer_invoices" => FinanceText["Invoices"],
+        "bank_balance" => FinanceText["ProviderBankBalances"],
+        "supplier_invoices" or "bills" => FinanceText["ProviderSupplierInvoices"],
+        _ => FortnoxIntegrationDisplayMapper.FormatEntityType(type)
+    };
 
     public void Dispose()
     {

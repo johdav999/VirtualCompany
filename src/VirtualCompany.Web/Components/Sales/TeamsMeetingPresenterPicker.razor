@@ -1,20 +1,20 @@
 @inject TeamsCallControlApiClient Api
 <section class="vc-panel" aria-labelledby="meeting-presenter-title">
-    <h2 id="meeting-presenter-title">Meeting presenter</h2>
-    <p>Choose the assistant who will speak in this meeting. End any active Teams call before changing the presenter.</p>
+    <h2 id="meeting-presenter-title">@SalesText["MeetingPresenter"]</h2>
+    <p>@SalesText["ChooseTheAssistantWhoWillSpeakInThisMeeting"]</p>
     @if (!string.IsNullOrWhiteSpace(error)) { <p class="alert alert-danger" role="alert">@error</p> }
     @if (state is not null)
     {
-        <label for="meeting-presenter">Presenter</label>
+        <label for="meeting-presenter">@SalesText["EditorPresenter"]</label>
         <select id="meeting-presenter" class="form-select" @bind="selectedId" disabled="@busy">
-            <option value="">Choose an assistant</option>
+            <option value="">@SalesText["ChooseAnAssistant"]</option>
             @foreach (var agent in state.Choices) { <option value="@agent.Id">@agent.Name · @agent.Department</option> }
         </select>
-        @if (state.Choices.Count == 0) { <p role="status">No assistant has permitted meeting tools. Ask your administrator to review the assistant's tool permissions.</p> }
-        <button type="button" class="btn btn-primary mt-3" @onclick="SaveAsync" disabled="@(busy || string.IsNullOrWhiteSpace(selectedId))">Save presenter</button>
-        @if (saved) { <p role="status">Presenter saved.</p> }
+        @if (state.Choices.Count == 0) { <p role="status">@SalesText["NoAssistantHasPermittedMeetingToolsAskYourAdministrator"]</p> }
+        <button type="button" class="btn btn-primary mt-3" @onclick="SaveAsync" disabled="@(busy || string.IsNullOrWhiteSpace(selectedId))">@SalesText["SavePresenter"]</button>
+        @if (saved) { <p role="status">@SalesText["PresenterSaved"]</p> }
     }
-    else if (busy) { <p role="status">Loading presenters…</p> }
+    else if (busy) { <p role="status">@SalesText["LoadingPresenters"]</p> }
 </section>
 @code {
     [Parameter] public Guid CompanyId { get; set; }

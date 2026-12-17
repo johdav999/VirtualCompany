@@ -72,8 +72,32 @@
             <p class="mb-0">@(recommendation?.RationaleSummary ?? Detail.RecommendationSummary)</p>
         </section>
 
-        <section class="invoice-review-detail-panel__section" aria-label="@FinanceText["SupportingContext"]">
-            <h3 class="h5">@FinanceText["SupportingContext"]</h3>
+        <section class="invoice-review-detail-panel__section" aria-label="@FinanceText["Actions"]">
+            @if (HasLinkedApproval)
+            {
+                <InvoiceReviewApproval CompanyId="@CompanyId!.Value" InvoiceId="@Detail.SourceInvoiceId"
+                                       ApprovalId="@Detail.RelatedApprovalId!.Value" OnDecision="@OnApprovalDecision" />
+            }
+            else if (!Detail.Actions.IsActionable)
+            {
+                <p class="text-body-secondary mb-0" role="status">@FinanceText[Detail.RecommendedAction == "no_action" ? "InvoiceReviewNoApprovalRequired" : "InvoiceReviewActionsUnavailable"]</p>
+            }
+            <div class="invoice-review-detail-panel__actions">
+                @if (Detail.Actions.IsActionable)
+                {
+                    @if (!HasLinkedApproval)
+                    {
+                        <button class="btn btn-primary" type="button" disabled="@(!Detail.Actions.CanApprove || IsSubmitting)" @onclick="OnApprove">@FinanceText["Approve"]</button>
+                        <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanReject || IsSubmitting)" @onclick="OnReject">@FinanceText["Reject"]</button>
+                    }
+                    <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanSendForFollowUp || IsSubmitting)" @onclick="OnSendForFollowUp">@FinanceText["RequestMoreInfo"]</button>
+                }
+                <a class="btn btn-outline-primary" href="@FullDetailHref">@FinanceText["ViewFullDetails"]</a>
+            </div>
+        </section>
+
+        <details class="invoice-review-detail-panel__section invoice-review-disclosure">
+            <summary>@FinanceText["SupportingContext"]</summary>
             <div class="invoice-review-support-list">
                 <div class="invoice-review-support-item">
                     <strong>@FinanceText["SupplierSummary"]</strong>
@@ -120,30 +144,15 @@
                     }
                 </div>
             }
-        </section>
-
-        <section class="invoice-review-detail-panel__section" aria-label="@FinanceText["Actions"]">
-            <h3 class="h5">@FinanceText["Actions"]</h3>
-            @if (!Detail.Actions.IsActionable)
-            {
-                <p class="text-body-secondary" role="status">@FinanceText[Detail.RecommendedAction == "no_action" ? "InvoiceReviewNoApprovalRequired" : "InvoiceReviewActionsUnavailable"]</p>
-            }
-            <div class="invoice-review-detail-panel__actions">
-                @if (Detail.Actions.IsActionable)
-                {
-                    <button class="btn btn-primary" type="button" disabled="@(!Detail.Actions.CanApprove || IsSubmitting)" @onclick="OnApprove">@FinanceText["Approve"]</button>
-                    <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanReject || IsSubmitting)" @onclick="OnReject">@FinanceText["Reject"]</button>
-                    <button class="btn btn-outline-secondary" type="button" disabled="@(!Detail.Actions.CanSendForFollowUp || IsSubmitting)" @onclick="OnSendForFollowUp">@FinanceText["RequestMoreInfo"]</button>
-                }
-                <a class="btn btn-outline-primary" href="@FullDetailHref">@FinanceText["ViewFullDetails"]</a>
-            </div>
-        </section>
+        </details>
     }
 </section>
 
 @code {
     [Parameter] public FinanceInvoiceReviewListItemResponse? SelectedItem { get; set; }
     [Parameter] public FinanceInvoiceReviewDetailResponse? Detail { get; set; }
+    [Parameter] public Guid? CompanyId { get; set; }
+    [Parameter] public EventCallback<ApprovalRequestViewModel> OnApprovalDecision { get; set; }
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public bool IsSubmitting { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
@@ -157,6 +166,8 @@
     [Parameter] public EventCallback OnApprove { get; set; }
     [Parameter] public EventCallback OnReject { get; set; }
     [Parameter] public EventCallback OnSendForFollowUp { get; set; }
+
+    private bool HasLinkedApproval => CompanyId.HasValue && Detail?.RelatedApprovalId is Guid id && id != Guid.Empty;
 
     private string FormatLabel(string? value) =>
         string.IsNullOrWhiteSpace(value)

@@ -15,7 +15,8 @@ public sealed record InternalToolExecutionContext(
     Guid? WorkflowInstanceId = null,
     string? CorrelationId = null,
     string? ToolVersion = null,
-    Guid? ActorUserId = null);
+    Guid? ActorUserId = null,
+    Guid? ApprovedRequestId = null);
 
 public sealed record InternalToolExecutionRequest(
     string ToolName,
@@ -33,6 +34,7 @@ public sealed record InternalToolExecutionRequest(
     public string? CorrelationId => Context.CorrelationId;
     public string? ToolVersion => Context.ToolVersion;
     public Guid? ActorUserId => Context.ActorUserId;
+    public Guid? ApprovedRequestId => Context.ApprovedRequestId;
 }
 
 public sealed record InternalToolExecutionResponse(

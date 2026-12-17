@@ -46,6 +46,8 @@ public sealed class SupportCase : ICompanyOwnedEntity
     public Guid CompanyId { get; private set; }
     public string CaseNumber { get; private set; } = null!;
     public string Subject { get; private set; } = null!;
+    public Guid? FeedbackProductId { get; private set; }
+    public void LinkProductFeedback(Guid? productId) => FeedbackProductId = productId;
     public string Summary { get; private set; } = null!;
     public string? Description { get; private set; }
     public string Status { get; private set; } = null!;
@@ -65,6 +67,9 @@ public sealed class SupportCase : ICompanyOwnedEntity
     public Guid? AssignedUserId { get; private set; }
     public DateTime? FirstResponseDueUtc { get; private set; }
     public DateTime? ResolutionDueUtc { get; private set; }
+    public DateTime? NextResponseDueUtc { get; private set; }
+    public DateTime? PendingResponseSinceUtc { get; private set; }
+    public Guid? LastTriagedMessageId { get; private set; }
     public DateTime? LastCustomerMessageUtc { get; private set; }
     public DateTime? LastInternalActivityUtc { get; private set; }
     public DateTime? FirstResponseSentUtc { get; private set; }
@@ -143,7 +148,9 @@ public sealed class SupportCase : ICompanyOwnedEntity
         Status = normalized;
         if (normalized == SupportCaseStatuses.Resolved)
         {
-            ResolvedUtc ??= DateTime.UtcNow;
+            ResolvedUtc = DateTime.UtcNow;
+            PendingResponseSinceUtc = null;
+            NextResponseDueUtc = null;
         }
         else if (normalized == SupportCaseStatuses.Closed)
         {
@@ -152,6 +159,7 @@ public sealed class SupportCase : ICompanyOwnedEntity
         else if (normalized == SupportCaseStatuses.Reopened)
         {
             ClosedUtc = null;
+            ResolvedUtc = null;
         }
 
         UpdatedUtc = DateTime.UtcNow;
@@ -182,7 +190,8 @@ public sealed class SupportCase : ICompanyOwnedEntity
         IsVipRisk = isVipRisk;
         IsChurnRisk = isChurnRisk;
         IsSlaRisk = isSlaRisk;
-        Status = confidence >= 0.55m ? SupportCaseStatuses.Triaged : SupportCaseStatuses.New;
+        if (Status == SupportCaseStatuses.New && confidence >= 0.55m)
+            Status = SupportCaseStatuses.Triaged;
         UpdatedUtc = DateTime.UtcNow;
     }
 
@@ -193,9 +202,19 @@ public sealed class SupportCase : ICompanyOwnedEntity
         UpdatedUtc = DateTime.UtcNow;
     }
 
+    public void RecordTriagedMessage(Guid id) => LastTriagedMessageId = id;
+
+    public void SetNextResponse(DateTime since, DateTime due)
+    {
+        PendingResponseSinceUtc = since;
+        NextResponseDueUtc = due;
+    }
+
     public void MarkCustomerMessage(DateTime occurredUtc)
     {
-        LastCustomerMessageUtc = SupportEntityText.NormalizeUtc(occurredUtc, nameof(occurredUtc));
+        var received = SupportEntityText.NormalizeUtc(occurredUtc, nameof(occurredUtc));
+        if (LastCustomerMessageUtc is null || received > LastCustomerMessageUtc)
+            LastCustomerMessageUtc = received;
         UpdatedUtc = DateTime.UtcNow;
     }
 
@@ -207,7 +226,13 @@ public sealed class SupportCase : ICompanyOwnedEntity
 
     public void MarkFirstResponseSent(DateTime occurredUtc)
     {
-        FirstResponseSentUtc ??= SupportEntityText.NormalizeUtc(occurredUtc, nameof(occurredUtc));
+        var sent = SupportEntityText.NormalizeUtc(occurredUtc, nameof(occurredUtc));
+        FirstResponseSentUtc ??= sent;
+        if (PendingResponseSinceUtc <= sent)
+        {
+            PendingResponseSinceUtc = null;
+            NextResponseDueUtc = null;
+        }
         UpdatedUtc = DateTime.UtcNow;
     }
 

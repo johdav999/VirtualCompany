@@ -83,6 +83,15 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         CancellationToken cancellationToken) =>
         GetPageAsync<FortnoxInvoicePayment>(context, "invoicepayments", "InvoicePayments", options, cancellationToken);
 
+    public async Task<byte[]> GetInvoicePdfAsync(
+        FortnoxRequestContext context, string documentNumber, CancellationToken cancellationToken)
+    {
+        // Fortnox's preview endpoint returns the PDF without changing the invoice's sent status.
+        using var response = await SendAsync(context, HttpMethod.Get,
+            $"invoices/{Uri.EscapeDataString(documentNumber)}/preview", null, null, cancellationToken, "application/pdf");
+        return await CustomerInvoicePdf.ReadAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken);
+    }
+
     public Task<FortnoxPagedResponse<FortnoxSupplierInvoice>> GetSupplierInvoicesAsync(
         FortnoxRequestContext context,
         FortnoxPageOptions? options,
@@ -322,7 +331,7 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         string path,
         FortnoxPageOptions? options,
         Func<HttpContent>? contentFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string accept = "application/json")
     {
         var isTest = _accountingTestGate is not null && await _accountingTestGate.CheckRouteAsync(
             context, method.Method, path, _httpClient.BaseAddress!.AbsoluteUri, cancellationToken);
@@ -336,13 +345,13 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
             return await _testCompanyGuard.ExecutionBoundary.ExecuteAsync(new(context.CompanyId,
                 current?.CompanyId == context.CompanyId ? current.Generation : 0, context.ActorUserId ?? Guid.Empty,
                 $"accounting-provider:{context.WriteRequestId:N}"), "send",
-                token => SendCoreAsync(context with { RetryExternalFailures = false }, method, path, options, contentFactory, true, token), cancellationToken);
+                token => SendCoreAsync(context with { RetryExternalFailures = false }, method, path, options, contentFactory, true, token, accept), cancellationToken);
         }
-        return await SendCoreAsync(context, method, path, options, contentFactory, false, cancellationToken);
+        return await SendCoreAsync(context, method, path, options, contentFactory, false, cancellationToken, accept);
     }
 
     private async Task<HttpResponseMessage> SendCoreAsync(FortnoxRequestContext context, HttpMethod method, string path,
-        FortnoxPageOptions? options, Func<HttpContent>? contentFactory, bool isTest, CancellationToken cancellationToken)
+        FortnoxPageOptions? options, Func<HttpContent>? contentFactory, bool isTest, CancellationToken cancellationToken, string accept)
     {
         using var scope = _logger.BeginScope(new Dictionary<string, object?>
         {
@@ -357,7 +366,7 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         var replayedAfterUnauthorized = false;
         for (var attempt = 1; ; attempt++)
         {
-            using var request = CreateRequest(method, requestUri, accessToken, context.CorrelationId, contentFactory);
+            using var request = CreateRequest(method, requestUri, accessToken, context.CorrelationId, contentFactory, accept);
             if (isTest)
             {
                 var payload = System.Text.Json.Nodes.JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
@@ -449,11 +458,12 @@ public sealed class FortnoxApiClient : IFortnoxApiClient
         Uri requestUri,
         string accessToken,
         string? correlationId,
-        Func<HttpContent>? contentFactory)
+        Func<HttpContent>? contentFactory,
+        string accept)
     {
         var request = new HttpRequestMessage(method, requestUri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
 
         if (!string.IsNullOrWhiteSpace(correlationId))
         {

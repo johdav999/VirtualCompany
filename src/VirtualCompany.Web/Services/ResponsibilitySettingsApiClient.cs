@@ -1,3 +1,4 @@
+using VirtualCompany.Web.Localization.Operations;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -55,7 +56,7 @@ public sealed class ResponsibilitySettingsApiClient(
     private async Task<T> SendRequiredAsync<T>(Guid companyId, HttpMethod method, string uri, object? payload,
         CancellationToken cancellationToken) where T : class =>
         await SendAsync<T>(companyId, method, uri, payload, false, cancellationToken)
-        ?? throw new ResponsibilitySettingsApiException("The server returned an empty responsibility response.");
+        ?? throw new ResponsibilitySettingsApiException(OperationsResources.Text("ResponsibilitiesEmptyResponse"));
 
     private async Task<T?> SendAsync<T>(Guid companyId, HttpMethod method, string uri, object? payload,
         bool allowForbidden, CancellationToken cancellationToken) where T : class
@@ -71,16 +72,16 @@ public sealed class ResponsibilitySettingsApiClient(
         }
         catch (HttpRequestException)
         {
-            var endpoint = transport.BaseAddress?.ToString().TrimEnd('/') ?? "the configured API";
+            var endpoint = transport.BaseAddress?.ToString().TrimEnd('/') ?? OperationsResources.Text("ResponsibilitiesConfiguredApi");
             throw new ResponsibilitySettingsApiException(
-                $"The web app could not reach the backend API at {endpoint}. Start the API project or update the API base URL.");
+                string.Format(OperationsResources.Text("ResponsibilitiesApiUnreachable"), endpoint));
         }
     }
 
     private void EnsureAvailable(Guid companyId)
     {
-        if (companyId == Guid.Empty) throw new ArgumentException("A company is required.", nameof(companyId));
-        if (useOfflineMode) throw new ResponsibilitySettingsApiException("Responsibility settings require the backend API.");
+        if (companyId == Guid.Empty) throw new ArgumentException(OperationsResources.Text("ResponsibilitiesCompanyRequired"), nameof(companyId));
+        if (useOfflineMode) throw new ResponsibilitySettingsApiException(OperationsResources.Text("ResponsibilitiesOffline"));
     }
 
     private async Task<ResponsibilitySettingsApiException> CreateExceptionAsync(HttpResponseMessage response,
@@ -90,8 +91,8 @@ public sealed class ResponsibilitySettingsApiClient(
         try { problem = await response.Content.ReadFromJsonAsync<ApiProblemResponse>(JsonOptions, cancellationToken); }
         catch (JsonException) { }
         var message = problemResolver.Resolve(problem, response.StatusCode == HttpStatusCode.Conflict
-            ? "The assignment changed. Refresh and try again."
-            : "Responsibility settings could not be updated.");
+            ? OperationsResources.Text("ResponsibilitiesConflict")
+            : OperationsResources.Text("ResponsibilitiesUpdateFailed"));
         return new ResponsibilitySettingsApiException(message, problem?.Errors, response.StatusCode);
     }
 }

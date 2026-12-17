@@ -7,8 +7,11 @@ namespace VirtualCompany.Web.Services;
 
 public sealed class MarketingOperationalApiClient(ICompanyApiTransport transport, bool offline, IStringLocalizer<MarketingResources>? text = null)
 {
+    public Task<IReadOnlyList<VirtualCompany.Shared.Contracts.Marketing.MarketingCampaignCard>> ListCampaignsAsync(Guid companyId, CancellationToken ct = default) =>
+        Get<IReadOnlyList<VirtualCompany.Shared.Contracts.Marketing.MarketingCampaignCard>>(companyId, "campaigns", ct);
+
     public Task<MarketingOperationalReportViewModel> ReportAsync(Guid companyId, MarketingOperationalFilterViewModel filter, CancellationToken ct = default) =>
-        Get<MarketingOperationalReportViewModel>(companyId, $"report?fromUtc={Uri.EscapeDataString(filter.FromUtc.ToString("O", CultureInfo.InvariantCulture))}&toUtc={Uri.EscapeDataString(filter.ToUtc.ToString("O", CultureInfo.InvariantCulture))}&campaignId={filter.CampaignId}&currency={Uri.EscapeDataString(filter.Currency ?? "")}&state={Uri.EscapeDataString(filter.State ?? "")}", ct);
+        Get<MarketingOperationalReportViewModel>(companyId, $"report?fromUtc={Uri.EscapeDataString(filter.FromUtc.ToString("O", CultureInfo.InvariantCulture))}&toUtc={Uri.EscapeDataString(filter.ToUtc.ToString("O", CultureInfo.InvariantCulture))}&campaignId={filter.CampaignId}&offeringId={filter.OfferingId}&currency={Uri.EscapeDataString(filter.Currency ?? "")}&state={Uri.EscapeDataString(filter.State ?? "")}", ct);
     public Task<MarketingCampaignReviewViewModel> ReviewAsync(Guid companyId, Guid? campaignId, Guid? briefId, CancellationToken ct = default) =>
         Get<MarketingCampaignReviewViewModel>(companyId, $"review?campaignId={campaignId}&briefId={briefId}", ct);
     private async Task<T> Get<T>(Guid companyId, string path, CancellationToken ct)

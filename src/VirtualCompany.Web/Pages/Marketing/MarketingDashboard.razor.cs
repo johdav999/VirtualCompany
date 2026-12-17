@@ -26,6 +26,9 @@ public partial class MarketingDashboard
     [SupplyParameterFromQuery(Name = "companyId")] public Guid? CompanyId { get; set; }
     [SupplyParameterFromQuery(Name = "section")] public string? Section { get; set; }
     [SupplyParameterFromQuery(Name = "planId")] public Guid? RequestedPlanId { get; set; }
+    [SupplyParameterFromQuery] public Guid? StrategyId { get; set; }
+    [SupplyParameterFromQuery] public Guid? SegmentVersionId { get; set; }
+    [SupplyParameterFromQuery] public Guid? CampaignId { get; set; }
     [SupplyParameterFromQuery] public Guid? BriefId { get; set; }
     [SupplyParameterFromQuery] public Guid? AssetId { get; set; }
     [SupplyParameterFromQuery] public Guid? ActionId { get; set; }
@@ -33,15 +36,34 @@ public partial class MarketingDashboard
     [SupplyParameterFromQuery] public string? RecordReturnUrl { get; set; }
     private string WorkspaceOrigin => DashboardRoutes.NormalizeOverviewPath(ReturnUrl, resolvedCompanyId ?? CompanyId ?? Guid.Empty) ?? DashboardRoutes.BuildTodayPath(resolvedCompanyId ?? CompanyId ?? Guid.Empty, "marketing");
     private string PreviousView => MarketingJourneyRoutes.NormalizeRecordReturn(RecordReturnUrl, resolvedCompanyId ?? CompanyId ?? Guid.Empty) ?? WorkspaceOrigin;
-    private readonly string[] tabs = ["Overview", "Strategy", "Segments", "Intelligence", "Objectives", "Plans", "Calendar", "Content", "Audiences", "Handoffs", "Experiments", "Channels", "Journeys", "Performance", "Operations"];
+    private readonly string[] tabs = ["Overview", "Studio", "Record", "Strategy", "Segments", "Intelligence", "Objectives", "Plans", "Calendar", "Content", "Audiences", "Handoffs", "Experiments", "Channels", "Journeys", "Performance", "Operations"];
     private string activeTab = "Overview";
     private bool isLoading = true;
     private bool isSaving;
     private string? errorMessage;
     private Guid? resolvedCompanyId;
     private Guid? marketingAgentId;
+    private Guid recordingUserId;
     private MarketingDashboardViewModel? dashboard;
 
+    [Inject] private MarketingOperationalApiClient CampaignReports { get; set; } = null!;
+    private IReadOnlyList<VirtualCompany.Shared.Contracts.Marketing.MarketingCampaignCard> campaigns = [];
+    private bool canManageCampaigns;
+    private string? campaignTimeZone;
+    private Guid? SelectedCampaignId => CampaignId ?? (activeTab == "Overview" ? campaigns.FirstOrDefault()?.Id : null);
+    private static readonly (string Section, string Label, string Icon)[] primarySections =
+        [("Overview", "CampaignsHome", "campaign"), ("Content", "TabContent", "brief"), ("Record", "Record", "video"), ("Calendar", "TabCalendar", "calendar"), ("Performance", "CampaignResults", "results")];
+    private bool PrimarySelected(string section) => activeTab == section || (activeTab == "Studio" && section == "Content");
+    private string SectionUrl(string section)
+    {
+        var scoped = section is "Overview" or "Content" or "Studio" or "Calendar" or "Journeys" or "Performance" or "Handoffs" or "Experiments";
+        return WithCompany(scoped && SelectedCampaignId is Guid id ? $"/marketing?section={section}&campaignId={id:D}" : $"/marketing?section={section}");
+    }
+    private bool analyzing;
+    private string? mayaError;
+    private string? analysisContext;
+    private string SelectionContext => $"{resolvedCompanyId}:{activeTab}:{SelectedCampaignId}:{contentState.SelectedBriefId}";
+    private RoleAgentAnalysisViewModel? CurrentAnalysis => analysisContext == SelectionContext ? overviewState.Analysis : null;
     private string? loadedRoute;
     protected override Task OnParametersSetAsync()
     {
@@ -58,65 +80,130 @@ public partial class MarketingDashboard
             var context = await OnboardingApi.GetCurrentUserContextAsync(CompanyId);
             resolvedCompanyId = CompanyId ?? context?.ActiveCompany?.CompanyId ?? context?.Memberships.FirstOrDefault()?.CompanyId;
             if (resolvedCompanyId is not Guid companyId) throw new MarketingApiException(MarketingText["ChooseCompany"]);
-            if (CompanyId is null) Navigation.NavigateTo($"/marketing?companyId={companyId:D}", true);
-            if (!string.IsNullOrWhiteSpace(Section) && tabs.FirstOrDefault(x => x.Equals(Section, StringComparison.OrdinalIgnoreCase)) is { } requestedTab) activeTab = requestedTab;
-            var to = DateTime.UtcNow.AddDays(1);
-            dashboard = await MarketingApi.GetDashboardAsync(companyId, to.AddDays(-30), to);
-            plansState.PlanPortfolio = await MarketingApi.GetPlanPortfolioAsync(companyId);
-            var requestedPlan = RequestedPlanId.HasValue && plansState.PlanPortfolio.Any(x => x.Id == RequestedPlanId.Value)
-                ? RequestedPlanId.Value
-                : plansState.PlanPortfolio.FirstOrDefault()?.Id;
-            if (plansState.SelectedPlan is null || !plansState.PlanPortfolio.Any(x => x.Id == plansState.SelectedPlan.Summary.Id) || RequestedPlanId.HasValue)
-                plansState.SelectedPlan = requestedPlan.HasValue ? await MarketingApi.GetPlanPortfolioAsync(companyId, requestedPlan.Value) : null;
-            plansState.DailyReview = await MarketingApi.GetDailyReviewAsync(companyId, DateTime.UtcNow);
-            if (contentState.ContentGenerationForm.BriefId == Guid.Empty) contentState.ContentGenerationForm.BriefId = dashboard.Content.FirstOrDefault(x => x.Status.Equals("draft", StringComparison.OrdinalIgnoreCase))?.Id ?? Guid.Empty;
-            if (creativeState.CreativeForm.BriefId == Guid.Empty) creativeState.CreativeForm.BriefId = dashboard.Content.FirstOrDefault(x => x.Status is "submitted" or "approved")?.Id ?? Guid.Empty;
-            strategyState.Strategies = await MarketingApi.GetStrategiesAsync(companyId);
-            segmentsState.Segments = await MarketingApi.GetSegmentsAsync(companyId);
-            plansState.Strategies = strategyState.Strategies;
-            plansState.Segments = segmentsState.Segments;
-            plansState.Objectives = dashboard.Objectives;
-            plansState.InitializePlanFormSelections();
-            var strategyWorkshops = await GuidedWorkApi.ListAsync(companyId, artifactType: "marketing_strategy");
-            strategyState.StrategyWorkshopDraft = strategyWorkshops.Items.FirstOrDefault(x => x.Status is "active" or "review_ready");
-            var segmentWorkshops = await GuidedWorkApi.ListAsync(companyId, artifactType: "marketing_segment");
-            segmentsState.SegmentWorkshopDraft = segmentWorkshops.Items.FirstOrDefault(x => x.Status is "active" or "review_ready");
-            var planWorkshops = await GuidedWorkApi.ListAsync(companyId, artifactType: "marketing_plan");
-            plansState.PlanWorkshopDraft = planWorkshops.Items.FirstOrDefault(x => x.Status is "active" or "review_ready");
-            if (strategyState.StrategyProposalForm.SegmentVersionId == Guid.Empty) strategyState.StrategyProposalForm.SegmentVersionId = segmentsState.Segments.SelectMany(x => x.Versions).FirstOrDefault(x => x.Status is "approved" or "active")?.Id ?? Guid.Empty;
-            strategyState.SalesCampaigns = await SalesApi.ListCampaignsAsync(companyId);
-            strategyState.DecompositionForm.StrategyId = strategyState.DecompositionForm.StrategyId == Guid.Empty ? strategyState.Strategies.FirstOrDefault(x => x.Status is "approved" or "active")?.Id ?? Guid.Empty : strategyState.DecompositionForm.StrategyId;
-            strategyState.DecompositionForm.CampaignId = strategyState.DecompositionForm.CampaignId == Guid.Empty ? strategyState.SalesCampaigns.FirstOrDefault()?.Id ?? Guid.Empty : strategyState.DecompositionForm.CampaignId;
-            strategyState.DecompositionForm.ObjectiveId = strategyState.DecompositionForm.ObjectiveId == Guid.Empty ? dashboard.Objectives.FirstOrDefault()?.Id ?? Guid.Empty : strategyState.DecompositionForm.ObjectiveId;
-            intelligenceState.Intelligence = await MarketingApi.GetIntelligenceAsync(companyId);
-            if (intelligenceState.SelectedIntelligence is null || !intelligenceState.Intelligence.Any(x => x.Id == intelligenceState.SelectedIntelligence.Id))
-                intelligenceState.SelectedIntelligence = intelligenceState.Intelligence.FirstOrDefault();
-            if (intelligenceState.SelectedIntelligence is not null)
-                intelligenceState.IntelligenceReviews = await MarketingApi.GetIntelligenceReviewsAsync(companyId, intelligenceState.SelectedIntelligence.Id);
-            operationsState.OperatingRuns = await MarketingApi.GetOperatingRunsAsync(companyId);
-            if (operationsState.SelectedOperatingRun is null || !operationsState.OperatingRuns.Any(x => x.Id == operationsState.SelectedOperatingRun.Id))
-                operationsState.SelectedOperatingRun = operationsState.OperatingRuns.FirstOrDefault();
-            operationsState.OperatingActions = operationsState.SelectedOperatingRun is null ? [] : await MarketingApi.GetOperatingRunActionsAsync(companyId, operationsState.SelectedOperatingRun.Id);
-            channelsState.ChannelConnections = await MarketingApi.GetChannelConnectionsAsync(companyId);
-            channelsState.ChannelDestinations = await MarketingApi.GetChannelDestinationsAsync(companyId);
-            channelsState.ChannelActions = await MarketingApi.GetChannelActionsAsync(companyId);
-            journeysState.Journeys = await MarketingApi.GetJourneysAsync(companyId);
-            journeysState.JourneyEnrollments = await MarketingApi.GetJourneyEnrollmentsAsync(companyId);
-            if (journeysState.SelectedJourney is null || !journeysState.Journeys.Any(x => x.Id == journeysState.SelectedJourney.Id)) journeysState.SelectedJourney = journeysState.Journeys.FirstOrDefault();
-            if (journeysState.SelectedJourney is not null)
+            var activeCompany = context?.ActiveCompany;
+            var role = activeCompany?.CompanyId == companyId ? activeCompany.MembershipRole
+                : context?.Memberships.FirstOrDefault(x => x.CompanyId == companyId)?.MembershipRole;
+            canManageCampaigns = role?.ToLowerInvariant() is "owner" or "admin" or "manager";
+            recordingUserId = role is null ? Guid.Empty : context?.User.Id ?? Guid.Empty;
+            campaignTimeZone = activeCompany?.CompanyId == companyId ? activeCompany.Timezone : null;
+            if (CompanyId is null)
             {
-                journeysState.JourneyValidation = await MarketingApi.ValidateJourneyAsync(companyId, journeysState.SelectedJourney.Id);
-                journeysState.JourneyAudiencePreview = await MarketingApi.PreviewJourneyAudienceAsync(companyId, journeysState.SelectedJourney.Id);
+                Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("companyId", companyId), true);
+                return;
             }
-            creativeState.CreativeAssets = await MarketingApi.GetCreativeAssetsAsync(companyId);
-            var scanSets = await Task.WhenAll(creativeState.CreativeAssets.Select(x => MarketingApi.GetCreativeAssetScansAsync(companyId, x.Id)));
-            creativeState.CreativeScans = scanSets.SelectMany(x => x).GroupBy(x => x.AssetId).ToDictionary(x => x.Key, x => x.OrderByDescending(y => y.ScannedUtc).First());
-            performanceState.Attribution = await MarketingApi.GetAttributionAsync(companyId);
-            operationsState.Events = await MarketingApi.GetEventsAsync(companyId);
-            var roster = await AgentApi.GetRosterAsync(companyId);
-            marketingAgentId = roster.FirstOrDefault(x => x.Department.Equals("Marketing", StringComparison.OrdinalIgnoreCase) && !x.Status.Equals("archived", StringComparison.OrdinalIgnoreCase))?.Id;
+            activeTab = tabs.FirstOrDefault(x => x.Equals(Section, StringComparison.OrdinalIgnoreCase)) ?? "Overview";
+            if (activeTab == "Experiments" && AssetId.HasValue) activeTab = "Studio";
+            dashboard = await MarketingApi.GetWorkspaceSectionAsync(companyId, activeTab, CampaignId);
+            if (activeTab == "Overview") campaigns = await CampaignReports.ListCampaignsAsync(companyId);
+            if (activeTab == "Plans")
+            {
+                plansState.PlanPortfolio = await MarketingApi.GetPlanPortfolioAsync(companyId);
+                var requestedPlan = RequestedPlanId.HasValue && plansState.PlanPortfolio.Any(x => x.Id == RequestedPlanId.Value)
+                    ? RequestedPlanId.Value
+                    : plansState.PlanPortfolio.FirstOrDefault()?.Id;
+                if (plansState.SelectedPlan is null || !plansState.PlanPortfolio.Any(x => x.Id == plansState.SelectedPlan.Summary.Id) || RequestedPlanId.HasValue)
+                    plansState.SelectedPlan = requestedPlan.HasValue ? await MarketingApi.GetPlanPortfolioAsync(companyId, requestedPlan.Value) : null;
+                plansState.DailyReview = await MarketingApi.GetDailyReviewAsync(companyId, DateTime.UtcNow);
+            }
+            if (activeTab is "Studio" or "Experiments" or "Channels")
+            {
+                if (contentState.ContentGenerationForm.BriefId == Guid.Empty) contentState.ContentGenerationForm.BriefId = dashboard.Content.FirstOrDefault(x => x.Status.Equals("draft", StringComparison.OrdinalIgnoreCase))?.Id ?? Guid.Empty;
+                if (creativeState.CreativeForm.BriefId == Guid.Empty) creativeState.CreativeForm.BriefId = dashboard.Content.FirstOrDefault(x => x.Status is "submitted" or "approved")?.Id ?? Guid.Empty;
+            }
+            if (activeTab is "Strategy" or "Plans")
+            {
+                strategyState.Strategies = await MarketingApi.GetStrategiesAsync(companyId);
+            }
+            if (activeTab is "Segments" or "Strategy" or "Plans")
+            {
+                segmentsState.Segments = await MarketingApi.GetSegmentsAsync(companyId);
+            }
+            if (activeTab == "Plans")
+            {
+                plansState.Strategies = strategyState.Strategies;
+                plansState.Segments = segmentsState.Segments;
+                plansState.Objectives = dashboard.Objectives;
+                plansState.InitializePlanFormSelections();
+                var planWorkshops = await GuidedWorkApi.ListAsync(companyId, artifactType: "marketing_plan");
+                plansState.PlanWorkshopDraft = planWorkshops.Items.FirstOrDefault(x => x.Status is "active" or "review_ready");
+            }
+            if (activeTab == "Segments")
+            {
+                var segmentWorkshops = await GuidedWorkApi.ListAsync(companyId, artifactType: "marketing_segment");
+                segmentsState.SegmentWorkshopDraft = segmentWorkshops.Items.FirstOrDefault(x => x.Status is "active" or "review_ready");
+            }
+            if (activeTab == "Strategy")
+            {
+                var strategyWorkshops = await GuidedWorkApi.ListAsync(companyId, artifactType: "marketing_strategy");
+                strategyState.StrategyWorkshopDraft = strategyWorkshops.Items.FirstOrDefault(x => x.Status is "active" or "review_ready");
+                if (strategyState.StrategyProposalForm.SegmentVersionId == Guid.Empty) strategyState.StrategyProposalForm.SegmentVersionId = segmentsState.Segments.SelectMany(x => x.Versions).FirstOrDefault(x => x.Status is "approved" or "active")?.Id ?? Guid.Empty;
+                strategyState.SalesCampaigns = await SalesApi.ListCampaignsAsync(companyId);
+                strategyState.DecompositionForm.StrategyId = strategyState.DecompositionForm.StrategyId == Guid.Empty ? strategyState.Strategies.FirstOrDefault(x => x.Status is "approved" or "active")?.Id ?? Guid.Empty : strategyState.DecompositionForm.StrategyId;
+                strategyState.DecompositionForm.CampaignId = strategyState.DecompositionForm.CampaignId == Guid.Empty ? strategyState.SalesCampaigns.FirstOrDefault()?.Id ?? Guid.Empty : strategyState.DecompositionForm.CampaignId;
+                strategyState.DecompositionForm.ObjectiveId = strategyState.DecompositionForm.ObjectiveId == Guid.Empty ? dashboard.Objectives.FirstOrDefault()?.Id ?? Guid.Empty : strategyState.DecompositionForm.ObjectiveId;
+            }
+            if (activeTab == "Intelligence")
+            {
+                intelligenceState.Intelligence = await MarketingApi.GetIntelligenceAsync(companyId);
+                if (intelligenceState.SelectedIntelligence is null || !intelligenceState.Intelligence.Any(x => x.Id == intelligenceState.SelectedIntelligence.Id))
+                    intelligenceState.SelectedIntelligence = intelligenceState.Intelligence.FirstOrDefault();
+                if (intelligenceState.SelectedIntelligence is not null)
+                    intelligenceState.IntelligenceReviews = await MarketingApi.GetIntelligenceReviewsAsync(companyId, intelligenceState.SelectedIntelligence.Id);
+            }
+            if (activeTab == "Operations")
+            {
+                operationsState.OperatingRuns = await MarketingApi.GetOperatingRunsAsync(companyId);
+                if (operationsState.SelectedOperatingRun is null || !operationsState.OperatingRuns.Any(x => x.Id == operationsState.SelectedOperatingRun.Id))
+                    operationsState.SelectedOperatingRun = operationsState.OperatingRuns.FirstOrDefault();
+                operationsState.OperatingActions = operationsState.SelectedOperatingRun is null ? [] : await MarketingApi.GetOperatingRunActionsAsync(companyId, operationsState.SelectedOperatingRun.Id);
+            }
+            if (activeTab == "Channels")
+            {
+                channelsState.ChannelConnections = await MarketingApi.GetChannelConnectionsAsync(companyId);
+                channelsState.ChannelDestinations = await MarketingApi.GetChannelDestinationsAsync(companyId);
+                channelsState.ChannelActions = await MarketingApi.GetChannelActionsAsync(companyId);
+            }
+            if (activeTab is "Channels" or "Journeys")
+            {
+                journeysState.Journeys = await MarketingApi.GetJourneysAsync(companyId);
+            }
+            if (activeTab == "Journeys")
+            {
+                journeysState.JourneyEnrollments = await MarketingApi.GetJourneyEnrollmentsAsync(companyId);
+                if (journeysState.SelectedJourney is null || !journeysState.Journeys.Any(x => x.Id == journeysState.SelectedJourney.Id)) journeysState.SelectedJourney = journeysState.Journeys.FirstOrDefault();
+                if (journeysState.SelectedJourney is not null)
+                {
+                    journeysState.JourneyValidation = await MarketingApi.ValidateJourneyAsync(companyId, journeysState.SelectedJourney.Id);
+                    journeysState.JourneyAudiencePreview = await MarketingApi.PreviewJourneyAudienceAsync(companyId, journeysState.SelectedJourney.Id);
+                }
+            }
+            if (activeTab == "Channels")
+                creativeState.CreativeAssets = await MarketingApi.GetCreativeAssetsAsync(companyId);
+            if (activeTab == "Studio")
+            {
+                var assets = MarketingApi.GetCreativeAssetsAsync(companyId, campaignId: CampaignId);
+                var scans = MarketingApi.GetLatestCreativeAssetScansAsync(companyId, CampaignId);
+                await Task.WhenAll(assets, scans);
+                creativeState.CreativeAssets = await assets;
+                creativeState.CreativeScans = (await scans).ToDictionary(x => x.AssetId);
+            }
+            if (activeTab == "Performance" && !CampaignId.HasValue)
+            {
+                performanceState.Attribution = await MarketingApi.GetAttributionAsync(companyId);
+                operationsState.Events = await MarketingApi.GetEventsAsync(companyId);
+            }
+            try
+            {
+                var roster = await AgentApi.GetRosterAsync(companyId);
+                marketingAgentId = roster.FirstOrDefault(x => x.Department.Equals("Marketing", StringComparison.OrdinalIgnoreCase) && !x.Status.Equals("archived", StringComparison.OrdinalIgnoreCase))?.Id;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                marketingAgentId = null;
+                mayaError = MarketingText["MayaUnavailable"];
+            }
         }
-        catch (Exception ex) when (ex is MarketingApiException or OnboardingApiException) { errorMessage = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { errorMessage = SafeMessage(ex); }
         finally { isLoading = false; }
     }
 
@@ -291,7 +378,7 @@ public partial class MarketingDashboard
             else
             {
             var created = await MarketingApi.CreateContentAsync(id,
-        new(null, null, contentState.ContentForm.Title, contentState.ContentForm.Purpose, contentState.ContentForm.Audience, contentState.ContentForm.Channel, contentState.ContentForm.Language, "Clear and helpful", contentState.ContentForm.CallToAction, DateTime.UtcNow.AddDays(7),
+        new(CampaignId, null, contentState.ContentForm.Title, contentState.ContentForm.Purpose, contentState.ContentForm.Audience, contentState.ContentForm.Channel, contentState.ContentForm.Language, "Clear and helpful", contentState.ContentForm.CallToAction, DateTime.UtcNow.AddDays(7),
             null, contentState.ContentForm.MeasurableObjective, contentState.ContentForm.FunnelStage, null, contentState.ContentForm.KeyMessage,
             "[]", contentState.ContentForm.Offer, "[]", "[]", "{}", "Not specified", $"[\"{contentState.ContentForm.Channel}\"]",
             "{\"count\":3}", "{\"citationsRequired\":true}", "{\"managerReviewRequired\":true}"));
@@ -308,7 +395,7 @@ public partial class MarketingDashboard
         finally { isSaving = false; }
     }
     private Task CreateExperimentAsync() => ExecuteAndReloadAsync(async id => await MarketingApi.CreateExperimentAsync(id,
-        new(null, experimentsState.ExperimentForm.Name, experimentsState.ExperimentForm.Hypothesis, experimentsState.ExperimentForm.PrimaryMetric, experimentsState.ExperimentForm.GuardrailMetric, experimentsState.ExperimentForm.MinimumSampleSize, DateTime.UtcNow.Date, DateTime.UtcNow.Date.AddDays(30))));
+        new(CampaignId, experimentsState.ExperimentForm.Name, experimentsState.ExperimentForm.Hypothesis, experimentsState.ExperimentForm.PrimaryMetric, experimentsState.ExperimentForm.GuardrailMetric, experimentsState.ExperimentForm.MinimumSampleSize, DateTime.UtcNow.Date, DateTime.UtcNow.Date.AddDays(30))));
     private Task CreateQualificationAsync() => ExecuteAndReloadAsync(async id => await MarketingApi.CreateQualificationDefinitionAsync(id,
         new(audiencesState.QualificationForm.Name, audiencesState.QualificationForm.AudienceType, audiencesState.QualificationForm.Channel, audiencesState.QualificationForm.MinimumScore,
             audiencesState.QualificationForm.FreshnessDays, audiencesState.QualificationForm.RequiresCustomerCompany, DateTime.UtcNow)));
@@ -352,34 +439,17 @@ public partial class MarketingDashboard
     private async Task PrepareSelectedPlanPortfolioAsync()
     {
         if (resolvedCompanyId is not Guid companyId || plansState.SelectedPlan is null) return;
-        if (plansState.SelectedPlan.Objectives.FirstOrDefault() is not { } objective || plansState.SelectedPlan.Segments.Count == 0)
-        {
-            plansState.PlanActionMessage = "This older plan has no linked objective or approved audience, so Maya cannot create a governed campaign portfolio. Create a grounded plan and select both prerequisites.";
-            return;
-        }
-        isSaving = true; errorMessage = null;
+        isSaving = true;
         plansState.PlanActionMessage = null;
+        plansState.PendingPortfolio = null;
+        plansState.PortfolioProposal = null;
         try
         {
-            var objectiveSource = dashboard?.Objectives.FirstOrDefault(x => x.Id == objective.Id);
-            var starts = plansState.SelectedPlan.Summary.StartsUtc > DateTime.UtcNow ? plansState.SelectedPlan.Summary.StartsUtc : DateTime.UtcNow.Date.AddDays(7);
-            var launch = starts.AddDays(14); var ends = plansState.SelectedPlan.Summary.EndsUtc;
-            if (launch >= ends) launch = starts.AddDays(Math.Max(1, (ends - starts).Days / 2));
-            var allocation = plansState.SelectedPlan.Summary.RemainingBudget is > 0 ? plansState.SelectedPlan.Summary.RemainingBudget : null;
-            var item = new MarketingCampaignPortfolioItemViewModel(
-                $"{plansState.SelectedPlan.Summary.Name} · {objective.Name}", $"Advance {objective.Name} for the selected plan audiences.", objective.Id,
-                $"Contribute to {objective.Name}.", plansState.SelectedPlan.Segments.Select(x => x.SegmentVersionId).ToArray(), allocation,
-                plansState.SelectedPlan.Summary.BudgetCurrency, plansState.SelectedPlan.Campaigns.Count + 1, "lead_generation", "marketing_segment",
-                objectiveSource?.TargetValue ?? 1m, objectiveSource?.Unit ?? "result", ends, starts, launch, ends.AddDays(-1), ends,
-                "UTC", CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, ["internal"], "Grounded in the approved plan evidence",
-                ["Prepare campaign assets", "Review campaign readiness"], ["Campaign message and channel brief"],
-                string.Join("; ", plansState.SelectedPlan.Segments.Select(x => x.SegmentName)), "Measure the linked plan objective before and after launch.",
-                plansState.SelectedPlan.EvidenceReferences, plansState.SelectedPlan.MissingEvidence);
-            plansState.PendingPortfolio = new(plansState.SelectedPlan.Summary.Id, plansState.SelectedPlan.Summary.Version, [item],
-                $"maya-plan-portfolio:{plansState.SelectedPlan.Summary.Id:N}:v{plansState.SelectedPlan.Summary.Version}", marketingAgentId);
+            plansState.PendingPortfolio = await MarketingApi.SuggestCampaignDraftAsync(companyId, plansState.SelectedPlan.Summary.Id,
+                new(marketingAgentId, plansState.PortfolioOffer, plansState.PortfolioCallToAction, plansState.PortfolioChannel));
             plansState.PortfolioProposal = await MarketingApi.PrepareCampaignPortfolioAsync(companyId, plansState.SelectedPlan.Summary.Id, plansState.PendingPortfolio);
         }
-        catch (Exception ex) { plansState.PlanActionMessage = SafeMessage(ex); }
+        catch (Exception ex) { plansState.PlanActionMessage = VirtualCompany.Web.Localization.Marketing.MarketingOutcomeResources.Describe(SafeMessage(ex)); }
         finally { isSaving = false; }
     }
 
@@ -440,10 +510,47 @@ public partial class MarketingDashboard
     private Task CompleteExperimentAsync(Guid id) => ExecuteAndReloadAsync(async companyId => await MarketingApi.CompleteExperimentAsync(companyId, id, "Completed after review of the primary metric and guardrail."));
     private async Task RunAnalysisAsync()
     {
-        if (resolvedCompanyId is not Guid companyId || marketingAgentId is not Guid agentId) return;
-        try { overviewState.Analysis = await MarketingApi.AnalyzeAsync(companyId, agentId, "Prioritize measurable marketing work for the next 30 days."); }
-        catch (MarketingApiException ex) { errorMessage = ex.Message; }
+        if (analyzing || resolvedCompanyId is not Guid companyId) return;
+        if (marketingAgentId is not Guid agentId) { mayaError = MarketingText["MayaUnavailable"]; return; }
+        var context = SelectionContext;
+        var brief = activeTab == "Content" ? contentState.SelectedBriefId : null;
+        var subject = brief ?? SelectedCampaignId;
+        var scope = brief.HasValue ? "brief" : subject.HasValue ? "campaign" : null;
+        var type = activeTab switch
+        {
+            "Content" or "Studio" => "content_advice",
+            "Performance" => "performance_analysis",
+            "Audiences" or "Segments" or "Journeys" => "audience_intelligence",
+            "Experiments" => "experiment_advice",
+            "Strategy" or "Plans" or "Objectives" => "planning",
+            _ => "campaign_coordination"
+        };
+        analyzing = true; mayaError = null; overviewState.Analysis = null;
+        try
+        {
+            var advice = await MarketingApi.AnalyzeWorkspaceAsync(companyId, agentId, type,
+                $"Workspace: {activeTab}. Identify the next decision and cite the evidence supporting it. Reply in {CultureInfo.CurrentUICulture.Name}.", subject, scope);
+            if (context == SelectionContext) { overviewState.Analysis = advice; analysisContext = context; }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { if (context == SelectionContext) mayaError = SafeMessage(ex); }
+        finally { analyzing = false; }
     }
+
+    private static string PriorityLinkLabel(RoleAgentPriorityViewModel item) => item.SubjectType switch
+    {
+        "marketing_content" => "CampaignReview",
+        "sales_campaign" => "OpenCampaign",
+        "marketing_event" => "CampaignResults",
+        _ => "Objectives"
+    };
+
+    private string PriorityUrl(RoleAgentPriorityViewModel item) => item.SubjectType switch
+    {
+        "marketing_content" => MarketingJourneyRoutes.Review(resolvedCompanyId!.Value, SelectedCampaignId, item.SubjectId, WorkspaceOrigin),
+        "sales_campaign" => WithCompany($"/marketing?section=Overview&campaignId={item.SubjectId:D}"),
+        "marketing_event" => SectionUrl("Performance"),
+        _ => SectionUrl("Objectives")
+    };
     private Task RequestOperatingRunAsync() => ExecuteAndReloadAsync(async companyId =>
     {
         if (marketingAgentId is Guid agentId) await MarketingApi.RequestOperatingRunAsync(companyId, agentId, "Operator requested a governed review of company goals and current Marketing evidence.");
@@ -509,7 +616,7 @@ public partial class MarketingDashboard
     private string WithCompany(string path) => resolvedCompanyId is Guid id
         ? DashboardRoutes.EnsureWorkspaceContext(path, id, WorkspaceOrigin) + "&recordReturnUrl=" + Uri.EscapeDataString(PreviousView)
         : path;
-    private void ShowObjectives() => activeTab = "Objectives";
+    private void ShowObjectives() => Navigation.NavigateTo(SectionUrl("Objectives"));
     private void ClosePlanForm() => plansState.ShowPlanForm = false;
     private void OpenPlanForm() { plansState.ShowPlanForm = true; plansState.InitializePlanFormSelections(); }
 }

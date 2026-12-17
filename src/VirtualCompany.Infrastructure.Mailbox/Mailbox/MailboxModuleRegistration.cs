@@ -30,6 +30,8 @@ public static class MailboxModuleRegistration
         services.AddScoped<IMailboxProviderClient>(provider => provider.GetRequiredService<Microsoft365MailboxProviderClient>());
         services.AddScoped<IMailboxProviderClient>(provider => provider.GetRequiredService<StandardMailboxProviderClient>());
         services.AddScoped<IMailboxProviderRegistry, MailboxProviderRegistry>();
+        services.AddScoped<IAgentMailboxDeliveryTransport, AgentMailboxDeliveryTransport>();
+        services.AddScoped<ISupportMailboxEvidenceReader, SupportMailboxEvidenceReader>();
         services.AddSingleton<IMailboxConnectionProfileRegistry, StandardMailboxConnectionProfileRegistry>();
         services.AddSingleton<IMailboxEndpointPolicy, SecureMailboxEndpointPolicy>();
         services.AddSingleton<IMailboxOperationConcurrencyGate, MailboxOperationConcurrencyGate>();
@@ -50,6 +52,7 @@ public static class MailboxModuleRegistration
         services.AddHostedService<MailboxConnectionStartupRefreshBackgroundService>();
         services.AddHostedService<StandardMailboxInboundSyncBackgroundService>();
         services.AddScoped<IBillDetectionService, BillDetectionService>();
+        services.AddScoped<FinanceMailboxPdfStore>();
         services.AddScoped<IEmailClassificationService, HybridEmailClassificationService>();
         services.AddScoped<IManualInboxBillScanOrchestrator, CompanyManualInboxBillScanOrchestrator>();
         services.AddScoped<IConnectedMailboxInboxScanOrchestrator, CompanyConnectedMailboxInboxScanOrchestrator>();

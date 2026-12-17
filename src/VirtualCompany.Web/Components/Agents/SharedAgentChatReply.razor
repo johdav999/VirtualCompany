@@ -1,0 +1,114 @@
+<div class="chat-reply" data-kind="@Kind">
+    <span class="chat-reply__icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            @switch (Kind)
+            {
+                case "system":
+                    <circle cx="12" cy="12" r="8.5" />
+                    <path d="M12 11v5m0-8h.01" />
+                    break;
+                case "activity":
+                    <path d="M3.5 12h4l2.8-6 3.2 12 2.8-6h4.2" />
+                    break;
+                case "approval":
+                    <path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M10 14l1.5 1.5L15 12" />
+                    break;
+                default:
+                    <path d="M5 17.5V20l4-2.5h8A3.5 3.5 0 0 0 20.5 14V8A3.5 3.5 0 0 0 17 4.5H7A3.5 3.5 0 0 0 3.5 8v6c0 1.4.5 2.6 1.5 3.5zM8 9.5h8m-8 3.5h5" />
+                    break;
+            }
+        </svg>
+    </span>
+    <div class="chat-reply__content">
+        @foreach (var block in blocks)
+        {
+            switch (block.Kind)
+            {
+                case ChatReplyBlockKind.Heading:
+                    <h3>@Inline(block.Lines[0].Text)</h3>
+                    break;
+                case ChatReplyBlockKind.OrderedList:
+                    <ol>
+                        @foreach (var line in block.Lines)
+                        {
+                            <li value="@line.Number">@Inline(line.Text)</li>
+                        }
+                    </ol>
+                    break;
+                case ChatReplyBlockKind.UnorderedList:
+                    <ul>
+                        @foreach (var line in block.Lines)
+                        {
+                            <li>@Inline(line.Text)</li>
+                        }
+                    </ul>
+                    break;
+                case ChatReplyBlockKind.Code:
+                    <pre><code>@block.Text</code></pre>
+                    break;
+                default:
+                    <p>@Inline(block.Text)</p>
+                    break;
+            }
+        }
+        @if (ChildContent is not null)
+        {
+            <div class="chat-reply__actions">@ChildContent</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Body { get; set; } = "";
+    [Parameter] public string Kind { get; set; } = "agent";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private IReadOnlyList<ChatReplyBlock> blocks = [];
+    private readonly Dictionary<string, IReadOnlyList<ChatReplyToken>> tokenCache = new(StringComparer.Ordinal);
+    private string? parsedBody;
+
+    protected override void OnParametersSet()
+    {
+        var body = Body ?? "";
+        if (string.Equals(parsedBody, body, StringComparison.Ordinal))
+            return;
+
+        parsedBody = body;
+        blocks = SharedAgentChatReplyFormatting.Parse(body);
+        tokenCache.Clear();
+    }
+
+    private IReadOnlyList<ChatReplyToken> Tokens(string text)
+    {
+        if (!tokenCache.TryGetValue(text, out var tokens))
+        {
+            tokens = SharedAgentChatReplyFormatting.Inline(text).ToArray();
+            tokenCache.Add(text, tokens);
+        }
+        return tokens;
+    }
+
+    private RenderFragment Inline(string text) => @<text>
+        @foreach (var token in Tokens(text))
+        {
+            switch (token.Kind)
+            {
+                case ChatReplyTokenKind.Strong:
+                    <strong>@token.Text</strong>
+                    break;
+                case ChatReplyTokenKind.Emphasis:
+                    <em>@token.Text</em>
+                    break;
+                case ChatReplyTokenKind.Code:
+                    <code>@token.Text</code>
+                    break;
+                case ChatReplyTokenKind.Link:
+                    <a href="@token.Href">@token.Text</a>
+                    break;
+                default:
+                    <text>@token.Text</text>
+                    break;
+            }
+        }
+    </text>;
+}

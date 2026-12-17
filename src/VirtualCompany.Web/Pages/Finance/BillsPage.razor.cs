@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
+using VirtualCompany.Shared;
 using VirtualCompany.Web.Components.Finance;
 using VirtualCompany.Web.Services;
+using ProgressKeys = VirtualCompany.Application.Finance.SupplierBillProgressKeys;
 
 namespace VirtualCompany.Web.Pages.Finance;
 
@@ -15,6 +17,34 @@ public partial class BillsPage : FinancePageBase
     [Parameter]
     public Guid? BillId { get; set; }
 
+    [SupplyParameterFromQuery(Name = "postingApprovalId")]
+    public Guid? PostingApprovalId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "approvalId")]
+    public Guid? RequestedApprovalId { get; set; }
+
+    private bool MatchesBillApproval(ApprovalRequestViewModel approval) =>
+        SelectedBill is { } bill && bill.Id == BillId && AccessState.CompanyId is Guid companyId &&
+        FinanceApprovalDestination.Resolve(approval, companyId) is
+            { Kind: FinanceApprovalKind.SupplierBillAccounting or FinanceApprovalKind.SupplierBillPayment, RecordId: var id } &&
+        id == bill.Id;
+
+    private bool CanDecideBillApproval(ApprovalRequestViewModel approval) => approval.TargetEntityType switch
+    {
+        "supplier_bill_accounting" => !NativeAccountingNeedsNewApproval &&
+            NativeAccountingState is { ProfileId: Guid profileId, Approval: { Status: "pending" } current } &&
+            NativeAccountingState.BillId == BillId && NativeAccountingState.SourceVersion == current.SourceVersion &&
+            approval.TargetEntityId == profileId && approval.Id == current.Id &&
+            approval.ThresholdContext.GetValueOrDefault("sourceVersion")?.ToString() == current.SourceVersion.ToString(CultureInfo.InvariantCulture) &&
+            !string.IsNullOrWhiteSpace(current.PayloadHash) &&
+            string.Equals(approval.ThresholdContext.GetValueOrDefault("payloadHash")?.ToString(), current.PayloadHash, StringComparison.OrdinalIgnoreCase),
+        "task" => SelectedBill?.PaymentProposal is { Status: "awaiting_approval", TaskId: Guid taskId } proposal &&
+            proposal.BillId == BillId && approval.Id == proposal.ApprovalRequestId && approval.TargetEntityId == taskId &&
+            FinanceApprovalDestination.ContextId(approval, "paymentProposalId") == proposal.Id,
+        _ => false
+    };
+
+    private Guid? postingApprovalInReview;
     private IReadOnlyList<FinanceBillResponse> Bills { get; set; } = [];
     private FinanceBillDetailResponse? SelectedBill { get; set; }
     private bool IsListLoading { get; set; }
@@ -44,15 +74,36 @@ public partial class BillsPage : FinancePageBase
     private string? EnrichmentMessage { get; set; }
     private string? SubscriptionContextMessage { get; set; }
     private string? NativeAccountingMessage { get; set; }
+    private NativeAccountingSubmissionFeedback? NativeAccountingSubmissionOutcome { get; set; }
+    private const string StaleAccountingApprovalCode = "supplier_bill_accounting_approval_stale";
+    private bool NativeAccountingNeedsNewApproval => NativeAccountingState?.BlockingReasonCode == StaleAccountingApprovalCode;
+    private bool CanAddBillSourceDocument => FinanceAccess.CanEdit(AccessState.MembershipRole) &&
+        SelectedBill?.LinkedDocument.AccessState == "missing" &&
+        SelectedBill.LinkedDocument.Document is null &&
+        NativeAccountingState?.Status is not ("awaiting_approval" or "ready_to_post" or "posted" or "reversed");
+    private bool IsNativeSourceDocumentUnavailable =>
+        SelectedBill?.LinkedDocument.AccessState is "missing" or "inaccessible" ||
+        NativeAccountingSubmissionOutcome?.NeedsSourceDocument == true;
+    private NativeAccountingSubmissionFeedback? VisibleNativeAccountingOutcome => NativeAccountingSubmissionOutcome ??
+        (NativeAccountingNeedsNewApproval
+            ? new("BillPostingNeedsNewApproval", FinanceText["BillPostingNeedsNewApprovalHelp"], IsError: true,
+                NeedsSourceDocument: IsNativeSourceDocumentUnavailable)
+            : NativeAccountingReferenceData is not null && NativeAccountingState is { Approval: null, CanPost: false } state &&
+         state.Status != "posted" && IsNativeSourceDocumentUnavailable
+            ? new("NoSourceDocumentAvailable", FinanceText["BillAccountingSourceUnavailableHelp"], IsError: true, NeedsSourceDocument: true)
+            : null);
     [SupplyParameterFromQuery(Name = "filter")] public string? BillFilter { get; set; }
     private string ActiveBillFilter { get; set; } = BillLifecycleFilters.All;
     private SupplierBillSubscriptionContextResponse? BillSubscriptionContext { get; set; }
     private SupplierBillAccountingReferenceDataResponse? NativeAccountingReferenceData { get; set; }
     private SupplierBillAccountingPreviewResponse? NativeAccountingPreview { get; set; }
     private SupplierBillAccountingStateResponse? NativeAccountingState { get; set; }
+    private bool UsesInternalLedger { get; set; }
     private Guid NativeAccountingPeriodId { get; set; }
     private string NativeAccountingSeriesCode { get; set; } = "G";
     private Guid NativeAccountingCostAccountId { get; set; }
+    private bool HasNativeAccountingCostAccount => NativeAccountingReferenceData?.CostAccounts
+        .Any(account => account.Id == NativeAccountingCostAccountId) == true;
     private string NativeAccountingTaxRuleKey { get; set; } = string.Empty;
     private decimal NativeAccountingLineAmount { get; set; }
     private decimal? NativeAccountingExchangeRate { get; set; }
@@ -71,15 +122,25 @@ public partial class BillsPage : FinancePageBase
             : ToDetailViewModel(
                 SelectedBill,
                 Bills.FirstOrDefault(bill => bill.Id == SelectedBill.Id)?.PaymentContext);
-    private string DashboardHref => AccessState.CompanyId is Guid companyId ? DashboardRoutes.OverviewPathFromLocation(Navigation.Uri, companyId) ?? DashboardRoutes.BuildTodayPath(companyId, "finance") : "/dashboard";
+    private string? DecisionFeedback { get; set; }
+    private Guid? PendingEnrichmentApprovalId => SelectedBill?.EnrichmentAction is { Status: "awaiting_approval" } action
+        ? action.ApprovalRequestId : null;
 
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
         ActiveBillFilter = string.IsNullOrWhiteSpace(BillFilter) ? BillLifecycleFilters.All : BillFilter;
+        postingApprovalInReview = PostingApprovalId;
 
         Bills = [];
         SelectedBill = null;
+        DecisionFeedback = null;
+        PaymentProposalMessage = PaymentExportMessage = CorrectionActionMessage = EnrichmentMessage = null;
+        DraftActionMessage = SourceDocumentAttachmentMessage = null;
+        NativeAccountingState = null;
+        NativeAccountingReferenceData = null;
+        NativeAccountingSubmissionOutcome = null;
+        NativeCreditNoteNumber = NativeCreditNoteReason = string.Empty;
         ListErrorMessage = null;
         DetailErrorMessage = null;
 
@@ -89,7 +150,7 @@ public partial class BillsPage : FinancePageBase
         }
 
         await LoadBillsAsync(companyId);
-        if (BillId is Guid billId)
+        if (AccessState.CompanyId == companyId && BillId is Guid billId)
         {
             await LoadDetailAsync(companyId, billId);
         }
@@ -103,10 +164,25 @@ public partial class BillsPage : FinancePageBase
         }
 
         await LoadBillsAsync(companyId);
-        if (BillId is Guid billId)
+        if (AccessState.CompanyId == companyId && BillId is Guid billId)
         {
             await LoadDetailAsync(companyId, billId);
         }
+    }
+
+    private async Task RefreshLinkedBillSourceAsync(Guid companyId, Guid billId)
+    {
+        if (AccessState.CompanyId != companyId || BillId != billId) return;
+        var approvalId = postingApprovalInReview;
+        var bill = await FinanceApiClient.GetBillDetailAsync(companyId, billId, sourceFilter: OperationalSource,
+            postingApprovalId: approvalId);
+        if (bill is null || AccessState.CompanyId != companyId || BillId != billId || postingApprovalInReview != approvalId) return;
+
+        SelectedBill = bill;
+        NativeAccountingState = bill.Accounting;
+        NativeAccountingPreview = null;
+        NativeAccountingMessage = null;
+        NativeAccountingSubmissionOutcome = new("BillSourceLinked", FinanceText["BillSourceLinkedHelp"], IsError: false);
     }
 
     private async Task LoadBillsAsync(Guid companyId)
@@ -116,10 +192,12 @@ public partial class BillsPage : FinancePageBase
 
         try
         {
-            Bills = await FinanceApiClient.GetBillsAsync(companyId, 200, sourceFilter: OperationalSource);
+            var bills = await FinanceApiClient.GetBillsAsync(companyId, 200, sourceFilter: OperationalSource);
+            if (AccessState.CompanyId == companyId) Bills = bills;
         }
         catch (FinanceApiException ex)
         {
+            if (AccessState.CompanyId != companyId) return;
             Bills = [];
             ListErrorMessage = ex.Message;
         }
@@ -133,10 +211,15 @@ public partial class BillsPage : FinancePageBase
     {
         IsDetailLoading = true;
         DetailErrorMessage = null;
+        UsesInternalLedger = false;
+        var approvalId = postingApprovalInReview;
 
         try
         {
-            SelectedBill = await FinanceApiClient.GetBillDetailAsync(companyId, billId, sourceFilter: OperationalSource);
+            var bill = await FinanceApiClient.GetBillDetailAsync(companyId, billId, sourceFilter: OperationalSource,
+                postingApprovalId: approvalId);
+            if (AccessState.CompanyId != companyId || BillId != billId || postingApprovalInReview != approvalId) return;
+            SelectedBill = bill?.Id == billId ? bill : null;
             BillSubscriptionContext = null;
             SubscriptionContextMessage = null;
             if (SelectedBill is not null)
@@ -144,22 +227,38 @@ public partial class BillsPage : FinancePageBase
                 NativeAccountingState = SelectedBill.Accounting;
                 await Task.WhenAll(
                     LoadSubscriptionContextAsync(companyId, billId),
-                    LoadNativeAccountingAsync(companyId, billId));
+                    SelectedBill.Source == "spiris" ? Task.CompletedTask : Task.WhenAll(
+                        LoadAccountingAuthorityAsync(companyId, billId), LoadNativeAccountingAsync(companyId, billId)));
             }
 
-            if (SelectedBill is null)
+            if (AccessState.CompanyId == companyId && BillId == billId && postingApprovalInReview == approvalId && SelectedBill is null)
             {
-                DetailErrorMessage = "The selected bill could not be found for this company.";
+                DetailErrorMessage = FinanceText["TheSelectedBillCouldNotBeFound"].Value;
             }
         }
         catch (FinanceApiException ex)
         {
+            if (AccessState.CompanyId != companyId || BillId != billId || postingApprovalInReview != approvalId) return;
             SelectedBill = null;
             DetailErrorMessage = ex.Message;
         }
         finally
         {
-            IsDetailLoading = false;
+            if (AccessState.CompanyId == companyId && BillId == billId && postingApprovalInReview == approvalId) IsDetailLoading = false;
+        }
+    }
+
+    private async Task LoadAccountingAuthorityAsync(Guid companyId, Guid billId)
+    {
+        try
+        {
+            var mode = await FinanceApiClient.GetOperatingModeAsync(companyId);
+            if (AccessState.CompanyId == companyId && SelectedBill?.Id == billId)
+                UsesInternalLedger = mode?.AccountingAuthority == "internal_ledger";
+        }
+        catch (FinanceApiException ex)
+        {
+            Logger.LogWarning(ex, "Supplier bill accounting authority failed to load. CompanyId: {CompanyId}.", companyId);
         }
     }
 
@@ -169,10 +268,12 @@ public partial class BillsPage : FinancePageBase
         SubscriptionContextMessage = null;
         try
         {
-            BillSubscriptionContext = await FinanceApiClient.GetSupplierBillSubscriptionContextAsync(companyId, billId);
+            var context = await FinanceApiClient.GetSupplierBillSubscriptionContextAsync(companyId, billId);
+            if (AccessState.CompanyId == companyId && BillId == billId) BillSubscriptionContext = context;
         }
         catch (FinanceApiException ex)
         {
+            if (AccessState.CompanyId != companyId || BillId != billId) return;
             BillSubscriptionContext = null;
             SubscriptionContextMessage = ex.Message;
             Logger.LogWarning(ex, "Supplier bill subscription context failed to load in UI. CompanyId: {CompanyId}. BillId: {BillId}.", companyId, billId);
@@ -187,12 +288,17 @@ public partial class BillsPage : FinancePageBase
     {
         IsNativeAccountingLoading = true;
         NativeAccountingMessage = null;
+        NativeAccountingSubmissionOutcome = null;
         NativeAccountingPreview = null;
         try
         {
             UkPurchaseAttested = false; UkPurchaseEvidence = string.Empty;
-            NativeAccountingReferenceData = await FinanceApiClient.GetSupplierBillAccountingReferenceDataAsync(companyId, billId);
-            NativeAccountingState = SelectedBill?.Accounting ?? await FinanceApiClient.GetSupplierBillAccountingAsync(companyId, billId);
+            var reference = await FinanceApiClient.GetSupplierBillAccountingReferenceDataAsync(companyId, billId);
+            if (AccessState.CompanyId != companyId || BillId != billId) return;
+            var state = SelectedBill?.Accounting ?? await FinanceApiClient.GetSupplierBillAccountingAsync(companyId, billId);
+            if (AccessState.CompanyId != companyId || BillId != billId) return;
+            NativeAccountingReferenceData = reference;
+            NativeAccountingState = state;
             NativeAccountingPeriodId = NativeAccountingReferenceData.DefaultPeriodId ?? NativeAccountingReferenceData.OpenPeriods.FirstOrDefault()?.Id ?? Guid.Empty;
             NativeAccountingSeriesCode = NativeAccountingReferenceData.DefaultVoucherSeriesCode ?? NativeAccountingReferenceData.VoucherSeries.FirstOrDefault()?.Code ?? "G";
             NativeAccountingCostAccountId = NativeAccountingReferenceData.SuggestedCostAccountId ?? Guid.Empty;
@@ -206,6 +312,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (FinanceApiException ex)
         {
+            if (AccessState.CompanyId != companyId || BillId != billId) return;
             NativeAccountingReferenceData = null;
             NativeAccountingMessage = ex.Message;
         }
@@ -228,7 +335,7 @@ public partial class BillsPage : FinancePageBase
         [
             new SupplierBillAccountingLineApiRequest
             {
-                Description = SelectedBill is null ? "Supplier bill" : $"Supplier bill {SelectedBill.BillNumber}",
+                Description = SelectedBill is null ? FinanceText["UkVatEvidenceBill"].Value : FinanceText["SupplierBill0", SelectedBill.BillNumber].Value,
                 Amount = NativeAccountingLineAmount,
                 CostAccountId = NativeAccountingCostAccountId,
                 TaxRuleKey = NativeAccountingTaxRuleKey,
@@ -246,15 +353,16 @@ public partial class BillsPage : FinancePageBase
 
     private async Task PreviewNativeAccountingAsync()
     {
-        if (AccessState.CompanyId is not Guid companyId || SelectedBill is null) return;
+        if (AccessState.CompanyId is not Guid companyId || SelectedBill is null || !HasNativeAccountingCostAccount) return;
         IsNativeAccountingSubmitting = true;
         NativeAccountingMessage = null;
+        NativeAccountingSubmissionOutcome = null;
         try
         {
             NativeAccountingPreview = await FinanceApiClient.PreviewSupplierBillAccountingAsync(
                 companyId, SelectedBill.Id, BuildNativeAccountingRequest());
             NativeAccountingMessage = NativeAccountingPreview.IsReady
-                ? "The entry is balanced and ready to submit for approval."
+                ? FinanceText["TheEntryIsBalancedAndReadyTo"].Value
                 : NativeAccountingPreview.Issues.FirstOrDefault(x => x.IsBlocking)?.Explanation;
         }
         catch (FinanceApiException ex) { NativeAccountingMessage = ex.Message; }
@@ -263,51 +371,83 @@ public partial class BillsPage : FinancePageBase
 
     private async Task SubmitNativeAccountingAsync()
     {
-        if (AccessState.CompanyId is not Guid companyId || SelectedBill is null) return;
+        if (AccessState.CompanyId is not Guid companyId || SelectedBill is not { } bill || !HasNativeAccountingCostAccount) return;
         IsNativeAccountingSubmitting = true;
         NativeAccountingMessage = null;
+        NativeAccountingSubmissionOutcome = null;
         try
         {
             var input = BuildNativeAccountingRequest();
-            var result = await FinanceApiClient.SubmitSupplierBillAccountingAsync(companyId, SelectedBill.Id, new()
+            var result = await FinanceApiClient.SubmitSupplierBillAccountingAsync(companyId, bill.Id, new()
             {
                 FiscalPeriodId = input.FiscalPeriodId,
                 VoucherSeriesCode = input.VoucherSeriesCode,
                 ExchangeRate = input.ExchangeRate,
                 Lines = input.Lines,
                 ExpectedVersion = NativeAccountingState?.SourceVersion,
-                IdempotencyKey = $"supplier-bill-accounting-submit:{SelectedBill.Id:N}:{Guid.NewGuid():N}"
+                IdempotencyKey = $"supplier-bill-accounting-submit:{bill.Id:N}:{Guid.NewGuid():N}"
             });
+            if (SelectedBill != bill) return;
             NativeAccountingState = result.State;
-            SelectedBill.Accounting = result.State;
-            NativeAccountingMessage = result.IsIdempotentReplay
-                ? "The existing approval request is still active."
-                : "Approval was requested for this exact bill version and source document.";
+            bill.Accounting = result.State;
+            NativeAccountingSubmissionOutcome = result.IsIdempotentReplay
+                ? new("BillAccountingApprovalAlreadyRequested", FinanceText["TheExistingApprovalRequestIsStillActive"], ApprovalId: result.ApprovalRequestId)
+                : new("BillAccountingApprovalSubmitted", FinanceText["ApprovalWasRequestedForThisExactBill"], ApprovalId: result.ApprovalRequestId);
         }
-        catch (FinanceApiException ex) { NativeAccountingMessage = ex.Message; }
+        catch (FinanceApiException ex)
+        {
+            if (SelectedBill != bill) return;
+            NativeAccountingSubmissionOutcome = ex.ReasonCode == "supplier_bill_evidence_required"
+                ? new("BillAccountingApprovalNotSubmitted", FinanceText["BillAccountingSourceUnavailableHelp"],
+                    IsError: true, NeedsSourceDocument: true)
+                : new(ex.StatusCode is { } status && (int)status is >= 400 and < 500 && (int)status != 408
+                    ? "BillAccountingApprovalNotSubmitted" : "BillAccountingApprovalNotConfirmed",
+                    ex.Message, IsError: true);
+        }
         finally { IsNativeAccountingSubmitting = false; }
     }
 
     private async Task PostNativeAccountingAsync()
     {
-        if (AccessState.CompanyId is not Guid companyId || SelectedBill is null || NativeAccountingState?.SourceVersion is not long version) return;
+        if (AccessState.CompanyId is not Guid companyId || SelectedBill is not { } bill ||
+            NativeAccountingState is not { CanPost: true, SourceVersion: long version } state) return;
         IsNativeAccountingSubmitting = true;
         NativeAccountingMessage = null;
+        NativeAccountingSubmissionOutcome = null;
         try
         {
-            var result = await FinanceApiClient.PostSupplierBillAccountingAsync(companyId, SelectedBill.Id, new()
+            var result = await FinanceApiClient.PostSupplierBillAccountingAsync(companyId, bill.Id, new()
             {
                 ExpectedVersion = version,
-                IdempotencyKey = $"supplier-bill-accounting-post:{SelectedBill.Id:N}:v{version}"
+                IdempotencyKey = $"supplier-bill-accounting-post:{bill.Id:N}:v{version}"
             });
+            if (SelectedBill != bill) return;
             NativeAccountingState = result.State;
-            SelectedBill.Accounting = result.State;
+            bill.Accounting = result.State;
             NativeAccountingPreview = null;
             NativeAccountingMessage = result.IsIdempotentReplay
-                ? "This bill was already posted. The existing voucher is shown below."
-                : "Posted in Virtual Company. Fortnox export remains a separate optional action.";
+                ? FinanceText["ThisBillWasAlreadyPostedTheExisting"].Value
+                : FinanceText["PostedInVirtualCompanyFortnoxExportRemains"].Value;
         }
-        catch (FinanceApiException ex) { NativeAccountingMessage = ex.Message; }
+        catch (FinanceApiException ex)
+        {
+            if (SelectedBill != bill) return;
+            if (ex.ReasonCode == StaleAccountingApprovalCode)
+            {
+                NativeAccountingState = bill.Accounting = state with
+                {
+                    Status = "blocked",
+                    CanPost = false,
+                    CanSubmit = true,
+                    BlockingReasonCode = StaleAccountingApprovalCode
+                };
+                NativeAccountingPreview = null;
+            }
+            else
+            {
+                NativeAccountingSubmissionOutcome = new("BillPostingNotConfirmed", ex.Message, IsError: true);
+            }
+        }
         finally { IsNativeAccountingSubmitting = false; }
     }
 
@@ -317,6 +457,7 @@ public partial class BillsPage : FinancePageBase
             string.IsNullOrWhiteSpace(NativeCreditNoteNumber) || string.IsNullOrWhiteSpace(NativeCreditNoteReason)) return;
         IsNativeAccountingSubmitting = true;
         NativeAccountingMessage = null;
+        NativeAccountingSubmissionOutcome = null;
         try
         {
             var input = BuildNativeAccountingRequest();
@@ -329,7 +470,7 @@ public partial class BillsPage : FinancePageBase
                 IdempotencyKey = $"supplier-credit:{SelectedBill.Id:N}:{NativeCreditNoteNumber.Trim().ToLowerInvariant()}",
                 Accounting = input
             });
-            NativeAccountingMessage = $"Credit note {NativeCreditNoteNumber} was created and sent for approval.";
+            NativeAccountingMessage = FinanceText["CreditNote0WasCreatedAndSent", NativeCreditNoteNumber].Value;
             NativeCreditNoteReason = string.Empty;
             await LoadBillsAsync(companyId);
         }
@@ -339,6 +480,9 @@ public partial class BillsPage : FinancePageBase
 
     private string BuildNativeJournalHref(Guid journalId) =>
         FinanceRoutes.WithCompanyContext($"{FinanceRoutes.AccountingJournal}?journalId={journalId:D}", AccessState.CompanyId);
+
+    private sealed record NativeAccountingSubmissionFeedback(string TitleKey, string Message, bool IsError = false,
+        bool NeedsSourceDocument = false, Guid? ApprovalId = null);
 
     private async Task DecideSubscriptionMatchAsync(Guid matchId, bool confirm)
     {
@@ -373,9 +517,7 @@ public partial class BillsPage : FinancePageBase
     private string BuildTransactionHref(Guid transactionId) =>
         BuildFinancePath(FinanceRoutes.BuildTransactionDetailPath(transactionId, AccessState.CompanyId));
     private string BuildBillReviewHref() =>
-        SelectedBill is null || AccessState.CompanyId is not Guid companyId
-            ? "/finance/supplier-bills/review"
-            : BuildFinancePath($"/finance/supplier-bills/review/{SelectedBill.Id:D}?companyId={companyId:D}");
+        BuildFinancePath(FinanceRoutes.WithCompanyContext(FinanceRoutes.SupplierBillsReview, AccessState.CompanyId));
 
     private void SetBillFilter(string filter)
     {
@@ -386,23 +528,23 @@ public partial class BillsPage : FinancePageBase
     private string FormatCurrency(decimal amount, string currency) => LocalMoney.Format(amount, currency);
 
     private string FormatFriendlyDate(DateTime value) =>
-        value == default ? "Not available" : LocalDateTime.Date(DateOnly.FromDateTime(value));
+        value == default ? FinanceText["ReportingChartNotAvailable"].Value : LocalDateTime.Date(DateOnly.FromDateTime(value));
 
     private string FormatStatusLabel(string? value) =>
         string.IsNullOrWhiteSpace(value)
-            ? "Unknown"
+            ? FinanceText["Unknown"].Value
             : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
                 string.Join(" ", value.Trim().Replace("-", "_", StringComparison.Ordinal).Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     .ToLowerInvariant());
 
     private IReadOnlyList<BillFilterViewModel> BuildBillFilters() =>
         [
-            BuildFilter(BillLifecycleFilters.All, "All", Bills.Count),
-            BuildFilter(BillLifecycleFilters.DueSoon, "Due soon", Bills.Count(IsDueSoonBill)),
-            BuildFilter(BillLifecycleFilters.Overdue, "Overdue", Bills.Count(IsOverdueBill)),
-            BuildFilter(BillLifecycleFilters.Unpaid, "Unpaid", Bills.Count(IsOpenUnpaidBill)),
-            BuildFilter(BillLifecycleFilters.Paid, "Paid", Bills.Count(IsPaidBill)),
-            BuildFilter(BillLifecycleFilters.Cancelled, "Cancelled", Bills.Count(IsCancelledBill))
+            BuildFilter(BillLifecycleFilters.All, FinanceText["All"].Value, Bills.Count),
+            BuildFilter(BillLifecycleFilters.DueSoon, FinanceText["DueSoon"].Value, Bills.Count(IsDueSoonBill)),
+            BuildFilter(BillLifecycleFilters.Overdue, FinanceText["ComplianceUiOverdue"].Value, Bills.Count(IsOverdueBill)),
+            BuildFilter(BillLifecycleFilters.Unpaid, FinanceText["Unpaid"].Value, Bills.Count(IsOpenUnpaidBill)),
+            BuildFilter(BillLifecycleFilters.Paid, FinanceText["OverviewPaid"].Value, Bills.Count(IsPaidBill)),
+            BuildFilter(BillLifecycleFilters.Cancelled, FinanceText["ReportingStatus_cancelled"].Value, Bills.Count(IsCancelledBill))
         ];
 
     private BillFilterViewModel BuildFilter(string value, string label, int count) =>
@@ -438,18 +580,18 @@ public partial class BillsPage : FinancePageBase
         var secondaryStatus = enrichmentStatus ?? correctionStatus ?? proposalStatus;
         return new BillListItemViewModel(
             bill.Id,
-            string.IsNullOrWhiteSpace(bill.BillNumber) ? "Bill" : bill.BillNumber,
-            string.IsNullOrWhiteSpace(bill.CounterpartyName) ? "Supplier not available" : bill.CounterpartyName,
+            string.IsNullOrWhiteSpace(bill.BillNumber) ? FinanceText["Bill"].Value : bill.BillNumber,
+            string.IsNullOrWhiteSpace(bill.CounterpartyName) ? FinanceText["SupplierNotAvailable"].Value : bill.CounterpartyName,
             FormatCurrency(bill.Amount, bill.Currency),
             FormatFriendlyDate(bill.ReceivedUtc),
             FormatFriendlyDate(bill.DueUtc),
-            $"Received {FormatFriendlyDate(bill.ReceivedUtc)} · Due {FormatFriendlyDate(bill.DueUtc)}",
+            FinanceText["Received0Due1", FormatFriendlyDate(bill.ReceivedUtc), FormatFriendlyDate(bill.DueUtc)].Value,
             status.Label,
             status.Tone,
             status.Tone,
-            secondaryStatus?.Label ?? (paymentSummary?.IsPartiallyPaid == true ? "Needs review" : null),
+            secondaryStatus?.Label ?? (paymentSummary?.IsPartiallyPaid == true ? FinanceText["NeedsReview"].Value : null),
             secondaryStatus?.Tone ?? (paymentSummary?.IsPartiallyPaid == true ? "danger" : "neutral"),
-            isSelected);
+            isSelected, bill.Source);
     }
 
     private BillDetailViewModel ToDetailViewModel(
@@ -500,8 +642,8 @@ public partial class BillsPage : FinancePageBase
                 BlockingReasons = paidExpensePosting.BlockingReasons.Select(x => x.Replace("in Fortnox", "in retained booking records", StringComparison.Ordinal)).ToArray()
             };
         return new BillDetailViewModel(
-            string.IsNullOrWhiteSpace(bill.BillNumber) ? "Bill" : bill.BillNumber,
-            string.IsNullOrWhiteSpace(bill.CounterpartyName) ? "Supplier not available" : bill.CounterpartyName,
+            string.IsNullOrWhiteSpace(bill.BillNumber) ? FinanceText["Bill"].Value : bill.BillNumber,
+            string.IsNullOrWhiteSpace(bill.CounterpartyName) ? FinanceText["SupplierNotAvailable"].Value : bill.CounterpartyName,
             FormatCurrency(bill.Amount, bill.Currency),
             FormatFriendlyDate(bill.ReceivedUtc),
             FormatFriendlyDate(bill.DueUtc),
@@ -511,10 +653,10 @@ public partial class BillsPage : FinancePageBase
             needsPaymentReview
                 ? paymentSummary!.ReviewReason
                 : bill.AgentInsights.Count == 0
-                    ? "No warnings are linked to this bill."
-                : $"{bill.AgentInsights.Count} finance note{(bill.AgentInsights.Count == 1 ? string.Empty : "s")} linked to this bill.",
+                    ? FinanceText["NoWarningsAreLinkedToThisBill"].Value
+                : FinanceText["BillAgentInsightsSubtitle"].Value,
             FormatDocumentKind(bill.DocumentKind),
-            BuildSourceDetails(bill.ProviderStatus, bill.Currency),
+            bill.Source == "spiris" ? [] : BuildSourceDetails(bill.ProviderStatus, bill.Currency),
             paymentSummary,
             proposal,
             sourceDocumentAttachment,
@@ -523,7 +665,7 @@ public partial class BillsPage : FinancePageBase
             enrichment,
             canRequestPaymentProposal,
             paidExpensePosting,
-            needsPaymentReview ? "Needs review" : null,
+            needsPaymentReview ? FinanceText["NeedsReview"].Value : null,
             needsPaymentReview ? "danger" : "neutral",
             (bill.RelatedTransactions ?? []).Select(ToRelatedTransactionViewModel).ToList());
     }
@@ -532,7 +674,7 @@ public partial class BillsPage : FinancePageBase
     {
         if (AccessState.CompanyId is not Guid companyId || SelectedBill is null)
         {
-            EnrichmentMessage = "Laura enrichment could not start because the selected bill context is missing. Reload and try again.";
+            EnrichmentMessage = FinanceText["LauraEnrichmentCouldNotStartBecauseThe"].Value;
             return;
         }
 
@@ -548,7 +690,7 @@ public partial class BillsPage : FinancePageBase
             var action = await FinanceApiClient.SuggestSupplierInvoiceEnrichmentAsync(companyId, SelectedBill.Id);
             SelectedBill.EnrichmentAction = action;
             EnrichmentMessage = string.IsNullOrWhiteSpace(action.ResponseSummary)
-                ? "Laura enrichment suggestions were sent for approval."
+                ? FinanceText["LauraEnrichmentSuggestionsWereSentForApproval"].Value
                 : action.ResponseSummary;
             await LoadBillsAsync(companyId);
             await LoadDetailAsync(companyId, SelectedBill.Id);
@@ -568,7 +710,7 @@ public partial class BillsPage : FinancePageBase
     {
         if (AccessState.CompanyId is not Guid companyId || SelectedBill is null)
         {
-            EnrichmentMessage = "Fortnox enrichment sync could not start because the selected bill context is missing. Reload and try again.";
+            EnrichmentMessage = FinanceText["FortnoxEnrichmentSyncCouldNotStartBecause"].Value;
             return;
         }
 
@@ -584,7 +726,7 @@ public partial class BillsPage : FinancePageBase
             var action = await FinanceApiClient.SyncSupplierInvoiceEnrichmentAsync(companyId, SelectedBill.Id);
             SelectedBill.EnrichmentAction = action;
             EnrichmentMessage = string.IsNullOrWhiteSpace(action.ResponseSummary)
-                ? "Fortnox enrichment sync state was recorded."
+                ? FinanceText["FortnoxEnrichmentSyncStateWasRecorded"].Value
                 : action.ResponseSummary;
             await LoadBillsAsync(companyId);
             await LoadDetailAsync(companyId, SelectedBill.Id);
@@ -604,7 +746,7 @@ public partial class BillsPage : FinancePageBase
     {
         if (AccessState.CompanyId is not Guid companyId || SelectedBill is null)
         {
-            EnrichmentMessage = "Reconciliation could not start because the selected bill context is missing. Reload and try again.";
+            EnrichmentMessage = FinanceText["ReconciliationCouldNotStartBecauseTheSelected"].Value;
             return;
         }
 
@@ -615,8 +757,8 @@ public partial class BillsPage : FinancePageBase
             var action = await FinanceApiClient.ReconcileSupplierInvoiceAsync(companyId, SelectedBill.Id);
             SelectedBill.EnrichmentAction = action;
             EnrichmentMessage = action.ReconciliationWarnings.Count == 0
-                ? "No reconciliation warnings were found."
-                : "Reconciliation warnings were refreshed.";
+                ? FinanceText["NoReconciliationWarningsWereFound"].Value
+                : FinanceText["ReconciliationWarningsWereRefreshed"].Value;
             await LoadBillsAsync(companyId);
             await LoadDetailAsync(companyId, SelectedBill.Id);
         }
@@ -639,7 +781,7 @@ public partial class BillsPage : FinancePageBase
                 "Supplier bill Fortnox draft update click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            DraftActionMessage = "Fortnox draft update could not start because the selected bill context is missing. Reload and try again.";
+            DraftActionMessage = FinanceText["FortnoxDraftUpdateCouldNotStartBecause"].Value;
             return;
         }
 
@@ -658,7 +800,7 @@ public partial class BillsPage : FinancePageBase
             var action = await FinanceApiClient.UpdateSupplierBillFortnoxDraftAsync(companyId, SelectedBill.Id);
             SelectedBill.DraftAction = action;
             DraftActionMessage = string.IsNullOrWhiteSpace(action.ResponseSummary)
-                ? "Fortnox draft update state was recorded."
+                ? FinanceText["FortnoxDraftUpdateStateWasRecorded"].Value
                 : action.ResponseSummary;
             Logger.LogInformation(
                 "Supplier bill Fortnox draft update request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. ActionId: {ActionId}. Status: {Status}. ProviderKey: {ProviderKey}.",
@@ -681,7 +823,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            DraftActionMessage = "Fortnox draft update failed before the request completed. Check the logs for details.";
+            DraftActionMessage = FinanceText["FortnoxDraftUpdateFailedBeforeTheRequest"].Value;
             Logger.LogError(
                 ex,
                 "Supplier bill Fortnox draft update request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -702,7 +844,7 @@ public partial class BillsPage : FinancePageBase
                 "Supplier bill Fortnox bookkeeping click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            DraftActionMessage = "Fortnox bookkeeping could not start because the selected bill context is missing. Reload and try again.";
+            DraftActionMessage = FinanceText["FortnoxBookkeepingCouldNotStartBecauseThe"].Value;
             return;
         }
 
@@ -721,7 +863,7 @@ public partial class BillsPage : FinancePageBase
             var action = await FinanceApiClient.BookkeepSupplierBillFortnoxDraftAsync(companyId, SelectedBill.Id);
             SelectedBill.DraftAction = action;
             DraftActionMessage = string.IsNullOrWhiteSpace(action.ResponseSummary)
-                ? "Fortnox bookkeeping state was recorded."
+                ? FinanceText["FortnoxBookkeepingStateWasRecorded"].Value
                 : action.ResponseSummary;
             Logger.LogInformation(
                 "Supplier bill Fortnox bookkeeping request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. ActionId: {ActionId}. Status: {Status}. ProviderKey: {ProviderKey}.",
@@ -744,7 +886,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            DraftActionMessage = "Fortnox bookkeeping failed before the request completed. Check the logs for details.";
+            DraftActionMessage = FinanceText["FortnoxBookkeepingFailedBeforeTheRequestCompleted"].Value;
             Logger.LogError(
                 ex,
                 "Supplier bill Fortnox bookkeeping request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -757,16 +899,21 @@ public partial class BillsPage : FinancePageBase
         }
     }
 
-    private async Task RefreshAfterPaymentApprovalAsync()
+    private async Task RefreshAfterBillDecisionAsync(ApprovalRequestViewModel decision)
     {
-        if (AccessState.CompanyId is not Guid companyId || SelectedBill is null)
+        if (AccessState.CompanyId is not Guid companyId || companyId != decision.CompanyId ||
+            SelectedBill is not { } bill || bill.Id != BillId)
         {
             return;
         }
 
-        var billId = SelectedBill.Id;
-        await LoadBillsAsync(companyId);
-        await LoadDetailAsync(companyId, billId);
+        DecisionFeedback = decision.Status == "pending"
+            ? FinanceText["ApprovalRecordedTheNextApprovalStepIs"].Value
+            : FinanceText["Approval0", FormatStatusLabel(decision.Status)].Value;
+        if (bill.PostingApproval?.Id == decision.Id)
+            postingApprovalInReview = decision.Id;
+        PaymentProposalMessage = CorrectionActionMessage = EnrichmentMessage = null;
+        await Task.WhenAll(LoadBillsAsync(companyId), LoadDetailAsync(companyId, bill.Id));
     }
 
     private async Task PostPaidSupplierBillExpenseAsync()
@@ -777,7 +924,7 @@ public partial class BillsPage : FinancePageBase
                 "Paid supplier bill expense posting click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            DraftActionMessage = "Laura could not post this expense because the selected bill context is missing. Reload and try again.";
+            DraftActionMessage = FinanceText["LauraCouldNotPostThisExpenseBecause"].Value;
             return;
         }
 
@@ -796,7 +943,7 @@ public partial class BillsPage : FinancePageBase
             var posting = await FinanceApiClient.PostPaidSupplierBillExpenseAsync(companyId, SelectedBill.Id);
             SelectedBill.DraftAction = posting.DraftAction;
             DraftActionMessage = string.IsNullOrWhiteSpace(posting.Summary)
-                ? "Laura recorded the expense posting state."
+                ? FinanceText["LauraRecordedTheExpensePostingState"].Value
                 : posting.Summary;
             Logger.LogInformation(
                 "Paid supplier bill expense posting request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. DraftActionId: {DraftActionId}. Status: {Status}. Posted: {Posted}.",
@@ -819,7 +966,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            DraftActionMessage = "Laura could not post the expense before the request completed. Check the logs for details.";
+            DraftActionMessage = FinanceText["LauraCouldNotPostTheExpenseBefore"].Value;
             Logger.LogError(
                 ex,
                 "Paid supplier bill expense posting request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -840,7 +987,7 @@ public partial class BillsPage : FinancePageBase
                 "Supplier bill source document attachment click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            SourceDocumentAttachmentMessage = "Source document attachment could not start because the selected bill context is missing. Reload and try again.";
+            SourceDocumentAttachmentMessage = FinanceText["SourceDocumentAttachmentCouldNotStartBecause"].Value;
             return;
         }
 
@@ -859,7 +1006,7 @@ public partial class BillsPage : FinancePageBase
             var attachment = await FinanceApiClient.AttachSupplierBillSourceDocumentAsync(companyId, SelectedBill.Id);
             SelectedBill.SourceDocumentAttachment = attachment;
             SourceDocumentAttachmentMessage = string.IsNullOrWhiteSpace(attachment.ResponseSummary)
-                ? "Source document attachment state was recorded."
+                ? FinanceText["SourceDocumentAttachmentStateWasRecorded"].Value
                 : attachment.ResponseSummary;
             Logger.LogInformation(
                 "Supplier bill source document attachment request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. AttachmentId: {AttachmentId}. Status: {Status}. ProviderKey: {ProviderKey}.",
@@ -882,7 +1029,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            SourceDocumentAttachmentMessage = "Source document attachment failed before the request completed. Check the logs for details.";
+            SourceDocumentAttachmentMessage = FinanceText["SourceDocumentAttachmentFailedBeforeTheRequest"].Value;
             Logger.LogError(
                 ex,
                 "Supplier bill source document attachment request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -903,7 +1050,7 @@ public partial class BillsPage : FinancePageBase
                 "Supplier bill payment proposal click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            PaymentProposalMessage = "Payment approval could not start because the selected bill context is missing. Reload and try again.";
+            PaymentProposalMessage = FinanceText["PaymentApprovalCouldNotStartBecauseThe"].Value;
             return;
         }
 
@@ -923,7 +1070,7 @@ public partial class BillsPage : FinancePageBase
         {
             var proposal = await FinanceApiClient.RequestSupplierBillPaymentProposalAsync(companyId, SelectedBill.Id);
             SelectedBill.PaymentProposal = proposal;
-            PaymentProposalMessage = "Payment proposal sent for approval. No payment was initiated.";
+            PaymentProposalMessage = FinanceText["PaymentProposalSentForApprovalNoPayment"].Value;
             Logger.LogInformation(
                 "Supplier bill payment proposal request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. ProposalId: {ProposalId}. Status: {Status}. Amount: {Amount}. ApprovalRequestId: {ApprovalRequestId}.",
                 companyId,
@@ -946,7 +1093,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            PaymentProposalMessage = "Payment approval failed before the request completed. Check the logs for details.";
+            PaymentProposalMessage = FinanceText["PaymentApprovalFailedBeforeTheRequestCompleted"].Value;
             Logger.LogError(
                 ex,
                 "Supplier bill payment proposal request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -967,7 +1114,7 @@ public partial class BillsPage : FinancePageBase
                 "Supplier bill payment export click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            PaymentExportMessage = "Payment export could not start because the selected bill context is missing. Reload and try again.";
+            PaymentExportMessage = FinanceText["PaymentExportCouldNotStartBecauseThe"].Value;
             return;
         }
 
@@ -987,7 +1134,7 @@ public partial class BillsPage : FinancePageBase
             var proposal = await FinanceApiClient.ExportSupplierBillPaymentInstructionAsync(companyId, SelectedBill.Id, exportMode);
             SelectedBill.PaymentProposal = proposal;
             PaymentExportMessage = string.IsNullOrWhiteSpace(proposal.ExportResponseSummary)
-                ? "Payment export state was recorded. No payment was initiated automatically."
+                ? FinanceText["PaymentExportStateWasRecordedNoPayment"].Value
                 : proposal.ExportResponseSummary;
             Logger.LogInformation(
                 "Supplier bill payment export request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. ProposalId: {ProposalId}. ExportMode: {ExportMode}. ExportStatus: {ExportStatus}. ProviderKey: {ProviderKey}.",
@@ -1011,7 +1158,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            PaymentExportMessage = "Payment export failed before the request completed. Check the logs for details.";
+            PaymentExportMessage = FinanceText["PaymentExportFailedBeforeTheRequestCompleted"].Value;
             Logger.LogError(
                 ex,
                 "Supplier bill payment export request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -1032,7 +1179,7 @@ public partial class BillsPage : FinancePageBase
                 "Supplier bill cancellation click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            CorrectionActionMessage = "Cancellation could not start because the selected bill context is missing. Reload and try again.";
+            CorrectionActionMessage = FinanceText["CancellationCouldNotStartBecauseTheSelected"].Value;
             return;
         }
 
@@ -1051,7 +1198,7 @@ public partial class BillsPage : FinancePageBase
             var action = await FinanceApiClient.CancelSupplierInvoiceAsync(companyId, SelectedBill.Id);
             ReplaceCorrectionAction(action);
             CorrectionActionMessage = string.IsNullOrWhiteSpace(action.ResponseSummary)
-                ? "Cancellation state was recorded."
+                ? FinanceText["CancellationStateWasRecorded"].Value
                 : action.ResponseSummary;
             Logger.LogInformation(
                 "Supplier bill cancellation request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. ActionId: {ActionId}. Status: {Status}. ProviderKey: {ProviderKey}.",
@@ -1074,7 +1221,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            CorrectionActionMessage = "Cancellation failed before the request completed. Check the logs for details.";
+            CorrectionActionMessage = FinanceText["CancellationFailedBeforeTheRequestCompletedCheck"].Value;
             Logger.LogError(
                 ex,
                 "Supplier bill cancellation request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -1095,7 +1242,7 @@ public partial class BillsPage : FinancePageBase
                 "Supplier bill credit note click ignored because context is missing. CompanyId: {CompanyId}. HasSelectedBill: {HasSelectedBill}.",
                 AccessState.CompanyId,
                 SelectedBill is not null);
-            CorrectionActionMessage = "Credit note creation could not start because the selected bill context is missing. Reload and try again.";
+            CorrectionActionMessage = FinanceText["CreditNoteCreationCouldNotStartBecause"].Value;
             return;
         }
 
@@ -1114,7 +1261,7 @@ public partial class BillsPage : FinancePageBase
             var action = await FinanceApiClient.CreateSupplierCreditNoteAsync(companyId, SelectedBill.Id);
             ReplaceCorrectionAction(action);
             CorrectionActionMessage = string.IsNullOrWhiteSpace(action.ResponseSummary)
-                ? "Credit note state was recorded."
+                ? FinanceText["CreditNoteStateWasRecorded"].Value
                 : action.ResponseSummary;
             Logger.LogInformation(
                 "Supplier bill credit note request completed from UI. CompanyId: {CompanyId}. BillId: {BillId}. ActionId: {ActionId}. Status: {Status}. ProviderCreditNoteNumber: {ProviderCreditNoteNumber}.",
@@ -1137,7 +1284,7 @@ public partial class BillsPage : FinancePageBase
         }
         catch (Exception ex)
         {
-            CorrectionActionMessage = "Credit note creation failed before the request completed. Check the logs for details.";
+            CorrectionActionMessage = FinanceText["CreditNoteCreationFailedBeforeTheRequest"].Value;
             Logger.LogError(
                 ex,
                 "Supplier bill credit note request failed unexpectedly in UI. CompanyId: {CompanyId}. BillId: {BillId}.",
@@ -1186,9 +1333,9 @@ public partial class BillsPage : FinancePageBase
             FormatFriendlyDate(transaction.TransactionUtc),
             string.IsNullOrWhiteSpace(transaction.Description) ? FormatStatusLabel(transaction.TransactionType) : transaction.Description,
             FormatStatusLabel(transaction.TransactionType),
-            string.IsNullOrWhiteSpace(transaction.ExternalReference) ? "No reference" : transaction.ExternalReference,
+            string.IsNullOrWhiteSpace(transaction.ExternalReference) ? FinanceText["NoReference"].Value : transaction.ExternalReference,
             FormatCurrency(transaction.Amount, transaction.Currency),
-            isPayment ? "Payment" : "Bill entry",
+            isPayment ? FinanceText["AdvancedPayment"].Value : FinanceText["BillEntry"].Value,
             isPayment ? "success" : "info");
     }
 
@@ -1268,24 +1415,24 @@ public partial class BillsPage : FinancePageBase
             exportMode == "prepare_payment_file";
         var (exportLabel, exportTone, canExport) = exportStatus switch
         {
-            "export_requested" when exportMode == "prepare_payment_file" => ("Manual payment file required", "warning", false),
-            "export_requested" when exportMode == "manual_export" => ("Manual export required", "warning", false),
-            "export_requested" => ("Ready to register in Fortnox", "warning", status == "ready_for_payment"),
-            "exported" when needsFortnoxBookkeep => ("Finalize in Fortnox", "warning", true),
-            "exported" when exportMode == "prepare_payment_file" => ("Payment file prepared", "success", false),
-            "exported" => ("Payment booked in Fortnox", "success", false),
-            "failed" when exportMode == "prepare_payment_file" => ("Payment file failed", "danger", true),
-            "failed" => ("Export failed", "danger", true),
-            "cancelled" => ("Export cancelled", "neutral", false),
-            _ => ("Not exported", "neutral", status == "ready_for_payment")
+            "export_requested" when exportMode == "prepare_payment_file" => (FinanceText["ManualPaymentFileRequired"].Value, "warning", false),
+            "export_requested" when exportMode == "manual_export" => (FinanceText["ManualExportRequired"].Value, "warning", false),
+            "export_requested" => (FinanceText["ReadyToRegisterInFortnox"].Value, "warning", status == "ready_for_payment"),
+            "exported" when needsFortnoxBookkeep => (FinanceText["FinalizeInFortnox"].Value, "warning", true),
+            "exported" when exportMode == "prepare_payment_file" => (FinanceText["PaymentFilePrepared"].Value, "success", false),
+            "exported" => (FinanceText["PaymentBookedInFortnox"].Value, "success", false),
+            "failed" when exportMode == "prepare_payment_file" => (FinanceText["PaymentFileFailed"].Value, "danger", true),
+            "failed" => (FinanceText["ExportFailed"].Value, "danger", true),
+            "cancelled" => (FinanceText["ExportCancelled"].Value, "neutral", false),
+            _ => (FinanceText["NotExported"].Value, "neutral", status == "ready_for_payment")
         };
         var exportActionLabel = canUpgradeManualPaymentFile
-            ? "Register payment in Fortnox"
+            ? FinanceText["RegisterPaymentInFortnox"].Value
             : exportMode == "prepare_payment_file"
-                ? "Retry payment file"
+                ? FinanceText["RetryPaymentFile"].Value
             : needsFortnoxBookkeep
-                ? "Finalize payment in Fortnox"
-                : "Register payment in Fortnox";
+                ? FinanceText["FinalizePaymentInFortnox"].Value
+                : FinanceText["RegisterPaymentInFortnox"].Value;
         var canPreparePaymentFile =
             status == "ready_for_payment" &&
             !needsFortnoxBookkeep &&
@@ -1297,12 +1444,12 @@ public partial class BillsPage : FinancePageBase
             (exportMode != "prepare_payment_file" || canUpgradeManualPaymentFile);
         var (label, tone, description) = status switch
         {
-            "awaiting_approval" => ("Awaiting approval", "warning", "Payment proposal is waiting for approval before it can be marked ready for payment/export."),
-            "ready_for_payment" => ("Ready for payment/export", "success", "Payment proposal was approved. No payment has been initiated automatically."),
-            "rejected" => ("Rejected", "danger", "Payment proposal was rejected."),
-            "cancelled" => ("Cancelled", "neutral", "Payment proposal was cancelled."),
-            "exported" => ("Exported", "info", "Payment proposal has been exported."),
-            _ => ("Draft", "neutral", "Payment proposal has been created but is not ready yet.")
+            "awaiting_approval" => (FinanceText["AwaitingApproval"].Value, "warning", FinanceText["PaymentProposalIsWaitingForApprovalBefore"].Value),
+            "ready_for_payment" => (FinanceText["ReadyForPaymentExport"].Value, "success", FinanceText["PaymentProposalWasApprovedNoPaymentHas"].Value),
+            "rejected" => (FinanceText["TreasuryRejected"].Value, "danger", FinanceText["PaymentProposalWasRejected"].Value),
+            "cancelled" => (FinanceText["ReportingStatus_cancelled"].Value, "neutral", FinanceText["PaymentProposalWasCancelled"].Value),
+            "exported" => (FinanceText["ComplianceUiExported"].Value, "info", FinanceText["PaymentProposalHasBeenExported"].Value),
+            _ => (FinanceText["Value_draft"].Value, "neutral", FinanceText["PaymentProposalHasBeenCreatedButIs"].Value)
         };
 
         return new PaymentProposalViewModel(
@@ -1316,7 +1463,7 @@ public partial class BillsPage : FinancePageBase
             description,
             FormatCurrency(proposal.Amount, proposal.Currency),
             FormatFriendlyDate(proposal.DueUtc),
-            string.IsNullOrWhiteSpace(proposal.PaymentReference) ? "No reference" : proposal.PaymentReference,
+            string.IsNullOrWhiteSpace(proposal.PaymentReference) ? FinanceText["NoReference"].Value : proposal.PaymentReference,
             proposal.ApprovalRequestId,
             proposal.TaskId,
             exportMode,
@@ -1329,7 +1476,8 @@ public partial class BillsPage : FinancePageBase
             exportActionLabel,
             proposal.ExportProviderKey,
             proposal.ExportResponseSummary,
-            proposal.ExportRequestedUtc);
+            proposal.ExportRequestedUtc,
+            needsFortnoxBookkeep);
     }
 
     private SupplierBillProgressViewModel BuildSupplierBillProgress(BillDetailViewModel detail)
@@ -1346,12 +1494,10 @@ public partial class BillsPage : FinancePageBase
         var detailsChecked = SelectedBill.Amount != 0m &&
             SelectedBill.DueUtc != default &&
             !string.IsNullOrWhiteSpace(SelectedBill.BillNumber);
-        var billApproved = billStatus is "approved" or "paid" ||
-            detail.PaymentProposal is not null ||
-            detail.DraftAction.StatusTone == "success";
+        var billApproved = billStatus is "approved" or "paid" or "booked" ||
+            !UsesInternalLedger && (detail.PaymentProposal is not null || detail.DraftAction.StatusTone == "success");
         var sentToFortnox = string.Equals(SelectedBill.Source, "fortnox", StringComparison.OrdinalIgnoreCase) ||
-            detail.DraftAction.StatusTone == "success" ||
-            detail.DraftAction.StatusLabel is "Updated" or "Booked";
+            detail.DraftAction.StatusTone == "success";
         var paymentStatus = detail.PaymentProposal?.Status ?? string.Empty;
         var paymentApprovalComplete = paymentStatus is "ready_for_payment" or "exported";
         var paymentApprovalBlocked = paymentStatus is "rejected" or "cancelled";
@@ -1365,79 +1511,79 @@ public partial class BillsPage : FinancePageBase
             NormalizeStatusToken(SelectedBill.SettlementStatus) == "paid";
         var workflowStopped = billStatus is "cancelled" or "credited";
 
-        var definitions = new[]
-        {
+        ProgressDefinition[] definitions =
+        [
             new ProgressDefinition(
                 ProgressKeys.Received,
-                "Invoice received",
-                "The supplier invoice is available in Virtual Company.",
+                FinanceText["InvoiceReceived"].Value,
+                FinanceText["TheSupplierInvoiceIsAvailableInVirtual"].Value,
                 true,
-                $"Received {detail.DisplayReceivedDate}"),
+                FinanceText["Received0", detail.DisplayReceivedDate].Value),
             new ProgressDefinition(
                 ProgressKeys.Checked,
-                "Details checked",
+                FinanceText["DetailsChecked"].Value,
                 detailsChecked
-                    ? "The invoice number, amount, and due date are available."
-                    : "Check the invoice number, amount, and due date before continuing.",
+                    ? FinanceText["TheInvoiceNumberAmountAndDueDate"].Value
+                    : FinanceText["CheckTheInvoiceNumberAmountAndDue"].Value,
                 detailsChecked,
-                detailsChecked ? "Core invoice details available" : "Invoice details need attention"),
+                detailsChecked ? FinanceText["CoreInvoiceDetailsAvailable"].Value : FinanceText["InvoiceDetailsNeedAttention"].Value),
             new ProgressDefinition(
                 ProgressKeys.Supplier,
-                "Supplier confirmed",
+                FinanceText["SupplierConfirmed"].Value,
                 supplierConfirmed
-                    ? $"{detail.DisplaySupplierName} is linked to this bill."
-                    : "Confirm which supplier issued this invoice.",
+                    ? FinanceText["0IsLinkedToThisBill", detail.DisplaySupplierName].Value
+                    : FinanceText["ConfirmWhichSupplierIssuedThisInvoice"].Value,
                 supplierConfirmed,
-                supplierConfirmed ? detail.DisplaySupplierName : "Supplier missing"),
+                supplierConfirmed ? detail.DisplaySupplierName : FinanceText["SupplierMissing"].Value),
             new ProgressDefinition(
                 ProgressKeys.BillApproval,
-                "Bill approved",
+                FinanceText["SupplierBillBusinessReview"].Value,
                 billApproved
-                    ? "The supplier bill has passed business review."
-                    : "Review and approve the bill before it is sent to the accounting system.",
+                    ? FinanceText["TheSupplierBillHasPassedBusinessReview"].Value
+                    : FinanceText["ReviewAndApproveTheBillBeforeIt"].Value,
                 billApproved,
-                billApproved ? "Business review complete" : workflowStopped ? "Bill closed" : "Approval required",
+                billApproved ? FinanceText["BusinessReviewComplete"].Value : workflowStopped ? FinanceText["BillClosed"].Value : FinanceText["ApprovalRequired"].Value,
                 workflowStopped),
-            new ProgressDefinition(
+            .. (UsesInternalLedger ? BuildNativeAccountingProgress() : [new ProgressDefinition(
                 ProgressKeys.Fortnox,
-                "Sent to Fortnox",
+                FinanceText["SentToFortnox"].Value,
                 sentToFortnox
-                    ? "The supplier invoice has been created or updated in Fortnox."
-                    : "Create or update the supplier invoice in Fortnox.",
+                    ? FinanceText["TheSupplierInvoiceHasBeenCreatedOr"].Value
+                    : FinanceText["CreateOrUpdateTheSupplierInvoiceIn"].Value,
                 sentToFortnox,
-                sentToFortnox ? detail.DraftAction.StatusLabel : detail.DraftAction.StatusLabel,
-                Failed: detail.DraftAction.StatusTone == "danger"),
+                detail.DraftAction.StatusLabel,
+                Failed: detail.DraftAction.StatusTone == "danger")]),
             new ProgressDefinition(
                 ProgressKeys.PaymentApproval,
-                "Payment approved",
+                FinanceText["PaymentApproved"].Value,
                 paymentApprovalComplete
-                    ? "The payment proposal has been approved."
+                    ? FinanceText["ThePaymentProposalHasBeenApproved"].Value
                     : paymentApprovalBlocked
-                        ? "The payment proposal was not approved. Review the decision before continuing."
+                        ? FinanceText["ThePaymentProposalWasNotApprovedReview"].Value
                         : detail.PaymentProposal is null
-                            ? "Create a payment proposal and send it for approval."
-                            : "A decision is needed before the payment can be registered.",
+                            ? FinanceText["CreateAPaymentProposalAndSendIt"].Value
+                            : FinanceText["ADecisionIsNeededBeforeThePayment"].Value,
                 paymentApprovalComplete,
-                paymentApprovalComplete ? "Approved" : paymentApprovalBlocked ? "Not approved" : detail.PaymentProposal?.StatusLabel ?? "Not started",
+                paymentApprovalComplete ? FinanceText["TreasuryApproved"].Value : paymentApprovalBlocked ? FinanceText["NotApproved"].Value : detail.PaymentProposal?.StatusLabel ?? FinanceText["NotStarted"].Value,
                 paymentApprovalBlocked),
             new ProgressDefinition(
                 ProgressKeys.PaymentRegistration,
-                "Payment registered",
+                FinanceText["PaymentRegistered"].Value,
                 paymentRegistrationComplete
-                    ? "The approved payment has been registered and booked in Fortnox."
-                    : "Register the approved payment in Fortnox or prepare it for manual handling.",
+                    ? FinanceText["TheApprovedPaymentHasBeenRegisteredAnd"].Value
+                    : FinanceText[UsesInternalLedger ? "SupplierBillRegisterApprovedPayment" : "RegisterTheApprovedPaymentInFortnoxOr"].Value,
                 paymentRegistrationComplete,
-                paymentRegistrationComplete ? "Registered" : detail.PaymentProposal?.ExportLabel ?? "Not started",
+                paymentRegistrationComplete ? FinanceText["Registered"].Value : detail.PaymentProposal?.ExportLabel ?? FinanceText["NotStarted"].Value,
                 Failed: paymentRegistrationFailed),
             new ProgressDefinition(
                 ProgressKeys.Settled,
-                "Paid and reconciled",
+                FinanceText["PaidAndReconciled"].Value,
                 settled
-                    ? "The bill is paid and no balance remains."
-                    : "Match the bank transaction when payment is confirmed.",
+                    ? FinanceText["TheBillIsPaidAndNoBalance"].Value
+                    : FinanceText["MatchTheBankTransactionWhenPaymentIs"].Value,
                 settled,
-                settled ? "Complete" : "Waiting for payment")
-        };
+                settled ? FinanceText["Complete"].Value : FinanceText["WaitingForPayment"].Value)
+        ];
 
         var currentIndex = Array.FindIndex(definitions, definition => !definition.Completed);
         var currentKey = currentIndex >= 0 ? definitions[currentIndex].Key : null;
@@ -1454,11 +1600,11 @@ public partial class BillsPage : FinancePageBase
                     : SupplierBillProgressStates.Upcoming;
             var statusLabel = state switch
             {
-                SupplierBillProgressStates.Completed => "Complete",
-                SupplierBillProgressStates.Blocked => "Stopped",
-                SupplierBillProgressStates.Failed => "Retry needed",
-                SupplierBillProgressStates.Current => "Action needed",
-                _ => "Upcoming"
+                SupplierBillProgressStates.Completed => FinanceText["Complete"].Value,
+                SupplierBillProgressStates.Blocked => FinanceText["Stopped"].Value,
+                SupplierBillProgressStates.Failed => FinanceText["RetryNeeded"].Value,
+                SupplierBillProgressStates.Current => FinanceText["ActionNeeded"].Value,
+                _ => FinanceText["Upcoming"].Value
             };
 
             return new SupplierBillProgressStep(
@@ -1467,10 +1613,42 @@ public partial class BillsPage : FinancePageBase
                 definition.Description,
                 state,
                 statusLabel,
-                definition.SupportingText);
+                definition.SupportingText,
+                definition.Completed ? SelectedBill.CompletionActors?.GetValueOrDefault(definition.Key) : null);
         }).ToList();
 
         return new SupplierBillProgressViewModel(steps, currentKey);
+    }
+
+    private ProgressDefinition[] BuildNativeAccountingProgress()
+    {
+        var status = NativeAccountingState?.Status;
+        var approvalStatus = NativeAccountingState?.Approval?.Status;
+        var posted = status == "posted";
+        var reversed = status == "reversed";
+        var approved = NativeAccountingState?.CanPost == true || posted || reversed;
+        var awaitingApproval = status == "awaiting_approval" && approvalStatus == "pending";
+        var prepared = approved || awaitingApproval;
+
+        return
+        [
+            new(ProgressKeys.AccountingPreparation,
+                FinanceText["SupplierBillPrepareAccounting"].Value,
+                FinanceText["SupplierBillPrepareAccountingHelp"].Value,
+                prepared, prepared ? FinanceText["PostingPreview"].Value : FinanceText["NotStarted"].Value),
+            new(ProgressKeys.AccountingApproval,
+                FinanceText["SupplierBillAccountingApproval"].Value,
+                FinanceText["SupplierBillAccountingApprovalHelp"].Value,
+                approved, NativeAccountingNeedsNewApproval ? FinanceText["BillPostingNewApprovalRequired"].Value :
+                    awaitingApproval ? FinanceText["WaitingForApproval"].Value :
+                    approved ? FinanceText["TreasuryApproved"].Value : FinanceText["NotRequested"].Value),
+            new(ProgressKeys.LedgerPosting,
+                FinanceText["PostToLedger"].Value,
+                FinanceText["SupplierBillLedgerPostingHelp"].Value,
+                posted, posted ? NativeAccountingState?.VoucherNumber ?? FinanceText["Complete"].Value :
+                    reversed ? FormatStatusLabel(status) : approved ? FinanceText["ReadyToPost"].Value : FinanceText["NotStarted"].Value,
+                Blocked: reversed || NativeAccountingNeedsNewApproval)
+        ];
     }
 
     private SourceDocumentAttachmentViewModel BuildSourceDocumentAttachmentViewModel(
@@ -1482,9 +1660,9 @@ public partial class BillsPage : FinancePageBase
         if (!hasSourceDocument && string.IsNullOrWhiteSpace(status))
         {
             return new SourceDocumentAttachmentViewModel(
-                "No source document available",
+                FinanceText["NoSourceDocumentAvailable"].Value,
                 "neutral",
-                "No source document is linked to this supplier bill.",
+                FinanceText["NoSourceDocumentIsLinkedToThis"].Value,
                 false,
                 null,
                 null,
@@ -1493,11 +1671,11 @@ public partial class BillsPage : FinancePageBase
 
         var (label, tone, description, canAttach) = status switch
         {
-            "attached" => ("Attached", "success", attachment?.ResponseSummary ?? "Source document has been attached in Fortnox.", false),
-            "attachment_requested" => ("Attachment requested", "warning", attachment?.ResponseSummary ?? "Source document attachment has been requested.", false),
-            "failed" => ("Attachment failed", "danger", attachment?.ResponseSummary ?? "Source document attachment failed. You can retry.", hasSourceDocument),
-            "not_available" => ("No source document available", "neutral", attachment?.ResponseSummary ?? "No source document is linked to this supplier bill.", false),
-            _ => ("Not attached", "neutral", hasSourceDocument ? "Attach the linked source document to this supplier invoice in Fortnox." : "No source document is linked to this supplier bill.", hasSourceDocument)
+            "attached" => (FinanceText["Attached"].Value, "success", attachment?.ResponseSummary ?? FinanceText["SourceDocumentHasBeenAttachedInFortnox"].Value, false),
+            "attachment_requested" => (FinanceText["AttachmentRequested"].Value, "warning", attachment?.ResponseSummary ?? FinanceText["SourceDocumentAttachmentHasBeenRequested"].Value, false),
+            "failed" => (FinanceText["AttachmentFailed"].Value, "danger", attachment?.ResponseSummary ?? FinanceText["SourceDocumentAttachmentFailedYouCanRetry"].Value, hasSourceDocument),
+            "not_available" => (FinanceText["NoSourceDocumentAvailable"].Value, "neutral", attachment?.ResponseSummary ?? FinanceText["NoSourceDocumentIsLinkedToThis"].Value, false),
+            _ => (FinanceText["NotAttached"].Value, "neutral", hasSourceDocument ? FinanceText["AttachTheLinkedSourceDocumentToThis"].Value : FinanceText["NoSourceDocumentIsLinkedToThis"].Value, hasSourceDocument)
         };
 
         return new SourceDocumentAttachmentViewModel(
@@ -1522,14 +1700,14 @@ public partial class BillsPage : FinancePageBase
         var isEditableDraft = CanManageFortnoxDraft(postingStatus, settlementStatus, documentKind, fallbackStatus, remainingAmount);
         var (label, tone, description) = status switch
         {
-            "update_pending" => ("Update pending", "warning", action?.ResponseSummary ?? "Fortnox draft update has been requested."),
-            "updated" => ("Updated", "success", action?.ResponseSummary ?? "Fortnox draft was updated."),
-            "bookkeeping_requested" => ("Bookkeeping requested", "warning", action?.ResponseSummary ?? "Bookkeeping has been requested in Fortnox."),
-            "booked" => ("Booked", "success", action?.ResponseSummary ?? "Supplier invoice was booked in Fortnox."),
-            "failed" => ("Failed", "danger", action?.ResponseSummary ?? "The Fortnox draft action failed. You can retry while the invoice is still editable."),
-            _ => ("Draft", "neutral", isEditableDraft
-                ? "Update corrected fields in Fortnox, or bookkeep the supplier invoice when it is ready."
-                : "Fortnox draft actions are available only while the supplier invoice is still editable.")
+            "update_pending" => (FinanceText["UpdatePending"].Value, "warning", action?.ResponseSummary ?? FinanceText["FortnoxDraftUpdateHasBeenRequested"].Value),
+            "updated" => (FinanceText["Updated"].Value, "success", action?.ResponseSummary ?? FinanceText["FortnoxDraftWasUpdated"].Value),
+            "bookkeeping_requested" => (FinanceText["BookkeepingRequested"].Value, "warning", action?.ResponseSummary ?? FinanceText["BookkeepingHasBeenRequestedInFortnox"].Value),
+            "booked" => (FinanceText["OverviewBooked"].Value, "success", action?.ResponseSummary ?? FinanceText["SupplierInvoiceWasBookedInFortnox"].Value),
+            "failed" => (FinanceText["AuditPackagesUiFailed"].Value, "danger", action?.ResponseSummary ?? FinanceText["TheFortnoxDraftActionFailedYouCan"].Value),
+            _ => (FinanceText["Value_draft"].Value, "neutral", isEditableDraft
+                ? FinanceText["UpdateCorrectedFieldsInFortnoxOrBookkeep"].Value
+                : FinanceText["FortnoxDraftActionsAreAvailableOnlyWhile"].Value)
         };
 
         var canUpdate = isEditableDraft && status is "" or "draft" or "failed";
@@ -1569,24 +1747,24 @@ public partial class BillsPage : FinancePageBase
 
         var cancellationPresentation = cancellationStatus switch
         {
-            "cancellation_requested" when isCancellationApproved => ("Cancellation approved", "warning", "Cancellation is approved. Run the action to update Fortnox.", canCancelBase),
-            "cancellation_requested" => ("Approval requested", "warning", cancellation?.ResponseSummary ?? "Cancellation approval is pending. Fortnox has not been changed.", false),
-            "cancelled" => ("Cancelled", "success", cancellation?.ResponseSummary ?? "Supplier invoice was cancelled in Fortnox.", false),
-            "cancellation_failed" => ("Cancellation failed", "danger", cancellation?.ResponseSummary ?? "Cancellation failed. You can retry while the invoice is still eligible.", canCancelBase),
-            _ => ("Not cancelled", "neutral", canCancelBase
-                ? "Cancel this supplier invoice in Fortnox when it should be voided."
-                : "Cancellation is available only for unpaid, uncredited supplier invoices.", canCancelBase)
+            "cancellation_requested" when isCancellationApproved => (FinanceText["CancellationApproved"].Value, "warning", FinanceText["CancellationIsApprovedRunTheActionTo"].Value, canCancelBase),
+            "cancellation_requested" => (FinanceText["FinanceScreenApprovalRequested"].Value, "warning", cancellation?.ResponseSummary ?? FinanceText["CancellationApprovalIsPendingFortnoxHasNot"].Value, false),
+            "cancelled" => (FinanceText["ReportingStatus_cancelled"].Value, "success", cancellation?.ResponseSummary ?? FinanceText["SupplierInvoiceWasCancelledInFortnox"].Value, false),
+            "cancellation_failed" => (FinanceText["CancellationFailed"].Value, "danger", cancellation?.ResponseSummary ?? FinanceText["CancellationFailedYouCanRetryWhileThe"].Value, canCancelBase),
+            _ => (FinanceText["NotCancelled"].Value, "neutral", canCancelBase
+                ? FinanceText["CancelThisSupplierInvoiceInFortnoxWhen"].Value
+                : FinanceText["CancellationIsAvailableOnlyForUnpaidUncredited"].Value, canCancelBase)
         };
 
         var creditNotePresentation = creditNoteStatus switch
         {
-            "credit_note_requested" when isCreditNoteApproved => ("Credit note approved", "warning", "Credit note creation is approved. Run the action to update Fortnox.", canCreditNoteBase),
-            "credit_note_requested" => ("Approval requested", "warning", creditNote?.ResponseSummary ?? "Credit note approval is pending. Fortnox has not been changed.", false),
-            "credit_note_created" => ("Credit note created", "success", creditNote?.ResponseSummary ?? "Supplier credit note was created in Fortnox.", false),
-            "credit_note_failed" => ("Credit note failed", "danger", creditNote?.ResponseSummary ?? "Credit note creation failed. You can retry.", canCreditNoteBase),
-            _ => ("No credit note", "neutral", canCreditNoteBase
-                ? "Create a linked supplier credit note for a correction, duplicate, refund, or overbilling case."
-                : "Credit note creation is available only for active supplier invoices that are not already credited.", canCreditNoteBase)
+            "credit_note_requested" when isCreditNoteApproved => (FinanceText["CreditNoteApproved"].Value, "warning", FinanceText["CreditNoteCreationIsApprovedRunThe"].Value, canCreditNoteBase),
+            "credit_note_requested" => (FinanceText["FinanceScreenApprovalRequested"].Value, "warning", creditNote?.ResponseSummary ?? FinanceText["CreditNoteApprovalIsPendingFortnoxHas"].Value, false),
+            "credit_note_created" => (FinanceText["CreditNoteCreated"].Value, "success", creditNote?.ResponseSummary ?? FinanceText["SupplierCreditNoteWasCreatedInFortnox"].Value, false),
+            "credit_note_failed" => (FinanceText["CreditNoteFailed"].Value, "danger", creditNote?.ResponseSummary ?? FinanceText["CreditNoteCreationFailedYouCanRetry"].Value, canCreditNoteBase),
+            _ => (FinanceText["NoCreditNote"].Value, "neutral", canCreditNoteBase
+                ? FinanceText["CreateALinkedSupplierCreditNoteFor"].Value
+                : FinanceText["CreditNoteCreationIsAvailableOnlyFor"].Value, canCreditNoteBase)
         };
 
         return new SupplierInvoiceCorrectionActionsViewModel(
@@ -1607,7 +1785,9 @@ public partial class BillsPage : FinancePageBase
             creditNote?.ApprovedUtc,
             creditNote?.CompletedUtc,
             creditNote?.CreditNoteBillId,
-            creditNote?.ProviderCreditNoteNumber);
+            creditNote?.ProviderCreditNoteNumber,
+            cancellationStatus == "cancellation_requested" && !isCancellationApproved ? cancellation?.ApprovalRequestId : null,
+            creditNoteStatus == "credit_note_requested" && !isCreditNoteApproved ? creditNote?.ApprovalRequestId : null);
     }
 
     private SupplierInvoiceEnrichmentViewModel BuildEnrichmentViewModel(SupplierInvoiceEnrichmentActionResponse? action)
@@ -1615,10 +1795,10 @@ public partial class BillsPage : FinancePageBase
         if (action is null)
         {
             return new SupplierInvoiceEnrichmentViewModel(
-                "Not suggested",
+                FinanceText["NotSuggested"].Value,
                 "neutral",
-                "Laura can suggest coding, supplier data, comments, and reconciliation checks for this bill.",
-                "No suggestion yet.",
+                FinanceText["LauraCanSuggestCodingSupplierDataComments"].Value,
+                FinanceText["NoSuggestionYet"].Value,
                 [],
                 [],
                 true,
@@ -1633,13 +1813,13 @@ public partial class BillsPage : FinancePageBase
         var status = NormalizeStatusToken(action.Status);
         var presentation = status switch
         {
-            "awaiting_approval" => ("Awaiting approval", "warning", "Laura's enrichment suggestions are waiting for approval before Fortnox can be updated."),
-            "approved" => ("Approved", "success", "Laura's enrichment suggestions are approved and ready to sync to Fortnox."),
-            "sync_requested" => ("Sync requested", "warning", "Fortnox enrichment sync is in progress or waiting for provider confirmation."),
-            "synced" => ("Synced", "success", action.ResponseSummary ?? "Supported enrichment changes were synced to Fortnox."),
-            "failed" => ("Sync failed", "danger", action.ResponseSummary ?? "Fortnox enrichment sync failed. You can retry after reviewing the details."),
-            "reconciliation_warning" => ("Needs review", "danger", "Reconciliation found warnings that should be reviewed."),
-            _ => ("Not suggested", "neutral", "Laura can suggest coding, supplier data, comments, and reconciliation checks for this bill.")
+            "awaiting_approval" => (FinanceText["AwaitingApproval"].Value, "warning", FinanceText["LauraSEnrichmentSuggestionsAreWaitingFor"].Value),
+            "approved" => (FinanceText["TreasuryApproved"].Value, "success", FinanceText["LauraSEnrichmentSuggestionsAreApprovedAnd"].Value),
+            "sync_requested" => (FinanceText["SyncRequested"].Value, "warning", FinanceText["FortnoxEnrichmentSyncIsInProgressOr"].Value),
+            "synced" => (FinanceText["Synced"].Value, "success", action.ResponseSummary ?? FinanceText["SupportedEnrichmentChangesWereSyncedToFortnox"].Value),
+            "failed" => (FinanceText["SyncFailed"].Value, "danger", action.ResponseSummary ?? FinanceText["FortnoxEnrichmentSyncFailedYouCanRetry"].Value),
+            "reconciliation_warning" => (FinanceText["NeedsReview"].Value, "danger", FinanceText["ReconciliationFoundWarningsThatShouldBeReviewed"].Value),
+            _ => (FinanceText["NotSuggested"].Value, "neutral", FinanceText["LauraCanSuggestCodingSupplierDataComments"].Value)
         };
 
         return new SupplierInvoiceEnrichmentViewModel(
@@ -1664,11 +1844,11 @@ public partial class BillsPage : FinancePageBase
         var comment = ReadJsonString(suggestion, "comment");
         if (!string.IsNullOrWhiteSpace(account))
         {
-            return $"Laura suggests account {account}. {comment}";
+            return FinanceText["LauraSuggestsAccount01", account, comment].Value;
         }
 
         return string.IsNullOrWhiteSpace(comment)
-            ? "No enrichment suggestion has been generated yet."
+            ? FinanceText["NoEnrichmentSuggestionHasBeenGeneratedYet"].Value
             : comment;
     }
 
@@ -1677,12 +1857,12 @@ public partial class BillsPage : FinancePageBase
         var items = new List<string>();
         var coding = suggestion?["coding"] as JsonObject;
         var supplier = suggestion?["supplier"] as JsonObject;
-        AddIfPresent(items, "Ledger account", ReadJsonString(coding, "ledgerAccount"));
-        AddIfPresent(items, "Cost center", ReadJsonString(coding, "costCenter"));
-        AddIfPresent(items, "Project", ReadJsonString(coding, "project"));
-        AddIfPresent(items, "Supplier number", ReadJsonString(supplier, "supplierNumber"));
-        AddIfPresent(items, "Supplier VAT/org number", ReadJsonString(supplier, "vatOrTaxId"));
-        AddIfPresent(items, "Supplier email", ReadJsonString(supplier, "email"));
+        AddIfPresent(items, FinanceText["LedgerAccount"].Value, ReadJsonString(coding, "ledgerAccount"));
+        AddIfPresent(items, FinanceText["PlanningUiCostCenter"].Value, ReadJsonString(coding, "costCenter"));
+        AddIfPresent(items, FinanceText["Project"].Value, ReadJsonString(coding, "project"));
+        AddIfPresent(items, FinanceText["SupplierNumber"].Value, ReadJsonString(supplier, "supplierNumber"));
+        AddIfPresent(items, FinanceText["SupplierVATOrgNumber"].Value, ReadJsonString(supplier, "vatOrTaxId"));
+        AddIfPresent(items, FinanceText["SupplierEmail"].Value, ReadJsonString(supplier, "email"));
         return items;
     }
 
@@ -1755,17 +1935,17 @@ public partial class BillsPage : FinancePageBase
 
         return NormalizeStatusToken(proposal.Status) switch
         {
-            "awaiting_approval" => new("Payment approval", "warning"),
-            "ready_for_payment" when exportStatus == "export_requested" && exportMode == "prepare_payment_file" => new("Manual payment file", "warning"),
-            "ready_for_payment" when exportStatus == "export_requested" => new("Register in Fortnox", "warning"),
-            "exported" when NeedsFortnoxBookkeep(proposal) => new("Finalize payment", "warning"),
-            "ready_for_payment" when exportStatus == "exported" && exportMode == "prepare_payment_file" => new("Payment file ready", "success"),
-            "ready_for_payment" when exportStatus == "exported" => new("Payment registered", "success"),
-            "ready_for_payment" => new("Ready to pay", "success"),
-            "rejected" => new("Payment rejected", "danger"),
-            "cancelled" => new("Payment cancelled", "neutral"),
-            "exported" => new("Payment registered", "info"),
-            _ => new("Payment draft", "neutral")
+            "awaiting_approval" => new(FinanceText["PaymentApproval"].Value, "warning"),
+            "ready_for_payment" when exportStatus == "export_requested" && exportMode == "prepare_payment_file" => new(FinanceText["ManualPaymentFile"].Value, "warning"),
+            "ready_for_payment" when exportStatus == "export_requested" => new(FinanceText["RegisterInFortnox"].Value, "warning"),
+            "exported" when NeedsFortnoxBookkeep(proposal) => new(FinanceText["FinalizePayment"].Value, "warning"),
+            "ready_for_payment" when exportStatus == "exported" && exportMode == "prepare_payment_file" => new(FinanceText["PaymentFileReady"].Value, "success"),
+            "ready_for_payment" when exportStatus == "exported" => new(FinanceText["PaymentRegistered"].Value, "success"),
+            "ready_for_payment" => new(FinanceText["ReadyToPay"].Value, "success"),
+            "rejected" => new(FinanceText["PaymentRejected"].Value, "danger"),
+            "cancelled" => new(FinanceText["PaymentCancelled"].Value, "neutral"),
+            "exported" => new(FinanceText["PaymentRegistered"].Value, "info"),
+            _ => new(FinanceText["PaymentDraft"].Value, "neutral")
         };
     }
 
@@ -1779,14 +1959,14 @@ public partial class BillsPage : FinancePageBase
         var latest = actions.OrderByDescending(x => x.UpdatedUtc).FirstOrDefault();
         return NormalizeStatusToken(latest?.Status) switch
         {
-            "cancellation_requested" when latest?.ApprovedUtc is not null => new("Cancellation approved", "warning"),
-            "cancellation_requested" => new("Approval requested", "warning"),
-            "cancelled" => new("Cancelled in Fortnox", "success"),
-            "cancellation_failed" => new("Cancellation failed", "danger"),
-            "credit_note_requested" when latest?.ApprovedUtc is not null => new("Credit note approved", "warning"),
-            "credit_note_requested" => new("Approval requested", "warning"),
-            "credit_note_created" => new("Credit note created", "success"),
-            "credit_note_failed" => new("Credit note failed", "danger"),
+            "cancellation_requested" when latest?.ApprovedUtc is not null => new(FinanceText["CancellationApproved"].Value, "warning"),
+            "cancellation_requested" => new(FinanceText["FinanceScreenApprovalRequested"].Value, "warning"),
+            "cancelled" => new(FinanceText["CancelledInFortnox"].Value, "success"),
+            "cancellation_failed" => new(FinanceText["CancellationFailed"].Value, "danger"),
+            "credit_note_requested" when latest?.ApprovedUtc is not null => new(FinanceText["CreditNoteApproved"].Value, "warning"),
+            "credit_note_requested" => new(FinanceText["FinanceScreenApprovalRequested"].Value, "warning"),
+            "credit_note_created" => new(FinanceText["CreditNoteCreated"].Value, "success"),
+            "credit_note_failed" => new(FinanceText["CreditNoteFailed"].Value, "danger"),
             _ => null
         };
     }
@@ -1800,19 +1980,19 @@ public partial class BillsPage : FinancePageBase
 
         return NormalizeStatusToken(action.Status) switch
         {
-            "awaiting_approval" => new("Enrichment approval", "warning"),
-            "approved" => new("Ready to sync", "success"),
-            "sync_requested" => new("Sync requested", "warning"),
-            "synced" => new("Enriched", "success"),
-            "failed" => new("Enrichment failed", "danger"),
-            "reconciliation_warning" => new("Reconcile warning", "danger"),
+            "awaiting_approval" => new(FinanceText["EnrichmentApproval"].Value, "warning"),
+            "approved" => new(FinanceText["ReadyToSync"].Value, "success"),
+            "sync_requested" => new(FinanceText["SyncRequested"].Value, "warning"),
+            "synced" => new(FinanceText["Enriched"].Value, "success"),
+            "failed" => new(FinanceText["EnrichmentFailed"].Value, "danger"),
+            "reconciliation_warning" => new(FinanceText["ReconcileWarning"].Value, "danger"),
             _ => null
         };
     }
 
     private bool CanRequestPaymentProposalAfter(PaymentProposalViewModel? proposal) =>
         proposal is null ||
-        NormalizeStatusToken(proposal.StatusLabel) is "exported" or "rejected" or "cancelled";
+        NormalizeStatusToken(proposal.Status) is "exported" or "rejected" or "cancelled";
 
     private bool NeedsFortnoxBookkeep(SupplierInvoicePaymentProposalResponse proposal)
     {
@@ -1834,9 +2014,9 @@ public partial class BillsPage : FinancePageBase
         var normalizedPaid = decimal.Round(Math.Abs(paidAmount), 2, MidpointRounding.AwayFromZero);
         var normalizedTotal = decimal.Round(Math.Abs(totalAmount), 2, MidpointRounding.AwayFromZero);
         var normalizedRemaining = Math.Max(0m, decimal.Round(Math.Abs(remainingAmount), 2, MidpointRounding.AwayFromZero));
-        var summary = $"{FormatCurrency(normalizedPaid, normalizedCurrency)} paid; {FormatCurrency(normalizedRemaining, normalizedCurrency)} remaining";
+        var summary = FinanceText["0Paid1Remaining", FormatCurrency(normalizedPaid, normalizedCurrency), FormatCurrency(normalizedRemaining, normalizedCurrency)].Value;
         var reason = isPartiallyPaid
-            ? $"This supplier bill is partially paid. {FormatCurrency(normalizedPaid, normalizedCurrency)} has been paid and {FormatCurrency(normalizedRemaining, normalizedCurrency)} remains to pay."
+            ? FinanceText["ThisSupplierBillIsPartiallyPaid0", FormatCurrency(normalizedPaid, normalizedCurrency), FormatCurrency(normalizedRemaining, normalizedCurrency)].Value
             : summary;
 
         return new BillPaymentSummaryViewModel(
@@ -1860,39 +2040,39 @@ public partial class BillsPage : FinancePageBase
         var values = ParseProviderStatus(providerStatus);
         if (values.Count == 0)
         {
-            return [new BillSourceDetailViewModel("Provider status", FormatStatusLabel(providerStatus))];
+            return [new BillSourceDetailViewModel(FinanceText["ProviderStatus"].Value, FormatStatusLabel(providerStatus))];
         }
 
         var details = new List<BillSourceDetailViewModel>();
         if (TryGetBool(values, "booked", out var booked))
         {
-            details.Add(new BillSourceDetailViewModel("Fortnox posting", booked ? "Booked" : "Not booked"));
+            details.Add(new BillSourceDetailViewModel(FinanceText["FortnoxPosting"].Value, booked ? FinanceText["OverviewBooked"].Value : FinanceText["NotBooked"].Value));
         }
 
         if (TryGetBool(values, "cancelled", out var cancelled) && cancelled)
         {
-            details.Add(new BillSourceDetailViewModel("Fortnox state", "Cancelled"));
+            details.Add(new BillSourceDetailViewModel(FinanceText["FortnoxState"].Value, FinanceText["ReportingStatus_cancelled"].Value));
         }
 
         if (TryGetBool(values, "credit", out var credit) && credit)
         {
-            details.Add(new BillSourceDetailViewModel("Fortnox type", "Credit bill"));
+            details.Add(new BillSourceDetailViewModel(FinanceText["FortnoxType"].Value, FinanceText["CreditBill"].Value));
         }
 
         if (TryGetBool(values, "fullyPaid", out var fullyPaid))
         {
-            details.Add(new BillSourceDetailViewModel("Payment in Fortnox", fullyPaid ? "Fully paid" : "Not fully paid"));
+            details.Add(new BillSourceDetailViewModel(FinanceText["PaymentInFortnox"].Value, fullyPaid ? FinanceText["FullyPaid"].Value : FinanceText["NotFullyPaid"].Value));
         }
 
         if (values.TryGetValue("balance", out var balanceValue) &&
             decimal.TryParse(balanceValue, NumberStyles.Number, CultureInfo.InvariantCulture, out var balance))
         {
-            details.Add(new BillSourceDetailViewModel("Balance in Fortnox", FormatCurrency(balance, currency)));
+            details.Add(new BillSourceDetailViewModel(FinanceText["BalanceInFortnox"].Value, FormatCurrency(balance, currency)));
         }
 
         if (TryGetBool(values, "sent", out var sent))
         {
-            details.Add(new BillSourceDetailViewModel("Sent status", sent ? "Sent" : "Not sent"));
+            details.Add(new BillSourceDetailViewModel(FinanceText["SentStatus"].Value, sent ? FinanceText["Sent"].Value : FinanceText["NotSent"].Value));
         }
 
         return details;
@@ -2033,15 +2213,15 @@ public partial class BillsPage : FinancePageBase
             return new PaidExpensePostingViewModel(
                 availability.CanPost,
                 string.IsNullOrWhiteSpace(availability.StatusLabel)
-                    ? availability.CanPost ? "Ready to post" : "Not ready"
+                    ? availability.CanPost ? FinanceText["ReadyToPost"].Value : FinanceText["NotReady"].Value
                     : availability.StatusLabel,
                 string.IsNullOrWhiteSpace(availability.StatusTone)
                     ? availability.CanPost ? "success" : "warning"
                     : availability.StatusTone,
                 string.IsNullOrWhiteSpace(availability.Message)
                     ? availability.CanPost
-                        ? "Laura can post this paid supplier bill as an expense."
-                        : "Resolve the listed items before Laura posts this expense."
+                        ? FinanceText["LauraCanPostThisPaidSupplierBill"].Value
+                        : FinanceText["ResolveTheListedItemsBeforeLauraPosts"].Value
                     : availability.Message,
                 availability.AccountCode,
                 availability.BlockingReasons ?? []);
@@ -2049,9 +2229,9 @@ public partial class BillsPage : FinancePageBase
 
         return new PaidExpensePostingViewModel(
             false,
-            "Not ready",
+            FinanceText["NotReady"].Value,
             "warning",
-            "Expense posting eligibility is unavailable. Refresh the bill before posting.",
+            FinanceText["ExpensePostingEligibilityIsUnavailableRefreshThe"].Value,
             null,
             []);
     }
@@ -2073,59 +2253,59 @@ public partial class BillsPage : FinancePageBase
 
         if (kind == "supplier_credit_note")
         {
-            return new("Credit note", "info");
+            return new(FinanceText["OverviewCreditNote"].Value, "info");
         }
 
         if (posting == "cancelled" || fallback is "void" or "cancelled" or "canceled")
         {
-            return new("Cancelled", "neutral");
+            return new(FinanceText["ReportingStatus_cancelled"].Value, "neutral");
         }
 
         if (forcePartiallyPaid)
         {
-            return new("Partially paid", "warning");
+            return new(FinanceText["OverviewPartiallyPaid"].Value, "warning");
         }
 
         if (forcePaid)
         {
-            return new("Paid", "success");
+            return new(FinanceText["OverviewPaid"].Value, "success");
         }
 
         if (settlement == "paid" || fallback == "paid")
         {
-            return new("Paid", "success");
+            return new(FinanceText["OverviewPaid"].Value, "success");
         }
 
         if (settlement == "partially_paid")
         {
-            return new("Partially paid", "warning");
+            return new(FinanceText["OverviewPartiallyPaid"].Value, "warning");
         }
 
         if (settlement == "credited")
         {
-            return new("Credited", "info");
+            return new(FinanceText["OverviewCredited"].Value, "info");
         }
 
         if (due == "overdue" || fallback == "overdue")
         {
-            return new("Overdue", "danger");
+            return new(FinanceText["ComplianceUiOverdue"].Value, "danger");
         }
 
         if (posting == "draft" || fallback is "draft" or "open")
         {
-            return new("Draft", "neutral");
+            return new(FinanceText["Value_draft"].Value, "neutral");
         }
 
         if (posting == "booked" || fallback == "approved")
         {
-            return new("Booked", "success");
+            return new(FinanceText["OverviewBooked"].Value, "success");
         }
 
         return fallback switch
         {
-            "pending_approval" or "pending" or "approval_pending" => new("Pending approval", "info"),
-            "problem" or "failed" => new("Overdue", "danger"),
-            _ => new(string.IsNullOrWhiteSpace(fallbackStatus) ? "Unknown" : FormatStatusLabel(fallbackStatus), "neutral")
+            "pending_approval" or "pending" or "approval_pending" => new(FinanceText["PendingApproval"].Value, "info"),
+            "problem" or "failed" => new(FinanceText["ComplianceUiOverdue"].Value, "danger"),
+            _ => new(string.IsNullOrWhiteSpace(fallbackStatus) ? FinanceText["Unknown"].Value : FormatStatusLabel(fallbackStatus), "neutral")
         };
     }
 
@@ -2135,8 +2315,8 @@ public partial class BillsPage : FinancePageBase
     private string FormatDocumentKind(string? value) =>
         NormalizeStatusToken(value) switch
         {
-            "supplier_credit_note" => "Credit note",
-            "supplier_invoice" => "Supplier invoice",
+            "supplier_credit_note" => FinanceText["OverviewCreditNote"].Value,
+            "supplier_invoice" => FinanceText["SupplierInvoice"].Value,
             _ => FormatStatusLabel(value)
         };
 
@@ -2145,10 +2325,9 @@ public partial class BillsPage : FinancePageBase
         var normalized = status?.Trim().ToLowerInvariant().Replace("-", "_", StringComparison.Ordinal) ?? string.Empty;
         return normalized switch
         {
-            "pending_approval" or "approval_pending" => "Pending approval",
-            "approved" => "Booked",
-            "paid" => "Approved",
-            _ => "Not required"
+            "pending_approval" or "approval_pending" => FinanceText["PendingApproval"].Value,
+            "approved" or "paid" or "booked" => FinanceText["TreasuryApproved"].Value,
+            _ => FinanceText["NotRequired"].Value
         };
     }
 
@@ -2179,7 +2358,8 @@ public partial class BillsPage : FinancePageBase
         string IconTone,
         string? ReviewBadgeLabel,
         string ReviewBadgeTone,
-        bool IsSelected);
+        bool IsSelected,
+        string Source);
 
     private sealed record BillDetailViewModel(
         string DisplayBillNumber,
@@ -2241,12 +2421,8 @@ public partial class BillsPage : FinancePageBase
         string ExportActionLabel,
         string? ExportProviderKey,
         string? ExportResponseSummary,
-        DateTime? ExportRequestedUtc)
-    {
-        public bool NeedsFortnoxBookkeep =>
-            ExportStatus == "exported" &&
-            ExportLabel == "Finalize in Fortnox";
-    }
+        DateTime? ExportRequestedUtc,
+        bool NeedsFortnoxBookkeep);
 
     private sealed record ProgressDefinition(
         string Key,
@@ -2256,18 +2432,6 @@ public partial class BillsPage : FinancePageBase
         string SupportingText,
         bool Blocked = false,
         bool Failed = false);
-
-    private static class ProgressKeys
-    {
-        public const string Received = "received";
-        public const string Checked = "checked";
-        public const string Supplier = "supplier";
-        public const string BillApproval = "bill_approval";
-        public const string Fortnox = "fortnox";
-        public const string PaymentApproval = "payment_approval";
-        public const string PaymentRegistration = "payment_registration";
-        public const string Settled = "settled";
-    }
 
     private sealed record SourceDocumentAttachmentViewModel(
         string StatusLabel,
@@ -2315,7 +2479,9 @@ public partial class BillsPage : FinancePageBase
         DateTime? CreditNoteApprovedUtc,
         DateTime? CreditNoteCompletedUtc,
         Guid? CreditNoteBillId,
-        string? ProviderCreditNoteNumber);
+        string? ProviderCreditNoteNumber,
+        Guid? CancellationApprovalId,
+        Guid? CreditNoteApprovalId);
 
     private sealed record SupplierInvoiceEnrichmentViewModel(
         string StatusLabel,

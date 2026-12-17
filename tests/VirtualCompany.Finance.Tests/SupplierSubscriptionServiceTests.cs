@@ -1,8 +1,11 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Text.Json.Nodes;
+using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Auth;
+using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
@@ -38,6 +41,183 @@ public sealed class SupplierSubscriptionServiceTests
             amountTolerance: amountTolerance,
             dateToleranceDays: dateToleranceDays,
             cadence: cadence));
+    }
+
+    [Fact]
+    public async Task Laura_previews_matches_without_creating_records_and_uses_tenant_owned_bills()
+    {
+        await using var fixture = await SupplierSubscriptionFixture.CreateAsync();
+        var company = Guid.NewGuid();
+        var foreign = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        await fixture.SeedCompanySupplierBillAndSubscriptionAsync(company, Guid.NewGuid(), billId, active: true);
+        await fixture.SeedCompanySupplierBillAndSubscriptionAsync(foreign, Guid.NewGuid(), Guid.NewGuid(), active: true);
+        var service = fixture.CreateService();
+
+        var preview = await service.PreviewBillAsync(new(company, billId), default);
+
+        Assert.False(preview.Recorded.HasContext);
+        Assert.True(Assert.Single(preview.Candidates).WithinAutomaticThreshold);
+        Assert.Empty(await fixture.DbContext.SupplierSubscriptionBillMatches.IgnoreQueryFilters().ToArrayAsync());
+        var denied = await service.PreviewBillAsync(new(foreign, billId), default);
+        Assert.Equal("not_found", denied.Recorded.Status);
+        Assert.Empty(denied.Candidates);
+    }
+
+    [Fact]
+    public async Task Expected_charges_remain_separate_from_a_linked_payable_and_other_currencies()
+    {
+        await using var fixture = await SupplierSubscriptionFixture.CreateAsync();
+        var company = Guid.NewGuid();
+        var supplier = Guid.NewGuid();
+        var foreignCompany = Guid.NewGuid();
+        var foreignSupplier = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        await fixture.SeedCompanySupplierBillAndSubscriptionAsync(company, supplier, billId, active: false);
+        await fixture.SeedCompanySupplierBillAndSubscriptionAsync(foreignCompany, foreignSupplier, Guid.NewGuid(), active: true);
+        var asOf = new DateOnly(2026, 1, 31);
+        var through = new DateOnly(2026, 2, 20);
+        var retained = CreateSubscription(company, supplier, "Already invoiced", nextExpectedBillDateUtc: new DateTime(2026, 2, 2, 0, 0, 0, DateTimeKind.Utc),
+            status: SupplierSubscriptionStatuses.Active);
+        var future = CreateSubscription(company, supplier, "Expected renewal", nextExpectedBillDateUtc: new DateTime(2026, 2, 5, 0, 0, 0, DateTimeKind.Utc),
+            expectedAmount: 75m, status: SupplierSubscriptionStatuses.Active);
+        var foreign = CreateSubscription(foreignCompany, foreignSupplier, "Foreign renewal", nextExpectedBillDateUtc: new DateTime(2026, 2, 5, 0, 0, 0, DateTimeKind.Utc),
+            status: SupplierSubscriptionStatuses.Active);
+        fixture.DbContext.SupplierSubscriptions.AddRange(retained, future, foreign);
+        await fixture.DbContext.SaveChangesAsync();
+        var subscriptions = fixture.CreateService();
+        await subscriptions.LinkReceiptEvidenceAsync(new(company, retained.Id, billId, "Linked invoice evidence", Guid.NewGuid(), "Reviewer"), default);
+        var report = new FinanceOperationalReportDto(company, asOf, asOf.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            through, "UTC", "fixture", "Booked", "Forecast", "SEK", null, [],
+            [new(billId, "bill", "BILL-1", "Supplier", asOf.AddDays(10).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                0, "current", 100m, "SEK", "booked", asOf.ToDateTime(TimeOnly.MinValue), "")],
+            [new("SEK", 0m, 0m, 100m, 0m, 1_000m, 0m, 100m, 900m)], [], []);
+        var agent = fixture.CreateAgent(report);
+        var projection = await agent.ProjectExpectedChargesAsync(report, null, default);
+        var expected = Assert.Single(projection.Items);
+        Assert.Equal(future.Id, expected.SubscriptionId);
+        Assert.Equal(75m, expected.Amount);
+        Assert.Equal("SEK", expected.Currency);
+        Assert.Equal(new DateOnly(2026, 2, 5), expected.ExpectedDate);
+        Assert.Contains($"subscriptionId={future.Id:D}", expected.Path, StringComparison.Ordinal);
+        Assert.Equal(1, projection.AlreadyRecordedCount);
+        Assert.Empty((await agent.ProjectExpectedChargesAsync(report with { CurrencyFilter = "USD" }, null, default)).Items);
+        Assert.True((await agent.ProjectExpectedChargesAsync(report with { AsOfDate = asOf.AddDays(-1) }, null, default)).HistoricalCutoff);
+
+        var output = await agent.ExecuteAsync(new(SupplierSubscriptionAgentToolIds.ForecastCharges,
+            new(company, Guid.NewGuid(), Guid.NewGuid(), ToolActionType.Read, "finance"),
+            new Dictionary<string, JsonNode?> { ["currency"] = "SEK" }), default);
+        Assert.True(output.Success);
+        var totals = Assert.Single(output.Data["result"]!["currencies"]!.AsArray());
+        Assert.Equal(100m, totals!["recordedExpectedOutflows"]!.GetValue<decimal>());
+        Assert.Equal(825m, totals["subscriptionAdjustedEndingCash"]!.GetValue<decimal>());
+
+        var review = new InternalToolExecutionRequest(SupplierSubscriptionAgentToolIds.PreviewChange,
+            new(company, Guid.NewGuid(), Guid.NewGuid(), ToolActionType.Recommend, "finance", ActorUserId: Guid.NewGuid()),
+            new Dictionary<string, JsonNode?> { ["subscriptionId"] = future.Id.ToString("D"),
+                ["expectedUpdatedUtc"] = future.UpdatedUtc.ToUniversalTime().AddDays(-1).ToString("O"),
+                ["action"] = "amend_terms", ["reason"] = "New quote", ["terms"] = new JsonObject { ["expectedAmount"] = 80m } });
+        Assert.Equal("finance_subscription_stale_terms", (await agent.ExecuteAsync(review, default)).ErrorCode);
+        var current = review.Payload.ToDictionary(item => item.Key, item => item.Value?.DeepClone());
+        current["expectedUpdatedUtc"] = DateTime.SpecifyKind(future.UpdatedUtc, DateTimeKind.Utc).ToString("O");
+        var proposal = await agent.ExecuteAsync(review with { Payload = current }, default);
+        Assert.True(proposal.Success);
+        Assert.Equal(80m, proposal.Data["result"]?["proposed"]?["expectedAmount"]?.GetValue<decimal>());
+        Assert.Equal(75m, (await subscriptions.GetAsync(new GetSupplierSubscriptionQuery(company, future.Id), default))!.ExpectedAmount);
+    }
+
+    [Fact]
+    public async Task Approved_receipt_and_match_actions_use_exact_company_evidence_and_replay_once()
+    {
+        await using var fixture = await SupplierSubscriptionFixture.CreateAsync();
+        var db = fixture.DbContext;
+        var company = Guid.NewGuid();
+        var supplier = Guid.NewGuid();
+        var foreign = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var approver = Guid.NewGuid();
+        var agentId = Guid.NewGuid();
+        await fixture.SeedCompanySupplierBillAndSubscriptionAsync(company, supplier, billId, active: true);
+        await fixture.SeedCompanySupplierBillAndSubscriptionAsync(foreign, Guid.NewGuid(), Guid.NewGuid(), active: true);
+        var agreement = await db.SupplierSubscriptions.IgnoreQueryFilters().SingleAsync(item => item.CompanyId == company);
+        var alternative = CreateSubscription(company, supplier, "Competing agreement", status: SupplierSubscriptionStatuses.Active);
+        var bill = await db.FinanceBills.IgnoreQueryFilters().SingleAsync(item => item.Id == billId);
+        var document = new CompanyKnowledgeDocument(Guid.NewGuid(), company, "Supplier receipt", CompanyKnowledgeDocumentType.Reference,
+            "receipt-fixture", null, "receipt.pdf", "application/pdf", ".pdf", 300,
+            accessScope: new CompanyKnowledgeDocumentAccessScope(company, CompanyKnowledgeDocumentAccessScope.CompanyVisibility));
+        document.MarkScanClean();
+        db.CompanyKnowledgeDocuments.Add(document);
+        db.Entry(bill).Property(item => item.DocumentId).CurrentValue = document.Id;
+        db.SupplierSubscriptions.Add(alternative);
+        db.Users.AddRange(new User(actor, "reviewer@example.test", "Reviewer", "test", actor.ToString("N")),
+            new User(approver, "approver@example.test", "Approver", "test", approver.ToString("N")));
+        db.CompanyMemberships.AddRange(
+            new CompanyMembership(Guid.NewGuid(), company, actor, CompanyMembershipRole.Owner, CompanyMembershipStatus.Active),
+            new CompanyMembership(Guid.NewGuid(), company, approver, CompanyMembershipRole.FinanceApprover, CompanyMembershipStatus.Active));
+        db.Agents.Add(new Agent(agentId, company, "finance", "Finance agent", "Finance Manager", "Finance", null, AgentSeniority.Senior));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var service = new SupplierSubscriptionService(db, new PersistedSubscriptionAudit(db),
+            NullLogger<SupplierSubscriptionService>.Instance, new FixtureReceiptAccess());
+
+        var link = Assert.Single(await service.ReadReviewedActionsAsync(new(company, billId, agreement.Id, actor, agentId), default));
+        Assert.Equal(SupplierSubscriptionAgentToolIds.LinkReceipt, link.Action);
+        Assert.Equal(document.Id, link.DocumentId);
+        Assert.Empty(await service.ReadReviewedActionsAsync(new(foreign, billId, agreement.Id, actor, agentId), default));
+        var stale = await ApproveAsync(link);
+        var changed = await db.SupplierSubscriptions.IgnoreQueryFilters().SingleAsync(item => item.Id == agreement.Id);
+        changed.UpdateTerms(changed.Name, changed.Currency, changed.ExpectedAmount, changed.Cadence, changed.BillingDay,
+            changed.StartDateUtc, changed.NextExpectedBillDateUtc, 1m, changed.DateToleranceDays, changed.EndDateUtc,
+            changed.ContractReference, changed.Description, changed.NoticePeriodDays, changed.AutoRenews, changed.ContractDocumentId);
+        await db.SaveChangesAsync();
+        var denied = await Assert.ThrowsAsync<SupplierSubscriptionReviewedActionException>(() => service.ApplyReviewedActionAsync(stale, default));
+        Assert.Equal("finance_subscription_review_stale", denied.ReasonCode);
+        Assert.Empty(await db.SupplierSubscriptionBillMatches.IgnoreQueryFilters().ToArrayAsync());
+        var current = Assert.Single(await service.ReadReviewedActionsAsync(new(company, billId, agreement.Id, actor, agentId), default));
+        var pending = await ApproveAsync(current, approve: false);
+        Assert.Equal("finance_subscription_review_required",
+            (await Assert.ThrowsAsync<SupplierSubscriptionReviewedActionException>(() => service.ApplyReviewedActionAsync(pending, default))).ReasonCode);
+        var wrongDocument = await ApproveAsync(current with { DocumentId = Guid.NewGuid() });
+        Assert.Equal("finance_subscription_review_stale",
+            (await Assert.ThrowsAsync<SupplierSubscriptionReviewedActionException>(() => service.ApplyReviewedActionAsync(wrongDocument, default))).ReasonCode);
+        var approvedLink = await ApproveAsync(current);
+        var linked = await service.ApplyReviewedActionAsync(approvedLink, default);
+        var suggestion = Assert.Single(linked.Suggestions);
+        Assert.Equal(SupplierSubscriptionMatchMethods.ReceiptEvidence, suggestion.MatchMethod);
+        Assert.Equal(suggestion.Id, Assert.Single((await service.ApplyReviewedActionAsync(approvedLink, default)).Suggestions).Id);
+        Assert.Empty(await service.ReadReviewedActionsAsync(new(company, billId, alternative.Id, actor, agentId), default));
+
+        var confirm = Assert.Single(await service.ReadReviewedActionsAsync(new(company, billId, agreement.Id, actor, agentId), default));
+        Assert.Equal(suggestion.Id, confirm.MatchId);
+        Assert.Equal(SupplierSubscriptionAgentToolIds.ConfirmBillMatch, confirm.Action);
+        var approvedConfirm = await ApproveAsync(confirm);
+        var confirmed = await service.ApplyReviewedActionAsync(approvedConfirm, default);
+        var replay = await service.ApplyReviewedActionAsync(approvedConfirm, default);
+        Assert.Equal(suggestion.Id, confirmed.Match?.Id);
+        Assert.Equal(confirmed.Match?.Id, replay.Match?.Id);
+        Assert.Equal(2, await db.AuditEvents.IgnoreQueryFilters().CountAsync(item => item.RelatedToolExecutionAttemptId != null));
+        Assert.Single(await db.SupplierSubscriptionBillMatches.IgnoreQueryFilters().ToArrayAsync());
+
+        async Task<ApplyReviewedSupplierSubscriptionActionCommand> ApproveAsync(SupplierSubscriptionReviewedAction action, bool approve = true)
+        {
+            var args = new Dictionary<string, JsonNode?> { ["billId"] = billId.ToString("D"),
+                ["subscriptionId"] = agreement.Id.ToString("D"), ["expectedEvidenceHash"] = action.EvidenceHash };
+            if (action.MatchId is Guid matchId) args["matchId"] = matchId.ToString("D");
+            else args["documentId"] = action.DocumentId!.Value.ToString("D");
+            var attempt = new ToolExecutionAttempt(Guid.NewGuid(), company, agentId, action.Action, ToolActionType.Execute, "finance", args);
+            var approval = new ApprovalRequest(Guid.NewGuid(), company, agentId, attempt.Id, actor, action.Action,
+                ToolActionType.Execute, CompanyMembershipRole.FinanceApprover.ToStorageValue(),
+                new Dictionary<string, JsonNode?> { ["expectedEvidenceHash"] = action.EvidenceHash });
+            if (approve)
+                approval.ApproveCurrentStep(approval.CurrentActionableStep!.Id, approver, "Reviewed");
+            attempt.MarkAwaitingApproval(approval.Id, null);
+            db.ToolExecutionAttempts.Add(attempt);
+            db.ApprovalRequests.Add(approval);
+            await db.SaveChangesAsync();
+            return new(company, billId, agreement.Id, action.MatchId, action.DocumentId, action.EvidenceHash,
+                actor, agentId, approval.Id, attempt.Id);
+        }
     }
 
     [Fact]
@@ -255,6 +435,14 @@ public sealed class SupplierSubscriptionServiceTests
         public SupplierSubscriptionService CreateService() =>
             new(DbContext, Audit, NullLogger<SupplierSubscriptionService>.Instance);
 
+        public FinanceSubscriptionAgentService CreateAgent(FinanceOperationalReportDto report)
+        {
+            var service = CreateService();
+            return new(service, new SupplierSubscriptionIntakeProposalService(DbContext, service, Audit,
+                NullLogger<SupplierSubscriptionIntakeProposalService>.Instance), new RetainedReport(report), DbContext,
+                new FixedTime(report.ObservedAtUtc));
+        }
+
         public async Task SeedCompanySupplierBillAndSubscriptionAsync(Guid companyId, Guid supplierId, Guid billId, bool active, string subscriptionName = "Cloud platform")
         {
             DbContext.Companies.Add(new Company(companyId, "Test company"));
@@ -281,6 +469,17 @@ public sealed class SupplierSubscriptionServiceTests
         }
     }
 
+    private sealed class RetainedReport(FinanceOperationalReportDto report) : IFinanceOperationalReportService
+    {
+        public Task<FinanceOperationalReportDto> GetAsync(GetFinanceOperationalReportQuery query, CancellationToken token) =>
+            Task.FromResult(report);
+    }
+
+    private sealed class FixedTime(DateTime utc) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(utc);
+    }
+
     private sealed class RecordingAuditWriter : IAuditEventWriter
     {
         public List<AuditEventWriteRequest> Events { get; } = [];
@@ -289,6 +488,23 @@ public sealed class SupplierSubscriptionServiceTests
             Events.Add(auditEvent);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class PersistedSubscriptionAudit(VirtualCompanyDbContext db) : IAuditEventWriter
+    {
+        public Task WriteAsync(AuditEventWriteRequest item, CancellationToken cancellationToken)
+        {
+            db.AuditEvents.Add(new AuditEvent(Guid.NewGuid(), item.CompanyId, item.ActorType, item.ActorId,
+                item.Action, item.TargetType, item.TargetId, item.Outcome, item.RationaleSummary, item.DataSources,
+                item.Metadata, item.CorrelationId, item.OccurredUtc));
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FixtureReceiptAccess : IKnowledgeAccessPolicyEvaluator
+    {
+        public bool CanAccess(CompanyKnowledgeAccessContext accessContext, CompanyKnowledgeDocument document) =>
+            accessContext.CompanyId == document.CompanyId && accessContext.UserId.HasValue;
     }
 
     private sealed class TestCompanyContextAccessor : ICompanyContextAccessor

@@ -31,6 +31,7 @@ public sealed class CustomerCompany : ICompanyOwnedEntity
     public string Name { get; private set; } = null!;
     public string Status { get; private set; } = null!;
     public string? Website { get; private set; }
+    public string? SupportTier { get; private set; }
     public string? Industry { get; private set; }
     public DateTime CreatedUtc { get; private set; }
     public DateTime UpdatedUtc { get; private set; }
@@ -47,6 +48,12 @@ public sealed class CustomerCompany : ICompanyOwnedEntity
         Status = SalesEntityText.NormalizeRequired(status, nameof(status), 32).ToLowerInvariant();
         Website = SalesEntityText.NormalizeOptional(website, nameof(website), 256);
         Industry = SalesEntityText.NormalizeOptional(industry, nameof(industry), 120);
+        UpdatedUtc = DateTime.UtcNow;
+    }
+
+    public void SetSupportTier(string? tier)
+    {
+        SupportTier = SalesEntityText.NormalizeOptional(tier, nameof(tier), 80);
         UpdatedUtc = DateTime.UtcNow;
     }
 

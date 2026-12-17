@@ -150,8 +150,10 @@ public sealed class FinanceAccountingActionService : IFinanceAccountingActionSer
         var providerKey = period?.ProviderKey;
         if (authority is null)
         {
+            var supportedKeys = _customerDocumentAdapters.Keys.ToArray();
             providerKey = await _dbContext.FinanceIntegrationConnections.IgnoreQueryFilters().AsNoTracking()
-                .Where(x => x.CompanyId == command.CompanyId && x.Status == FinanceIntegrationConnectionStatuses.Connected)
+                .Where(x => x.CompanyId == command.CompanyId && x.Status == FinanceIntegrationConnectionStatuses.Connected &&
+                            supportedKeys.Contains(x.ProviderKey))
                 .OrderByDescending(x => x.ConnectedUtc ?? x.UpdatedUtc)
                 .Select(x => x.ProviderKey)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -193,8 +195,10 @@ public sealed class FinanceAccountingActionService : IFinanceAccountingActionSer
 
         if (configuredAuthority is null)
         {
+            var supportedKeys = _adapters.Keys.ToArray();
             var legacyConnection = await _dbContext.FinanceIntegrationConnections.IgnoreQueryFilters().AsNoTracking()
-                .Where(x => x.CompanyId == command.CompanyId && x.Status == FinanceIntegrationConnectionStatuses.Connected)
+                .Where(x => x.CompanyId == command.CompanyId && x.Status == FinanceIntegrationConnectionStatuses.Connected &&
+                            supportedKeys.Contains(x.ProviderKey))
                 .OrderByDescending(x => x.ConnectedUtc ?? x.UpdatedUtc)
                 .FirstOrDefaultAsync(cancellationToken);
             if (legacyConnection is not null)

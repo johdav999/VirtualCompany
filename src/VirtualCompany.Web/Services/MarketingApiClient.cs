@@ -1,5 +1,7 @@
+using MarketingAttributionViewModel = VirtualCompany.Application.Marketing.MarketingAttributionDto;
 using System.Net.Http.Json;
 using System.Text.Json;
+using VirtualCompany.Web.Localization.Marketing;
 
 namespace VirtualCompany.Web.Services;
 
@@ -45,6 +47,10 @@ public sealed partial class MarketingApiClient
         return response.StatusCode == System.Net.HttpStatusCode.NoContent ? null
             : await ReadAsync<MarketingDailyReviewViewModel>(response, ct);
     }
+    public Task<PrepareMarketingCampaignPortfolioViewModel> SuggestCampaignDraftAsync(Guid companyId, Guid planId,
+        VirtualCompany.Application.Marketing.MarketingCampaignDraftInputs inputs, CancellationToken ct = default) =>
+        SendAsync<VirtualCompany.Application.Marketing.MarketingCampaignDraftInputs, PrepareMarketingCampaignPortfolioViewModel>(companyId,
+            HttpMethod.Post, $"api/marketing/plans/{planId:D}/campaign-portfolio/suggest", inputs, ct);
     public Task<MarketingCampaignPortfolioProposalViewModel> PrepareCampaignPortfolioAsync(Guid companyId, Guid planId,
         PrepareMarketingCampaignPortfolioViewModel request, CancellationToken ct = default) =>
         SendAsync<PrepareMarketingCampaignPortfolioViewModel, MarketingCampaignPortfolioProposalViewModel>(companyId, HttpMethod.Post,
@@ -209,8 +215,11 @@ public sealed partial class MarketingApiClient
     public Task<MarketingJourneyViewModel> CancelJourneyAsync(Guid companyId, Guid journeyId, CancellationToken ct = default) => JourneyTransitionAsync(companyId, journeyId, "cancel", ct);
     private Task<MarketingJourneyViewModel> JourneyTransitionAsync(Guid companyId, Guid journeyId, string transition, CancellationToken ct) =>
         SendAsync<object, MarketingJourneyViewModel>(companyId, HttpMethod.Post, $"api/marketing/journeys/{journeyId:D}/{transition}", new { }, ct);
-    public Task<IReadOnlyList<MarketingCreativeAssetViewModel>> GetCreativeAssetsAsync(Guid companyId, CancellationToken ct = default) =>
-        GetAsync<IReadOnlyList<MarketingCreativeAssetViewModel>>(companyId, "api/marketing/creative-assets", ct);
+    public Task<IReadOnlyList<MarketingCreativeAssetViewModel>> GetCreativeAssetsAsync(Guid companyId, CancellationToken ct = default, Guid? campaignId = null) =>
+        GetAsync<IReadOnlyList<MarketingCreativeAssetViewModel>>(companyId, "api/marketing/creative-assets" + CampaignQuery(campaignId), ct);
+    public Task<IReadOnlyList<MarketingCreativeAssetScanViewModel>> GetLatestCreativeAssetScansAsync(Guid companyId, Guid? campaignId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MarketingCreativeAssetScanViewModel>>(companyId, "api/marketing/creative-assets/latest-scans" + CampaignQuery(campaignId), ct);
+    private static string CampaignQuery(Guid? id) => id.HasValue ? $"?campaignId={id:D}" : string.Empty;
     public Task<IReadOnlyList<MarketingCreativeAssetScanViewModel>> GetCreativeAssetScansAsync(Guid companyId, Guid assetId, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MarketingCreativeAssetScanViewModel>>(companyId, $"api/marketing/creative-assets/{assetId:D}/scans", ct);
     public Task<MarketingCreativeAssetScanViewModel> RescanCreativeAssetAsync(Guid companyId, Guid assetId, CancellationToken ct = default) =>
@@ -264,19 +273,20 @@ public sealed partial class MarketingApiClient
         }
 
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct)
-            ?? throw new MarketingApiException("The marketing API returned an empty response.");
+            ?? throw new MarketingApiException(MarketingResources.Get("ApiEmptyResponse"));
     }
 
     private static async Task<string> ReadProblemAsync(HttpResponseMessage response, CancellationToken ct)
     {
+        var fallback = string.Format(MarketingResources.Get("ApiRequestFailed"), (int)response.StatusCode);
         try
         {
             var problem = await response.Content.ReadFromJsonAsync<MarketingProblem>(JsonOptions, ct);
-            return problem?.Detail ?? problem?.Title ?? $"Marketing request failed ({(int)response.StatusCode}).";
+            return problem?.Detail ?? problem?.Title ?? fallback;
         }
         catch (JsonException)
         {
-            return $"Marketing request failed ({(int)response.StatusCode}).";
+            return fallback;
         }
     }
 
@@ -284,7 +294,7 @@ public sealed partial class MarketingApiClient
     {
         if (offline)
         {
-            throw new MarketingApiException("Marketing needs the backend API. Start the API to use live company data.");
+            throw new MarketingApiException(MarketingResources.Get("ApiOffline"));
         }
     }
 
@@ -439,9 +449,6 @@ public sealed record MarketingCreativeAssetViewModel(Guid Id, Guid AssetFamilyId
     Guid? ContentVariantId, string SourceAssetIdsJson, string ProvenanceJson, string AuditReference);
 public sealed record MarketingCreativeAssetScanViewModel(Guid Id, Guid AssetId, string Provider, string ProviderReference,
     string ScannerVersion, string Result, string ReasonCode, string EvidenceJson, DateTime ScannedUtc);
-public sealed record MarketingAttributionViewModel(Guid Id, string SubjectType, Guid SubjectId, string Model,
-    string Classification, decimal AttributedValue, string Unit, string EvidenceJson, decimal Confidence,
-    DateTime PeriodStartUtc, DateTime PeriodEndUtc, DateTime CreatedUtc);
 public sealed record MarketingEventTriggerViewModel(Guid Id, string EventType, string SourceType, string SourceId,
     int SourceVersion, string Severity, string EvidenceJson, string CorrelationId, string Status,
     Guid? OperatingRunId, Guid? RelatedTaskId, string? FailureSummary, DateTime CreatedUtc, DateTime UpdatedUtc);
@@ -486,7 +493,7 @@ public sealed record MarketingCampaignPortfolioItemViewModel(string Name, string
     string TimeZoneId, string? CommunicationLanguage, IReadOnlyList<string> Channels, string? OfferBasis,
     IReadOnlyList<string> Activities, IReadOnlyList<string> ContentNeeds, string AudienceApproach,
     string MeasurementApproach, IReadOnlyList<string> EvidenceReferences, IReadOnlyList<string> MissingEvidence,
-    IReadOnlyList<string>? TaskNeeds = null, IReadOnlyList<string>? Assumptions = null, IReadOnlyList<string>? Risks = null);
+    IReadOnlyList<string>? TaskNeeds = null, IReadOnlyList<string>? Assumptions = null, IReadOnlyList<string>? Risks = null, string? CallToAction = null);
 public sealed record PrepareMarketingCampaignPortfolioViewModel(Guid PlanId, int ExpectedPlanVersion,
     IReadOnlyList<MarketingCampaignPortfolioItemViewModel> Campaigns, string IdempotencyKey, Guid? AgentId = null);
 public sealed record MarketingPolicyDecisionViewModel(bool Allowed, string ReasonCode, string Explanation,

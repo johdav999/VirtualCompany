@@ -1,3 +1,5 @@
+using DocumentRepositorySetupAdvisor = VirtualCompany.Shared.Contracts.CompanyDocumentRepositories.DocumentRepositorySetupAdvisor;
+
 namespace VirtualCompany.Application.Documents;
 
 public sealed record ConfigureDocumentRepositoryConnectionCommand(
@@ -272,6 +274,7 @@ public interface IRemoteKnowledgeSourceAvailabilityGate
 
 public interface ICompanyDocumentRepositoryService
 {
+    Task<DocumentRepositorySetupAdvisor> PrepareSetupAdvisorAsync(Guid companyId, CancellationToken cancellationToken);
     Task<DocumentRepositoryConnectionDto> CreateAsync(Guid companyId, ConfigureDocumentRepositoryConnectionCommand command, CancellationToken cancellationToken);
     Task<DocumentRepositoryConnectionDto> UpdateAsync(Guid companyId, Guid connectionId, ConfigureDocumentRepositoryConnectionCommand command, CancellationToken cancellationToken);
     Task<IReadOnlyList<DocumentRepositoryConnectionDto>> ListAsync(Guid companyId, CancellationToken cancellationToken);

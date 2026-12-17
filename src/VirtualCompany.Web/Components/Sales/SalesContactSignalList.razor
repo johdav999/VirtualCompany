@@ -12,7 +12,7 @@ else
             <div>
                 <strong>@PlainLabel(signal.Key)</strong>
                 <span>@signal.Value</span>
-                <small>@LocalNumber.Percentage(signal.Confidence, 0) confidence - @LocalDateTime.DateTime(signal.ObservedUtc)</small>
+                <small>@SalesText["ConfidenceFormat", LocalNumber.Percentage(signal.Confidence, 0), LocalDateTime.DateTime(signal.ObservedUtc)]</small>
             </div>
         }
     </div>

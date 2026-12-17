@@ -78,6 +78,10 @@ else if (!loading && !string.IsNullOrWhiteSpace(error))
         {
             // Keep the safe start link visible when the optional resume lookup is slow.
         }
+        catch (HttpRequestException)
+        {
+            error = Text["Unavailable"];
+        }
         catch (Exception ex)
         {
             error = ex.Message;

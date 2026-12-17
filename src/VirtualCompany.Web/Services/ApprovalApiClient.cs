@@ -151,6 +151,7 @@ public sealed class ApprovalRequestViewModel
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
     public string TargetEntityType { get; set; } = string.Empty;
+    public string? ActionToolName { get; set; }
     public Guid TargetEntityId { get; set; }
     public string RequestedByActorType { get; set; } = string.Empty;
     public Guid RequestedByActorId { get; set; }
@@ -236,6 +237,7 @@ public sealed class ApprovalReviewViewModel
 public sealed class ApprovalComparisonViewModel
 {
     public string Field { get; set; } = "";
+    public string? Key { get; set; }
     public string? Before { get; set; }
     public string? Proposed { get; set; }
 }

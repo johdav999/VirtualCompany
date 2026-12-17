@@ -252,7 +252,7 @@ public sealed class InternalFinanceInvoicesController : InternalFinanceControlle
                 detail.DocumentKind,
                 detail.ProviderStatus,
                 accounting,
-                detail.Source) { IsHistoricalTestSample = detail.IsHistoricalTestSample });
+                detail.Source) { IsHistoricalTestSample = detail.IsHistoricalTestSample, PaymentContext = detail.PaymentContext });
         }
         catch (UnauthorizedAccessException)
         {

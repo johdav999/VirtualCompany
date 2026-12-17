@@ -87,7 +87,14 @@ public sealed record RequestSupplierInvoiceSourceDocumentAttachmentCommand(
     Guid BillId,
     Guid? ActorUserId,
     string ActorDisplayName,
-    string ProviderKey = FinanceIntegrationProviderKeys.Fortnox);
+    string ProviderKey = FinanceIntegrationProviderKeys.Fortnox)
+{
+    public Guid? OriginatingApprovalId { get; init; }
+    public Guid? ExpectedConnectionId { get; init; }
+    public string? ExpectedProviderInvoiceNumber { get; init; }
+    public Guid? ExpectedDocumentId { get; init; }
+    public string? ExpectedDocumentHash { get; init; }
+}
 
 public interface IFinanceSupplierInvoiceSourceDocumentAttachmentService
 {
@@ -120,6 +127,10 @@ public sealed record PostPaidSupplierBillExpenseCommand(
 
 public interface IFinanceSupplierInvoiceDraftActionService
 {
+    Task<SupplierBillFortnoxAgentReview?> ReadAgentReviewAsync(Guid companyId, Guid billId, CancellationToken cancellationToken);
+    Task<SupplierBillFortnoxAgentActionReceipt> ApplyAgentActionAsync(ApplySupplierBillFortnoxAgentActionCommand command,
+        CancellationToken cancellationToken);
+
     Task<SupplierInvoiceDraftActionDto> UpdateDraftAsync(
         UpdateSupplierInvoiceDraftCommand command,
         CancellationToken cancellationToken);

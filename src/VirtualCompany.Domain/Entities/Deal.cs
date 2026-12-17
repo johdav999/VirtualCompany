@@ -78,7 +78,39 @@ public sealed class Deal : ICompanyOwnedEntity
         UpdatedUtc = DateTime.UtcNow;
     }
 
-    public void SetAmount(decimal amount) { if (amount < 0m) throw new ArgumentOutOfRangeException(nameof(amount)); Amount = amount; UpdatedUtc = DateTime.UtcNow; }
+    public Guid? SourceInquiryId { get; private set; }
+    public int TermsVersion { get; private set; }
+    public ICollection<DealLine> Lines { get; } = new List<DealLine>();
+
+    public void LinkInquiry(WebsiteLeadSubmission source)
+    {
+        if (SourceInquiryId.HasValue || source.CompanyId != CompanyId || SourceLeadId is null || source.LeadId != SourceLeadId)
+            throw new InvalidOperationException("Invalid deal source.");
+        SourceInquiryId = source.Id;
+    }
+
+    public void ReplaceLines(IReadOnlyList<DealLine> lines)
+    {
+        if (Status != SalesStatuses.Open || lines.Count == 0 ||
+            lines.Any(x => x.CompanyId != CompanyId || x.DealId != Id || x.Currency != Currency))
+            throw new InvalidOperationException("Invalid deal lines.");
+        var total = lines.Sum(x => x.Amount);
+        if (total >= 10000000000000000m) throw new ArgumentOutOfRangeException(nameof(lines));
+        Lines.Clear();
+        foreach (var line in lines) Lines.Add(line);
+        Amount = total;
+        TermsVersion++;
+        UpdatedUtc = DateTime.UtcNow;
+    }
+
+    public void SetAmount(decimal amount)
+    {
+        if (TermsVersion != 0) throw new InvalidOperationException("Review the deal lines to change this amount.");
+        if (amount < 0m) throw new ArgumentOutOfRangeException(nameof(amount));
+        Amount = amount;
+        UpdatedUtc = DateTime.UtcNow;
+    }
+
     public void SetProbability(decimal probability) { if (probability is < 0m or > 1m) throw new ArgumentOutOfRangeException(nameof(probability), "Probability must be between 0 and 1."); Probability = probability; UpdatedUtc = DateTime.UtcNow; }
     public void SetNextStep(string? nextStep) { NextStep = SalesEntityText.NormalizeOptional(nextStep, nameof(nextStep), 500); UpdatedUtc = DateTime.UtcNow; }
 

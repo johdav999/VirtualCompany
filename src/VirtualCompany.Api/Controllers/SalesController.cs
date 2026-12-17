@@ -260,6 +260,7 @@ public sealed class SalesController : ControllerBase
             var result = await _salesOperations.ConvertLeadAsync(CompanyId(), UserId(), id, request, cancellationToken);
             return result is null ? NotFound() : Ok(result);
         }
+        catch (UnauthorizedAccessException) { return Forbid(); }
         catch (SalesValidationException ex)
         {
             return ValidationProblem(ex.Errors);
@@ -268,6 +269,18 @@ public sealed class SalesController : ControllerBase
         {
             return Problem(title: "Lead could not be converted.", detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
+    }
+
+    [HttpPut("deals/{id:guid}/lines")]
+    public async Task<ActionResult<SalesDealDetailResponse>> ReplaceLinesAsync(Guid id, [FromBody] ReplaceSalesLines request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _salesOperations.ReplaceLinesAsync(CompanyId(), UserId(), id, request, cancellationToken);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (SalesValidationException ex) { return ValidationProblem(ex.Errors); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
     }
 
     [HttpGet("pipeline")]
@@ -464,6 +477,7 @@ public sealed class SalesController : ControllerBase
             var result = await _salesOperations.MarkDealWonAsync(CompanyId(), UserId(), id, request, cancellationToken);
             return result is null ? NotFound() : Ok(result);
         }
+        catch (UnauthorizedAccessException) { return Forbid(); }
         catch (SalesValidationException ex)
         {
             return ValidationProblem(ex.Errors);

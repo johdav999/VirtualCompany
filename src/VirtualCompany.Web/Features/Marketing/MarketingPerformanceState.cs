@@ -1,10 +1,10 @@
-using VirtualCompany.Web.Services;
+using VirtualCompany.Application.Marketing;
 
 namespace VirtualCompany.Web.Features.Marketing;
 
 public sealed class MarketingPerformanceState
 {
-    public IReadOnlyList<MarketingAttributionViewModel> Attribution { get; set; } = [];
+    public IReadOnlyList<MarketingAttributionDto> Attribution { get; set; } = [];
 
 
 }

@@ -86,6 +86,18 @@ public sealed class LocalDateTimeFormatter : ILocalDateTimeFormatter
         var absolute = elapsed.Duration();
         var quantity = absolute.TotalDays >= 1 ? (int)absolute.TotalDays : absolute.TotalHours >= 1 ? (int)absolute.TotalHours : Math.Max(1, (int)absolute.TotalMinutes);
         var unit = absolute.TotalDays >= 1 ? "day" : absolute.TotalHours >= 1 ? "hour" : "minute";
+        if (Culture.TwoLetterISOLanguageName == "es")
+        {
+            var singular = unit switch { "day" => "día", "hour" => "hora", _ => "minuto" };
+            var duration = $"{quantity} {singular}{(quantity == 1 ? "" : "s")}";
+            return future ? $"dentro de {duration}" : $"hace {duration}";
+        }
+        if (Culture.TwoLetterISOLanguageName == "fr")
+        {
+            var singular = unit switch { "day" => "jour", "hour" => "heure", _ => "minute" };
+            var duration = $"{quantity} {singular}{(quantity == 1 ? "" : "s")}";
+            return future ? $"dans {duration}" : $"il y a {duration}";
+        }
         if (Culture.Name.StartsWith("sv", StringComparison.OrdinalIgnoreCase))
             return future ? $"om {quantity} {SwedishUnit(unit, quantity)}" : $"för {quantity} {SwedishUnit(unit, quantity)} sedan";
         return future ? $"in {quantity} {EnglishUnit(unit, quantity)}" : $"{quantity} {EnglishUnit(unit, quantity)} ago";
@@ -131,7 +143,7 @@ public sealed class MoneyFormatter : IMoneyFormatter
         var code = NormalizeCurrency(currencyCode);
         var culture = _context?.FormattingCulture ?? CultureInfo.CurrentCulture;
         var number = amount.ToString("N2", culture);
-        return culture.Name.StartsWith("sv", StringComparison.OrdinalIgnoreCase)
+        return culture.TwoLetterISOLanguageName is "sv" or "fr" or "es"
             ? $"{number} {code}"
             : $"{code} {number}";
     }

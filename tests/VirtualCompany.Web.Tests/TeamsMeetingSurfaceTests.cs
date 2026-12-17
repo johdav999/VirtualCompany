@@ -67,11 +67,11 @@ public sealed class TeamsMeetingSurfaceTests
         var source = Read("src", "VirtualCompany.Web", "Pages", "TeamsPresenterAdmin.razor");
         var css = Read("src", "VirtualCompany.Web", "Pages", "TeamsPresenterAdmin.razor.css");
 
-        Assert.Contains("Required access and configuration", source, StringComparison.Ordinal);
-        Assert.Contains("Production disabled", source, StringComparison.Ordinal);
-        Assert.Contains("Emergency disable company", source, StringComparison.Ordinal);
-        Assert.Contains("Not recorded — production remains disabled", source, StringComparison.Ordinal);
-        Assert.Contains("Credentials and tokens are never displayed", source, StringComparison.Ordinal);
+        Assert.Contains("WorkspaceText[\"TeamsPresenterAdminRequiredAccessAndConfiguration\"]", source, StringComparison.Ordinal);
+        Assert.Contains("TeamsText[\"AdminDisabledProduction\"]", source, StringComparison.Ordinal);
+        Assert.Contains("WorkspaceText[\"TeamsPresenterAdminEmergencyDisableCompany\"]", source, StringComparison.Ordinal);
+        Assert.Contains("TeamsText[\"AdminNoEvidence\"]", source, StringComparison.Ordinal);
+        Assert.Contains("WorkspaceText[\"TeamsPresenterAdminBackendVerifiedStateOnlyCredentialsAndTokens\"]", source, StringComparison.Ordinal);
         Assert.Contains("min-height:44px", css.Replace(" ", string.Empty), StringComparison.Ordinal);
         Assert.DoesNotContain("ClientSecret", source, StringComparison.OrdinalIgnoreCase);
     }

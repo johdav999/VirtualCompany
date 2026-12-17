@@ -43,19 +43,25 @@ public sealed class SupportCaseService : ISupportCaseService
         var cases = ApplyFilters(_dbContext.SupportCases.AsNoTracking().Where(x => x.CompanyId == companyId), query);
         var total = await cases.CountAsync(cancellationToken);
         var ordered = ApplySorting(cases, query);
+        var pendingReviews = SupportIntakeEvidenceService.PendingSenderReviews(_dbContext, companyId);
         var items = await ordered
             .Skip(Math.Max(0, query.Skip))
             .Take(Math.Clamp(query.Take, 1, 200))
             .Select(x => new
             {
                 Case = x,
+                RequiresSenderReview = pendingReviews.Any(m => m.SupportCaseId == x.Id),
+                Owner = x.AssignedAgentId != null
+                    ? _dbContext.Agents.Where(a => a.CompanyId == companyId && a.Id == x.AssignedAgentId).Select(a => a.DisplayName).FirstOrDefault()
+                    : _dbContext.CompanyMemberships.Where(m => m.CompanyId == companyId && x.AssignedUserId != null && m.UserId == x.AssignedUserId && m.User != null)
+                        .Select(m => m.User!.DisplayName).FirstOrDefault(),
                 Contact = x.ContactId == null ? null : _dbContext.Contacts.IgnoreQueryFilters().AsNoTracking().FirstOrDefault(c => c.CompanyId == companyId && c.Id == x.ContactId),
                 Customer = x.CustomerCompanyId == null ? null : _dbContext.CustomerCompanies.IgnoreQueryFilters().AsNoTracking().FirstOrDefault(c => c.CompanyId == companyId && c.Id == x.CustomerCompanyId)
             })
             .ToListAsync(cancellationToken);
 
         var summary = await BuildSummaryAsync(companyId, cancellationToken);
-        return new SupportCaseListResponse(items.Select(x => MapListItem(x.Case, x.Contact, x.Customer)).ToList(), total, summary);
+        return new SupportCaseListResponse(items.Select(x => MapListItem(x.Case, x.Contact, x.Customer) with { OwnerDisplayName = x.Owner, RequiresSenderReview = x.RequiresSenderReview }).ToList(), total, summary);
     }
 
     public async Task<SupportCaseDetailResponse?> GetCaseAsync(Guid companyId, Guid supportCaseId, CancellationToken cancellationToken)
@@ -92,7 +98,7 @@ public sealed class SupportCaseService : ISupportCaseService
 
         supportCase.Events.Add(new SupportCaseEvent(Guid.NewGuid(), companyId, supportCase.Id, SupportCaseEventTypes.Created, "Support case created.", userId == Guid.Empty ? AuditActorTypes.System : AuditActorTypes.Human, userId == Guid.Empty ? null : userId, now));
         _dbContext.SupportCases.Add(supportCase);
-        await ApplySlaAsync(companyId, supportCase, now, cancellationToken);
+        await ApplySlaAsync(supportCase, cancellationToken);
         await AddAuditAsync(companyId, userId, "support.case.created", supportCase.Id, AuditEventOutcomes.Succeeded, "Support case created.", cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return (await GetCaseAsync(companyId, supportCase.Id, cancellationToken))!;
@@ -123,16 +129,14 @@ public sealed class SupportCaseService : ISupportCaseService
         return MutateCaseAsync(companyId, userId, supportCaseId, "support.case.status_changed", SupportCaseEventTypes.StatusChanged, request.Note ?? $"Status changed to {SupportLabels.Status(normalized)}.", c => c.SetStatus(normalized), cancellationToken);
     }
 
-    public async Task<SupportCaseDetailResponse?> ChangePriorityAsync(Guid companyId, Guid userId, Guid supportCaseId, ChangeSupportPriorityRequest request, CancellationToken cancellationToken)
+    public Task<SupportCaseDetailResponse?> ChangePriorityAsync(Guid companyId, Guid userId, Guid supportCaseId, ChangeSupportPriorityRequest request, CancellationToken cancellationToken)
     {
-        var result = await MutateCaseAsync(companyId, userId, supportCaseId, "support.case.priority_changed", SupportCaseEventTypes.PriorityChanged, $"Priority changed to {SupportLabels.Priority(request.Priority)}.", c => c.SetPriority(request.Priority), cancellationToken);
-        return result is null ? null : await RecalculateSlaAsync(companyId, supportCaseId, cancellationToken);
+        return MutateCaseAsync(companyId, userId, supportCaseId, "support.case.priority_changed", SupportCaseEventTypes.PriorityChanged, $"Priority changed to {SupportLabels.Priority(request.Priority)}.", c => c.SetPriority(request.Priority), cancellationToken, "priority");
     }
 
-    public async Task<SupportCaseDetailResponse?> ChangeCategoryAsync(Guid companyId, Guid userId, Guid supportCaseId, ChangeSupportCategoryRequest request, CancellationToken cancellationToken)
+    public Task<SupportCaseDetailResponse?> ChangeCategoryAsync(Guid companyId, Guid userId, Guid supportCaseId, ChangeSupportCategoryRequest request, CancellationToken cancellationToken)
     {
-        var result = await MutateCaseAsync(companyId, userId, supportCaseId, "support.case.category_changed", SupportCaseEventTypes.Triaged, $"Category changed to {SupportLabels.Category(request.Category)}.", c => c.SetCategory(request.Category), cancellationToken);
-        return result is null ? null : await RecalculateSlaAsync(companyId, supportCaseId, cancellationToken);
+        return MutateCaseAsync(companyId, userId, supportCaseId, "support.case.category_changed", SupportCaseEventTypes.Triaged, $"Category changed to {SupportLabels.Category(request.Category)}.", c => c.SetCategory(request.Category), cancellationToken, "category");
     }
 
     public async Task<SupportCaseDetailResponse?> AssignAsync(Guid companyId, Guid userId, Guid supportCaseId, AssignSupportCaseRequest request, CancellationToken cancellationToken)
@@ -242,12 +246,20 @@ public sealed class SupportCaseService : ISupportCaseService
                         await _dbContext.CompanyKnowledgeDocuments.AsNoTracking().AnyAsync(x => x.CompanyId == companyId && x.Id == linkedId, cancellationToken);
             if (!owned) throw new SupportValidationException(new Dictionary<string, string[]> { [nameof(request.RelevantEntityIds)] = ["Every linked record must exist in this company."] });
         }
-        var resolution = new SupportCaseResolution(Guid.NewGuid(), companyId, supportCase.Id, request.Summary, request.Outcome, userId, DateTime.UtcNow, request.RootCauseCategory, request.ActionTaken, request.ReusableAnswer, request.CustomerPreferenceObservations, links.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(links), request.ReuseEligible);
-        _dbContext.SupportCaseResolutions.Add(resolution);
+        var resolvedAt = DateTime.UtcNow;
+        var linkJson = links.Length == 0 ? null : JsonSerializer.Serialize(links);
+        var previous = await _dbContext.SupportCaseResolutions.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.SupportCaseId == supportCase.Id, cancellationToken);
+        if (previous is null)
+            _dbContext.SupportCaseResolutions.Add(new SupportCaseResolution(Guid.NewGuid(), companyId, supportCase.Id, request.Summary,
+                request.Outcome, userId, resolvedAt, request.RootCauseCategory, request.ActionTaken, request.ReusableAnswer,
+                request.CustomerPreferenceObservations, linkJson, request.ReuseEligible));
+        else
+            previous.Update(request.Summary, request.Outcome, userId, resolvedAt, request.RootCauseCategory, request.ActionTaken,
+                request.ReusableAnswer, request.CustomerPreferenceObservations, linkJson, request.ReuseEligible);
         supportCase.SetStatus(SupportCaseStatuses.Resolved);
         _dbContext.SupportCaseEvents.Add(new SupportCaseEvent(Guid.NewGuid(), companyId, supportCase.Id, SupportCaseEventTypes.Resolved, "Support case resolved.", AuditActorTypes.Human, userId, DateTime.UtcNow));
         await AddAuditAsync(companyId, userId, "support.case.resolved", supportCase.Id, AuditEventOutcomes.Succeeded, request.Summary, cancellationToken);
-        var eventKey = $"support-case-resolved:v1:{supportCase.Id:N}";
+        var eventKey = previous == null ? $"support-case-resolved:v1:{supportCase.Id:N}" : $"support-case-resolved:v2:{supportCase.Id:N}:{supportCase.StateRevision}";
         var job = await _dbContext.SupportMemoryUpdateJobs.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.EventKey == eventKey, cancellationToken);
         if (job is null)
         {
@@ -293,12 +305,15 @@ public sealed class SupportCaseService : ISupportCaseService
         return await GetCaseAsync(companyId, supportCase.Id, cancellationToken);
     }
 
-    private async Task<SupportCaseDetailResponse?> MutateCaseAsync(Guid companyId, Guid userId, Guid supportCaseId, string auditAction, string eventType, string summary, Action<SupportCase> mutation, CancellationToken cancellationToken)
+    private async Task<SupportCaseDetailResponse?> MutateCaseAsync(Guid companyId, Guid userId, Guid supportCaseId, string auditAction, string eventType, string summary, Action<SupportCase> mutation, CancellationToken cancellationToken, string? changedTargetField = null)
     {
         var supportCase = await LoadCaseAsync(companyId, supportCaseId, cancellationToken);
         if (supportCase is null) return null;
         mutation(supportCase);
-        _dbContext.SupportCaseEvents.Add(new SupportCaseEvent(Guid.NewGuid(), companyId, supportCase.Id, eventType, summary, AuditActorTypes.Human, userId, DateTime.UtcNow));
+        if (changedTargetField is not null)
+            await ApplySlaAsync(supportCase, cancellationToken);
+        _dbContext.SupportCaseEvents.Add(new SupportCaseEvent(Guid.NewGuid(), companyId, supportCase.Id, eventType, summary, AuditActorTypes.Human, userId, DateTime.UtcNow,
+            changedTargetField is null ? null : new JsonObject { ["field"] = changedTargetField }));
         await AddAuditAsync(companyId, userId, auditAction, supportCase.Id, AuditEventOutcomes.Succeeded, summary, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return await GetCaseAsync(companyId, supportCase.Id, cancellationToken);
@@ -313,7 +328,7 @@ public sealed class SupportCaseService : ISupportCaseService
         if (filter.AssignedUserId is Guid userId) query = query.Where(x => x.AssignedUserId == userId);
         if (filter.ContactId is Guid contactId) query = query.Where(x => x.ContactId == contactId);
         if (filter.CustomerCompanyId is Guid customerCompanyId) query = query.Where(x => x.CustomerCompanyId == customerCompanyId);
-        if (filter.SlaRisk is bool slaRisk) query = query.Where(x => x.IsSlaRisk == slaRisk || x.IsSlaBreached == slaRisk);
+        if (filter.SlaRisk is bool slaRisk) query = query.Where(x => (x.IsSlaRisk || x.IsSlaBreached) == slaRisk);
         if (filter.CreatedFromUtc is DateTime from) query = query.Where(x => x.CreatedUtc >= from);
         if (filter.CreatedToUtc is DateTime to) query = query.Where(x => x.CreatedUtc <= to);
         if (filter.OpenOnly) query = query.Where(x => x.Status != SupportCaseStatuses.Resolved && x.Status != SupportCaseStatuses.Closed);
@@ -337,13 +352,20 @@ public sealed class SupportCaseService : ISupportCaseService
     private static IOrderedQueryable<SupportCase> ApplySorting(IQueryable<SupportCase> query, SupportCaseListQuery filter)
     {
         var descending = !string.Equals(filter.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
+        System.Linq.Expressions.Expression<Func<SupportCase, DateTime?>> deadline = x =>
+            x.Status == SupportCaseStatuses.Resolved || x.Status == SupportCaseStatuses.Closed ? null :
+            x.NextResponseDueUtc != null && (x.ResolutionDueUtc == null || x.NextResponseDueUtc < x.ResolutionDueUtc) ? x.NextResponseDueUtc :
+            x.FirstResponseSentUtc == null && x.FirstResponseDueUtc != null && (x.ResolutionDueUtc == null || x.FirstResponseDueUtc < x.ResolutionDueUtc) ? x.FirstResponseDueUtc :
+            x.ResolutionDueUtc;
+        System.Linq.Expressions.Expression<Func<SupportCase, int>> priority = x =>
+            x.Priority == SupportPriorities.Urgent ? 3 : x.Priority == SupportPriorities.High ? 2 : x.Priority == SupportPriorities.Normal ? 1 : 0;
         return filter.SortBy?.Trim().ToLowerInvariant() switch
         {
             "created" => descending ? query.OrderByDescending(x => x.CreatedUtc) : query.OrderBy(x => x.CreatedUtc),
             "updated" => descending ? query.OrderByDescending(x => x.UpdatedUtc) : query.OrderBy(x => x.UpdatedUtc),
-            "due" => descending ? query.OrderByDescending(x => x.ResolutionDueUtc) : query.OrderBy(x => x.ResolutionDueUtc),
-            "priority" => descending ? query.OrderByDescending(x => x.Priority) : query.OrderBy(x => x.Priority),
-            _ => query.OrderByDescending(x => x.IsSlaBreached).ThenByDescending(x => x.IsSlaRisk).ThenByDescending(x => x.UpdatedUtc)
+            "due" => descending ? query.OrderByDescending(deadline).ThenBy(x => x.Id) : query.OrderBy(deadline).ThenBy(x => x.Id),
+            "priority" => descending ? query.OrderByDescending(priority).ThenBy(x => x.Id) : query.OrderBy(priority).ThenBy(x => x.Id),
+            _ => query.OrderByDescending(x => x.IsSlaBreached).ThenByDescending(x => x.IsSlaRisk).ThenBy(x => x.Status == SupportCaseStatuses.Resolved || x.Status == SupportCaseStatuses.Closed).ThenBy(deadline).ThenByDescending(x => x.UpdatedUtc).ThenBy(x => x.Id)
         };
     }
 
@@ -356,21 +378,14 @@ public sealed class SupportCaseService : ISupportCaseService
             .Include(x => x.KnowledgeGaps)
             .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == supportCaseId, cancellationToken);
 
-    private async Task ApplySlaAsync(Guid companyId, SupportCase supportCase, DateTime startUtc, CancellationToken cancellationToken)
+    private async Task ApplySlaAsync(SupportCase supportCase, CancellationToken cancellationToken)
     {
         if (_slaPolicies is null) return;
-        var resolved = await _slaPolicies.ResolveAsync(companyId, supportCase.Category, supportCase.Priority, null, startUtc, cancellationToken);
-        supportCase.SetSla(resolved.FirstResponseDueUtc, resolved.ResolutionDueUtc);
+        var tier = await SupportCaseTargets.GetTierAsync(_dbContext, supportCase, cancellationToken);
+        await SupportCaseTargets.ApplyAsync(_slaPolicies, supportCase, tier, cancellationToken);
     }
 
-    private async Task<SupportCaseDetailResponse?> RecalculateSlaAsync(Guid companyId, Guid supportCaseId, CancellationToken cancellationToken)
-    {
-        var supportCase = await LoadCaseAsync(companyId, supportCaseId, cancellationToken);
-        if (supportCase is null) return null;
-        await ApplySlaAsync(companyId, supportCase, supportCase.CreatedUtc, cancellationToken);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        return await GetCaseAsync(companyId, supportCaseId, cancellationToken);
-    }
+
 
     private async Task<string> NextCaseNumberAsync(Guid companyId, CancellationToken cancellationToken)
     {
@@ -420,7 +435,7 @@ public sealed class SupportCaseService : ISupportCaseService
         if (_sources is not null)
             for (var i = 0; i < drafts.Count; i++) drafts[i] = drafts[i] with { SourceReferencesJson = await _sources.FilterAsync(supportCase.CompanyId, drafts[i].SourceReferencesJson, cancellationToken) };
         var state = _slaPolicies is null ? null : SupportSlaState.Evaluate(supportCase, DateTime.UtcNow,
-            (await _slaPolicies.ResolveAsync(supportCase.CompanyId, supportCase.Category, supportCase.Priority, null, supportCase.CreatedUtc, cancellationToken)).RiskThresholdMinutes);
+            (await _slaPolicies.ResolveAsync(supportCase.CompanyId, supportCase.Category, supportCase.Priority, customer?.SupportTier, supportCase.CreatedUtc, cancellationToken)).RiskThresholdMinutes);
         return new SupportCaseDetailResponse(
             supportCase.Id,
             supportCase.CaseNumber,
@@ -465,7 +480,8 @@ public sealed class SupportCaseService : ISupportCaseService
             communicationLanguage.LanguageTag,
             communicationLanguage.Source,
             communicationLanguage.Confidence,
-            communicationLanguage.RequiresHumanReview);
+            communicationLanguage.RequiresHumanReview, supportCase.NextResponseDueUtc, supportCase.FirstResponseSentUtc,
+            await SupportIntakeEvidenceService.PendingSenderReviews(_dbContext, supportCase.CompanyId).AnyAsync(m => m.SupportCaseId == supportCase.Id, cancellationToken));
     }
 
     private static IReadOnlyList<string> ResolveCaseAllowedActions(SupportCase supportCase)
@@ -514,7 +530,7 @@ public sealed class SupportCaseService : ISupportCaseService
             supportCase.IsSlaBreached,
             supportCase.IsChurnRisk,
             supportCase.IsVipRisk,
-            supportCase.ConversationLanguage);
+            supportCase.ConversationLanguage, supportCase.NextResponseDueUtc, supportCase.FirstResponseSentUtc);
 
     internal static SupportMessageDto MapMessage(SupportMessage message) =>
         new(message.Id, message.Direction, message.Channel, message.Sender, message.Recipient, message.Body, message.OccurredUtc, message.EmailMessageSnapshotId, message.ProviderMessageId, message.ProviderThreadId);

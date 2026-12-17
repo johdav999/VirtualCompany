@@ -28,7 +28,10 @@ else
         </div>
 
         <div class="dashboard-actions">
-            <a class="btn btn-outline-secondary" href="@BackToListHref">@FinanceText["BackReviewList"]</a>
+            @if (!string.IsNullOrWhiteSpace(BackToListHref))
+            {
+                <a class="btn btn-outline-secondary" href="@BackToListHref">@FinanceText["BackReviewList"]</a>
+            }
             @if (!string.IsNullOrWhiteSpace(SourceInvoiceHref))
             {
                 <a class="btn btn-outline-primary" href="@SourceInvoiceHref">@FinanceText["OpenSourceInvoice"]</a>
@@ -44,10 +47,34 @@ else
             <div class="alert alert-success mb-0" role="status">@StatusMessage</div>
         }
 
-        @if (ShowAgentWork && CompanyId.HasValue)
-        { <BusinessAgentWorkPanel CompanyId="CompanyId" RecordKind="invoice" RecordId="Detail.Id" RecordSnapshot="Detail" /> }
+        @if (HasLinkedApproval)
+        {
+            <InvoiceReviewApproval CompanyId="@CompanyId!.Value" InvoiceId="@Detail.SourceInvoiceId"
+                                   ApprovalId="@Detail.RelatedApprovalId!.Value" OnDecision="@OnApprovalDecision" />
+        }
+        @if (!HasLinkedApproval && !Detail.Actions.IsActionable)
+        {
+            <p class="text-body-secondary mb-0" role="status">@FinanceText[Detail.RecommendedAction == "no_action" ? "InvoiceReviewNoApprovalRequired" : "InvoiceReviewActionsUnavailable"]</p>
+        }
+        @if (Detail.Actions.IsActionable)
+        {
+            <div class="dashboard-actions">
+                @if (Detail.Actions.CanApprove && !HasLinkedApproval)
+                {
+                    <button class="btn btn-primary" type="button" disabled="@IsSubmitting" @onclick="OnApprove">@FinanceText["Approve"]</button>
+                }
+                @if (Detail.Actions.CanReject && !HasLinkedApproval)
+                {
+                    <button class="btn btn-outline-secondary" type="button" disabled="@IsSubmitting" @onclick="OnReject">@FinanceText["Reject"]</button>
+                }
+                @if (Detail.Actions.CanSendForFollowUp)
+                {
+                    <button class="btn btn-outline-secondary" type="button" disabled="@IsSubmitting" @onclick="OnSendForFollowUp">@FinanceText["SendFollowUp"]</button>
+                }
+            </div>
+        }
 
-        <section class="mt-4" aria-label="@FinanceText["RecommendationDetails"]">
+        <section aria-label="@FinanceText["RecommendationDetails"]">
             <h3 class="h5">@FinanceText["RecommendationDetails"]</h3>
             @if (InvoiceWorkflowPresentation.ResolveRecommendationDetails(Detail) is { } recommendationDetails)
             {
@@ -72,8 +99,8 @@ else
             }
         </section>
 
-        <section class="mt-4" aria-label="@FinanceText["WorkflowHistory"]">
-            <h3 class="h5">@FinanceText["WorkflowHistory"]</h3>
+        <details class="review-detail-disclosure">
+            <summary>@FinanceText["WorkflowHistory"]</summary>
             @if (InvoiceWorkflowPresentation.NormalizeWorkflowHistory(Detail.WorkflowHistory) is { Count: > 0 } workflowHistory)
             {
                 <div class="list-group list-group-flush">
@@ -114,28 +141,14 @@ else
             {
                 <p class="text-body-secondary mb-0">@FinanceText["NoWorkflowHistory"]</p>
             }
-        </section>
+        </details>
 
-        @if (!Detail.Actions.IsActionable)
+        @if (ShowAgentWork && CompanyId.HasValue)
         {
-            <p class="text-body-secondary" role="status">@FinanceText[Detail.RecommendedAction == "no_action" ? "InvoiceReviewNoApprovalRequired" : "InvoiceReviewActionsUnavailable"]</p>
-        }
-        @if (Detail.Actions.IsActionable)
-        {
-            <div class="dashboard-actions">
-                @if (Detail.Actions.CanApprove)
-                {
-                    <button class="btn btn-primary" type="button" disabled="@IsSubmitting" @onclick="OnApprove">@FinanceText["Approve"]</button>
-                }
-                @if (Detail.Actions.CanReject)
-                {
-                    <button class="btn btn-outline-secondary" type="button" disabled="@IsSubmitting" @onclick="OnReject">@FinanceText["Reject"]</button>
-                }
-                @if (Detail.Actions.CanSendForFollowUp)
-                {
-                    <button class="btn btn-outline-secondary" type="button" disabled="@IsSubmitting" @onclick="OnSendForFollowUp">@FinanceText["SendFollowUp"]</button>
-                }
-            </div>
+            <details class="review-detail-disclosure">
+                <summary>@FinanceText["SupportingContext"]</summary>
+                <BusinessAgentWorkPanel CompanyId="CompanyId" RecordKind="invoice" RecordId="Detail.Id" RecordSnapshot="Detail" />
+            </details>
         }
     </div>
 }
@@ -149,6 +162,7 @@ else
     [Parameter] public string? StatusMessage { get; set; }
     [Parameter] public FinanceInvoiceReviewDetailResponse? Detail { get; set; }
     [Parameter] public Guid? CompanyId { get; set; }
+    [Parameter] public EventCallback<ApprovalRequestViewModel> OnApprovalDecision { get; set; }
     [Parameter] public string BackToListHref { get; set; } = string.Empty;
     [Parameter] public string? SourceInvoiceHref { get; set; }
     [Parameter] public string? RelatedApprovalHref { get; set; }
@@ -156,6 +170,8 @@ else
     [Parameter] public EventCallback OnApprove { get; set; }
     [Parameter] public EventCallback OnReject { get; set; }
     [Parameter] public EventCallback OnSendForFollowUp { get; set; }
+
+    private bool HasLinkedApproval => CompanyId.HasValue && Detail?.RelatedApprovalId is Guid id && id != Guid.Empty;
 
     private string FormatCurrency(decimal amount, string currency) => LocalMoney.Format(amount, currency);
 

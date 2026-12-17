@@ -8,14 +8,17 @@ param(
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "local-build-common.ps1")
 $stateDirectory = Join-Path $PSScriptRoot ".codex-build"
+$runtimeStorage = Get-VcRuntimeStorageDirectory -StateDirectory $stateDirectory
 $stateFile = Join-Path $stateDirectory "virtualcompany-api.json"
 $projectPath = Join-Path $PSScriptRoot "src\VirtualCompany.Api\VirtualCompany.Api.csproj"
 $projectDirectory = Split-Path -Parent $projectPath
 $configuration = Get-VcLocalConfiguration
-$buildOutputRoot = Join-Path $stateDirectory "build-output\api"
-$buildDirectory = Join-Path $buildOutputRoot "net9.0"
+$artifactsPath = Get-VcLocalBuildArtifactsPath -StateDirectory $stateDirectory -RuntimeStorage $runtimeStorage
+$buildDirectory = Join-Path $artifactsPath "bin\VirtualCompany.Api\$($configuration.ToLowerInvariant())"
+$buildTemp = Join-Path $artifactsPath "temp"
 $runId = [DateTime]::UtcNow.ToString("yyyyMMddHHmmssfff")
-$runDirectory = Join-Path $stateDirectory "api-runs\$runId"
+$runsDirectory = Join-Path $runtimeStorage "api-runs"
+$runDirectory = Join-Path $runsDirectory $runId
 $apiDll = Join-Path $runDirectory "VirtualCompany.Api.dll"
 $standardOutputLog = Join-Path $runDirectory "api.stdout.log"
 $standardErrorLog = Join-Path $runDirectory "api.stderr.log"
@@ -98,13 +101,16 @@ function Stop-OrphanedRepoApiProcesses
 New-Item -ItemType Directory -Path $stateDirectory -Force | Out-Null
 $buildLock = Enter-VcBuildLock -StateDirectory $stateDirectory -Operation "API server build"
 $previousDotnetProcessorCount = $env:DOTNET_PROCESSOR_COUNT
+$previousTemp = $env:TEMP
+$previousTmp = $env:TMP
+$previousNuGetHttpCache = $env:NUGET_HTTP_CACHE_PATH
 try
 {
     # Older launchers and manual commands may have run directly from the stable
     # build directory. Stop only those legacy processes before overwriting it;
     # the current timestamped runtime snapshot remains available during build.
     Stop-VcProcessesRunningFromBuildDirectory `
-        -BuildDirectory $buildDirectory `
+        -BuildDirectory (Join-Path $stateDirectory "build-output\api\net9.0") `
         -EntryAssembly "VirtualCompany.Api.dll"
 
     $env:MSBuildEnableWorkloadResolver = "false"
@@ -113,17 +119,19 @@ try
     # Keep the launcher on the repository's proven bounded build configuration;
     # this affects compilation only and is restored before the API is started.
     $env:DOTNET_PROCESSOR_COUNT = "2"
+    New-Item -ItemType Directory -Path $buildTemp -Force | Out-Null
+    $env:TEMP = $buildTemp
+    $env:TMP = $buildTemp
+    $env:NUGET_HTTP_CACHE_PATH = Join-Path $artifactsPath "nuget-http-cache"
     $buildTimer = [System.Diagnostics.Stopwatch]::StartNew()
     # Let MSBuild perform its incremental restore before compiling. The assets
     # file records the absolute NuGet package root, so reusing an assets file
     # produced by another Windows account (for example an IDE or sandboxed
     # automation account) makes --no-restore fail with NETSDK1064 even when the
     # package is present in the current user's cache.
-    dotnet build $projectPath -c $configuration --disable-build-servers -m:1 `
+    dotnet build $projectPath -c $configuration --artifacts-path $artifactsPath --disable-build-servers -m:1 `
         "-p:BuildInParallel=false" `
         "-p:UseSharedCompilation=false" `
-        "-p:VCStartupProject=VirtualCompany.Api" `
-        "-p:VCStartupOutputPath=$buildOutputRoot" `
         -v minimal
     $buildExitCode = $LASTEXITCODE
     $buildTimer.Stop()
@@ -142,6 +150,9 @@ try
 finally
 {
     $env:DOTNET_PROCESSOR_COUNT = $previousDotnetProcessorCount
+    $env:TEMP = $previousTemp
+    $env:TMP = $previousTmp
+    $env:NUGET_HTTP_CACHE_PATH = $previousNuGetHttpCache
     if ($null -ne $buildLock)
     {
         $buildLock.Dispose()
@@ -149,9 +160,16 @@ finally
 }
 
 # Keep the current API available while the replacement is compiling.
-Stop-TrackedApiProcess
-Stop-ApiPortListener
-Stop-OrphanedRepoApiProcesses
+if ($env:VC_LOCAL_REQUIRE_FREE_PORT -eq '1')
+{
+    Assert-VcPortAvailable -Port $Port
+}
+else
+{
+    Stop-TrackedApiProcess
+    Stop-ApiPortListener
+    Stop-OrphanedRepoApiProcesses
+}
 
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 $env:ASPNETCORE_URLS = "http://localhost:$Port"
@@ -197,7 +215,7 @@ $standardOutputCopy = $apiProcess.StandardOutput.BaseStream.CopyToAsync($standar
 $standardErrorCopy = $apiProcess.StandardError.BaseStream.CopyToAsync($standardErrorStream)
 
 Remove-VcOldRunSnapshots `
-    -RunsDirectory (Join-Path $stateDirectory "api-runs") `
+    -RunsDirectory $runsDirectory `
     -ProtectedDirectory $runDirectory
 
 @{

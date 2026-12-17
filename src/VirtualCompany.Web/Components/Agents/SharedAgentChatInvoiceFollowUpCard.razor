@@ -1,0 +1,123 @@
+@using VirtualCompany.Shared.Contracts.Chat
+@inject IStringLocalizer<SharedAgentChatResources> Text
+
+@{
+    var invoices = Result.Invoices;
+    var customer = CommonValue(invoices.Select(invoice => invoice.Customer));
+    var sharedStep = invoices.Count > 1 ? CommonValue(invoices.Select(invoice => invoice.NextStep)) : null;
+}
+
+<section class="chat-invoice-follow-up" aria-label="@Text["InvoiceFollowUpTitle"]" data-testid="chat-invoice-follow-up">
+    <header class="chat-invoice-follow-up__header">
+        <span class="chat-invoice-follow-up__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3" />
+                <rect x="9" y="2" width="6" height="5" rx="1" />
+                <path d="m8 13 3 3 5-5" />
+            </svg>
+        </span>
+        <div>
+            <h3>@Text["InvoiceFollowUpTitle"]</h3>
+            <p>@Text["InvoiceResultAsOf", LocalDateTime.Date(Result.ObservedDate)]</p>
+        </div>
+    </header>
+
+    @if (customer is not null)
+    {
+        <p class="chat-invoice-follow-up__customer">@customer</p>
+    }
+
+    @if (sharedStep is not null)
+    {
+        <div class="chat-invoice-follow-up__shared-step">
+            <strong>@Text["InvoiceFollowUpSharedStep"]</strong>
+            <p>@sharedStep</p>
+        </div>
+    }
+
+    @if (invoices.Count > 0)
+    {
+        <ul class="chat-invoice-follow-up__rows">
+            @foreach (var invoice in invoices)
+            {
+                <li @key="invoice.InvoiceId">
+                    <div class="chat-invoice-follow-up__row-top">
+                        <a href="@FinanceRoutes.BuildInvoiceDetailPath(invoice.InvoiceId, CompanyId)">
+                            @Text["InvoiceResultReference", invoice.Reference]
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="m9 6 6 6-6 6" />
+                            </svg>
+                        </a>
+                        <div class="chat-invoice-follow-up__balance">
+                            <strong>@LocalMoney.Format(invoice.Outstanding, invoice.Currency)</strong>
+                            <small>@Text["InvoiceFollowUpOutstanding"]</small>
+                        </div>
+                    </div>
+                    @if (customer is null)
+                    {
+                        <p class="chat-invoice-follow-up__row-customer">@invoice.Customer</p>
+                    }
+                    <p class="chat-invoice-follow-up__row-meta">
+                        <span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <rect x="4" y="6" width="16" height="14" rx="2" /><path d="M8 3v5m8-5v5M4 11h16" />
+                            </svg>
+                            @Text["InvoiceFollowUpDue", LocalDateTime.Date(invoice.DueDate)]
+                        </span>
+                        <span class="chat-invoice-follow-up__payment">@SettlementLabel(invoice.SettlementStatus)</span>
+                    </p>
+                    @if (sharedStep is null)
+                    {
+                        <div class="chat-invoice-follow-up__step">
+                            <strong>@Text["InvoiceFollowUpNextStep"]</strong>
+                            <p>@invoice.NextStep</p>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    else if (Result.UnavailableCount == 0)
+    {
+        <p class="chat-invoice-follow-up__notice">@Text["InvoiceFollowUpEmpty"]</p>
+    }
+
+    @if (Result.UnavailableCount > 0)
+    {
+        <p class="chat-invoice-follow-up__notice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" />
+            </svg>
+            @Text[Result.UnavailableCount == 1 ? "InvoiceFollowUpOneUnavailable" : "InvoiceFollowUpUnavailable", LocalNumber.Integer(Result.UnavailableCount)]
+        </p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Reply))
+    {
+        <details class="chat-invoice-follow-up__details">
+            <summary>@Text["InvoiceFollowUpFullReply"]</summary>
+            <SharedAgentChatReply Body="@Reply" />
+        </details>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SharedAgentChatInvoiceFollowUp Result { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    [Parameter] public string? Reply { get; set; }
+
+    private static string? CommonValue(IEnumerable<string> values)
+    {
+        var distinct = values.Distinct(StringComparer.Ordinal).Take(2).ToArray();
+        return distinct.Length == 1 ? distinct[0] : null;
+    }
+
+    private string SettlementLabel(string status) => status switch
+    {
+        "unpaid" => FinanceText["Unpaid"].Value,
+        "partially_paid" => FinanceText["OverviewPartiallyPaid"].Value,
+        "paid" => FinanceText["OverviewPaid"].Value,
+        "credited" => FinanceText["OverviewCredited"].Value,
+        _ => Text["InvoiceFollowUpUnknownStatus"].Value
+    };
+}

@@ -1,3 +1,4 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @inject ICompanyPresentationContext PriorityPresentation
 @page "/work"
 @rendermode InteractiveServer
@@ -27,7 +28,7 @@
             @if ((SalesJourneyRoutes.Normalize(RecordReturnUrl, companyId) ?? SalesJourneyRoutes.Normalize(SalesReturnUrl, companyId)) is string salesOrigin)
             { <a href="@salesOrigin">@SalesText["BackToSalesOrigin"]</a> }
             @if ((FinanceJourneyRoutes.Normalize(RecordReturnUrl, companyId) ?? FinanceJourneyRoutes.Normalize(FinanceReturnUrl, companyId)) is string financeOrigin)
-            { <a href="@financeOrigin">Back to Finance review</a> }
+            { <a href="@financeOrigin">@OpsText["BackToFinanceReview"]</a> }
             <a class="@TabClass("tasks")" href="@BuildHref("tasks")">@UiText["Tasks"]</a>
             <a class="@TabClass("approvals")" href="@BuildHref("approvals")">@UiText["Approvals"]</a>
             <a class="@TabClass("messages")" href="@BuildHref("messages")">@UiText["Messages"]</a>
@@ -48,7 +49,7 @@
         }
         else if (ActiveTab == "messages")
         {
-            <WorkMessagesPanel SelectedId="ItemId"
+            <WorkMessagesPanel @key="companyId" CompanyId="companyId" SelectedId="ItemId"
                                SelectedIdChanged="SelectWorkItemAsync" />
         }
         else if (isLoading)
@@ -124,8 +125,8 @@
                         <span class="vc-kicker">@Display(selectedTask.Status)</span>
                         <h2>@selectedTask.Title</h2>
                         @if (selectedTask.InputPayload.ContainsKey("decisionWorkSourceId"))
-                        { <a class="btn btn-outline-primary" href="@DecisionWorkRoutes.Source(companyId, selectedTask.Id)">Source decision and work review →</a> }
-                        <a class="btn btn-outline-primary" href="@AgentWorkRoutes.Detail("task", selectedTask.Id, companyId, Navigation.Uri)">Open durable work detail →</a>
+                        { <a class="btn btn-outline-primary" href="@DecisionWorkRoutes.Source(companyId, selectedTask.Id)">@OpsText["SourceDecisionAndWorkReview"]</a> }
+                        <a class="btn btn-outline-primary" href="@AgentWorkRoutes.Detail("task", selectedTask.Id, companyId, Navigation.Uri)">@OpsText["OpenDurableWorkDetail"]</a>
                         <dl class="vc-detail-list">
                             <dt>@UiText["Priority"]</dt><dd>@Display(selectedTask.Priority)</dd>
                             <dt>@CommonText["PriorityAgent"]</dt><dd>@(selectedTask.AssignedAgent?.DisplayName ?? CommonText["PriorityAgentUnassigned"].Value)</dd>

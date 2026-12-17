@@ -85,6 +85,20 @@ public sealed class InternalFinanceAccountingAdministrationController : Internal
                     ResolveCorrelationId()),
                 cancellationToken));
 
+    [Authorize(Policy = CompanyPolicies.AccountingAdmin)]
+    [HttpPost("accounting/setup/complete-existing")]
+    public async Task<ActionResult<AccountingSetupCompletionDto>> CompleteExistingAccountingSetupAsync(
+        Guid companyId,
+        [FromQuery] long expectedVersion,
+        CancellationToken cancellationToken) =>
+        await ExecuteWriteAsync(() => _accountingAdministrationService.CompleteExistingSetupAsync(
+            new CompleteExistingAccountingSetupCommand(
+                companyId,
+                expectedVersion,
+                ResolveActorId() ?? throw new UnauthorizedAccessException("A resolved company user is required for accounting setup."),
+                ResolveCorrelationId()),
+            cancellationToken));
+
     [Authorize(Policy = CompanyPolicies.AccountingView)]
     [HttpGet("accounting/accounts")]
     public async Task<ActionResult<IReadOnlyList<AccountingAccountListItemDto>>> GetAccountingAccountsAsync(

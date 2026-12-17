@@ -138,7 +138,8 @@ public sealed class SupportController : ControllerBase
     {
         try
         {
-            return Ok(await _mailbox.IngestMessageAsync(CompanyId(), request, cancellationToken));
+            // Provider attachment references are accepted only from the connected mailbox adapter.
+            return Ok(await _mailbox.IngestMessageAsync(CompanyId(), request with { Attachments = null }, cancellationToken));
         }
         catch (SupportValidationException ex)
         {
@@ -311,6 +312,26 @@ public sealed class SupportController : ControllerBase
     {
         var result = await _slaPolicies.DeactivateAsync(CompanyId(), UserId(), id, cancellationToken);
         return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("sla/customers")]
+    [Authorize(Policy = CompanyPolicies.CompanyOwnerOrAdmin)]
+    public Task<IReadOnlyList<SupportCustomerTierDto>> FindSlaCustomersAsync([FromQuery] string? search, CancellationToken cancellationToken) =>
+        _slaPolicies.FindCustomersAsync(CompanyId(), search, cancellationToken);
+
+    [HttpPut("sla/customers/{customerId:guid}/tier")]
+    [Authorize(Policy = CompanyPolicies.CompanyOwnerOrAdmin)]
+    public async Task<ActionResult<SupportCustomerTierDto>> SetCustomerTierAsync(Guid customerId, [FromBody] SetSupportCustomerTierRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var customer = await _slaPolicies.SetCustomerTierAsync(CompanyId(), UserId(), customerId, request, cancellationToken);
+            return customer is null ? NotFound() : Ok(customer);
+        }
+        catch (SupportValidationException ex)
+        {
+            return ValidationProblem(ex.Errors);
+        }
     }
 
     [HttpGet("sla/preview")]

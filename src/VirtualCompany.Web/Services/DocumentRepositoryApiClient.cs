@@ -2,11 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using VirtualCompany.Application.Documents;
+using DocumentRepositorySetupAdvisor = VirtualCompany.Shared.Contracts.CompanyDocumentRepositories.DocumentRepositorySetupAdvisor;
 
 namespace VirtualCompany.Web.Services;
 
 public interface IDocumentRepositoryApiClient
 {
+    Task<CompanyAgentSummaryViewModel?> PrepareSetupAdvisorAsync(Guid companyId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DocumentRepositoryConnectionViewModel>?> ListAsync(Guid companyId, CancellationToken cancellationToken = default);
     Task<Microsoft365OnboardingStartViewModel> BeginMicrosoftOnboardingAsync(Guid companyId, string returnPath, CancellationToken cancellationToken = default);
     Task<Microsoft365OnboardingStatusViewModel> GetMicrosoftOnboardingStatusAsync(Guid companyId, string sessionHandle, CancellationToken cancellationToken = default);
@@ -40,6 +42,15 @@ public sealed class DocumentRepositoryApiClient(
     IApiProblemMessageResolver problemResolver) : IDocumentRepositoryApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public async Task<CompanyAgentSummaryViewModel?> PrepareSetupAdvisorAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        var advisor = await SendRequiredAsync<DocumentRepositorySetupAdvisor>(companyId, HttpMethod.Post,
+            $"api/companies/{companyId:D}/document-repositories/setup-advisor", null, cancellationToken);
+        return advisor.AgentId is Guid id
+            ? new() { Id = id, CompanyId = companyId, DisplayName = advisor.DisplayName ?? string.Empty, RoleName = advisor.RoleName ?? string.Empty }
+            : null;
+    }
 
     public Task<Microsoft365OnboardingStartViewModel> BeginMicrosoftOnboardingAsync(Guid companyId, string returnPath, CancellationToken cancellationToken = default) =>
         SendRequiredAsync<Microsoft365OnboardingStartViewModel>(companyId, HttpMethod.Post, $"api/companies/{companyId:D}/document-repositories/microsoft/onboarding", new { returnPath }, cancellationToken);

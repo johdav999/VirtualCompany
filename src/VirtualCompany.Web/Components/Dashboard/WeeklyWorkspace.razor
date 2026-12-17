@@ -1,91 +1,91 @@
+@using VirtualCompany.Web.Localization.Operations
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @using System.Globalization
 @using VirtualCompany.Web.Services
 @inject NavigationManager Navigation
 
 @if (IsLoading)
 {
-    <section class="weekly-state" role="status" data-testid="weekly-loading"><h1>Loading weekly review</h1><p>Reading recorded weekly sources…</p></section>
+    <section class="weekly-state" role="status" data-testid="weekly-loading"><h1>@OpsText["LoadingWeeklyReview"]</h1><p>@OpsText["ReadingRecordedWeeklySources"]</p></section>
 }
 else if (IsUnauthorized)
 {
-    <section class="weekly-state" role="alert" data-testid="weekly-restricted"><h1>Access restricted</h1><p>Select a company and responsibility you can access.</p></section>
+    <section class="weekly-state" role="alert" data-testid="weekly-restricted"><h1>@CommonText["StatusRestricted"]</h1><p>@OpsText["SelectACompanyAndResponsibilityYouCanAccess"]</p></section>
 }
 else if (!string.IsNullOrWhiteSpace(ErrorMessage))
 {
-    <section class="weekly-state" role="alert" data-testid="weekly-error"><h1>Weekly review unavailable</h1><p>@ErrorMessage</p><button class="btn btn-primary" @onclick="RetryRequested">Retry</button> <a href="@DashboardRoutes.BuildWeeklyPath(CompanyId)">Open this week</a></section>
+    <section class="weekly-state" role="alert" data-testid="weekly-error"><h1>@OpsText["WeeklyReviewUnavailable"]</h1><p>@ErrorMessage</p><button class="btn btn-primary" @onclick="RetryRequested">@OpsText["AgentStaffOverviewRetry"]</button> <a href="@DashboardRoutes.BuildWeeklyPath(CompanyId)">@OpsText["OpenThisWeek"]</a></section>
 }
 else if (Workspace is null || Workspace.CompanyId != CompanyId)
 {
-    <section class="weekly-state" role="status" data-testid="weekly-empty"><h1>No weekly review available</h1><p>Select a company or retry when connected.</p><button class="btn btn-primary" @onclick="RetryRequested">Retry</button></section>
+    <section class="weekly-state" role="status" data-testid="weekly-empty"><h1>@OpsText["NoWeeklyReviewAvailable"]</h1><p>@OpsText["SelectACompanyOrRetryWhenConnected"]</p><button class="btn btn-primary" @onclick="RetryRequested">@OpsText["AgentStaffOverviewRetry"]</button></section>
 }
 else
 {
     <div class="weekly-workspace" data-testid="weekly-workspace">
-        <header class="weekly-header"><div><span class="weekly-kicker">@Workspace.CompanyName</span><h1>@(SelectedMetric?.Label ?? "Weekly review")</h1><p>@Workspace.Period.Label · @(Workspace.Period.IsWeekToDate ? "Week to date" : "Completed week")</p></div>
-            <div><span>@Workspace.Period.Timezone</span><small>Updated @Local(Workspace.GeneratedAtUtc)</small><button class="btn btn-outline-primary" @onclick="RetryRequested">Refresh</button></div></header>
+        <header class="weekly-header"><div><span class="weekly-kicker">@Workspace.CompanyName</span><h1>@(SelectedMetric is { } heading ? PeriodEvidenceResources.MetricLabel(heading) : OpsText["DashboardWeeklyTitle"].Value)</h1><p>@PeriodEvidenceResources.WeekLabel(Workspace.Period) · @(Workspace.Period.IsWeekToDate ? OperationsResources.Text("WeekToDate") : OperationsResources.Text("CompletedWeek"))</p></div>
+            <div><span>@Workspace.Period.Timezone</span><small>@WorkspaceText["WeeklyUpdatedAt", Local(Workspace.GeneratedAtUtc)]</small><button class="btn btn-outline-primary" @onclick="RetryRequested">@OpsText["AgentStaffOverviewRefresh"]</button></div></header>
         <div class="weekly-controls">
-            <div class="workspace-periods" role="group" aria-label="Workspace period" data-testid="workspace-period-picker">
-                <button @onclick='() => PeriodChanged.InvokeAsync("today")'>Today</button><button class="workspace-periods__active" aria-pressed="true">Week</button><button @onclick='() => PeriodChanged.InvokeAsync("month")'>Monthly</button><button @onclick='() => PeriodChanged.InvokeAsync("quarter")'>Quarter</button>
-                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("year")'>Year</button><button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("multiyear")'>Multi-year</button>
+            <div class="workspace-periods" role="group" aria-label="@OpsText["WorkspacePeriod"]" data-testid="workspace-period-picker">
+                <button @onclick='() => PeriodChanged.InvokeAsync("today")'>@CommonText["Today"]</button><button class="workspace-periods__active" aria-pressed="true">@OpsText["Week"]</button><button @onclick='() => PeriodChanged.InvokeAsync("month")'>@CommonText["WorkspacePeriodMonthly"]</button><button @onclick='() => PeriodChanged.InvokeAsync("quarter")'>@WorkspaceText["MonthlyWorkspaceQuarter"]</button>
+                        <button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("year")'>@WorkspaceText["MonthlyWorkspaceYear"]</button><button type="button" aria-pressed="false" @onclick='() => PeriodChanged.InvokeAsync("multiyear")'>@WorkspaceText["MonthlyWorkspaceMultiYear"]</button>
             </div>
-            <div class="weekly-lenses" role="group" aria-label="Responsibility">
+            <div class="weekly-lenses" role="group" aria-label="@OpsText["AgentStaffOverviewResponsibility"]">
                 @foreach (var lens in Workspace.AvailableLenses)
                 {
-                    <button type="button" aria-pressed="@((lens.Value == Workspace.ActiveLens).ToString().ToLowerInvariant())" title="@lens.AvailabilityReason" @onclick="() => LensChanged.InvokeAsync(lens.Value)">@lens.Label</button>
+                    <button type="button" aria-pressed="@((lens.Value == Workspace.ActiveLens).ToString().ToLowerInvariant())" title="@lens.AvailabilityReason" @onclick="() => LensChanged.InvokeAsync(lens.Value)">@PeriodEvidenceResources.Text(lens.Label)</button>
                 }
             </div>
         </div>
-        <div class="weekly-period-nav"><button class="btn btn-outline-primary" @onclick="() => WeekChanged.InvokeAsync(Workspace.Period.WeekStart.AddDays(-7))">Previous week</button>
-            <label>Week containing <input type="date" value="@Workspace.Period.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" max="@CurrentLocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" min="2000-01-01" @onchange="SelectWeek" /></label>
-            <button class="btn btn-outline-primary" disabled="@Workspace.Period.IsWeekToDate" @onclick="() => WeekChanged.InvokeAsync(Workspace.Period.WeekStart.AddDays(7))">Next week</button>
-            <button class="btn btn-outline-primary" @onclick="() => WeekChanged.InvokeAsync(null)">This week</button>
+        <div class="weekly-period-nav"><button class="btn btn-outline-primary" @onclick="() => WeekChanged.InvokeAsync(Workspace.Period.WeekStart.AddDays(-7))">@WorkspaceText["WeeklyWorkspacePreviousWeek"]</button>
+            <label>@OpsText["WeekContaining"] <input type="date" value="@Workspace.Period.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" max="@CurrentLocalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" min="2000-01-01" @onchange="SelectWeek" /></label>
+            <button class="btn btn-outline-primary" disabled="@Workspace.Period.IsWeekToDate" @onclick="() => WeekChanged.InvokeAsync(Workspace.Period.WeekStart.AddDays(7))">@WorkspaceText["WeeklyWorkspaceNextWeek"]</button>
+            <button class="btn btn-outline-primary" @onclick="() => WeekChanged.InvokeAsync(null)">@WorkspaceText["WeeklyWorkspaceThisWeek"]</button>
         </div>
-        <p class="weekly-context">Compared with @Workspace.Period.ComparisonLabel. Activity cutoff @Local(Workspace.Period.ActivityEndUtc) (exclusive).</p>
-        @if (Workspace.IsPartial) { <p class="weekly-notice" role="status" data-testid="weekly-partial">Some history is incomplete. Recorded activity remains visible; unavailable balances are not estimated.</p> }
+        <p class="weekly-context">@WorkspaceText["WeeklyComparisonCutoff", PeriodEvidenceResources.ComparisonWeek(Workspace.Period), Local(Workspace.Period.ActivityEndUtc)]</p>
+        @if (Workspace.IsPartial) { <p class="weekly-notice" role="status" data-testid="weekly-partial">@OpsText["SomeHistoryIsIncompleteRecordedActivityRemainsVisibleUnavailable"]</p> }
         @foreach (var diagnostic in Workspace.Diagnostics) { <p class="weekly-notice" role="alert">@diagnostic.Message</p> }
         @if (!string.IsNullOrWhiteSpace(Metric) && SelectedMetric is null)
         {
-            <section class="weekly-state" data-testid="weekly-detail-unavailable"><h2>This measure is unavailable for the current responsibility</h2><a href="@Overview">Back to weekly review</a></section>
+            <section class="weekly-state" data-testid="weekly-detail-unavailable"><h2>@OpsText["ThisMeasureIsUnavailableForTheCurrentResponsibility"]</h2><a href="@Overview">@OpsText["BackToWeeklyReview"]</a></section>
         }
         else if (SelectedMetric is { } selected)
         {
-            <a class="weekly-back" href="@Overview">← Back to weekly review</a>
-            <section class="weekly-detail" data-testid="weekly-detail"><h2>Source details</h2><p>@selected.Definition</p><strong class="weekly-detail-value">@selected.DisplayValue</strong><p>Comparison: @selected.ComparisonDisplayValue</p><p>@selected.Coverage</p>
+            <a class="weekly-back" href="@Overview">@OpsText["WorkspaceBackToWeeklyReview"]</a>
+            <section class="weekly-detail" data-testid="weekly-detail"><h2>@FinanceText["SourceDetails"]</h2><p>@PeriodEvidenceResources.Text(selected.Definition)</p><strong class="weekly-detail-value">@PeriodEvidenceResources.Text(selected.DisplayValue)</strong><p>@WorkspaceText["WeeklyComparisonValue", PeriodEvidenceResources.Text(selected.ComparisonDisplayValue)]</p><p>@PeriodEvidenceResources.Text(selected.Coverage)</p>
                 <p>@MeasureTiming(selected)</p>
-                <div class="weekly-source-tabs"><a href="@DetailPath(selected.Key, false, 1)" aria-current="@(!Prior ? "page" : null)">Selected week</a><a href="@DetailPath(selected.Key, true, 1)" aria-current="@(Prior ? "page" : null)">Comparison sources</a></div>
-                @if (Sources.Count == 0) { <p role="status" data-testid="weekly-sources-empty">@((Prior ? selected.ComparisonValue : selected.Value).HasValue ? "No recorded source rows in this interval and scope." : "Source history is unavailable. Review the coverage explanation.")</p> }
+                <div class="weekly-source-tabs"><a href="@DetailPath(selected.Key, false, 1)" aria-current="@(!Prior ? "page" : null)">@OpsText["SelectedWeek"]</a><a href="@DetailPath(selected.Key, true, 1)" aria-current="@(Prior ? "page" : null)">@OpsText["ComparisonSources"]</a></div>
+                @if (Sources.Count == 0) { <p role="status" data-testid="weekly-sources-empty">@((Prior ? selected.ComparisonValue : selected.Value).HasValue ? WorkspaceText["WeeklyNoSourceRows"].Value : OperationsResources.Text("SourceHistoryIsUnavailableReviewTheCoverageExplanation"))</p> }
                 else
                 {
-                    <p>@Sources.Count included source rows · @(selected.IsComplete ? "retained cohort" : "incomplete history or bounded cohort") · page @EffectivePage of @PageCount</p>
-                    <div class="weekly-table-wrap"><table><thead><tr><th>Time</th><th>Recorded source</th><th>Action</th></tr></thead><tbody>
+                    <p>@WorkspaceText["WeeklySourcePage", Sources.Count, WorkspaceText[selected.IsComplete ? "WeeklyRetainedCohort" : "WeeklyIncompleteCohort"].Value, EffectivePage, PageCount]</p>
+                    <div class="weekly-table-wrap"><table><thead><tr><th>@FinanceText["Time"]</th><th>@OpsText["RecordedSource"]</th><th>@OpsText["AuditAction"]</th></tr></thead><tbody>
                         @foreach (var source in Sources.Skip((EffectivePage - 1) * PageSize).Take(PageSize))
-                        { <tr><td>@Local(source.OccurredUtc)</td><td>@source.Title</td><td><a href="@Resolve(source.DeepLink, DetailPath(selected.Key, Prior, EffectivePage))">Open record</a></td></tr> }
+                        { <tr><td>@Local(source.OccurredUtc)</td><td>@source.Title</td><td><a href="@Resolve(source.DeepLink, DetailPath(selected.Key, Prior, EffectivePage))">@OpsText["OpenRecord"]</a></td></tr> }
                     </tbody></table></div>
-                    <nav class="weekly-source-pages" aria-label="Source pages">@if (EffectivePage > 1) { <a href="@DetailPath(selected.Key, Prior, EffectivePage - 1)">Previous sources</a> }@if (EffectivePage < PageCount) { <a href="@DetailPath(selected.Key, Prior, EffectivePage + 1)">Next sources</a> }</nav>
+                    <nav class="weekly-source-pages" aria-label="@OpsText["SourcePages"]">@if (EffectivePage > 1) { <a href="@DetailPath(selected.Key, Prior, EffectivePage - 1)">@OpsText["PreviousSources"]</a> }@if (EffectivePage < PageCount) { <a href="@DetailPath(selected.Key, Prior, EffectivePage + 1)">@OpsText["NextSources"]</a> }</nav>
                 }
             </section>
         }
         else
         {
+            <DashboardPriorityPanel Title="@OpsText["CommitmentsAndNearTermRisks"]"
+                EmptyText="@CommonText["DashboardNoRecordedPriorities"]" Items="@PriorityItems" ItemTestId="weekly-priority" />
             @if (Workspace.ActiveLens == "company")
             {
-                <CompanyPeriodOverview CompanyName="@Workspace.CompanyName" PeriodLabel="@Workspace.Period.Label" Areas="CompanyPeriodOverviewPresentation.Weekly(Workspace)" />
+                <CompanyPeriodOverview CompanyName="@Workspace.CompanyName" PeriodLabel="@PeriodEvidenceResources.WeekLabel(Workspace.Period)" Areas="CompanyPeriodOverviewPresentation.Weekly(Workspace)" />
             }
             @foreach (var contribution in Workspace.Contributions)
             {
-                <section class="weekly-role" data-testid="weekly-role-@contribution.Lens"><h2>@contribution.Title</h2>
+                <section class="weekly-role" data-testid="weekly-role-@contribution.Lens"><h2>@PeriodEvidenceResources.Text(contribution.Title)</h2>
                     <div class="weekly-metrics">@foreach (var measure in contribution.Metrics)
-                        { <a class="weekly-metric" href="@DetailPath(measure.Key, false, 1)"><span>@measure.Label</span><strong>@measure.DisplayValue</strong><small>Comparison: @measure.ComparisonDisplayValue</small><p>@measure.Definition</p><small>@(measure.IsComplete ? "Recorded evidence" : "Incomplete history")</small></a> }
+                        { <a class="weekly-metric" href="@DetailPath(measure.Key, false, 1)"><span>@PeriodEvidenceResources.MetricLabel(measure)</span><strong>@PeriodEvidenceResources.Text(measure.DisplayValue)</strong><small>@WorkspaceText["WeeklyComparisonValue", PeriodEvidenceResources.Text(measure.ComparisonDisplayValue)]</small><p>@PeriodEvidenceResources.Text(measure.Definition)</p><small>@(measure.IsComplete ? OperationsResources.Text("RecordedEvidence") : OperationsResources.Text("IncompleteHistory"))</small></a> }
                     </div>
-                    <div class="weekly-body"><section class="weekly-commitments"><h3>Commitments and near-term risks</h3><p>Current evidence as of @Local(Workspace.GeneratedAtUtc); due dates retain the selected week's context.</p>
-                        @if (contribution.Commitments.Count == 0) { <p role="status">No recorded commitments in this scope. Missing history remains disclosed below.</p> }
-                        @foreach (var commitment in contribution.Commitments)
-                        { <article><div><h4>@commitment.Title</h4><p>@commitment.Summary</p><small>@commitment.ResponsiblePerson @if (commitment.WorkingAgent is { } agent) { <span> · @agent</span> } · @(commitment.DueUtc.HasValue ? "Due " + Local(commitment.DueUtc.Value) : "No recorded deadline")</small></div><a href="@Resolve(commitment.DeepLink, Overview)">Open record</a></article> }
-                    </section><aside class="weekly-coverage"><h3>Accountable team</h3><p>@(contribution.ResponsiblePerson ?? "No accountable person recorded")</p><p>@(contribution.WorkingAgent ?? "No working agent recorded")</p><h3>Sources and history coverage</h3>@foreach (var gap in contribution.CoverageGaps) { <p>@gap</p> }<p>Opening a source does not approve, send or execute work.</p></aside></div>
+                    <details class="weekly-coverage"><summary>@OpsText["SourcesAndHistoryCoverage"]</summary><h3>@OpsText["AccountableTeam"]</h3><p>@(contribution.ResponsiblePerson ?? OperationsResources.Text("NoAccountablePersonRecorded"))</p><p>@(contribution.WorkingAgent ?? OperationsResources.Text("NoWorkingAgentRecorded"))</p>@foreach (var gap in contribution.CoverageGaps) { <p>@PeriodEvidenceResources.Text(gap)</p> }<p>@OpsText["OpeningASourceDoesNotApproveSendOrExecute"]</p></details>
                 </section>
             }
         }
-        <footer class="weekly-calendar">@Workspace.CalendarMeaning</footer>
+        <footer class="weekly-calendar">@PeriodEvidenceResources.Calendar(Workspace)</footer>
     </div>
 }
 
@@ -103,6 +103,18 @@ else
     [Parameter] public EventCallback<string> LensChanged { get; set; }
     [Parameter] public EventCallback<DateOnly?> WeekChanged { get; set; }
     private const int PageSize = 24;
+    private IReadOnlyList<DashboardPriorityItem> PriorityItems => Workspace!.Contributions
+        .SelectMany(area => area.Commitments.Select(item => (area.Lens, Item: item)))
+        .OrderBy(row => row.Item.DueUtc ?? DateTime.MaxValue)
+        .ThenByDescending(row => row.Item.ObservedAtUtc)
+        .Select(row => new DashboardPriorityItem($"{row.Lens}:{row.Item.Id}", row.Lens,
+            PeriodEvidenceResources.Text(row.Item.Title), DashboardPriorityPresentation.Evidence(row.Item.Summary),
+            string.IsNullOrWhiteSpace(row.Item.DeepLink) ? null : Resolve(row.Item.DeepLink, Overview),
+            row.Item.DueUtc < Workspace.GeneratedAtUtc ? "overdue" : null,
+            Owner: row.Item.ResponsiblePerson, Agent: row.Item.WorkingAgent,
+            DueUtc: row.Item.DueUtc, ObservedAtUtc: row.Item.ObservedAtUtc,
+            LinkLabel: OpsText["OpenRecord"]))
+        .ToArray();
     private WeeklyWorkspaceMetricViewModel? SelectedMetric => Workspace?.Contributions.SelectMany(x => x.Metrics).FirstOrDefault(x => x.Key == Metric);
     private IReadOnlyList<WeeklyWorkspaceSourceViewModel> Sources => SelectedMetric is { } m ? (Prior ? m.ComparisonSources ?? [] : m.Sources) : [];
     private int PageCount => Math.Max(1, (Sources.Count + PageSize - 1) / PageSize);
@@ -112,13 +124,13 @@ else
     private string Resolve(string path, string origin) => DashboardRoutes.EnsureWorkspaceContext(path, CompanyId, origin);
     private DateOnly CurrentLocalDate => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(Workspace!.GeneratedAtUtc, DateTimeKind.Utc), Zone));
     private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Workspace!.Period.Timezone);
-    private string Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone).ToString("MMM d, yyyy HH:mm", CultureInfo.CurrentCulture);
+    private string Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone).ToString("g", CultureInfo.CurrentCulture);
     private string MeasureTiming(WeeklyWorkspaceMetricViewModel metric) => metric.Kind switch
     {
-        "current_due_schedule" => $"Due-date window: {Local(Workspace!.Period.StartUtc)} → {Local(Workspace.Period.EndUtc)} (exclusive). Current schedule observed {Local(metric.ObservedAtUtc ?? Workspace.GeneratedAtUtc)}; historical schedule comparison unavailable.",
-        "balance" => metric.Value.HasValue ? $"Selected balance cutoff: {Local(metric.ObservedAtUtc ?? Workspace!.Period.ActivityEndUtc.AddTicks(-1))}. Prior balance cutoff: {Local(Workspace!.Period.ComparisonEndUtc.AddTicks(-1))}. Availability follows the retained source evidence."
-            : "Balance history is unavailable; no dated comparison is inferred.",
-        _ => $"Selected interval: {Local(Workspace!.Period.StartUtc)} → {Local(Workspace.Period.ActivityEndUtc)} (exclusive). Prior interval: {Local(Workspace.Period.ComparisonStartUtc)} → {Local(Workspace.Period.ComparisonEndUtc)} (exclusive)."
+        "current_due_schedule" => WorkspaceText["WeeklyScheduleTiming", Local(Workspace!.Period.StartUtc), Local(Workspace.Period.EndUtc), Local(metric.ObservedAtUtc ?? Workspace.GeneratedAtUtc)].Value,
+        "balance" => metric.Value.HasValue ? WorkspaceText["WeeklyBalanceTiming", Local(metric.ObservedAtUtc ?? Workspace!.Period.ActivityEndUtc.AddTicks(-1)), Local(Workspace!.Period.ComparisonEndUtc.AddTicks(-1))].Value
+            : WorkspaceText["WeeklyBalanceUnavailable"].Value,
+        _ => WorkspaceText["WeeklyIntervalTiming", Local(Workspace!.Period.StartUtc), Local(Workspace.Period.ActivityEndUtc), Local(Workspace.Period.ComparisonStartUtc), Local(Workspace.Period.ComparisonEndUtc)].Value
     };
     private Task SelectWeek(ChangeEventArgs e) => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value)
         ? WeekChanged.InvokeAsync(value) : Task.CompletedTask;

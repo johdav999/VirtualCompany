@@ -58,7 +58,7 @@ public partial class AccountingPeriodsPage : FinancePageBase
                 {
                     await SelectPeriodAsync(first.Id);
                 }
-                else if (RequestedPeriodId.HasValue) { Selected = null; ListError = "The requested period is unavailable in this company."; }
+                else if (RequestedPeriodId.HasValue) { Selected = null; ListError = FinanceText["TheRequestedPeriodIsUnavailableInThis"].Value; }
             }
         }
         catch (FinanceApiException exception)

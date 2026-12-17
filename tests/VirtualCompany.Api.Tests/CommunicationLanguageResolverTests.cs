@@ -66,6 +66,19 @@ public sealed class CommunicationLanguageResolverTests
         Assert.False(template.RequiresHumanReview);
     }
 
+    [Theory]
+    [InlineData("es-ES", false)]
+    [InlineData("es-MX", true)]
+    public void SpanishRecipient_GetsSpanishSubjectWithReviewForRegionalFallback(string requested, bool fallback)
+    {
+        var selection = CommunicationTemplateCatalog.Resolve(CommunicationTemplateKeys.SupportReplySubject,
+            CommunicationLanguageResolver.Resolve(requested, null, null, "sv-SE"));
+        Assert.Equal("es-ES", selection.LanguageTag);
+        Assert.Equal("Respuesta a su solicitud de asistencia", selection.Template);
+        Assert.Equal(fallback, selection.UsedFallback);
+        Assert.Equal(fallback, selection.RequiresHumanReview);
+    }
+
     [Fact]
     public void UnsupportedTemplateLanguage_FallsBackToSourceAndRequiresReview()
     {
@@ -81,7 +94,7 @@ public sealed class CommunicationLanguageResolverTests
     public void EveryCommunicationTemplate_IsCompleteForCurrentLanguages()
     {
         foreach (var key in CommunicationTemplateCatalog.RequiredKeys)
-        foreach (var language in new[] { "en-GB", "sv-SE" })
+        foreach (var language in VirtualCompany.Application.Auth.SupportedUserCultures.All)
         {
             var resolution = new CommunicationLanguageResolution(language, "test", 1m, "test", false);
             var template = CommunicationTemplateCatalog.Resolve(key, resolution);

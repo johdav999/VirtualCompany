@@ -10,6 +10,17 @@ namespace VirtualCompany.Web.Services;
 
 public sealed partial class FinanceApiClient
 {
+    public async Task CompleteFinanceConnectionAsync(Guid companyId, string providerKey,
+        VirtualCompany.Shared.Contracts.FinanceIntegrationConnections.CompleteFinanceIntegrationConnectionRequest callback,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureOnlineMutation();
+        using var response = await _transport.SendAsync(companyId, HttpMethod.Post,
+            $"api/companies/{companyId}/finance/integrations/{Uri.EscapeDataString(providerKey)}/callback", JsonContent.Create(callback), cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw await CreateExceptionAsync(response, cancellationToken);
+    }
+
     public Task<List<FinanceIntegrationProviderResponse>> GetFinanceIntegrationProvidersAsync(Guid companyId, CancellationToken cancellationToken = default) =>
         GetAsync<List<FinanceIntegrationProviderResponse>>(companyId, $"api/companies/{companyId}/finance/integrations", allowNotFound: false, cancellationToken)!;
 
@@ -19,7 +30,7 @@ public sealed partial class FinanceApiClient
     public Task<StartFinanceIntegrationConnectionResponse> StartFinanceIntegrationConnectionAsync(
         Guid companyId,
         string providerKey,
-        string returnUri,
+        string? returnUri,
         bool reconnect,
         CancellationToken cancellationToken = default)
     {

@@ -133,10 +133,10 @@ public sealed class BankStatementImportJob : ICompanyOwnedEntity
         Touch(nowUtc);
     }
 
-    public void ResolveIssueRow(bool allCommitCandidatesProcessed, Guid actorUserId, DateTime nowUtc)
+    public void ResolveIssueRow(bool allCommitCandidatesProcessed, Guid actorUserId, DateTime nowUtc, bool resolvesBlockingIssue = true)
     {
-        if (ErrorRowCount > 0) ErrorRowCount--;
-        if (ErrorRowCount == 0)
+        if (resolvesBlockingIssue && ErrorRowCount > 0) ErrorRowCount--;
+        if (resolvesBlockingIssue && ErrorRowCount == 0)
         {
             if (allCommitCandidatesProcessed && ImportedRowCount > 0)
             {

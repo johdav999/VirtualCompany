@@ -1,0 +1,48 @@
+@inject SupportApiClient Api
+@inject IStringLocalizer<SupportDeskResources> Text
+
+<section class="card p-3 mt-3">
+    <h2 class="h5"><SupportCaseIcon Name="edit" /> @Text["Signature"]</h2>
+    <p class="text-body-secondary">@Text["SignatureHelp"]</p>
+    @if (loaded)
+    {
+        <label for="support-brand-signature">@Text["Signature"]</label>
+        <textarea id="support-brand-signature" class="form-control mb-2" rows="3" maxlength="300" @bind="signature" @bind:event="oninput" disabled="@busy"></textarea>
+        <button type="button" class="btn btn-primary align-self-start" disabled="@(busy || signature == saved)" @onclick="Save">@SupportText["SaveChanges"]</button>
+    }
+    @if (!loaded || failed)
+    {
+        <button type="button" class="btn btn-outline-secondary align-self-start" disabled="@busy" @onclick="Read">@Text[failed ? "ReloadSignature" : "EditSignature"]</button>
+    }
+    @if (failed) { <p role="alert">@Text["SignatureFailed"]</p> }
+    @if (confirmed) { <p role="status">@Text["SignatureSaved"]</p> }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid CompanyId { get; set; }
+    private bool loaded, busy, failed, confirmed;
+    private string? signature, saved;
+
+    private Task Read() => Update(false);
+    private Task Save() => Update(true);
+
+    private async Task Update(bool save)
+    {
+        if (busy) return;
+        busy = true;
+        failed = confirmed = false;
+        try
+        {
+            var result = save ? await Api.SaveSignatureAsync(CompanyId, new(signature, saved))
+                : await Api.ReadSignatureAsync(CompanyId);
+            signature = saved = result?.Signature;
+            loaded = true;
+            confirmed = save;
+        }
+        catch (Exception ex) when (ex is SupportApiException or HttpRequestException or OperationCanceledException)
+        {
+            failed = true;
+        }
+        finally { busy = false; }
+    }
+}

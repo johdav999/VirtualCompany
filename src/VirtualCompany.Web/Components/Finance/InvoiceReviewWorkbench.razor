@@ -1,9 +1,7 @@
 <section class="invoice-review-workbench">
     <header class="invoice-review-workbench__header">
         <div>
-            <span class="dashboard-kicker">@FinanceText["InvoiceWorkbench"]</span>
             <h2 class="h4 mb-1">@FinanceText["ReviewQueue"]</h2>
-            <p class="text-body-secondary mb-0">@FinanceText["ReviewQueueDescription"]</p>
         </div>
         <div class="invoice-review-workbench__selection-hint">
             @if (VisibleCount > 0)
@@ -13,7 +11,9 @@
         </div>
     </header>
 
-    <InvoiceReviewFilters
+    <details class="invoice-review-disclosure">
+      <summary>@FinanceText["QuickFilters"]</summary>
+      <InvoiceReviewFilters
         Filters="@Filters"
         StatusOptions="@StatusOptions"
         RiskLevelOptions="@RiskLevelOptions"
@@ -26,6 +26,7 @@
         OnToggleHighRisk="@OnToggleHighRisk"
         OnToggleNeedsApproval="@OnToggleNeedsApproval"
         OnToggleLowConfidence="@OnToggleLowConfidence" />
+    </details>
 
     @if (IsLoading)
     {

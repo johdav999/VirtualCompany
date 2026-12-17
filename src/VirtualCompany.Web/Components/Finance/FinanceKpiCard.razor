@@ -1,15 +1,17 @@
 @using VirtualCompany.Web.Services
+@using VirtualCompany.Web.Components.Dashboard
 
-<a class="@CardClass" href="@Kpi.Href">
-    <div class="finance-kpi-card__top">
-        <span class="@IconClass" aria-hidden="true">@DisplayIcon</span>
-        <span class="finance-kpi-card__label">@Kpi.Label</span>
-    </div>
-    <div class="finance-kpi-card__value">@Kpi.Value</div>
-    @if (!string.IsNullOrWhiteSpace(Kpi.ComparisonText))
-    {
-        <div class="@ComparisonClass">@TrendPrefix @Kpi.ComparisonText</div>
-    }
+<a class="@CardClass" data-tone="@Tone" href="@Kpi.Href">
+    <span class="finance-kpi-card__icon" aria-hidden="true"><MonthlyWorkspaceIcon Kind="@Icon" /></span>
+    <span class="finance-kpi-card__body">
+        <span class="finance-kpi-card__heading">@Kpi.Label</span>
+        <span class="finance-kpi-card__amount">@Kpi.Value</span>
+        @if (!string.IsNullOrWhiteSpace(Kpi.ComparisonText))
+        {
+            <span class="finance-kpi-card__caption">@Kpi.ComparisonText</span>
+        }
+    </span>
+    <span class="finance-kpi-card__chevron" aria-hidden="true"><MonthlyWorkspaceIcon Kind="chevron-right" Size="15" /></span>
 </a>
 
 @code {
@@ -18,22 +20,24 @@
 
     private string CardClass => Kpi.Emphasis switch
     {
-        FinanceKpiEmphasis.Primary => "wizard-card finance-metric-card finance-metric-card--priority text-decoration-none text-reset",
-        FinanceKpiEmphasis.Subdued => "wizard-card finance-metric-card finance-metric-card--subdued text-decoration-none text-reset",
-        _ => "wizard-card finance-metric-card text-decoration-none text-reset"
+        FinanceKpiEmphasis.Primary => "finance-kpi-card finance-kpi-card--priority",
+        FinanceKpiEmphasis.Subdued => "finance-kpi-card finance-kpi-card--subdued",
+        _ => "finance-kpi-card"
     };
 
-    private string IconClass => $"finance-overview-icon finance-overview-icon--{ToneClass}";
-    private string ComparisonClass => $"finance-kpi-card__trend finance-overview-tone--{ToneClass}";
-    private string DisplayIcon => string.IsNullOrWhiteSpace(Kpi.Icon) || Kpi.Icon.Any(character => character > 127) ? "ok" : Kpi.Icon;
-    private string TrendPrefix => Kpi.Tone switch
+    private string Icon => Kpi.Icon switch
     {
-        FinanceKpiTone.Positive => "+",
-        FinanceKpiTone.Warning or FinanceKpiTone.Danger => "-",
-        _ => string.Empty
+        "$" => "wallet",
+        "in" => "incoming",
+        "out" => "outgoing",
+        "inv" => "document",
+        "bill" => "receipt",
+        "!" => "customers",
+        "risk" => "warning",
+        _ => "info"
     };
 
-    private string ToneClass => Kpi.Tone switch
+    private string Tone => Kpi.Tone switch
     {
         FinanceKpiTone.Positive => "positive",
         FinanceKpiTone.Warning => "warning",

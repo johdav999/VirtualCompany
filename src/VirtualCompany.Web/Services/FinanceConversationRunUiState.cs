@@ -11,7 +11,7 @@ public static class FinanceConversationRunUiState
     public static bool ShouldPoll(string? status) =>
         !string.IsNullOrWhiteSpace(status) &&
         !IsTerminal(status) &&
-        status is not ("awaiting_clarification" or "awaiting_confirmation" or "awaiting_approval");
+        status is not ("awaiting_clarification" or "awaiting_confirmation");
 
     public static bool CanCancel(string? status) =>
         !string.IsNullOrWhiteSpace(status) && !IsTerminal(status);

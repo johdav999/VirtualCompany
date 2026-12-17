@@ -1,0 +1,229 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="stale_cash_evidence_monitoring_Name" xml:space="preserve">
+    <value>Supervisión de justificantes de caja y bancos desactualizados</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_Description" xml:space="preserve">
+    <value>Comprueba que los justificantes de tesorería estén al día y remite a revisión los que falten o estén desactualizados.</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_TaskTitle" xml:space="preserve">
+    <value>Revisar los justificantes de caja o bancos desactualizados</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_NextHumanAction" xml:space="preserve">
+    <value>Confirme los últimos justificantes bancarios y de caja antes de utilizar el saldo.</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_StopConditions" xml:space="preserve">
+    <value>los justificantes de tesorería están al día
+la tarea de revisión ya existe
+la autorización o los justificantes están desactualizados</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_ExpectedTasks" xml:space="preserve">
+    <value>tarea de revisión de los justificantes de tesorería</value>
+  </data>
+  <data name="stale_cash_evidence_monitoring_Approval" xml:space="preserve">
+    <value>La consulta y la creación de tareas no requieren aprobación.</value>
+  </data>
+  <data name="uncategorized_transaction_review_Name" xml:space="preserve">
+    <value>Preparación de la revisión de operaciones sin categoría</value>
+  </data>
+  <data name="uncategorized_transaction_review_Description" xml:space="preserve">
+    <value>Identifica un grupo limitado de operaciones sin categoría y prepara una única tarea en la cola de revisión.</value>
+  </data>
+  <data name="uncategorized_transaction_review_TaskTitle" xml:space="preserve">
+    <value>Revisar las operaciones sin categoría</value>
+  </data>
+  <data name="uncategorized_transaction_review_NextHumanAction" xml:space="preserve">
+    <value>Revise el grupo de operaciones seleccionado y determine la categoría de cada una.</value>
+  </data>
+  <data name="uncategorized_transaction_review_StopConditions" xml:space="preserve">
+    <value>no hay operaciones sin categoría
+se ha alcanzado el límite de registros
+ha cambiado la versión de origen</value>
+  </data>
+  <data name="uncategorized_transaction_review_ExpectedTasks" xml:space="preserve">
+    <value>tarea de revisión de operaciones
+recomendación de categoría sin contabilización</value>
+  </data>
+  <data name="uncategorized_transaction_review_Approval" xml:space="preserve">
+    <value>Las recomendaciones quedan disponibles para su revisión. Esta plantilla no asigna las categorías.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Name" xml:space="preserve">
+    <value>Actualización del plan de cobro de saldos vencidos</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Description" xml:space="preserve">
+    <value>Actualiza los justificantes de las cuentas por cobrar vencidas y prepara el seguimiento interno de los cobros.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_TaskTitle" xml:space="preserve">
+    <value>Actualizar el plan de cobro de saldos vencidos</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_NextHumanAction" xml:space="preserve">
+    <value>Confirme las prioridades y seleccione la siguiente gestión interna de cobro.</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_StopConditions" xml:space="preserve">
+    <value>no hay saldos vencidos
+ha cambiado la versión de la factura
+sería necesario comunicarse con el cliente</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_ExpectedTasks" xml:space="preserve">
+    <value>tarea de revisión de cobros
+borrador del plan interno de cobro</value>
+  </data>
+  <data name="overdue_receivables_plan_refresh_Approval" xml:space="preserve">
+    <value>Toda comunicación con clientes requiere un flujo de trabajo independiente con aprobación humana.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Name" xml:space="preserve">
+    <value>Revisión de los próximos pagos y la reserva de tesorería</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Description" xml:space="preserve">
+    <value>Revisa los próximos vencimientos de pago teniendo en cuenta las restricciones de tesorería, sin iniciar pagos.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_TaskTitle" xml:space="preserve">
+    <value>Revisar los pagos próximos y la reserva de tesorería</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_NextHumanAction" xml:space="preserve">
+    <value>Confirme el orden de prioridad de los pagos y la reserva de tesorería protegida.</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_StopConditions" xml:space="preserve">
+    <value>no hay pagos pendientes de vencimiento
+los justificantes de tesorería están desactualizados
+sería necesario iniciar un pago</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_ExpectedTasks" xml:space="preserve">
+    <value>tarea de revisión de cuentas por pagar
+borrador de prioridades de pago sin ejecución</value>
+  </data>
+  <data name="due_payables_cash_reserve_review_Approval" xml:space="preserve">
+    <value>La iniciación de pagos, su liberación y su envío al banco siempre requieren intervención humana.</value>
+  </data>
+  <data name="close_blocker_refresh_Name" xml:space="preserve">
+    <value>Actualización de los impedimentos para el cierre</value>
+  </data>
+  <data name="close_blocker_refresh_Description" xml:space="preserve">
+    <value>Actualiza el estado de preparación del cierre y crea una tarea de revisión limitada a los impedimentos detectados.</value>
+  </data>
+  <data name="close_blocker_refresh_TaskTitle" xml:space="preserve">
+    <value>Revisar los impedimentos actuales para el cierre</value>
+  </data>
+  <data name="close_blocker_refresh_NextHumanAction" xml:space="preserve">
+    <value>Resuelva o asigne el impedimento actual utilizando los justificantes de cierre vinculados.</value>
+  </data>
+  <data name="close_blocker_refresh_StopConditions" xml:space="preserve">
+    <value>el cierre está preparado
+los justificantes faltan o están desactualizados
+sería necesaria la autorización para el cierre definitivo</value>
+  </data>
+  <data name="close_blocker_refresh_ExpectedTasks" xml:space="preserve">
+    <value>tarea de revisión de impedimentos para el cierre
+recomendación de asignación sin ejecución</value>
+  </data>
+  <data name="close_blocker_refresh_Approval" xml:space="preserve">
+    <value>El cierre definitivo, el bloqueo, la reapertura y el cierre anual quedan reservados a las personas autorizadas.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Name" xml:space="preserve">
+    <value>Revisión de excepciones de conciliación e importación</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Description" xml:space="preserve">
+    <value>Recopila los fallos de conciliación o importación para una revisión interna de alcance limitado.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_TaskTitle" xml:space="preserve">
+    <value>Revisar la excepción de conciliación o importación</value>
+  </data>
+  <data name="reconciliation_import_exception_review_NextHumanAction" xml:space="preserve">
+    <value>Examine la versión de origen vinculada y elija una acción de conciliación segura.</value>
+  </data>
+  <data name="reconciliation_import_exception_review_StopConditions" xml:space="preserve">
+    <value>no hay excepciones
+ha cambiado el origen
+el resultado del proveedor es incierto</value>
+  </data>
+  <data name="reconciliation_import_exception_review_ExpectedTasks" xml:space="preserve">
+    <value>tarea de revisión de excepciones de conciliación
+recomendación de revisión sin aplicación automática</value>
+  </data>
+  <data name="reconciliation_import_exception_review_Approval" xml:space="preserve">
+    <value>Se necesita intervención humana para resolver resultados inciertos del proveedor y aplicar una conciliación.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Name" xml:space="preserve">
+    <value>Recordatorio de justificantes de cumplimiento próximos a vencer</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Description" xml:space="preserve">
+    <value>Supervisa los plazos de cumplimiento y prepara el seguimiento de los justificantes, sin presentar declaraciones.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_TaskTitle" xml:space="preserve">
+    <value>Revisar los justificantes de cumplimiento próximos a vencer</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_NextHumanAction" xml:space="preserve">
+    <value>Confirme la lista de justificantes y asigne los elementos pendientes.</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_StopConditions" xml:space="preserve">
+    <value>ninguna obligación está próxima a vencer
+los justificantes faltan o están desactualizados
+sería necesario presentar o firmar una declaración</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_ExpectedTasks" xml:space="preserve">
+    <value>tarea de revisión de justificantes de cumplimiento
+lista de justificantes sin presentación</value>
+  </data>
+  <data name="expiring_compliance_evidence_reminder_Approval" xml:space="preserve">
+    <value>La presentación de documentación, las declaraciones, la aprobación profesional y la firma corresponden exclusivamente a personas autorizadas.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Name" xml:space="preserve">
+    <value>Derivación de procesos financieros en segundo plano con errores</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Description" xml:space="preserve">
+    <value>Convierte el fallo de un proceso financiero persistente en una única tarea para el operador, vinculada al origen.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_TaskTitle" xml:space="preserve">
+    <value>Derivar el proceso financiero en segundo plano que ha fallado</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_NextHumanAction" xml:space="preserve">
+    <value>Examine los justificantes del fallo y determine si es seguro volver a intentarlo de forma limitada o realizar una conciliación.</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_StopConditions" xml:space="preserve">
+    <value>el proceso ha terminado correctamente
+la versión del fallo ya se ha registrado
+el reintento sería inseguro o el resultado es incierto</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_ExpectedTasks" xml:space="preserve">
+    <value>tarea de derivación del proceso fallido</value>
+  </data>
+  <data name="failed_background_finance_work_escalation_Approval" xml:space="preserve">
+    <value>La plantilla no vuelve a intentar la operación, no la concilia ni confirma resultados inciertos del proveedor.</value>
+  </data>
+  <data name="PreviewAuthority" xml:space="preserve">
+    <value>La vista previa no concede permisos ni activa el flujo. Un responsable puede crear una versión propuesta por separado. Su activación requiere una revisión y una decisión explícita.</value>
+  </data>
+  <data name="UnsupportedEffect" xml:space="preserve">
+    <value>El efecto solicitado «{0}» excede el alcance autorizado, limitado a consultas, recomendaciones, tareas internas y borradores.</value>
+  </data>
+  <data name="UnavailableTool" xml:space="preserve">
+    <value>La herramienta revisada ya no figura en el catálogo de funciones de Finanzas.</value>
+  </data>
+  <data name="MembershipRequired" xml:space="preserve">
+    <value>Debe ser miembro activo de la empresa.</value>
+  </data>
+  <data name="ManagerRequired" xml:space="preserve">
+    <value>Se requieren permisos de responsable de la empresa.</value>
+  </data>
+  <data name="UnknownTemplate" xml:space="preserve">
+    <value>No se ha encontrado la plantilla de flujo de trabajo financiero revisada.</value>
+  </data>
+  <data name="GrantChanged" xml:space="preserve">
+    <value>Ha cambiado la autorización de autonomía financiera</value>
+  </data>
+  <data name="CreationReason" xml:space="preserve">
+    <value>Un flujo financiero revisado y de bajo riesgo ha detectado justificantes que requieren revisión humana.</value>
+  </data>
+</root>

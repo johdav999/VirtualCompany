@@ -15,7 +15,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Sales;
 
-public sealed class SalesOperationsService : ISalesOperationsService
+public sealed partial class SalesOperationsService : ISalesOperationsService
 {
     private readonly VirtualCompanyDbContext _dbContext;
     private readonly IMailboxProviderRegistry _mailboxProviderRegistry;
@@ -27,7 +27,8 @@ public sealed class SalesOperationsService : ISalesOperationsService
     private readonly TimeProvider _timeProvider;
     private readonly ICustomerMemoryService _customerMemory;
 
-    public SalesOperationsService(VirtualCompanyDbContext dbContext, IMailboxProviderRegistry mailboxProviderRegistry, IMailboxOAuthAccessTokenLeaseService tokenLeaseService, ICompanyOutboxEnqueuer outbox, IFinanceAccountingActionService financeAccountingActions, IApprovalRequestService approvalRequestService, ISalesAutomationPolicyEvaluator policyEvaluator, TimeProvider timeProvider, ICustomerMemoryService customerMemory)
+    public SalesOperationsService(VirtualCompanyDbContext dbContext, IMailboxProviderRegistry mailboxProviderRegistry, IMailboxOAuthAccessTokenLeaseService tokenLeaseService, ICompanyOutboxEnqueuer outbox, IFinanceAccountingActionService financeAccountingActions, IApprovalRequestService approvalRequestService, ISalesAutomationPolicyEvaluator policyEvaluator, TimeProvider timeProvider, ICustomerMemoryService customerMemory, VirtualCompany.Application.Products.IProductCatalogQuery? catalog = null,
+        VirtualCompany.Application.Cockpit.ITodayWorkspaceLensResolver? lenses = null)
     {
         _dbContext = dbContext;
         _mailboxProviderRegistry = mailboxProviderRegistry;
@@ -38,6 +39,8 @@ public sealed class SalesOperationsService : ISalesOperationsService
         _policyEvaluator = policyEvaluator;
         _timeProvider = timeProvider;
         _customerMemory = customerMemory;
+        _catalog = catalog;
+        _lenses = lenses;
     }
 
     public async Task<SalesDashboardResponse> GetDashboardAsync(Guid companyId, CancellationToken cancellationToken)
@@ -89,7 +92,7 @@ public sealed class SalesOperationsService : ISalesOperationsService
         EnsureId(leadId, nameof(leadId));
 
         var lead = await LeadQuery(companyId).SingleOrDefaultAsync(x => x.Id == leadId, cancellationToken);
-        return lead is null ? null : MapLeadDetail(lead);
+        return lead is null ? null : MapLeadDetail(lead) with { Inquiries = await InquiriesAsync(companyId, lead.Id, null, cancellationToken) };
     }
 
     public async Task<SalesLeadDetailResponse?> QualifyLeadAsync(Guid companyId, Guid userId, Guid leadId, SalesActionRequest request, CancellationToken cancellationToken)
@@ -164,12 +167,18 @@ public sealed class SalesOperationsService : ISalesOperationsService
             companyId,
             lead.Title,
             SalesPipelineStage.QualifiedStageId,
-            request.Amount,
+            request.Lines is { Count: > 0 } ? 0 : request.Amount,
             request.Currency,
             sourceLeadId: lead.Id,
             primaryContactId: lead.PrimaryContactId,
             customerCompanyId: lead.CustomerCompanyId,
             expectedCloseUtc: request.ExpectedCloseUtc);
+        var sources = await _dbContext.WebsiteLeadSubmissions.IgnoreQueryFilters()
+            .Where(x => x.CompanyId == companyId && x.LeadId == lead.Id &&
+                (!request.InquiryId.HasValue || x.Id == request.InquiryId)).Take(2).ToListAsync(cancellationToken);
+        if (sources.Count == 1) deal.LinkInquiry(sources[0]);
+        else if (request.InquiryId.HasValue) throw TermsError();
+        if (request.Lines is { Count: > 0 }) await ApplyLinesAsync(deal, request.Lines, userId, cancellationToken);
         lead.ConvertToDeal(deal.Id);
         _dbContext.Deals.Add(deal);
         _dbContext.SalesActivities.Add(new SalesActivity(Guid.NewGuid(), companyId, "conversion", BuildSummary(request.Note, "Lead converted to a sales deal."), DateTime.UtcNow, leadId: lead.Id, dealId: deal.Id, contactId: lead.PrimaryContactId, customerCompanyId: lead.CustomerCompanyId).RecordTransition(userId,null,deal.PipelineStageId,request.Note));
@@ -213,7 +222,7 @@ public sealed class SalesOperationsService : ISalesOperationsService
         EnsureCompany(companyId);
         EnsureId(dealId, nameof(dealId));
 
-        var deal = await DealQuery(companyId).SingleOrDefaultAsync(x => x.Id == dealId, cancellationToken);
+        var deal = await DealQuery(companyId).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == dealId, cancellationToken);
         if (deal is null)
         {
             return null;
@@ -221,7 +230,15 @@ public sealed class SalesOperationsService : ISalesOperationsService
 
         var memory = deal.PrimaryContactId.HasValue ? await _customerMemory.GetContextAsync(companyId, deal.PrimaryContactId.Value, cancellationToken) : null;
         var meetings = await ReadDealMeetingsAsync(companyId, [deal], cancellationToken);
-        return MapDealDetail(deal, memory) with { Meetings = meetings[deal.Id] };
+        return MapDealDetail(deal, memory) with
+        {
+            Meetings = meetings[deal.Id],
+            SourceInquiry = deal.SourceInquiryId.HasValue && deal.SourceLeadId.HasValue
+                ? (await InquiriesAsync(companyId, deal.SourceLeadId.Value, deal.SourceInquiryId, cancellationToken)).SingleOrDefault() : null,
+            TermsVersion = deal.TermsVersion,
+            Lines = deal.Lines.OrderBy(x => x.Id).Select(x => new SalesLine(x.OfferingId, x.RevisionId, x.Revision,
+                x.Name, x.ProductName, x.Unit, x.Quantity, x.UnitPrice, x.Discount, x.Amount, x.Currency, x.TaxBasis)).ToArray()
+        };
     }
 
     public async Task<SalesDealDetailResponse?> LinkDealCustomerCompanyAsync(
@@ -378,6 +395,13 @@ public sealed class SalesOperationsService : ISalesOperationsService
         }
 
         var previousStage = deal.PipelineStageId;
+        if (deal.TermsVersion > 0 && deal.Status == SalesStatuses.Open)
+        {
+            var revisions = await _dbContext.Set<DealLine>().IgnoreQueryFilters()
+                .Where(x => x.CompanyId == companyId && x.DealId == dealId).Select(x => x.RevisionId).Distinct().ToListAsync(cancellationToken);
+            var active = await ActiveOffersAsync(companyId, cancellationToken);
+            if (revisions.Count == 0 || revisions.Any(id => !active.ContainsKey(id))) throw TermsError();
+        }
         deal.MarkWon();
         _dbContext.SalesActivities.Add(new SalesActivity(Guid.NewGuid(), companyId, "won", BuildSummary(request.Note, "Deal marked won."), DateTime.UtcNow, dealId: deal.Id, contactId: deal.PrimaryContactId, customerCompanyId: deal.CustomerCompanyId).RecordTransition(userId,previousStage,deal.PipelineStageId,request.Note));
         await EnsureFinanceHandoffAsync(companyId, userId, deal, cancellationToken);
@@ -1018,8 +1042,8 @@ public sealed class SalesOperationsService : ISalesOperationsService
     private static void ValidateConvert(ConvertLeadRequest request)
     {
         var errors = new Dictionary<string, string[]>();
-        if (request.Amount <= 0) errors[nameof(request.Amount)] = ["Amount must be greater than zero."];
-        if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3) errors[nameof(request.Currency)] = ["Currency must be a three-letter code."];
+        if (request.Lines is not { Count: > 0 } && request.Amount <= 0) errors[nameof(request.Amount)] = ["Amount must be greater than zero."];
+        if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3 || !request.Currency.Trim().All(char.IsAsciiLetter)) errors[nameof(request.Currency)] = ["Currency must be a three-letter code."];
         if (errors.Count > 0) throw new SalesValidationException(errors);
     }
 

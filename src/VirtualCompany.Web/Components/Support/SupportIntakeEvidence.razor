@@ -1,0 +1,99 @@
+@using VirtualCompany.Shared.Contracts.Support
+@inject SupportApiClient Api
+@inject IStringLocalizer<SupportIntakeResources> Text
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (error)
+{
+    <p role="alert">@Text[errorKey] <button type="button" class="btn btn-link" @onclick="Read">@Text["Reload"]</button></p>
+}
+@if (data is { } evidence)
+{
+    @foreach (var review in evidence.SenderReviews)
+    {
+        <section class="intake-review" aria-label="@Text["ReviewTitle"]">
+            <h3><SupportCaseIcon Name="person" /> @Text["ReviewTitle"]</h3>
+            <p>@Text["ReviewExplanation", review.Sender]</p>
+            <a href="@($"/support/cases/{review.ReferencedCaseId:D}?companyId={CompanyId:D}")">@Text["ReferencedCase"]</a>
+            <button type="button" class="btn btn-primary" disabled="@busy" @onclick="() => Confirm(review.MessageId)">@Text["Confirm"]</button>
+        </section>
+    }
+    @if (evidence.Files.Count > 0)
+    {
+        <section class="intake-files" aria-label="@Text["Files"]">
+            <h3><SupportCaseIcon Name="document" /> @Text["Files"]</h3>
+            <ul>@foreach (var file in evidence.Files)
+                {
+                    <li><span>@file.Name</span> <button type="button" class="btn btn-link" disabled="@busy" aria-label="@Text["DownloadNamed", file.Name]" @onclick="() => Download(file)">@Text["Download"]</button></li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public Guid CaseId { get; set; }
+    [Parameter] public EventCallback OnConfirmed { get; set; }
+    private (Guid, Guid) active;
+    private SupportIntakeCaseEvidence? data;
+    private CancellationTokenSource lifetime = new();
+    private bool error, busy;
+    private string errorKey = "EvidenceError";
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (active == (CompanyId, CaseId)) return Task.CompletedTask;
+        active = (CompanyId, CaseId);
+        lifetime.Cancel(); lifetime.Dispose(); lifetime = new();
+        data = null; busy = false; error = false;
+        return CompanyId == Guid.Empty || CaseId == Guid.Empty ? Task.CompletedTask : Read();
+    }
+
+    private async Task Read()
+    {
+        var ct = lifetime.Token;
+        try
+        {
+            var loaded = await Api.IntakeEvidenceAsync(CompanyId, CaseId, ct);
+            if (!ct.IsCancellationRequested) { data = loaded; error = false; }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (SupportApiException) { if (!ct.IsCancellationRequested) { data = null; error = true; errorKey = "EvidenceError"; } }
+    }
+    private Task Confirm(Guid id) => Act(async ct =>
+    {
+        await Api.ConfirmSeparateAsync(CompanyId, CaseId, id, ct);
+        if (!ct.IsCancellationRequested) await Read();
+        if (!ct.IsCancellationRequested) await OnConfirmed.InvokeAsync();
+    });
+    private Task Download(SupportMailFile file) => Act(async ct =>
+    {
+        var bytes = await Api.DownloadSupportFileAsync(CompanyId, CaseId, file.Id, ct);
+        using var stream = new DotNetStreamReference(new MemoryStream(bytes, false));
+        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", ct, "./js/supportFile.js");
+        await module.InvokeVoidAsync("download", ct, file.Name, stream);
+    });
+    private async Task Act(Func<CancellationToken,Task> action)
+    {
+        if (busy) return;
+        var ct = lifetime.Token;
+        busy = true; error = false;
+        try { await action(ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is SupportApiException or HttpRequestException or JSException)
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                error = true;
+                errorKey = (ex as SupportApiException)?.Code switch
+                {
+                    "pending" => "EvidencePending", "blocked" => "EvidenceBlocked", "scan_unavailable" => "ScanUnavailable", _ => "EvidenceError"
+                };
+            }
+        }
+        finally { if (!ct.IsCancellationRequested) busy = false; }
+    }
+    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+}

@@ -2,7 +2,9 @@ namespace VirtualCompany.Application.Finance;
 
 public static class FinanceIntegrationProviderKeys
 {
+    public const string Xero = "xero";
     public const string Fortnox = "fortnox";
+    public const string Spiris = "spiris";
 }
 
 public interface IFinanceIntegrationProvider
@@ -12,7 +14,8 @@ public interface IFinanceIntegrationProvider
     IReadOnlyCollection<string> Capabilities { get; }
     IFinanceIntegrationOAuthService OAuth { get; }
     IFinanceIntegrationSyncService Sync { get; }
-    IFinanceIntegrationWriteCommandService WriteCommands { get; }
+    IFinanceIntegrationWriteCommandService? WriteCommands { get; }
+    bool CanOwnAccountingPeriods => WriteCommands is not null;
     IFinanceIntegrationMapper Mapper { get; }
 }
 

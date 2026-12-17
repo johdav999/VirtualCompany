@@ -4,15 +4,19 @@ using VirtualCompany.Application.Authorization;
 using VirtualCompany.Application.Cockpit;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Infrastructure.Auth;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
 // Shared read boundary for the board, its detail, and the retained task/agent summaries.
 public sealed class CompanyWorkVisibility(ITodayWorkspaceLensResolver lenses,
-    ICurrentUserAccessor user, IAuthorizationService authorization)
+    ICurrentUserAccessor user, IAuthorizationService authorization, PersistedCompanyActorScope? persistedActor = null)
 {
     public async Task<CompanyWorkScope> ResolveAsync(Guid companyId, CancellationToken token)
     {
+        if (persistedActor?.GetUserId(companyId) is Guid actorId)
+            return await ResolveRecipientAsync(companyId, actorId, token);
+
         var resolved = await lenses.ResolveAsync(companyId, null, token);
         var executive = resolved.AvailableLenses.Any(x => x.Lens == TodayWorkspaceLenses.Company && x.IsExecutiveOversight);
         var allowed = resolved.AvailableLenses.Where(x => x.Lens != TodayWorkspaceLenses.Company)

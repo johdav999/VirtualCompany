@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using VirtualCompany.Application.Auditing;
+using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
@@ -45,6 +47,128 @@ public sealed class AdvancedReconciliationServiceTests
         Assert.Equal(first.Summary.Id, replay.Summary.Id);
         Assert.Single(await fixture.Db.AdvancedReconciliationGroups.IgnoreQueryFilters().ToListAsync());
         Assert.Contains(AdvancedReconciliationReasonCodes.IdempotencyConflict, conflict.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Agent_preview_compares_a_fee_and_partial_split_without_persisting_and_binds_the_source_version()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var bank = await fixture.Db.BankTransactions.IgnoreQueryFilters().SingleAsync();
+        fixture.Db.Entry(bank).Property(item => item.Amount).CurrentValue = 14950m;
+        var invoice = await fixture.Db.FinanceInvoices.IgnoreQueryFilters().SingleAsync(item => item.Id == fixture.InvoiceAId);
+        fixture.Db.Entry(invoice).Property(item => item.Amount).CurrentValue = 10000m;
+        await fixture.Db.SaveChangesAsync();
+        var tool = new FinanceTransactionsAgentService(fixture.Db, new Context(fixture.CompanyId, fixture.UserId), null!,
+            fixture.Service, fixture.Service);
+        var graph = AgentGraph(fixture);
+        ((JsonArray)graph["nodes"]!).Add(new JsonObject
+        {
+            ["key"] = "fee", ["type"] = AdvancedReconciliationNodeTypes.Adjustment,
+            ["adjustmentKind"] = BankReconciliationAdjustmentKinds.BankFee, ["debitAmount"] = 50
+        });
+        ((JsonArray)graph["edges"]!).Add(Edge("bank", "fee", AdvancedReconciliationEdgeTypes.BankAdjustment, 50m));
+        var request = new InternalToolExecutionRequest(FinanceTransactionsAgentToolIds.PreviewReconciliation,
+            new(fixture.CompanyId, Guid.NewGuid(), Guid.NewGuid(), ToolActionType.Recommend, "finance", ActorUserId: fixture.UserId), graph);
+        var preview = await tool.ExecuteAsync(request, default);
+        Assert.True(preview.Success, preview.UserSafeSummary);
+        var result = preview.Data["transactions"]!;
+        Assert.Equal(50m, result["feeAmount"]!.GetValue<decimal>());
+        Assert.True(result["isBalanced"]!.GetValue<bool>());
+        Assert.Equal("one_to_many", result["cardinality"]!.GetValue<string>());
+        Assert.Empty(await fixture.Db.AdvancedReconciliationGroups.IgnoreQueryFilters().ToListAsync());
+        Assert.Empty(await fixture.Db.AdvancedReconciliationRules.IgnoreQueryFilters().ToListAsync());
+
+        fixture.Db.Entry(bank).Property(item => item.SourceVersion).CurrentValue++;
+        await fixture.Db.SaveChangesAsync();
+        graph["expectedEvidenceHash"] = result["evidenceHash"]!.GetValue<string>();
+        var stale = await CreateApprovedRequestAsync(fixture, FinanceTransactionsAgentToolIds.ProposeReconciliation, graph, fixture.UserId);
+        Assert.Equal(AdvancedReconciliationReasonCodes.RecordVersionConflict, (await tool.ExecuteAsync(stale, default)).ErrorCode);
+        Assert.Empty(await fixture.Db.AdvancedReconciliationGroups.IgnoreQueryFilters().ToListAsync());
+        Assert.Empty(await fixture.Db.PaymentAllocations.IgnoreQueryFilters().ToListAsync());
+    }
+
+    [Fact]
+    public async Task Agent_applies_only_the_reviewed_split_and_recovers_it_without_creating_allocations_twice()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var reviewer = Guid.NewGuid();
+        fixture.Db.CompanyMemberships.Add(new CompanyMembership(Guid.NewGuid(), fixture.CompanyId, reviewer,
+            CompanyMembershipRole.Owner, CompanyMembershipStatus.Active));
+        await fixture.Db.SaveChangesAsync();
+        var tool = new FinanceTransactionsAgentService(fixture.Db, new Context(fixture.CompanyId, fixture.UserId), null!,
+            fixture.Service, fixture.Service);
+        var graph = AgentGraph(fixture);
+        var context = new InternalToolExecutionContext(fixture.CompanyId, Guid.NewGuid(), Guid.NewGuid(), ToolActionType.Recommend,
+            "finance", ActorUserId: fixture.UserId);
+        var preview = await tool.ExecuteAsync(new(FinanceTransactionsAgentToolIds.PreviewReconciliation, context, graph), default);
+        Assert.True(preview.Success, preview.UserSafeSummary);
+        graph["expectedEvidenceHash"] = preview.Data["transactions"]!["evidenceHash"]!.GetValue<string>();
+        var proposal = await CreateApprovedRequestAsync(fixture, FinanceTransactionsAgentToolIds.ProposeReconciliation, graph, reviewer);
+        var saved = await tool.ExecuteAsync(proposal, default);
+        Assert.True(saved.Success, saved.UserSafeSummary);
+        var match = saved.Data["transactions"]!["group"]!;
+        Assert.Equal("proposed", match["status"]!.GetValue<string>());
+        var id = match["id"]!.GetValue<Guid>();
+        Assert.Equal(id, (await tool.ExecuteAsync(proposal, default)).Data["transactions"]!["group"]!["id"]!.GetValue<Guid>());
+        Assert.Empty(await fixture.Db.PaymentAllocations.IgnoreQueryFilters().ToListAsync());
+
+        var args = new Dictionary<string, JsonNode?>
+        {
+            ["groupId"] = id, ["expectedVersion"] = match["version"]!.GetValue<long>(),
+            ["expectedRuleVersion"] = match["ruleVersion"]!.GetValue<int>(), ["reason"] = "Reviewed source settlement"
+        };
+        var apply = await CreateApprovedRequestAsync(fixture, FinanceTransactionsAgentToolIds.ApplyReconciliation, args, reviewer);
+        Assert.Equal("finance_transaction_approval_required",
+            (await tool.ExecuteAsync(apply with { Context = apply.Context with { ApprovedRequestId = null } }, default)).ErrorCode);
+        Assert.Equal("finance_transaction_approval_required",
+            (await tool.ExecuteAsync(apply with { Payload = new Dictionary<string, JsonNode?>(args) { ["reason"] = "Changed" } }, default)).ErrorCode);
+        var applied = await tool.ExecuteAsync(apply, default);
+        Assert.True(applied.Success, applied.UserSafeSummary);
+        Assert.Equal("accepted", applied.Data["transactions"]!["group"]!["status"]!.GetValue<string>());
+        Assert.True((await tool.ExecuteAsync(apply, default)).Data["transactions"]!["replayed"]!.GetValue<bool>());
+        Assert.Equal(2, await fixture.Db.PaymentAllocations.IgnoreQueryFilters().CountAsync());
+        Assert.Single(await fixture.Db.BankTransactionPaymentLinks.IgnoreQueryFilters().ToListAsync());
+        Assert.Single(await fixture.Db.AdvancedReconciliationResults.IgnoreQueryFilters()
+            .Where(item => item.CompanyId == fixture.CompanyId && item.GroupId == id &&
+                item.Outcome == AdvancedReconciliationResultOutcomes.Accepted).ToListAsync());
+        var evidence = await fixture.Db.AuditEvents.IgnoreQueryFilters()
+            .Where(item => item.CompanyId == fixture.CompanyId && item.Action == AuditEventActions.AccountingBankReconciliationReviewed)
+            .ToListAsync();
+        var groupReview = Assert.Single(evidence, item => item.TargetType == "advanced_reconciliation_group" &&
+            item.TargetId == id.ToString("N"));
+        var bankReview = Assert.Single(evidence, item => item.TargetType == "bank_transaction" &&
+            item.TargetId == fixture.BankTransactionId.ToString("N"));
+        Assert.Equal(reviewer, groupReview.ActorId);
+        Assert.Equal(reviewer, bankReview.ActorId);
+        Assert.Equal(groupReview.CorrelationId, bankReview.CorrelationId);
+    }
+
+    private static Dictionary<string, JsonNode?> AgentGraph(Fixture fixture) => new()
+    {
+        ["reference"] = "BATCH-15000", ["counterparty"] = "Acme AB", ["currency"] = "SEK",
+        ["nodes"] = new JsonArray(Node("bank", "bank_transaction", fixture.BankTransactionId), Node("payment", "payment", fixture.PaymentId),
+            Node("first", "invoice", fixture.InvoiceAId), Node("second", "invoice", fixture.InvoiceBId)),
+        ["edges"] = new JsonArray(Edge("bank", "payment", "bank_payment", 15000m),
+            Edge("payment", "first", "payment_document", 9000m), Edge("payment", "second", "payment_document", 6000m))
+    };
+
+    private static JsonObject Node(string key, string type, Guid record) => new() { ["key"] = key, ["type"] = type, ["recordId"] = record };
+    private static JsonObject Edge(string from, string to, string type, decimal amount) =>
+        new() { ["from"] = from, ["to"] = to, ["type"] = type, ["amount"] = amount };
+
+    private static async Task<InternalToolExecutionRequest> CreateApprovedRequestAsync(Fixture fixture,
+        string tool, Dictionary<string, JsonNode?> payload, Guid reviewer)
+    {
+        var attempt = new ToolExecutionAttempt(Guid.NewGuid(), fixture.CompanyId, Guid.NewGuid(), tool,
+            ToolActionType.Execute, "finance", payload);
+        var approval = new ApprovalRequest(Guid.NewGuid(), fixture.CompanyId, attempt.AgentId, attempt.Id, fixture.UserId,
+            tool, ToolActionType.Execute, null, new Dictionary<string, JsonNode?> { ["bound"] = true });
+        approval.ApproveCurrentStep(approval.CurrentActionableStep!.Id, reviewer, null);
+        attempt.MarkAwaitingApproval(approval.Id, new Dictionary<string, JsonNode?>());
+        fixture.Db.AddRange(attempt, approval);
+        await fixture.Db.SaveChangesAsync();
+        return new(tool, new(fixture.CompanyId, attempt.AgentId, attempt.Id, ToolActionType.Execute, "finance",
+            ActorUserId: fixture.UserId, ApprovedRequestId: approval.Id), payload);
     }
 
     [Fact]
@@ -207,7 +331,7 @@ public sealed class AdvancedReconciliationServiceTests
             var invoiceB = new FinanceInvoice(Guid.NewGuid(), company, counterparty.Id, "INV-BATCH-002", now.AddDays(-9),
                 now.AddDays(21), 6000m, "SEK", "open", createdUtc: now, updatedUtc: now);
             db.AddRange(financeAccount, bankAccount, transaction, payment, counterparty, invoiceA, invoiceB); await db.SaveChangesAsync();
-            var context = new Context(company, user); var audit = new AuditStub();
+            var context = new Context(company, user); var audit = new AuditStub(db);
             var posting = new PostingStub();
             var service = new AdvancedReconciliationService(db, new CompanyBankTransactionService(db, context),
                 new FinancePaymentAllocationService(db), posting, audit, context, new FixedTimeProvider(now));
@@ -225,7 +349,15 @@ public sealed class AdvancedReconciliationServiceTests
         public void SetCompanyContext(ResolvedCompanyMembershipContext? companyContext) => CompanyId = companyContext?.CompanyId;
     }
     private sealed class FixedTimeProvider(DateTime now) : TimeProvider { public override DateTimeOffset GetUtcNow() => new(now); }
-    private sealed class AuditStub : IAuditEventWriter { public Task WriteAsync(AuditEventWriteRequest auditEvent, CancellationToken cancellationToken) => Task.CompletedTask; }
+    private sealed class AuditStub(VirtualCompanyDbContext db) : IAuditEventWriter
+    {
+        public Task WriteAsync(AuditEventWriteRequest value, CancellationToken cancellationToken)
+        {
+            db.AuditEvents.Add(new AuditEvent(Guid.NewGuid(), value.CompanyId, value.ActorType, value.ActorId,
+                value.Action, value.TargetType, value.TargetId, value.Outcome, metadata: value.Metadata, correlationId: value.CorrelationId));
+            return Task.CompletedTask;
+        }
+    }
     private sealed class PostingStub : IAccountingPostingService
     {
         public Task<AccountingPostingPreview> PreviewAsync(PreviewAccountingEntryCommand command, CancellationToken cancellationToken) => throw new NotSupportedException();

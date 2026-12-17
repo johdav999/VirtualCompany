@@ -638,6 +638,13 @@ public sealed class EmailAttachmentSnapshot : ICompanyOwnedEntity
         UntrustedExtractedText = NormalizeOptional(untrustedExtractedText, nameof(untrustedExtractedText), 16000);
     }
 
+    public void RetainContentSha256(string checksum)
+    {
+        if (checksum.Length != 64 || !checksum.All(Uri.IsHexDigit))
+            throw new ArgumentException("A verified SHA-256 checksum is required.", nameof(checksum));
+        ContentHash = checksum.ToUpperInvariant();
+    }
+
     private static string NormalizeRequired(string value, string name, int maxLength)
     {
         if (string.IsNullOrWhiteSpace(value))

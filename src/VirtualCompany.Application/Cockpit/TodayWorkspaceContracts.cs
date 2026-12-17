@@ -133,7 +133,7 @@ public sealed record TodayWorkspaceFinanceSectionDto(
     string DeepLink,
     TodayWorkspacePlanComparisonDto? PlanComparison = null,
     int? OverdueReceivables = null, int? DuePayables = null, int? ReconciliationExceptions = null,
-    IReadOnlyList<string>? CoverageGaps = null, string? WorkingAgent = null);
+    IReadOnlyList<string>? CoverageGaps = null, string? WorkingAgent = null, int? OverduePayables = null);
 
 public sealed record TodayWorkspacePlanComparisonDto(
     string State, DateTime PeriodStartUtc, DateTime PeriodEndUtc, DateTime? SourceUpdatedUtc,

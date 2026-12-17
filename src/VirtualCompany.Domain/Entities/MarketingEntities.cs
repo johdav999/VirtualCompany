@@ -184,7 +184,7 @@ public sealed class MarketingContentBrief : ICompanyOwnedEntity
         string supportingPointsJson = "[]", string offer = "Not specified", string requiredClaimsJson = "[]",
         string prohibitedClaimsJson = "[]", string seoRequirementsJson = "{}", string visualDirection = "Not specified",
         string desiredFormatsJson = "[]", string variantRequirementsJson = "{}",
-        string evidenceRequirementsJson = "{}", string approvalPolicyJson = "{}")
+        string evidenceRequirementsJson = "{}", string approvalPolicyJson = "{}", bool allowMissingCallToAction = false)
     {
         SalesEntityText.EnsureCompany(companyId);
         Id = id == Guid.Empty ? Guid.NewGuid() : id;
@@ -195,7 +195,7 @@ public sealed class MarketingContentBrief : ICompanyOwnedEntity
         Channel = SalesEntityText.NormalizeRequired(channel, nameof(channel), 40).ToLowerInvariant();
         Language = SalesEntityText.NormalizeRequired(language, nameof(language), 20);
         Tone = SalesEntityText.NormalizeRequired(tone, nameof(tone), 120);
-        CallToAction = SalesEntityText.NormalizeRequired(callToAction, nameof(callToAction), 500);
+        CallToAction = allowMissingCallToAction && string.IsNullOrWhiteSpace(callToAction) ? string.Empty : SalesEntityText.NormalizeRequired(callToAction, nameof(callToAction), 500);
         SalesCampaignId = campaignId;
         MarketingPlanId = planId;
         DueUtc = dueUtc.HasValue ? SalesEntityText.NormalizeUtc(dueUtc.Value, nameof(dueUtc)) : null;
@@ -385,12 +385,21 @@ public sealed class MarketingSalesHandoff : ICompanyOwnedEntity
     public string? DecisionReason { get; private set; }
     public DateTime CreatedUtc { get; private set; }
     public DateTime UpdatedUtc { get; private set; }
+    public Guid? SourceInquiryId { get; private set; }
+
+    public void LinkSourceLead(Guid leadId, Guid? inquiryId = null)
+    {
+        if (leadId == Guid.Empty || Status != MarketingStatuses.Proposed || LinkedLeadId.HasValue)
+            throw new InvalidOperationException("The handoff source lead cannot be changed.");
+        LinkedLeadId = leadId;
+        SourceInquiryId = inquiryId;
+    }
     public void Decide(bool accepted, string reason, Guid? leadId, Guid? dealId)
     {
         if (Status != MarketingStatuses.Proposed) throw new InvalidOperationException("Only proposed handoffs can be decided.");
         Status = accepted ? MarketingStatuses.Accepted : MarketingStatuses.Declined;
         DecisionReason = SalesEntityText.NormalizeRequired(reason, nameof(reason), 1000);
-        LinkedLeadId = leadId;
+        LinkedLeadId = leadId ?? LinkedLeadId;
         LinkedDealId = dealId;
         UpdatedUtc = DateTime.UtcNow;
     }

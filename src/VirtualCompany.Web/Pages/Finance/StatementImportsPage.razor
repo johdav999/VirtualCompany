@@ -62,7 +62,7 @@
                         <header><div><span class="finance-overview-kicker">CSV</span><h2 id="profile-heading">@FinanceText["NewCsvProfile"]</h2><p>@FinanceText["NewCsvProfileDescription"]</p></div></header>
                         <div class="profile-grid">
                             <label>@FinanceText["ProfileName"]<input class="form-control" @bind="Profile.Name" /></label>
-                            <label>@FinanceText["Delimiter"]<select class="form-select" @bind="Profile.Delimiter"><option value=";">;</option><option value=",">,</option><option value="tab">Tab</option></select></label>
+                            <label>@FinanceText["Delimiter"]<select class="form-select" @bind="Profile.Delimiter"><option value=";">;</option><option value=",">,</option><option value="tab">@FinanceText["Tab"]</option></select></label>
                             <label>@FinanceText["Culture"]<input class="form-control" @bind="Profile.CultureName" placeholder="sv-SE" /></label>
                             <label>@FinanceText["DateFormat"]<input class="form-control" @bind="Profile.DateFormat" placeholder="yyyy-MM-dd" /></label>
                             <label>@FinanceText["BookingDateColumn"]<input class="form-control" @bind="Profile.BookingDateColumn" /></label>

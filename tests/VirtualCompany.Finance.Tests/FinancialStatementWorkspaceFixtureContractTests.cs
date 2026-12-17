@@ -12,6 +12,18 @@ public sealed class FinancialStatementWorkspaceFixtureContractTests
     private static readonly Guid Period = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid Previous = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
+    [Fact]
+    public void Spanish_download_contains_localized_rows_and_preserves_invariant_amounts_and_evidence()
+    {
+        var report = Fixture("profit-loss");
+        var csv = FinancialStatementWorkspaceService.ToCsv(report, System.Globalization.CultureInfo.GetCultureInfo("es-ES"));
+
+        Assert.Contains("Post,Amount,Comparison,ChangePercent,AccountId", csv);
+        Assert.Contains("\"Ventas netas\",4800000.00", csv);
+        Assert.Contains(report.CompanyId.ToString(), csv);
+        Assert.DoesNotContain("Nettoomsättning", csv);
+    }
+
     [Theory]
     [InlineData("profit-loss")]
     [InlineData("balance-sheet")]

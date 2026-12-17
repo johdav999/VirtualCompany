@@ -160,7 +160,7 @@ public sealed class MarketingOperatingSnapshotContributor(VirtualCompanyDbContex
                 x.LastChannelActionId, x.FailureCode, x.UpdatedUtc }).ToListAsync(cancellationToken);
         var attribution = await db.MarketingAttributionResults.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedUtc).Take(MaximumItemsPerCollection + 1)
-            .Select(x => new { sourceId = $"marketing-attribution:{x.Id:N}", x.Id, x.SubjectType, x.SubjectId, x.Model, x.Classification, x.AttributedValue, x.Unit, x.Confidence, x.PeriodStartUtc, x.PeriodEndUtc, x.CreatedUtc }).ToListAsync(cancellationToken);
+            .Select(x => new { sourceId = $"marketing-attribution:{x.Id:N}", x.Id, x.SubjectType, x.SubjectId, x.Model, x.Classification, x.AttributedValue, x.Unit, Confidence = x.Classification == "configured_rule" ? (decimal?)null : x.Confidence, x.PeriodStartUtc, x.PeriodEndUtc, x.CreatedUtc }).ToListAsync(cancellationToken);
         var eventTriggers = await db.MarketingEventTriggers.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.Status != "resolved").OrderByDescending(x => x.CreatedUtc).Take(MaximumItemsPerCollection + 1)
             .Select(x => new { sourceId = $"marketing-event:{x.Id:N}", x.Id, x.EventType, x.SourceType, eventSourceId = x.SourceId, x.SourceVersion, x.Severity, x.Status, x.OperatingRunId, x.FailureSummary, x.CorrelationId, x.CreatedUtc, x.UpdatedUtc }).ToListAsync(cancellationToken);

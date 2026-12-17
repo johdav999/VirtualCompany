@@ -220,6 +220,10 @@ internal sealed class MarketingSalesHandoffConfiguration : MarketingEntityConfig
     public override void Configure(EntityTypeBuilder<MarketingSalesHandoff> b)
     {
         Identity(b, "marketing_sales_handoffs");
+        b.Property(x => x.SourceInquiryId).HasColumnName("source_inquiry_id");
+        b.HasOne<WebsiteLeadSubmission>().WithMany()
+            .HasForeignKey(x => new { x.CompanyId, x.SourceInquiryId })
+            .HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.SalesCampaignId).HasColumnName("sales_campaign_id");
         b.Property(x => x.ContactId).HasColumnName("contact_id");
         b.Property(x => x.CustomerCompanyId).HasColumnName("customer_company_id");

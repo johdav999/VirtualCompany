@@ -128,7 +128,7 @@ else
 
             if (progress?.CanResume == true || string.Equals(progress?.Status, "in_progress", StringComparison.OrdinalIgnoreCase))
             {
-                Navigation.NavigateTo("/onboarding", replace: true);
+                Navigation.NavigateTo(DashboardRoutes.BuildCompanySetupPath(currentUser?.ActiveCompany?.CompanyId ?? progress?.CompanyId), replace: true);
                 return;
             }
 

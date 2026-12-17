@@ -70,7 +70,7 @@ public sealed partial class SalesNarrationService
     private async Task<SalesNarrationRevisionDto> PrepareManifestAsync(SalesNarrationRevision owner,
         IReadOnlyList<NarrationSource> sources,PrepareSalesNarration command,CancellationToken ct)
     {
-        if(command.Language is not ("en" or "sv"))throw new SalesNarrationException("Choose English or Swedish.",400);
+        if(command.Language is not ("en" or "sv" or "es" or "fr"))throw new SalesNarrationException("Choose English, Swedish, Spanish or French.",400);
         var scripts=command.Scripts?.ToArray()??sources.SelectMany(x=>
             (string.IsNullOrWhiteSpace(x.Baseline)?x.ExtractedText:x.Baseline)
                 .Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)

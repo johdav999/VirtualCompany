@@ -1,4 +1,5 @@
 @page "/agents"
+@using VirtualCompany.Web.Components.Agents
 @rendermode InteractiveServer
 @inject OnboardingApiClient OnboardingApiClient
 @inject AgentApiClient AgentApiClient
@@ -174,8 +175,13 @@ else
                                 {
                                     <tr>
                                         <th scope="row">
-                                            <a class="fw-semibold text-decoration-none" href="@GetProfileRoute(agent)">@agent.DisplayName</a>
-                                            <div class="small text-body-secondary mt-1">@agent.Seniority</div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <AgentPortrait AvatarUrl="@agent.AvatarUrl" DisplayName="@agent.DisplayName" Department="@agent.Department" />
+                                                <div>
+                                                    <a class="fw-semibold text-decoration-none" href="@GetProfileRoute(agent)">@agent.DisplayName</a>
+                                                    <div class="small text-body-secondary mt-1">@agent.Seniority</div>
+                                                </div>
+                                            </div>
                                         </th>
                                         <td>@agent.RoleName</td>
                                         <td>@agent.Department</td>
@@ -389,11 +395,8 @@ else
         !string.Equals(status, "paused", StringComparison.OrdinalIgnoreCase) &&
         !string.Equals(status, "archived", StringComparison.OrdinalIgnoreCase);
 
-    private static string BuildChatUri(Guid companyId, Guid agentId)
-    {
-        var query = $"companyId={companyId}";
-        return $"/agents/{agentId}/chat?{query}";
-    }
+    private string BuildChatUri(Guid companyId, Guid agentId) =>
+        VirtualCompany.Web.Features.Agents.AgentIdentityPresentation.BuildChatUri(companyId, agentId, Navigation.Uri);
 
     private static string BuildRosterUri(Guid companyId, string? department, string? status)
     {

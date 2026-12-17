@@ -83,7 +83,8 @@ public sealed partial class CompanyFinanceBillInboxService
             command.ActorDisplayName,
             command.Rationale,
             occurredUtc,
-            hasUnresolvedValidationFailures: false);
+            hasUnresolvedValidationFailures: false,
+            historyId: command.RetainedReviewActionId);
         _dbContext.FinanceBillReviewActions.Add(action);
 
         var existingProposal = await _dbContext.BillApprovalProposals
@@ -186,7 +187,8 @@ public sealed partial class CompanyFinanceBillInboxService
         string auditActionName,
         string auditOutcome,
         bool blockOnValidationFailures,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? retainedReviewActionId = null)
     {
         EnsureTenant(companyId);
         var bill = await LoadBillForReviewActionAsync(companyId, billId, cancellationToken);
@@ -235,7 +237,7 @@ public sealed partial class CompanyFinanceBillInboxService
         }
 
         var action = new FinanceBillReviewAction(
-            Guid.NewGuid(),
+            retainedReviewActionId ?? Guid.NewGuid(),
             companyId,
             reviewStateId,
             billId,
@@ -356,6 +358,7 @@ public sealed partial class CompanyFinanceBillInboxService
             detectedBill.TotalAmount ?? 0m,
             currency,
             "approved",
+            documentId: await FindRetainedMailboxPdfAsync(detectedBill, cancellationToken),
             createdUtc: occurredUtc,
             updatedUtc: occurredUtc,
             settlementStatus: FinanceSettlementStatuses.Unpaid,

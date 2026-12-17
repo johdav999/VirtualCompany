@@ -18,7 +18,7 @@
 
     @if (CanNavigate && !string.IsNullOrWhiteSpace(NavigateHref))
     {
-        <a class="btn btn-outline-primary btn-sm mt-3" href="@NavigateHref" target="_blank" rel="noopener noreferrer">@ActionText</a>
+        <a class="btn btn-outline-primary btn-sm mt-3" href="@NavigateHref" target="_blank" rel="noopener noreferrer">@(ActionText ?? FinanceText["UkVatPilotObligationOpen"].Value)</a>
     }
 </div>
 
@@ -30,7 +30,7 @@
     [Parameter] public string? TypeText { get; set; }
     [Parameter] public bool CanNavigate { get; set; }
     [Parameter] public string? NavigateHref { get; set; }
-    [Parameter] public string ActionText { get; set; } = "Open";
+    [Parameter] public string? ActionText { get; set; }
 
     private string ResolveAlertClass() =>
         NormalizeAvailability(Availability) switch

@@ -24,9 +24,10 @@ public sealed class SalesOperationalReportService(VirtualCompanyDbContext db, IT
         currency = string.IsNullOrWhiteSpace(currency) ? null : currency.Trim().ToUpperInvariant();
         if (currency is not null && (currency.Length != 3 || !currency.All(char.IsAsciiLetter))) throw new ArgumentException("Choose a three-letter currency.");
         var now = clock.GetUtcNow().UtcDateTime;
-        var deals = await db.Deals.IgnoreQueryFilters().AsNoTracking().Include(x => x.PipelineStage)
-            .Where(x => x.CompanyId == companyId && !x.IsDeleted && x.Status == SalesStatuses.Open).ToListAsync(cancellationToken);
-        var currencies = deals.Select(x => x.Currency).Distinct().Order().ToArray();
+        var commercial = await db.Deals.IgnoreQueryFilters().AsNoTracking().Include(x => x.PipelineStage).Include(x => x.Lines)
+            .Where(x => x.CompanyId == companyId && !x.IsDeleted && (x.Status == SalesStatuses.Open || (!forecast && x.Status == SalesStatuses.Won))).ToListAsync(cancellationToken);
+        var deals = commercial.Where(x => x.Status == SalesStatuses.Open);
+        var currencies = commercial.Select(x => x.Currency).Distinct().Order().ToArray();
         var included = deals.Where(x => (currency is null || x.Currency == currency) && (!stageId.HasValue || x.PipelineStageId == stageId) &&
             (!forecast || x.Amount > 0 && x.ExpectedCloseUtc.HasValue && x.ExpectedCloseUtc >= now && x.ExpectedCloseUtc <= now.AddDays(days)))
             .OrderBy(x => x.ExpectedCloseUtc).ThenBy(x => x.Id).ToArray();
@@ -50,7 +51,41 @@ public sealed class SalesOperationalReportService(VirtualCompanyDbContext db, IT
             .Where(x => x.ExpectedCloseUtc <= now.AddDays(day)).GroupBy(x => x.Currency)
             .Select(group => new SalesForecastCurrencyWindow(day, group.Key, group.Count(), group.Sum(x => x.Amount), group.Sum(x => x.ExpectedAmount)))).ToArray();
         return new(companyId, now, forecast, forecast ? days : 0, currency, stageId,
-            forecast ? RevenueForecastCalculation.Version : "stage-weight-v1", rows, totals, currencies, forecast ? windows : []);
+            forecast ? RevenueForecastCalculation.Version : "stage-weight-v1", rows, totals, currencies, forecast ? windows : [])
+        {
+            Offerings = GroupOfferings(included.Concat(commercial.Where(x => x.Status == SalesStatuses.Won &&
+                (currency == null || x.Currency == currency) && (!stageId.HasValue || x.PipelineStageId == stageId))),
+                rows.ToDictionary(x => x.DealId, x => x.ExpectedAmount))
+        };
+    }
+
+    private static IReadOnlyList<SalesOfferingGroup> GroupOfferings(IEnumerable<Deal> deals, Dictionary<Guid, decimal> expected)
+    {
+        var entries = new List<(Guid? Id, string? Name, string Currency, SalesOfferingDeal Row, bool Overall)>();
+        foreach (var deal in deals)
+        {
+            var weighted = expected.GetValueOrDefault(deal.Id);
+            var row = new SalesOfferingDeal(deal.Id, deal.Title, deal.Status == SalesStatuses.Won, deal.Amount, weighted);
+            entries.Add((null, null, deal.Currency, row, true));
+            if (deal.Lines.Count == 0) entries.Add((null, null, deal.Currency, row, false));
+
+            // Allocate the rounded deal forecast by cumulative share so every cent reconciles.
+            decimal allocated = 0, gross = 0;
+            foreach (var group in deal.Lines.GroupBy(x => x.OfferingId).OrderBy(x => x.Key))
+            {
+                var amount = group.Sum(x => x.Amount);
+                gross += amount;
+                var cumulative = deal.Amount == 0 ? 0 : decimal.Round(gross / deal.Amount * weighted, 2);
+                entries.Add((group.Key, group.MaxBy(x => x.Revision)!.Name, deal.Currency,
+                    row with { Amount = amount, Weighted = cumulative - allocated }, false));
+                allocated = cumulative;
+            }
+        }
+        return entries.GroupBy(x => (x.Id, x.Currency, x.Overall))
+            .OrderBy(x => x.Key.Currency).ThenByDescending(x => x.Key.Overall).ThenBy(x => x.Key.Id)
+            .Select(g => new SalesOfferingGroup(g.Key.Id, g.First().Name, g.Key.Currency, g.Count(),
+                g.Where(x => !x.Row.Won).Sum(x => x.Row.Amount), g.Sum(x => x.Row.Weighted),
+                g.Where(x => x.Row.Won).Sum(x => x.Row.Amount), g.Select(x => x.Row).ToList(), g.Key.Overall)).ToList();
     }
 
     public async Task<SalesActivityReport> GetActivitiesAsync(Guid companyId, string status, Guid? dealId, CancellationToken cancellationToken)

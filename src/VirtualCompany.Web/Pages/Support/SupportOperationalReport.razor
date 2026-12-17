@@ -7,7 +7,7 @@
 <PageTitle>@SupportText["CommitmentsTitle"]</PageTitle>
 <section class="support-report py-4" data-testid="support-operational-report">
     <header class="d-flex flex-wrap justify-content-between gap-3">
-        <div><span class="dashboard-kicker">Support</span><h1>@SupportText["CommitmentsHeading"]</h1><p>@SupportText["CommitmentsDescription"]</p></div>
+        <div><span class="dashboard-kicker">@SupportText["Support"]</span><h1>@SupportText["CommitmentsHeading"]</h1><p>@SupportText["CommitmentsDescription"]</p></div>
         <div class="d-flex flex-wrap align-items-start gap-2"><a class="btn btn-outline-secondary" href="@BackPath">@SupportText["CommitmentsBack"]</a><a class="btn btn-outline-secondary" href="@OverviewPath">@SupportText["CommitmentsOverview"]</a><button class="btn btn-primary" @onclick="ExportAsync" disabled="@(loading || exporting || report is null)">@SupportText["CommitmentsExport"]</button></div>
     </header>
     <nav class="vc-section-tabs my-3" aria-label="@SupportText["CommitmentsReports"]">

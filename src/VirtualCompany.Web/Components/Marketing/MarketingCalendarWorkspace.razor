@@ -1,13 +1,144 @@
+@using VirtualCompany.Shared.Contracts.Marketing
 @using VirtualCompany.Web.Features.Marketing
-@using static VirtualCompany.Web.Features.Marketing.MarketingEvidencePresentation
+@using VirtualCompany.Web.Localization.Marketing
+@inject IStringLocalizer<PublishingCalendarResources> L
+@inject MarketingApiClient Api
+@implements IDisposable
 
-<section class="vc-panel marketing-section">
-    <div class="marketing-section__header"><div><span class="vc-kicker">@MarketingText["CalendarKicker"]</span><h2>@MarketingText["CalendarTitle"]</h2></div><a href="@WithCompany("/app/sales/campaigns")">@MarketingText["ManageCampaigns"]</a></div>
-    @if (Dashboard.Calendar.Count == 0) { <MarketingEmpty Title="@MarketingText["CalendarEmpty"]" Message="@MarketingText["CalendarEmptyHelp"]" /> }
-    <div class="marketing-calendar marketing-calendar--wide">@foreach (var item in Dashboard.Calendar.OrderBy(x => x.StartsUtc)) { <article class="marketing-calendar__@item.Kind"><time>@item.StartsUtc.ToLocalTime().ToString("dd MMM yyyy")</time><div><strong>@item.Name</strong><span>@CalendarKind(item.Kind) · @MarketingJourneyRoutes.State(item.Status, MarketingText)@(item.IsSpan ? MarketingText["CalendarThrough", item.EndsUtc.ToLocalTime()].Value : "")</span></div>@if (!string.IsNullOrWhiteSpace(item.NavigationTarget)) { <a href="@WithCompany(item.NavigationTarget)">@MarketingText["Open"]</a> }</article> }</div>
+<section class="vc-panel publish-calendar" aria-labelledby="publishing-calendar-title">
+    <header class="calendar-heading">
+        <h2 id="publishing-calendar-title"><svg class="calendar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 4h3m3 0h3m-9 3h3"/></svg> @L["Title"]</h2>
+        @if (week is not null) { <span class="zone"><svg class="calendar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg> @week.TimeZone</span> }
+    </header>
+    @if (week is null && loading) { <p role="status">@L["Loading"]</p> }
+    @if (error is not null)
+    {
+        <div class="feedback" role="alert">@error <button type="button" class="btn btn-sm btn-outline-primary" @onclick="Retry" disabled="@busy">@L["Reload"]</button></div>
+    }
+    @if (week is not null)
+    {
+        <div class="week-toolbar">
+            <div class="paging">
+                <button type="button" class="btn btn-sm btn-outline-primary" aria-label="@L["Previous"]" @onclick="() => Navigate(-7)" disabled="@Working">‹</button>
+                <strong>@week.Monday.ToString("d MMM") – @week.Monday.AddDays(6).ToString("d MMM yyyy")</strong>
+                <button type="button" class="btn btn-sm btn-outline-primary" aria-label="@L["Next"]" @onclick="() => Navigate(7)" disabled="@Working">›</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="Today" disabled="@Working">@L["Today"]</button>
+            </div>
+            <label>@L["Channel"] <select @bind="channel" disabled="@Working"><option value="">@L["AllChannels"]</option>
+                @foreach (var value in Channels) { <option value="@value">@value</option> }
+            </select></label>
+        </div>
+        @if (!week.DeliveryEnabled) { <p class="delivery-note" role="status">@L["DeliveryPaused"]</p> }
+        @if (VisiblePosts.FirstOrDefault(p => p.Status is "ambiguous" or "failed") is { } exception)
+        {
+            <div class="feedback">@L["NeedsReview", VisiblePosts.Count(p => p.Status is "ambiguous" or "failed")]
+                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => Select(exception)" disabled="@Working">@L["InspectPost"]</button>
+            </div>
+        }
+        <div class="week-grid" aria-busy="@loading">
+            @for (var index = 0; index < 7; index++)
+            {
+                var day = week.Monday.AddDays(index);
+                <section class="week-day" aria-label="@day.ToLongDateString()">
+                    <div class="day-heading"><time datetime="@IsoDate(day)">@day.ToString("ddd d")</time>
+                        @if (week.CanManage && day >= LocalToday)
+                        {
+                            <button type="button" class="add-slot" aria-label="@L["AddOn", day.ToLongDateString()]" @onclick="() => NewSlot(day)" disabled="@Working">+</button>
+                        }
+                    </div>
+                    @foreach (var row in VisiblePosts.Where(row => row.ScheduledUtc.HasValue && LocalDay(row.ScheduledUtc.Value) == day))
+                    {
+                        <button type="button" class="post-card @(row.Id == selectedId ? "selected" : "")" data-status="@row.Status" aria-pressed="@(row.Id == selectedId ? "true" : "false")" @onclick="() => Select(row)" disabled="@Working">
+                            <strong>@DisplayTime(row.ScheduledUtc!.Value) · @row.Channel</strong>
+                            <span>@(row.BriefTitle ?? row.Destination)</span><small>@Status(row.Status)</small>
+                        </button>
+                    }
+                    @if (channel.Length == 0)
+                    {
+                        @foreach (var item in week.Milestones.Where(m => LocalDay(m.StartsUtc) <= day && LocalDay(m.EndsUtc) >= day))
+                        {
+                            <a class="milestone" href="@WithCompany(item.Link ?? "/marketing")"><small>@MarketingEvidencePresentation.CalendarKind(item.Kind)</small>@item.Name</a>
+                        }
+                    }
+                </section>
+            }
+        </div>
+        @if (VisiblePosts.Any(p => !p.ScheduledUtc.HasValue))
+        {
+            <details><summary>@L["Unscheduled"] (@VisiblePosts.Count(p => !p.ScheduledUtc.HasValue))</summary>
+            @foreach (var item in VisiblePosts.Where(p => !p.ScheduledUtc.HasValue))
+            {
+                <button class="btn btn-sm btn-outline-primary" @onclick="() => Select(item)" disabled="@Working">@item.Destination · @(item.BriefTitle ?? item.Channel) · @Status(item.Status)</button>
+            }</details>
+        }
+        @if (!VisiblePosts.Any() && !(channel.Length == 0 && week.Milestones.Any())) { <p class="empty-week">@L["EmptyWeek"]</p> }
+    }
+    @if (notice is not null) { <p class="calendar-notice" role="status">@notice</p> }
+    @if (Selected is { } post && mode == EditorMode.None)
+    {
+        <article class="post-preview" aria-label="@L["Preview"]">
+            <header><div><small>@post.Channel · @Status(post.Status)</small><h3>@post.Destination</h3></div>
+                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="Close" disabled="@Working">@L["Close"]</button></header>
+            <p class="post-copy">@post.Content</p>
+            @if (post.MediaUrl is not null) { <a href="@post.MediaUrl" target="_blank" rel="noopener noreferrer">@L["ViewImage"]</a> }
+            @if (post.Format == "publish_facebook_video" && post.BriefId.HasValue)
+            {
+                <a href="@WithCompany($"/marketing?section=Content&briefId={post.BriefId:D}")">@L["ViewVideo"]</a>
+            }
+            <div class="post-actions">
+                @if (week!.CanManage && post.Status == "proposed")
+                { <button class="btn btn-primary" @onclick="Submit" disabled="@Working">@L["RequestApproval"]</button> }
+                @if (post.ApprovalId.HasValue)
+                { <a href="@WithCompany($"/work?tab=approvals&itemId={post.ApprovalId:D}")">@L["Approval"]</a> }
+                @if (week.CanManage && post.Status == "awaiting_approval")
+                { <button class="btn btn-sm btn-outline-primary" @onclick="CheckApproval" disabled="@Working">@L["CheckApproval"]</button> }
+                @if (week.CanManage && post.CanMove)
+                { <button class="btn btn-sm btn-outline-primary" @onclick="() => BeginMove(post)" disabled="@Working">@L["Move"]</button> }
+                @if (post.Status is "ambiguous" or "dispatched" or "failed" or "retry_scheduled")
+                { <a href="@WithCompany($"/marketing?section=Channels&actionId={post.Id:D}")">@L["DeliveryDetails"]</a> }
+            </div>
+        </article>
+    }
+    @if (mode != EditorMode.None && week is not null)
+    {
+        <form class="calendar-editor" @onsubmit="Save" @onsubmit:preventDefault>
+            <header><h3>@L[mode == EditorMode.New ? "SchedulePost" : "Move"]</h3>
+                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="Close" disabled="@Working">@L["Close"]</button></header>
+            @if (mode == EditorMode.New)
+            {
+                @if (week.Destinations.Count == 0) { <p>@L["NoDestination"] <a href="@WithCompany("/marketing?section=Channels")">@L["ManageChannels"]</a></p> }
+                else
+                {
+                    <label>@L["Destination"]<select @bind="destinationId" required><option value="">@L["Choose"]</option>
+                        @foreach (var d in week.Destinations) { <option value="@d.Id">@d.Channel · @d.Name</option> }
+                    </select></label>
+                }
+                @if (week.AvailableCopy.Count == 0) { <p>@L["NoCopy"] <a href="@ContentPath">@L["OpenContent"]</a></p> }
+                else
+                {
+                    <label>@L["ApprovedCopy"]<select @bind="variantId" required><option value="">@L["Choose"]</option>
+                        @foreach (var c in week.AvailableCopy) { <option value="@c.VariantId">@c.Title · @c.VariantName</option> }
+                    </select></label>
+                }
+                @if (Destination?.Format == "publish_instagram_media")
+                { <label>@L["ImageUrl"]<input type="url" required @bind="imageUrl" placeholder="https://" /></label> }
+                @if (Copy is not null && Destination is not null)
+                {
+                    <aside class="draft-preview"><small>@L["Preview"] · @Destination.Channel</small><strong>@Destination.Name</strong><p class="post-copy">@Copy.Content</p>
+                        @if (Destination.CharacterLimit is int limit) { <small>@L["Characters", Copy.Content.Length, limit]</small> }
+                        @if (CopyTooLong) { <p>@L["CopyTooLong"] <a href="@ContentPath">@L["OpenContent"]</a></p> }
+                    </aside>
+                }
+            }
+            <label>@L["ScheduledTime", week.TimeZone]<input type="datetime-local" @bind="localTime" step="60" required /></label>
+            @if (zone.IsAmbiguousTime(localTime))
+            {
+                <label>@L["ClockChange"]<select @bind="offsetMinutes" required><option value="">@L["Choose"]</option>
+                    @foreach (var offset in zone.GetAmbiguousTimeOffsets(localTime)) { <option value="@((int)offset.TotalMinutes)">UTC @offset</option> }
+                </select></label>
+            }
+            @if (mode == EditorMode.Move) { <p>@L["NewApproval"]</p> }
+            <button type="submit" class="btn btn-primary" disabled="@(Working || (mode == EditorMode.New && (Copy == null || Destination == null || CopyTooLong)))">@L[mode == EditorMode.New ? "SaveSlot" : "ConfirmMove"]</button>
+        </form>
+    }
 </section>
-
-@code {
-    [Parameter] public MarketingDashboardViewModel Dashboard { get; set; } = null!;
-    [Parameter, EditorRequired] public Func<string, string> WithCompany { get; set; } = null!;
-}

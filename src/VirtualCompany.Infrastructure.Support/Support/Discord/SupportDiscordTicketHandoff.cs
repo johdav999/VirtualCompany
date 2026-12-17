@@ -21,7 +21,7 @@ public sealed class SupportDiscordTicketHandoff(VirtualCompanyDbContext db, IDis
         var ticketLink = "https://discord.com/channels/" + DiscordSupportIds.Require(connection.GuildId)
             + "/" + DiscordSupportIds.Require(ticket.ChannelId);
         var language = await db.Companies.Where(x => x.Id == ticket.CompanyId).Select(x => x.Language).SingleAsync(ct);
-        var swedish = language?.StartsWith("sv", StringComparison.OrdinalIgnoreCase) == true;
+        var locale = language?.Split('-', 2)[0].ToLowerInvariant();
 
         if (ticket.HandoffState == "attempting")
         {
@@ -46,8 +46,13 @@ public sealed class SupportDiscordTicketHandoff(VirtualCompanyDbContext db, IDis
             await db.SaveChangesAsync(ct);
             var key = $"discord-ticket-handoff:{ticket.CompanyId:N}:{ticket.Id:N}";
             var nonce = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24];
-            var body = swedish ? $"Vi har öppnat ett privat supportärende åt dig. Fortsätt här <{ticketLink}>"
-                : $"We’ve opened a private support ticket for you. Continue here <{ticketLink}>";
+            var body = locale switch
+            {
+                "es" => $"Hemos abierto un caso de asistencia privado para usted. Puede continuar aquí: <{ticketLink}>",
+                "fr" => $"Nous avons ouvert un ticket d’assistance privé pour vous. Poursuivez la conversation ici <{ticketLink}>",
+                "sv" => $"Vi har öppnat ett privat supportärende åt dig. Fortsätt här <{ticketLink}>",
+                _ => $"We’ve opened a private support ticket for you. Continue here <{ticketLink}>"
+            };
             try
             {
                 ticket.ConfirmHandoff(await api.SendTicketLinkAsync(sourceChannel, ticket.InteractionId, body, nonce, ct));
@@ -65,9 +70,9 @@ public sealed class SupportDiscordTicketHandoff(VirtualCompanyDbContext db, IDis
         {
             var sent = ticket.HandoffState == "sent";
             var summary = sent
-                ? (swedish ? "Länken till det privata supportärendet publicerades som svar på den ursprungliga Discord-frågan."
+                ? (locale == "es" ? "Se publicó el enlace al caso privado en respuesta a la pregunta original en Discord." : locale == "fr" ? "Le lien vers le ticket privé a été publié en réponse à la question initiale sur Discord." : locale == "sv" ? "Länken till det privata supportärendet publicerades som svar på den ursprungliga Discord-frågan."
                     : "The private ticket link was posted as a reply to the original Discord question.")
-                : (swedish ? "Länken till supportärendet kunde inte bekräftas. Kontrollera ursprungsfrågan och appens behörigheter i Discord-kanalen."
+                : (locale == "es" ? "No se pudo confirmar el enlace al caso privado. Compruebe la pregunta original y los permisos de la aplicación en el canal de Discord." : locale == "fr" ? "Impossible de confirmer le lien vers le ticket privé. Vérifiez la question initiale et les autorisations de l’application dans le salon Discord." : locale == "sv" ? "Länken till supportärendet kunde inte bekräftas. Kontrollera ursprungsfrågan och appens behörigheter i Discord-kanalen."
                     : "The private ticket link could not be confirmed. Check the original question and the app’s Discord channel permissions.");
             await audit.WriteAsync(new(ticket.CompanyId, AuditActorTypes.System, null, "support.discord.ticket_handoff",
                 "support_case", ticket.SupportCaseId.ToString("D"), sent ? AuditEventOutcomes.Succeeded : AuditEventOutcomes.Failed,

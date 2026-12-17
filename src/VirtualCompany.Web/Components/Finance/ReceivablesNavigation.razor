@@ -6,11 +6,16 @@
     <a class="@LinkClass("collections")" href="@Link(FinanceRoutes.Receivables + "?view=collections", CompanyId)">@FinanceText["Collections"]</a>
     <a class="@LinkClass("operations")" href="@Link(FinanceRoutes.Receivables + "?view=operations", CompanyId)">@FinanceText["Operations"]</a>
     <a class="@LinkClass("customers")" href="@Link(FinanceRoutes.Counterparties, CompanyId)">@FinanceText["Customers"]</a>
+    @if (ShowInvoiceReview)
+    {
+        <a class="@LinkClass("review")" href="@Link(FinanceRoutes.Reviews, CompanyId)">@FinanceText["Review"]</a>
+    }
 </nav>
 
 @code {
     [Parameter] public Guid CompanyId { get; set; }
     [Parameter] public string ActiveView { get; set; } = "invoices";
+    [Parameter] public bool ShowInvoiceReview { get; set; }
 
     private string Link(string path, Guid company) => FinanceJourneyRoutes.Build(path, company, Navigation.Uri);
     private string LinkClass(string view) =>

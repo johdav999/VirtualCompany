@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using VirtualCompany.Application.Finance;
 using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,33 @@ namespace VirtualCompany.Api.Tests;
 
 public sealed class FinanceBillsPageTests
 {
+    [Fact]
+    public void Spiris_bill_displays_its_origin_and_omits_Fortnox_workflow()
+    {
+        var company = Guid.NewGuid();
+        var bill = new FinanceBillResponse
+        {
+            Id = Guid.NewGuid(), BillNumber = "SP-408", CounterpartyName = "Supplier AB",
+            Amount = 600m, Currency = "SEK", Source = "spiris",
+            ReceivedUtc = DateTime.UtcNow.Date, DueUtc = DateTime.UtcNow.Date.AddDays(10)
+        };
+        var detail = new FinanceBillDetailResponse
+        {
+            Id = bill.Id, BillNumber = bill.BillNumber, CounterpartyName = bill.CounterpartyName,
+            Amount = bill.Amount, Currency = bill.Currency, Source = bill.Source,
+            ReceivedUtc = bill.ReceivedUtc, DueUtc = bill.DueUtc,
+            DocumentKind = "supplier_invoice", PostingStatus = "booked", SettlementStatus = "unpaid"
+        };
+        using var harness = CreateHarness(company, [bill], detail);
+        var page = harness.Context.RenderComponent<BillsPage>(p => p.Add(x => x.CompanyId, company).Add(x => x.BillId, bill.Id));
+        page.WaitForAssertion(() =>
+        {
+            Assert.Contains("Spiris", page.Find(".bill-detail-panel").TextContent);
+            Assert.DoesNotContain("Fortnox", page.Find(".bill-detail-panel").TextContent);
+            Assert.Empty(page.FindComponents<SupplierBillProgressFlow>());
+        });
+    }
+
     [Fact]
     public void Recorded_manual_booking_does_not_confirm_a_Fortnox_dispatch()
     {
@@ -176,6 +204,7 @@ public sealed class FinanceBillsPageTests
             CompanyId = companyId,
             Status = "pending",
             RationaleSummary = "This payment exceeds the approval threshold.",
+            Review = new() { CanDecide = true, Token = "payment-v1" },
             AffectedDataSummary = "Task: Approve payment proposal for Prosa Test Services AB | Amount: 10000 SEK",
             CurrentStep = new ApprovalStepViewModel { Id = stepId, SequenceNo = 1, Status = "pending", ApproverType = "role", ApproverRef = "owner" },
             Steps = [new ApprovalStepViewModel { Id = stepId, SequenceNo = 1, Status = "pending", ApproverType = "role", ApproverRef = "owner" }]
@@ -204,6 +233,8 @@ public sealed class FinanceBillsPageTests
             Assert.Equal(approvalId, recordedDecision!.ApprovalId);
             Assert.Equal(stepId, recordedDecision.StepId);
             Assert.Equal("approve", recordedDecision.Decision);
+            Assert.Equal("payment-v1", recordedDecision.ReviewToken);
+            Assert.NotNull(recordedDecision.ClientRequestId);
             Assert.Contains("Payment approved", cut.Markup);
         });
     }
@@ -278,7 +309,7 @@ public sealed class FinanceBillsPageTests
             Assert.Contains("Invoice received", cut.Markup);
             Assert.Contains("Details checked", cut.Markup);
             Assert.Contains("Supplier confirmed", cut.Markup);
-            Assert.Contains("Bill approved", cut.Markup);
+            Assert.Contains("Bill business review", cut.Markup);
             Assert.Contains("Sent to Fortnox", cut.Markup);
             Assert.Contains("Payment approved", cut.Markup);
             Assert.Contains("Payment registered", cut.Markup);
@@ -290,12 +321,306 @@ public sealed class FinanceBillsPageTests
         });
     }
 
+    [Theory]
+    [InlineData("not_ready", null, "Prepare accounting entry", 4)]
+    [InlineData("awaiting_approval", "pending", "Accounting approval", 5)]
+    [InlineData("ready_to_post", "approved", "Post to ledger", 6)]
+    [InlineData("posted", "approved", "Payment approved", 7)]
+    public void Internal_bill_progress_distinguishes_business_review_from_accounting(
+        string accountingStatus, string? approvalStatus, string currentStep, int completedCount)
+    {
+        var companyId = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        var approvalId = Guid.NewGuid();
+        var detail = new FinanceBillDetailResponse
+        {
+            Id = billId,
+            BillNumber = "BILL-TEST",
+            CounterpartyId = Guid.NewGuid(),
+            CounterpartyName = "Example supplier",
+            ReceivedUtc = new DateTime(2026, 12, 8),
+            DueUtc = new DateTime(2027, 1, 7),
+            Amount = 1250,
+            Currency = "SEK",
+            Status = "approved",
+            PostingStatus = "draft",
+            Accounting = new SupplierBillAccountingStateDto
+            {
+                BillId = billId,
+                Status = accountingStatus,
+                CanPost = accountingStatus == "ready_to_post",
+                Approval = approvalStatus is null ? null : new() { Id = approvalId, Status = approvalStatus }
+            }
+        };
+        using var harness = CreateHarness(companyId, [], detail,
+            operatingMode: new() { CompanyId = companyId, AccountingAuthority = "internal_ledger" });
+        var path = $"http://localhost/finance/supplier-bills/{billId:D}?companyId={companyId:D}";
+        harness.Navigation.NavigateTo(path);
+        var cut = harness.Context.RenderComponent<BillsPage>(parameters => parameters
+            .Add(x => x.CompanyId, companyId).Add(x => x.BillId, billId));
+
+        cut.WaitForAssertion(() =>
+        {
+            var workflow = cut.Find(".supplier-bill-progress");
+            Assert.Contains($"{completedCount} of 10 steps complete", workflow.TextContent);
+            Assert.Contains("Bill business review", workflow.TextContent);
+            Assert.DoesNotContain("Sent to Fortnox", workflow.TextContent);
+            var current = workflow.QuerySelector("[aria-current='step']")!;
+            Assert.Equal(currentStep, current.QuerySelector("h4")!.TextContent.Trim());
+            if (accountingStatus == "awaiting_approval")
+                Assert.NotNull(current.QuerySelector(".bill-approval-review"));
+            if (accountingStatus is "not_ready" or "ready_to_post")
+                Assert.Equal($"{path}#native-accounting-heading", current.QuerySelector("a")?.GetAttribute("href"));
+        });
+    }
+
+    [Theory]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, false, false, true)]
+    public void Accounting_review_keeps_the_bill_selected_and_respects_the_server_review(
+        bool canDecide, bool sameCompany, bool agentPosting, bool exactLink)
+    {
+        var companyId = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        var approvalId = Guid.NewGuid();
+        var stepId = Guid.NewGuid();
+        var profileId = Guid.NewGuid();
+        var detail = new FinanceBillDetailResponse
+        {
+            Id = billId, BillNumber = "BILL-17", Currency = "SEK", Amount = 1250,
+            CounterpartyId = Guid.NewGuid(), CounterpartyName = "Example supplier",
+            ReceivedUtc = new DateTime(2026, 12, 8), DueUtc = new DateTime(2027, 1, 7),
+            Status = "approved", PostingStatus = "draft",
+            Accounting = new()
+            {
+                BillId = billId, ProfileId = profileId, SourceVersion = 2,
+                Status = agentPosting ? "ready_to_post" : "awaiting_approval", CanPost = agentPosting,
+                Approval = agentPosting ? new() { Id = Guid.NewGuid(), Status = "approved" }
+                    : new() { Id = approvalId, Status = "pending", SourceVersion = 2, PayloadHash = "bound" }
+            },
+            PostingApproval = agentPosting ? new(approvalId, "pending", true) : null
+        };
+        var approval = new ApprovalRequestViewModel
+        {
+            Id = approvalId, CompanyId = sameCompany ? companyId : Guid.NewGuid(), Status = "pending",
+            TargetEntityType = "supplier_bill_accounting", ApprovalType = "supplier_bill_accounting_posting", TargetEntityId = profileId,
+            ThresholdContext = new() { ["billId"] = billId.ToString("N"), ["sourceVersion"] = 2, ["payloadHash"] = "bound" },
+            CurrentStep = new() { Id = stepId, Status = "pending", SequenceNo = 1 },
+            RationaleSummary = "Review the proposed ledger entry.",
+            Review = new() { CanDecide = canDecide, Token = "accounting-v2" }
+        };
+        ApprovalDecisionRequest? recorded = null;
+        using var harness = CreateHarness(companyId, [], detail, approval, decision =>
+        {
+            recorded = decision;
+            if (agentPosting)
+                detail.PostingApproval = new(approvalId, "approved", true);
+            else
+            {
+                detail.Accounting = new()
+                {
+                    BillId = billId, Status = "ready_to_post", CanPost = true,
+                    Approval = new() { Id = approvalId, Status = "approved" }
+                };
+            }
+        }, operatingMode: new() { CompanyId = companyId, AccountingAuthority = "internal_ledger" },
+           accountingReferenceData: new() { BillId = billId, BaseCurrency = "SEK", DocumentCurrency = "SEK" });
+        var uri = agentPosting
+            ? $"http://localhost{FinanceRoutes.BuildBillPostingApprovalPath(billId, companyId, approvalId)}"
+            : $"http://localhost/finance/supplier-bills/{billId:D}?companyId={companyId:D}";
+        if (exactLink) uri += $"&approvalId={approvalId:D}#supplier-bill-approval";
+        harness.Navigation.NavigateTo(uri);
+        var page = harness.Context.RenderComponent<BillsPage>(parameters => parameters
+            .Add(x => x.CompanyId, companyId).Add(x => x.BillId, billId));
+        page.WaitForElement(exactLink ? "#supplier-bill-approval .vc-decision-review, #supplier-bill-approval [role=alert]" : agentPosting
+            ? "#supplier-bill-posting-approval .bill-approval-review [role=alert], #supplier-bill-posting-approval .vc-decision-review"
+            : "[aria-current='step'] .bill-approval-review [role=alert], [aria-current='step'] .vc-decision-review");
+        if (agentPosting)
+            Assert.DoesNotContain(page.FindAll("button"), button => button.TextContent.Trim() == "Post in Virtual Company");
+        Assert.Equal(sameCompany, page.Markup.Contains(approval.RationaleSummary, StringComparison.Ordinal));
+        if (!canDecide || !sameCompany)
+        {
+            Assert.Empty(page.FindAll(".vc-decision-actions"));
+            Assert.Null(recorded);
+            return;
+        }
+
+        page.Find(".vc-decision-actions textarea").Input("Evidence checked");
+        page.Find(".vc-decision-actions button.btn-primary").Click();
+        page.WaitForAssertion(() =>
+        {
+            Assert.Equal(approvalId, recorded?.ApprovalId);
+            Assert.Equal(stepId, recorded?.StepId);
+            Assert.Equal("approve", recorded?.Decision);
+            Assert.Equal("Evidence checked", recorded?.Comment);
+            Assert.Equal("accounting-v2", recorded?.ReviewToken);
+            Assert.NotNull(recorded?.ClientRequestId);
+            Assert.Equal(uri, harness.Navigation.Uri);
+            Assert.Contains("Post to ledger", page.Find("[aria-current='step']").TextContent);
+            Assert.Empty(page.FindAll(".vc-decision-actions"));
+        });
+    }
+
+    [Theory]
+    [InlineData(true, "Choose an expense or asset account")]
+    [InlineData(false, "No expense or asset accounts are available")]
+    public void Internal_bill_explains_why_accounting_submission_is_disabled(bool hasAccounts, string guidance)
+    {
+        var companyId = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var detail = new FinanceBillDetailResponse
+        {
+            Id = billId, BillNumber = "BILL-TEST", Currency = "SEK", Amount = 1250,
+            ReceivedUtc = new DateTime(2026, 12, 8), DueUtc = new DateTime(2027, 1, 7),
+            Status = "approved", PostingStatus = "draft", Accounting = new() { BillId = billId, Status = "not_ready" }
+        };
+        using var harness = CreateHarness(companyId, [], detail,
+            operatingMode: new() { CompanyId = companyId, AccountingAuthority = "internal_ledger" },
+            accountingReferenceData: new()
+            {
+                BillId = billId, BaseCurrency = "SEK", DocumentCurrency = "SEK", GrossAmount = detail.Amount,
+                CostAccounts = hasAccounts ? [new(accountId, "6500", "Supplies", "expense")] : []
+            });
+        var cut = harness.Context.RenderComponent<BillsPage>(parameters => parameters
+            .Add(x => x.CompanyId, companyId).Add(x => x.BillId, billId));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains(guidance, cut.Find("#bill-accounting-account-help").TextContent);
+            Assert.Equal(!hasAccounts, cut.Find("#bill-accounting-cost-account").HasAttribute("disabled"));
+            Assert.All(cut.FindAll(".native-accounting-actions button"), button => Assert.True(button.HasAttribute("disabled")));
+            Assert.Equal(2, cut.FindAll(".native-accounting-actions button").Count);
+        });
+
+        if (hasAccounts)
+        {
+            cut.Find("#bill-accounting-cost-account").Change(accountId.ToString("D"));
+            Assert.Empty(cut.FindAll(".native-accounting-actions button[disabled]"));
+            Assert.Empty(cut.FindAll("#bill-accounting-account-help"));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, "Approval request not submitted", "alert")]
+    [InlineData(true, "Approval request submitted", "status")]
+    public void Internal_bill_shows_the_outcome_of_submitting_for_approval(bool submitted, string title, string role)
+    {
+        var companyId = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var approvalId = Guid.NewGuid();
+        var detail = new FinanceBillDetailResponse
+        {
+            Id = billId, BillNumber = "BILL-TEST", Currency = "SEK", Amount = 1250,
+            ReceivedUtc = new DateTime(2026, 12, 8), DueUtc = new DateTime(2027, 1, 7),
+            Status = "approved", PostingStatus = "draft", Accounting = new() { BillId = billId, Status = "not_ready" }
+        };
+        using var harness = CreateHarness(companyId, [], detail,
+            operatingMode: new() { CompanyId = companyId, AccountingAuthority = "internal_ledger" },
+            accountingReferenceData: new()
+            {
+                BillId = billId, BaseCurrency = "SEK", DocumentCurrency = "SEK", GrossAmount = detail.Amount,
+                CostAccounts = [new(accountId, "6500", "Supplies", "expense")], SuggestedCostAccountId = accountId
+            },
+            submitAccountingResponse: () => submitted
+                ? CreateJsonResponse(new SupplierBillAccountingSubmissionResult(
+                    new() { BillId = billId, Status = "awaiting_approval", Approval = new() { Id = approvalId, Status = "pending" } },
+                    approvalId, false))
+                : new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        code = "supplier_bill_evidence_required", detail = "Attach the source bill document before posting."
+                    })
+                });
+        var cut = harness.Context.RenderComponent<BillsPage>(parameters => parameters
+            .Add(x => x.CompanyId, companyId).Add(x => x.BillId, billId));
+        cut.WaitForElements(".native-accounting-actions button", matchElementCount: 2).Single(button =>
+            button.TextContent.Trim() == "Submit for accounting approval").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            var outcome = cut.Find(".native-accounting-outcome");
+            Assert.Equal(title, outcome.QuerySelector("strong")!.TextContent);
+            Assert.Equal(role, outcome.GetAttribute("role"));
+            Assert.Equal(submitted
+                    ? $"/finance/supplier-bills/{billId:D}?companyId={companyId:D}&approvalId={approvalId:D}#supplier-bill-approval"
+                    : "#bill-linked-document",
+                outcome.QuerySelector("a")?.GetAttribute("href"));
+            if (!submitted)
+            {
+                Assert.Contains("The source bill document is unavailable.", outcome.TextContent);
+                Assert.Contains("Not requested", cut.Find(".native-accounting-evidence-grid").TextContent);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Internal_bill_shows_the_review_controls_when_its_approval_is_stale(bool staleOnLoad)
+    {
+        var companyId = Guid.NewGuid();
+        var billId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        const string staleCode = "supplier_bill_accounting_approval_stale";
+        var detail = new FinanceBillDetailResponse
+        {
+            Id = billId, BillNumber = "BILL-TEST", Currency = "SEK", Amount = 1250,
+            ReceivedUtc = new DateTime(2026, 12, 8), DueUtc = new DateTime(2027, 1, 7),
+            Status = "approved", PostingStatus = "draft",
+            Accounting = new()
+            {
+                BillId = billId, Status = staleOnLoad ? "blocked" : "ready_to_post", CanPost = !staleOnLoad,
+                CanSubmit = staleOnLoad, SourceVersion = 2,
+                BlockingReasonCode = staleOnLoad ? staleCode : null,
+                Approval = new() { Id = Guid.NewGuid(), Status = "approved" }
+            }
+        };
+        using var harness = CreateHarness(companyId, [], detail,
+            operatingMode: new() { CompanyId = companyId, AccountingAuthority = "internal_ledger" },
+            accountingReferenceData: new()
+            {
+                BillId = billId, BaseCurrency = "SEK", DocumentCurrency = "SEK", GrossAmount = detail.Amount,
+                CostAccounts = [new(accountId, "6500", "Supplies", "expense")], SuggestedCostAccountId = accountId
+            },
+            postAccountingResponse: () => new HttpResponseMessage(HttpStatusCode.Conflict)
+            {
+                Content = JsonContent.Create(new { code = staleCode, detail = "The source document changed." })
+            });
+        var cut = harness.Context.RenderComponent<BillsPage>(parameters => parameters
+            .Add(x => x.CompanyId, companyId).Add(x => x.BillId, billId));
+
+        if (!staleOnLoad)
+            cut.WaitForElement(".native-accounting-readiness button").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Posting blocked", cut.Find(".native-accounting-outcome[role='alert']").TextContent);
+            Assert.Contains("New approval required", cut.Find(".native-accounting-evidence-grid").TextContent);
+            Assert.Empty(cut.FindAll(".native-accounting-readiness button"));
+            Assert.Contains(cut.FindAll(".native-accounting-actions button"), button =>
+                button.TextContent.Trim() == "Submit for accounting approval" && !button.HasAttribute("disabled"));
+        });
+    }
+
     private static BillsPageHarness CreateHarness(
         Guid companyId,
         List<FinanceBillResponse> bills,
         FinanceBillDetailResponse billDetail,
         ApprovalRequestViewModel? approval = null,
-        Action<ApprovalDecisionRequest>? decisionObserver = null)
+        Action<ApprovalDecisionRequest>? decisionObserver = null,
+        FinanceOperatingModeDecisionDto? operatingMode = null,
+        SupplierBillAccountingReferenceDataDto? accountingReferenceData = null,
+        Func<HttpResponseMessage>? submitAccountingResponse = null,
+        Func<HttpResponseMessage>? postAccountingResponse = null)
     {
         var context = new TestContext();
         context.Services.AddOptions();
@@ -334,6 +659,29 @@ public sealed class FinanceBillsPageTests
             if (path == $"/internal/companies/{companyId:D}/finance/bills/{billDetail.Id:D}" && request.Method == HttpMethod.Get)
             {
                 return Task.FromResult(CreateJsonResponse(billDetail));
+            }
+
+            if (path == $"/api/companies/{companyId:D}/finance/operating-mode" && operatingMode is not null)
+            {
+                return Task.FromResult(CreateJsonResponse(operatingMode));
+            }
+
+            if (path == $"/internal/companies/{companyId:D}/finance/bills/{billDetail.Id:D}/accounting/reference-data" &&
+                accountingReferenceData is not null)
+            {
+                return Task.FromResult(CreateJsonResponse(accountingReferenceData));
+            }
+
+            if (path == $"/internal/companies/{companyId:D}/finance/bills/{billDetail.Id:D}/accounting/submit" &&
+                request.Method == HttpMethod.Post && submitAccountingResponse is not null)
+            {
+                return Task.FromResult(submitAccountingResponse());
+            }
+
+            if (path == $"/internal/companies/{companyId:D}/finance/bills/{billDetail.Id:D}/accounting/post" &&
+                request.Method == HttpMethod.Post && postAccountingResponse is not null)
+            {
+                return Task.FromResult(postAccountingResponse());
             }
 
             return Task.FromResult(CreateNotFoundResponse());

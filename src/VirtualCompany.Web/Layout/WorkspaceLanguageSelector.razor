@@ -1,0 +1,40 @@
+@using System.Globalization
+@using VirtualCompany.Web.Localization
+@using VirtualCompany.Web.Localization.UserPreferences
+@inject IStringLocalizer<UserPreferencesResources> PreferencesText
+@inject NavigationManager Navigation
+
+@{ var activeCulture = ActiveCulture; }
+
+<details class="workspace-language">
+    <summary class="workspace-language__control" aria-label="@PreferencesText["Fields.InterfaceLanguage"]"
+             aria-describedby="workspace-language-current">
+        <i class="bi bi-globe2" aria-hidden="true"></i>
+        <span id="workspace-language-current" class="workspace-language__name" lang="@activeCulture.Name">@activeCulture.DisplayName</span>
+        <i class="bi bi-chevron-down workspace-language__chevron" aria-hidden="true"></i>
+    </summary>
+    <form class="workspace-language__panel" method="post" action="/localization/apply">
+        <AntiforgeryToken />
+        <input type="hidden" name="savePreference" value="true" />
+        <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+        @foreach (var culture in SupportedWebCultures.All)
+        {
+            var selected = culture.Name == activeCulture.Name;
+            <button type="submit" class="workspace-language__option" name="culture" value="@culture.Name"
+                    lang="@culture.Name" aria-current="@(selected ? "true" : null)">
+                @culture.DisplayName
+                @if (selected)
+                {
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
+                }
+            </button>
+        }
+    </form>
+</details>
+
+@code {
+    private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+    private static SupportedWebCulture ActiveCulture =>
+        SupportedWebCultures.All.FirstOrDefault(culture => culture.Name == CultureInfo.CurrentUICulture.Name) ??
+        SupportedWebCultures.All.First(culture => culture.Name == SupportedWebCultures.Default);
+}

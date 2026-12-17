@@ -13,6 +13,12 @@ public sealed class SupportCaseResolution : ICompanyOwnedEntity
         Id = id == Guid.Empty ? Guid.NewGuid() : id;
         CompanyId = companyId;
         SupportCaseId = supportCaseId == Guid.Empty ? throw new ArgumentException("SupportCaseId is required.", nameof(supportCaseId)) : supportCaseId;
+        Update(summary, outcome, resolvedByUserId, resolvedUtc, rootCauseCategory, actionTaken, reusableAnswer, customerPreferenceObservations, relevantLinksJson, reuseEligible);
+    }
+
+    public void Update(string summary, string outcome, Guid resolvedByUserId, DateTime resolvedUtc, string rootCauseCategory,
+        string? actionTaken, string? reusableAnswer, string? customerPreferenceObservations, string? relevantLinksJson, bool reuseEligible)
+    {
         Summary = SupportEntityText.NormalizeRequired(summary, nameof(summary), 2000);
         Outcome = SupportEntityText.NormalizeRequired(outcome, nameof(outcome), 120);
         RootCauseCategory = SupportEntityText.NormalizeRequired(rootCauseCategory, nameof(rootCauseCategory), 80).ToLowerInvariant();

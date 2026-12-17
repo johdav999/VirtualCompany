@@ -49,12 +49,16 @@ public partial class CounterpartiesPage : FinancePageBase
 
     private async Task HandleTypeChangedAsync(string type)
     {
+        if (type == SelectedType || IsSaving) return;
         SelectedType = type;
-        SelectedId = null;
-        Selected = null;
-        IsCreatingNew = true;
-        Editor = CounterpartyEditorModel.CreateDefaults(type);
+        await HandleNewAsync();
         await ReloadAsync();
+    }
+
+    private void HandleReset()
+    {
+        Editor = Selected is null ? CounterpartyEditorModel.CreateDefaults(SelectedType) : CounterpartyEditorModel.FromResponse(Selected);
+        ValidationMessage = SaveMessage = null;
     }
 
     private Task HandleNewAsync()
@@ -131,7 +135,7 @@ public partial class CounterpartiesPage : FinancePageBase
             SelectedId = Selected.Id;
             IsCreatingNew = false;
             Editor = CounterpartyEditorModel.FromResponse(Selected);
-            SaveMessage = $"{TitleCase(SelectedType)} saved.";
+            SaveMessage = FinanceText["0Saved", TitleCase(SelectedType)].Value;
             await LoadListAsync(companyId);
         }
         catch (FinanceApiValidationException ex)
@@ -148,24 +152,28 @@ public partial class CounterpartiesPage : FinancePageBase
         }
     }
 
-    private static string TitleCase(string value) =>
-        string.IsNullOrWhiteSpace(value) ? "Counterparty" : char.ToUpperInvariant(value[0]) + value[1..];
+    private string TitleCase(string value) => value switch
+    {
+        "customer" => FinanceText["Customer"],
+        "supplier" => FinanceText["Supplier"],
+        _ => string.IsNullOrWhiteSpace(value) ? FinanceText["Counterparty"].Value : char.ToUpperInvariant(value[0]) + value[1..]
+    };
 
-    private static string FormatOptionalValue(string? value, string fallback = "Not set") =>
-        string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+    private string FormatOptionalValue(string? value, string? fallback = null) =>
+        string.IsNullOrWhiteSpace(value) ? fallback ?? FinanceText["NotSet"].Value : value.Trim();
 
-    private static string FormatCreditLimit(decimal? value) =>
-        value.HasValue ? value.Value.ToString("0.##") : "Not set";
+    private string FormatCreditLimit(decimal? value) =>
+        value?.ToString("0.##") ?? FinanceText["NotSet"].Value;
 
-    private static string BuildListMetadata(FinanceCounterpartyResponse response)
+    private string BuildListMetadata(FinanceCounterpartyResponse response)
     {
         var segments = new List<string>
         {
-            $"Tax ID: {FormatOptionalValue(response.TaxId)}",
-            $"Credit limit: {FormatCreditLimit(response.CreditLimit)}"
+            FinanceText["TaxID0", FormatOptionalValue(response.TaxId)].Value,
+            FinanceText["CreditLimit0", FormatCreditLimit(response.CreditLimit)].Value
         };
 
-        segments.Add($"Mapping: {FormatOptionalValue(response.DefaultAccountMapping)}");
+        segments.Add(FinanceText["Mapping0", FormatOptionalValue(response.DefaultAccountMapping)].Value);
 
         return string.Join(" | ", segments);
     }

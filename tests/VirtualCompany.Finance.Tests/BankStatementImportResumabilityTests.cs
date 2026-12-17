@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Text;
+using System.Text.Json.Nodes;
+using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Auditing;
 using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Documents;
@@ -49,6 +51,62 @@ public sealed class BankStatementImportResumabilityTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetWorkspaceAsync(other, default));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.PreviewAsync(new(other, Guid.NewGuid(),
             "cross.csv", "text/csv", 1, new MemoryStream([1]), null, null, user), default));
+    }
+
+    [Fact]
+    public async Task Agent_can_review_and_skip_the_exact_duplicate_without_clearing_an_unrelated_import_blocker()
+    {
+        await using var db = CreateDb();
+        var company = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var account = Seed(db, company, user);
+        var now = Utc(2026, 8, 28, 12);
+        var job = new BankStatementImportJob(Guid.NewGuid(), company, account.Id, "statement.xml", "application/xml", 100,
+            $"companies/{company:N}/finance/statement-imports/source.xml", new string('a', 64), user, now);
+        job.CompletePreview(BankStatementImportFormats.Camt053, "camt.053.001.08", "test-v1", "statement-1",
+            "0003", "SEK", 100m, 120m, 0m, 20m, 3, 1, 1, 1, null, null, false, now);
+        var duplicate = new BankStatementImportJobRow(Guid.NewGuid(), company, job.Id, 1, "duplicate",
+            new string('b', 64), now, now, 10m, "SEK", "Duplicate", null, null,
+            BankStatementImportRowOutcomes.Duplicate, "duplicate-row", "warning", "Duplicated statement row", null, now);
+        var error = new BankStatementImportJobRow(Guid.NewGuid(), company, job.Id, 2, "conflict",
+            new string('c', 64), now, now, 20m, "SEK", "Conflict", null, null,
+            BankStatementImportRowOutcomes.Error, "row-conflict", "error", "Conflicting statement row", null, now);
+        db.AddRange(job, duplicate, error, Row(company, job.Id, 3, "accepted", 10m, now));
+        await db.SaveChangesAsync();
+        var service = Service(db, new RecordingBankTransactions(), company, user, 10);
+        var tool = new FinanceTransactionsAgentService(db, new Context(company, user), service, null!, null!);
+        var agent = Guid.NewGuid();
+        var context = new InternalToolExecutionContext(company, agent, Guid.NewGuid(), ToolActionType.Read, "finance", ActorUserId: user);
+        var review = new InternalToolExecutionRequest(FinanceTransactionsAgentToolIds.ReviewImportRows, context,
+            new Dictionary<string, JsonNode?> { ["jobId"] = job.Id, ["outcome"] = "exceptions" });
+        var before = await tool.ExecuteAsync(review, default);
+        Assert.True(before.Success, before.UserSafeSummary);
+        Assert.Equal(2, before.Data["transactions"]!["matchingRows"]!.GetValue<int>());
+        Assert.False((await tool.ExecuteAsync(review with { Context = review.Context with { CompanyId = Guid.NewGuid() } }, default)).Success);
+
+        var payload = new Dictionary<string, JsonNode?>
+        {
+            ["jobId"] = job.Id, ["rowId"] = duplicate.Id, ["expectedVersion"] = job.Version,
+            ["decision"] = "skip", ["reason"] = "Confirmed duplicate"
+        };
+        var attempt = new ToolExecutionAttempt(Guid.NewGuid(), company, agent, FinanceTransactionsAgentToolIds.DecideImportConflict,
+            ToolActionType.Execute, "finance", payload);
+        var approval = new ApprovalRequest(Guid.NewGuid(), company, agent, attempt.Id, user, attempt.ToolName,
+            ToolActionType.Execute, null, new Dictionary<string, JsonNode?> { ["bound"] = true });
+        approval.ApproveCurrentStep(approval.CurrentActionableStep!.Id, user, null);
+        attempt.MarkAwaitingApproval(approval.Id, new Dictionary<string, JsonNode?>());
+        db.AddRange(approval, attempt);
+        await db.SaveChangesAsync();
+        var request = new InternalToolExecutionRequest(attempt.ToolName, new(company, agent, attempt.Id, ToolActionType.Execute,
+            "finance", ActorUserId: user, ApprovedRequestId: approval.Id), payload);
+        var changed = await tool.ExecuteAsync(request, default);
+        Assert.True(changed.Success, changed.UserSafeSummary);
+        var result = changed.Data["transactions"]!;
+        Assert.Equal(BankStatementImportJobStatuses.AttentionRequired, result["job"]!["status"]!.GetValue<string>());
+        Assert.Equal(1, result["job"]!["errorRowCount"]!.GetValue<int>());
+        Assert.Equal(BankStatementImportRowOutcomes.Skipped, result["row"]!["outcome"]!.GetValue<string>());
+        var remaining = (await tool.ExecuteAsync(review, default)).Data["transactions"]!["rows"]!.AsArray();
+        Assert.Equal(error.Id, Assert.Single(remaining)!["id"]!.GetValue<Guid>());
     }
 
     [Fact]

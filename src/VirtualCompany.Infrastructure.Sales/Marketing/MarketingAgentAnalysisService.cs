@@ -6,7 +6,7 @@ using VirtualCompany.Infrastructure.Persistence;
 
 namespace VirtualCompany.Infrastructure.Sales;
 
-public sealed class MarketingAgentAnalysisService(
+public sealed partial class MarketingAgentAnalysisService(
     VirtualCompanyDbContext db,
     ICompanyKnowledgeSearchService knowledge,
     IAgentReasoningGateway reasoning,
@@ -18,6 +18,8 @@ public sealed class MarketingAgentAnalysisService(
         if (companyId == Guid.Empty || agentId == Guid.Empty || !MarketingAgentAnalysisTypes.All.Contains(request.AnalysisType))
             throw new ArgumentException("A valid company, Marketing agent, and analysis type are required.");
         await accessGuard.RequireActiveMarketingAgentAsync(companyId, agentId, ct);
+        if (request.WorkspaceScope is not null)
+            return await AnalyzeSelectionAsync(companyId, agentId, actorUserId, request, ct);
         var now = request.AsOfUtc?.ToUniversalTime() ?? DateTime.UtcNow;
         var horizon = Math.Clamp(request.HorizonDays, 1, 365);
         var sources = new List<AgentAiSource>();
@@ -126,7 +128,7 @@ public sealed class MarketingAgentAnalysisService(
             .OrderByDescending(x => x.CreatedUtc).Take(15).ToListAsync(ct);
         foreach (var item in attribution)
             sources.Add(new AgentAiSource($"marketing-attribution:{item.Id:N}", "marketing_attribution", item.SubjectType,
-                $"Classification {item.Classification}; model {item.Model}; value {item.AttributedValue} {item.Unit}; confidence {item.Confidence:F2}; period {item.PeriodStartUtc:O} to {item.PeriodEndUtc:O}; evidence {Trim(item.EvidenceJson, 900)}. This record does not establish causality unless its classification explicitly supports direct observation.", item.CreatedUtc));
+                $"Classification {item.Classification}; model {item.Model}; value {item.AttributedValue} {item.Unit}; subject {item.SubjectId:D}; compare alternative allocations without summing them; period {item.PeriodStartUtc:O} to {item.PeriodEndUtc:O}; evidence {Trim(item.EvidenceJson, 900)}. This record does not establish causality unless its classification explicitly supports direct observation.", item.CreatedUtc));
 
         var actions = await db.MarketingChannelActions.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.UpdatedUtc >= now.AddDays(-horizon))

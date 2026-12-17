@@ -61,7 +61,9 @@ public sealed record ApprovalInboxItemDto(
     string AffectedDataSummary,
     string? ThresholdSummary,
     ApprovalStepDto? CurrentStep,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? ActionToolName = null);
 
 public sealed record SetNotificationStatusCommand(string Status);
 

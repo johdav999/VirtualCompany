@@ -1,3 +1,4 @@
+@using VirtualCompany.Web.Localization.Operations
 @page "/agents/mailboxes/connect"
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Components
@@ -357,7 +358,7 @@
     [
         new("gmail", "Gmail", "G"),
         new("microsoft365", "Microsoft 365", "M"),
-        new("standard_email", "Hosted email", "@")
+        new("standard_email", OperationsResources.Text("HostedEmail"), "@")
     ];
 
     private readonly Dictionary<string, MailboxConnectionStatusResponse> statuses = new(StringComparer.OrdinalIgnoreCase);
@@ -756,7 +757,7 @@
     {
         "gmail" => "Gmail",
         "microsoft365" => "Microsoft 365",
-        "standard_email" => "Hosted email",
+        "standard_email" => OperationsResources.Text("HostedEmail"),
         _ => provider ?? string.Empty
     };
 

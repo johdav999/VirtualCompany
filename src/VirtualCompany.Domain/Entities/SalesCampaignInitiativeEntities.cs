@@ -9,16 +9,21 @@ public sealed class SalesCampaignObjective : ICompanyOwnedEntity
     {
         SalesEntityText.EnsureCompany(companyId);
         if (campaignId == Guid.Empty) throw new ArgumentException("Campaign is required.", nameof(campaignId));
-        if (targetValue <= 0) throw new ArgumentOutOfRangeException(nameof(targetValue));
         Id = id == Guid.Empty ? Guid.NewGuid() : id;
         CompanyId = companyId;
         SalesCampaignId = campaignId;
+        Revise(objectiveType, targetValue, unit, targetUtc);
+        IsPrimary = isPrimary;
+        CreatedUtc = SalesEntityText.NormalizeUtc(createdUtc ?? DateTime.UtcNow, nameof(createdUtc));
+    }
+
+    public void Revise(string objectiveType, decimal targetValue, string unit, DateTime targetUtc)
+    {
+        if (targetValue <= 0) throw new ArgumentOutOfRangeException(nameof(targetValue));
         ObjectiveType = SalesEntityText.NormalizeRequired(objectiveType, nameof(objectiveType), 64).ToLowerInvariant();
         TargetValue = targetValue;
         Unit = SalesEntityText.NormalizeRequired(unit, nameof(unit), 40).ToLowerInvariant();
         TargetUtc = SalesEntityText.NormalizeUtc(targetUtc, nameof(targetUtc));
-        IsPrimary = isPrimary;
-        CreatedUtc = SalesEntityText.NormalizeUtc(createdUtc ?? DateTime.UtcNow, nameof(createdUtc));
     }
 
     public Guid Id { get; private set; }
@@ -38,7 +43,7 @@ public sealed class SalesCampaignOffer : ICompanyOwnedEntity
     private SalesCampaignOffer() { }
 
     public SalesCampaignOffer(Guid id, Guid companyId, Guid campaignId, string name,
-        string sourceType, string sourceReference, Guid? knowledgeDocumentId = null, bool noOfferRequired = false)
+        string sourceType, string sourceReference, Guid? knowledgeDocumentId = null, bool noOfferRequired = false, Guid? offeringRevisionId = null)
     {
         SalesEntityText.EnsureCompany(companyId);
         Id = id == Guid.Empty ? Guid.NewGuid() : id;
@@ -48,6 +53,9 @@ public sealed class SalesCampaignOffer : ICompanyOwnedEntity
         SourceType = SalesEntityText.NormalizeRequired(sourceType, nameof(sourceType), 40).ToLowerInvariant();
         SourceReference = SalesEntityText.NormalizeRequired(sourceReference, nameof(sourceReference), 512);
         KnowledgeDocumentId = knowledgeDocumentId;
+        if (offeringRevisionId.HasValue && (noOfferRequired || offeringRevisionId == Guid.Empty))
+            throw new ArgumentException(nameof(offeringRevisionId));
+        OfferingRevisionId = offeringRevisionId;
         NoOfferRequired = noOfferRequired;
         CreatedUtc = DateTime.UtcNow;
     }
@@ -59,6 +67,7 @@ public sealed class SalesCampaignOffer : ICompanyOwnedEntity
     public string SourceType { get; private set; } = null!;
     public string SourceReference { get; private set; } = null!;
     public Guid? KnowledgeDocumentId { get; private set; }
+    public Guid? OfferingRevisionId { get; private set; }
     public bool NoOfferRequired { get; private set; }
     public DateTime CreatedUtc { get; private set; }
     public SalesCampaign SalesCampaign { get; private set; } = null!;
@@ -326,6 +335,14 @@ public static class CampaignExecutionModes
 
 public sealed class SalesCampaignKpiDefinition : ICompanyOwnedEntity
 {
+    public void RevisePrimaryObjective(string numerator, string unit, decimal target)
+    {
+        if (Key != "primary_objective") throw new InvalidOperationException("This KPI is unrelated to the campaign objective.");
+        Numerator = SalesEntityText.NormalizeRequired(numerator, nameof(numerator), 80).ToLowerInvariant();
+        Unit = SalesEntityText.NormalizeRequired(unit, nameof(unit), 32).ToLowerInvariant();
+        Target = target;
+        Version++;
+    }
     private SalesCampaignKpiDefinition() { }
 
     public SalesCampaignKpiDefinition(Guid id, Guid companyId, Guid campaignId, string key, string label,

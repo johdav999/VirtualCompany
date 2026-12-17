@@ -8,6 +8,12 @@ using VirtualCompany.Shared;
 
 namespace VirtualCompany.Application.Finance;
 
+public interface IInvoiceReviewApprovalOutcome
+{
+    Task<bool> ApplyAsync(ApprovalRequest approval, WorkTask task, CancellationToken cancellationToken);
+    Task<FinanceInvoice?> ApplyRecordedAsync(Guid companyId, Guid invoiceId, CancellationToken cancellationToken);
+}
+
 public sealed record GetFinanceInvoicesQuery(
     Guid CompanyId,
     DateTime? StartUtc = null,

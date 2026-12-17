@@ -7,22 +7,22 @@ namespace VirtualCompany.Web.Localization.Finance;
 internal sealed class FinanceReportPresentation(IStringLocalizer<FinanceResources> text)
 {
     public string Title(string reportKey, string fallback) =>
-        IsSwedish && reportKey.StartsWith("finance.", StringComparison.Ordinal)
+        UseLocalizedLabels && reportKey.StartsWith("finance.", StringComparison.Ordinal)
             ? Resolve("ReportingTitle_" + reportKey["finance.".Length..], fallback)
             : fallback;
 
     public string Description(string reportKey, string fallback) =>
-        IsSwedish && reportKey.StartsWith("finance.", StringComparison.Ordinal)
+        UseLocalizedLabels && reportKey.StartsWith("finance.", StringComparison.Ordinal)
             ? Resolve("ReportingDescription_" + reportKey["finance.".Length..], text["ReportingDescriptionDefault"])
             : fallback;
 
     public string Parameter(string key, string fallback) =>
-        IsSwedish ? Resolve("ReportingParameter_" + key, fallback) : fallback;
+        UseLocalizedLabels ? Resolve("ReportingParameter_" + key, fallback) : fallback;
 
     public string Option(string parameterKey, ReportParameterOption option) =>
-        IsSwedish && parameterKey == "cashFlowMethod" ? Resolve("ReportingOption_" + option.Value, option.Label) : option.Label;
+        UseLocalizedLabels && parameterKey == "cashFlowMethod" ? Resolve("ReportingOption_" + option.Value, option.Label) : option.Label;
 
-    public string UnavailableReason(ReportCatalogEntry entry) => !IsSwedish ? entry.UnavailableReason ?? string.Empty : entry.Key switch
+    public string UnavailableReason(ReportCatalogEntry entry) => !UseLocalizedLabels ? entry.UnavailableReason ?? string.Empty : entry.Key switch
     {
         "finance.vat" => text["ReportingNoVatReturn"],
         "finance.budget_variance" => text["ReportingNoBudget"],
@@ -36,23 +36,23 @@ internal sealed class FinanceReportPresentation(IStringLocalizer<FinanceResource
     public string Basis(string value)
     {
         var fallback = value.Contains('_') ? FriendlyCode(value) : value;
-        return IsSwedish ? Resolve("ReportingBasis_" + value, fallback) : fallback;
+        return UseLocalizedLabels ? Resolve("ReportingBasis_" + value, fallback) : fallback;
     }
 
     public string Column(ReportSection section, ReportColumn column) =>
-        IsSwedish
+        UseLocalizedLabels
             ? Resolve($"ReportingColumn_{section.Key}_{column.Key}", Resolve("ReportingColumn_" + column.Key, column.Label))
             : column.Label;
 
     public string Section(ReportSection section) =>
-        IsSwedish ? Resolve("ReportingSection_" + section.Key, section.Title) : section.Title;
+        UseLocalizedLabels ? Resolve("ReportingSection_" + section.Key, section.Title) : section.Title;
 
     public string Issue(ReportIssue issue) =>
-        IsSwedish ? Resolve("ReportingIssue_" + issue.Code, issue.Message) : issue.Message;
+        UseLocalizedLabels ? Resolve("ReportingIssue_" + issue.Code, issue.Message) : issue.Message;
 
     public string Error(string? code, string fallback)
     {
-        if (!IsSwedish) return fallback;
+        if (!UseLocalizedLabels) return fallback;
         if (string.IsNullOrWhiteSpace(code)) return text["ReportingOperationFailed"];
 
         var key = code switch
@@ -80,5 +80,5 @@ internal sealed class FinanceReportPresentation(IStringLocalizer<FinanceResource
     private static string FriendlyCode(string value) =>
         CultureInfo.CurrentCulture.TextInfo.ToTitleCase(value.Replace('_', ' '));
 
-    private static bool IsSwedish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv";
+    private static bool UseLocalizedLabels => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en";
 }

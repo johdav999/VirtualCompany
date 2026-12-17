@@ -31,8 +31,8 @@
             var panelUrl = Navigation.GetUriWithQueryParameters(
                 $"teams/meetings/{sessionId:D}/side-panel",
                 new Dictionary<string, object?> { ["companyId"] = companyId });
-            var result = await Teams.ConfigureTabAsync(panelUrl, panelUrl);
-            status = result.Succeeded ? TeamsText["Configured"].Value : result.Message ?? TeamsText["ConfigurationRejected"].Value;
+            var result = await Teams.ConfigureTabAsync(panelUrl, panelUrl, TeamsText["TabDisplayName"].Value);
+            status = result.Succeeded ? TeamsText["Configured"].Value : TeamsText["ConfigurationRejected"].Value;
         }
         catch (Exception exception) { status = exception.Message; }
         await InvokeAsync(StateHasChanged);

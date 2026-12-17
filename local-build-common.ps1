@@ -6,6 +6,63 @@ function Get-VcLocalConfiguration
     return $script:VcLocalConfiguration
 }
 
+function Get-VcRuntimeStorageDirectory
+{
+    param([Parameter(Mandatory = $true)][string]$StateDirectory)
+
+    $runtimeSetting = Join-Path $StateDirectory "runtime-directory.txt"
+    if (-not (Test-Path -LiteralPath $runtimeSetting -PathType Leaf))
+    {
+        return $StateDirectory
+    }
+
+    $runtimeDirectory = ([string](Get-Content -LiteralPath $runtimeSetting -Raw)).Trim()
+    if ([string]::IsNullOrWhiteSpace($runtimeDirectory))
+    {
+        return $StateDirectory
+    }
+
+    if (-not [System.IO.Path]::IsPathRooted($runtimeDirectory))
+    {
+        $runtimeDirectory = Join-Path $StateDirectory $runtimeDirectory
+    }
+    return [System.IO.Path]::GetFullPath($runtimeDirectory)
+}
+
+function Get-VcLocalBuildArtifactsPath
+{
+    param([string]$StateDirectory, [string]$RuntimeStorage)
+
+    # Keep MSBuild's incremental output separate for checkouts that share runtime storage.
+    $checkoutPath = [System.IO.Path]::GetFullPath($StateDirectory).ToUpperInvariant()
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try
+    {
+        $hash = $sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($checkoutPath))
+        $checkoutKey = [BitConverter]::ToString($hash, 0, 8).Replace('-', '').ToLowerInvariant()
+    }
+    finally
+    {
+        $sha256.Dispose()
+    }
+
+    return Join-Path $RuntimeStorage "build-artifacts\$checkoutKey"
+}
+
+function Assert-VcPortAvailable
+{
+    param([Parameter(Mandatory = $true)][int]$Port)
+
+    if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+    {
+        if ([System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'sv')
+        {
+            throw "Port $Port är redan upptagen."
+        }
+        throw "Port $Port is already in use."
+    }
+}
+
 function Enter-VcBuildLock
 {
     param(
@@ -171,6 +228,7 @@ function Remove-VcOldRunSnapshots
         [System.IO.Path]::GetFullPath($ProtectedDirectory).TrimEnd('\')
     }
     $directories = @(Get-ChildItem -LiteralPath $resolvedRunsDirectory -Directory |
+        Where-Object { $_.Name -match '^\d{17}$' -and -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) } |
         Sort-Object LastWriteTimeUtc -Descending)
     $retained = 0
 

@@ -7,9 +7,9 @@ public sealed class MarketingWorkspaceSurfaceTests
     {
         var source = MarketingWorkspaceSources.Read();
 
-        Assert.Contains("Quarantined — an authoritative safety scan must pass", source, StringComparison.Ordinal);
-        Assert.Contains("Request changes", source, StringComparison.Ordinal);
-        Assert.Contains(">Rescan</button>", source, StringComparison.Ordinal);
+        Assert.Contains("QuarantinedAnAuthoritativeSafetyScanMustPassBeforeSubmissionFormat", source, StringComparison.Ordinal);
+        Assert.Contains("RequestChanges", source, StringComparison.Ordinal);
+        Assert.Contains("RescanCreativeAsync.InvokeAsync", source, StringComparison.Ordinal);
         Assert.Contains("scan?.Result != \"passed\"", source, StringComparison.Ordinal);
         Assert.Contains("role=\"status\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("malwareScan = \"storage_provider_required\"", source, StringComparison.Ordinal);
@@ -21,9 +21,9 @@ public sealed class MarketingWorkspaceSurfaceTests
         var source = MarketingWorkspaceSources.Read();
 
         Assert.Contains("!SegmentsState.SegmentProposal.CanCreateDraft", source, StringComparison.Ordinal);
-        Assert.Contains("Create reviewable draft", source, StringComparison.Ordinal);
-        Assert.Contains("Retry Maya", source, StringComparison.Ordinal);
-        Assert.Contains("Evidence gaps remain visible", source, StringComparison.Ordinal);
+        Assert.Contains("CreateReviewableDraft", source, StringComparison.Ordinal);
+        Assert.Contains("RetryMaya", source, StringComparison.Ordinal);
+        Assert.Contains("YouCanSaveThisAsAReviewableDraftNow", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -56,9 +56,9 @@ public sealed class MarketingWorkspaceSurfaceTests
 
         Assert.Contains("<div class=\"marketing-section__header\">", source, StringComparison.Ordinal);
         Assert.Contains("GuidedWorkApi.ListAsync(companyId, artifactType: \"marketing_strategy\")", source, StringComparison.Ordinal);
-        Assert.Contains("UNSAVED WORKSHOP DRAFT", source, StringComparison.Ordinal);
-        Assert.Contains("Resume workshop", source, StringComparison.Ordinal);
-        Assert.Contains("Resume and finish", source, StringComparison.Ordinal);
+        Assert.Contains("UnsavedWorkshop", source, StringComparison.Ordinal);
+        Assert.Contains("ResumeWorkshop", source, StringComparison.Ordinal);
+        Assert.Contains("FinishWorkshop", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Plan 4P &amp; STP strategy with Maya", source, StringComparison.Ordinal);
     }
 
@@ -68,14 +68,14 @@ public sealed class MarketingWorkspaceSurfaceTests
         var source = MarketingWorkspaceSources.Read();
         var client = Read("src", "VirtualCompany.Web", "Services", "MarketingApiClient.cs");
 
-        Assert.Contains("Ask Maya to populate plan", source, StringComparison.Ordinal);
-        Assert.Contains("Create marketing plan", source, StringComparison.Ordinal);
+        Assert.Contains("AskMayaForPlan", source, StringComparison.Ordinal);
+        Assert.Contains("CreateMarketingPlan", source, StringComparison.Ordinal);
         Assert.Contains("CreateGroundedPlanAsync", source, StringComparison.Ordinal);
-        Assert.Contains("This older plan has no linked objective or approved audience", source, StringComparison.Ordinal);
+        Assert.Contains("LegacyPlan", source, StringComparison.Ordinal);
         Assert.DoesNotContain("PlansState.SelectedPlan.Objectives.Count == 0 || PlansState.SelectedPlan.Segments.Count == 0", source, StringComparison.Ordinal);
         Assert.Contains("PlansState.SelectedPlan.AllowedActions.Contains(\"Submit for review\")", source, StringComparison.Ordinal);
-        Assert.Contains("MAYA DAILY REVIEW", source, StringComparison.Ordinal);
-        Assert.Contains("item.IsSpan", source, StringComparison.Ordinal);
+        Assert.Contains("MayaDailyReview", source, StringComparison.Ordinal);
+        Assert.Contains("MarketingEvidencePresentation.CalendarKind(item.Kind)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Decompose into campaign work", source, StringComparison.Ordinal);
         Assert.Contains("SubmitPlanForReviewAsync", client, StringComparison.Ordinal);
         Assert.Contains("ActivateGroundedPlanAsync", client, StringComparison.Ordinal);
@@ -90,9 +90,9 @@ public sealed class MarketingWorkspaceSurfaceTests
 
         Assert.Contains("/workshops/marketing_plan", source, StringComparison.Ordinal);
         Assert.Contains("GuidedWorkApi.ListAsync(companyId, artifactType: \"marketing_plan\")", source, StringComparison.Ordinal);
-        Assert.Contains("Create plan with Maya", source, StringComparison.Ordinal);
+        Assert.Contains("CreatePlanWithMaya", source, StringComparison.Ordinal);
         Assert.Contains("PlanWorkshopDraft", source, StringComparison.Ordinal);
-        Assert.Contains("UNSAVED WORKSHOP DRAFT", source, StringComparison.Ordinal);
+        Assert.Contains("UnsavedWorkshop", source, StringComparison.Ordinal);
         Assert.Contains("section=Plans", workshop, StringComparison.Ordinal);
     }
 

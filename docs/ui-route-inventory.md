@@ -18,6 +18,7 @@ Sales presentation authoring lives at `/app/sales/presentation-presets`: PowerPo
 | Finance | `/finance` | See Finance table |
 | Accountant portfolio | `/accountant/portfolio` | Available only when the signed-in user has an explicit accountant membership; company detail stays on the route with `companyId` context and engagement deep links carry the explicit company and fiscal period into the shared close workspace |
 | Sales | `/app/sales` | See Sales table |
+| Products | `/products` | Opens the product overview. `companyId` selects the company, `productId` selects the product in the overview, `view=catalog` opens the catalog, and `view=plan` opens the product roadmap. Existing `revisionId` links open the exact catalog revision. |
 | Support | `/support` | `/support/cases` |
 | Work | `/work` | `/tasks`, `/approvals`, `/inbox`, `/outbound-review-queue`, `/queue` remain compatibility/detail routes |
 | History | `/history` | `/activity-feed`, `/audit`, `/audit/{AuditEventId}` |
@@ -79,6 +80,8 @@ Compatibility:
 
 - `/support` and `/support/cases`
 - `/support/cases/{CaseId}`
+- `/help/case` is the customer's private case receipt. Access comes from the expiring link in a reviewed support email.
+- `/help/{CompanyId}` is the customer help page. It lists answers the company has explicitly published.
 - `/support/reports?view=sla|backlog|unresolved|aging` — current scoped operational reports and authorized CSV
 - `/support/reports?view=all&contactId={id}` (or `customerCompanyId={id}`) — same-company customer case history
 - `/support/knowledge`
@@ -158,6 +161,11 @@ Operational rows drill to the owning campaign/content and restore the exact filt
 
 
 Canonical `/work?companyId={c}&tab=approvals&itemId={approvalId}` and compatibility `/approvals?companyId={c}&approvalId={approvalId}` use shared DecisionReview and the existing company approval GET/decision APIs. Token-bound detail, expiry/reviewer availability, retained history, unavailable/conflict/retry and owning execution status are explicit. No new top-level route or authorization grant. Evidence source tasks use taskId; bounded `decisionReturnUrl` accepts only same-company exact approval routes. P11 agentWorkReturnUrl/recordReturnUrl preserves selected artifact/version/list and board.
+
+Work opens linked supplier bill accounting, payment and posting requests in the bill,
+and invoice review, accounting, draft issuance and Xero export requests in the invoice
+or draft. Exact legacy links lead to the same owning records. See the
+[approval flow inventory](approval-flow-inventory.md) for the routes and other decision surfaces.
 
 ## P13 contextual business evidence
 

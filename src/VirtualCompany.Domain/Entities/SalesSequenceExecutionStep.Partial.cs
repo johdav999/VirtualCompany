@@ -29,4 +29,12 @@ public sealed partial class SalesSequenceExecutionStep
         PolicyEvaluatedUtc = DateTime.UtcNow;
         UpdatedUtc = PolicyEvaluatedUtc.Value;
     }
+
+    public void QueueApprovedWelcomeEmail(Guid reviewId)
+    {
+        if (Status != SalesStatuses.WaitingForApproval || OutboundMessageReviewId != reviewId)
+            throw new InvalidOperationException("The pending email review changed.");
+        Status = SalesStatuses.Pending;
+        UpdatedUtc = DateTime.UtcNow;
+    }
 }

@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Entities;
 using VirtualCompany.Domain.Enums;
 
@@ -28,6 +29,7 @@ public sealed class FinanceBillInboxPromotionIntegrationTests : IDisposable
             db.Users.Add(new User(userId, email, "Finance Owner", "dev-header", subject));
             db.CompanyMemberships.Add(new CompanyMembership(
                 Guid.NewGuid(), companyId, userId, CompanyMembershipRole.Owner, CompanyMembershipStatus.Active));
+            db.AccountingConfigurations.Add(ReadyAccounting(companyId, userId, now));
             db.DetectedBills.Add(new DetectedBill(
                 detectedBillId, companyId, "Example Company AB", "559123-4567", "VC-EX-2026-002",
                 now, now.AddDays(30), "SEK", 15_000m, 3_000m, "VC-EX-2026-002",
@@ -72,8 +74,9 @@ public sealed class FinanceBillInboxPromotionIntegrationTests : IDisposable
 
             Assert.Equal(1, await db.FinanceBills.IgnoreQueryFilters()
                 .CountAsync(x => x.CompanyId == companyId && x.SourceDetectedBillId == detectedBillId));
-            Assert.Equal(1, await db.FinanceBillReviewActions.IgnoreQueryFilters()
-                .CountAsync(x => x.CompanyId == companyId && x.DetectedBillId == detectedBillId && x.Action == "approve"));
+            var approval = await db.FinanceBillReviewActions.IgnoreQueryFilters()
+                .SingleAsync(x => x.CompanyId == companyId && x.DetectedBillId == detectedBillId && x.Action == "approve");
+            Assert.Equal(userId, approval.ActorUserId);
         });
 
         using var detailResponse = await client.GetAsync(
@@ -82,6 +85,12 @@ public sealed class FinanceBillInboxPromotionIntegrationTests : IDisposable
         Assert.True(detailResponse.IsSuccessStatusCode, detailBody);
         using var detail = JsonDocument.Parse(detailBody);
         Assert.Equal(operationalBillId, detail.RootElement.GetProperty("operationalBillId").GetGuid());
+
+        var operationalDetail = await client.GetFromJsonAsync<FinanceBillDetailDto>(
+            $"/internal/companies/{companyId:D}/finance/bills/{operationalBillId:D}");
+        Assert.NotNull(operationalDetail?.CompletionActors);
+        Assert.Equal(new("user", "Finance Owner"), operationalDetail.CompletionActors[SupplierBillProgressKeys.BillApproval]);
+        Assert.Equal(new("system", "Virtual Company"), operationalDetail.CompletionActors[SupplierBillProgressKeys.Received]);
     }
 
     [Fact]
@@ -100,6 +109,7 @@ public sealed class FinanceBillInboxPromotionIntegrationTests : IDisposable
             db.Users.Add(new User(userId, email, "Finance Owner", "dev-header", subject));
             db.CompanyMemberships.Add(new CompanyMembership(
                 Guid.NewGuid(), companyId, userId, CompanyMembershipRole.Owner, CompanyMembershipStatus.Active));
+            db.AccountingConfigurations.Add(ReadyAccounting(companyId, userId, now));
             db.DetectedBills.Add(new DetectedBill(
                 detectedBillId, companyId, "Historical Supplier AB", null, "HIST-2026-001",
                 now, now.AddDays(30), "SEK", 2_500m, 500m, "HIST-2026-001",
@@ -141,5 +151,20 @@ public sealed class FinanceBillInboxPromotionIntegrationTests : IDisposable
             Assert.Equal(0, await db.FinanceBillReviewActions.IgnoreQueryFilters()
                 .CountAsync(x => x.CompanyId == companyId && x.DetectedBillId == detectedBillId));
         });
+
+        var operationalDetail = await client.GetFromJsonAsync<FinanceBillDetailDto>(
+            $"/internal/companies/{companyId:D}/finance/bills/{operationalBillId:D}");
+        Assert.NotNull(operationalDetail?.CompletionActors);
+        Assert.DoesNotContain(SupplierBillProgressKeys.BillApproval, operationalDetail.CompletionActors.Keys);
+    }
+
+    private static AccountingConfiguration ReadyAccounting(Guid companyId, Guid userId, DateTime now)
+    {
+        var configuration = new AccountingConfiguration(
+            Guid.NewGuid(), companyId, "SEK", 1, 1,
+            AccountingPolicyPackDefaults.CountryNeutralPackKey, AccountingPolicyPackDefaults.CountryNeutralVersion,
+            new DateOnly(2026, 1, 1), 2, AccountingRoundingModeValues.MidpointToEven, userId, now);
+        configuration.SetSetupState(AccountingSetupStateValues.Ready, userId, now);
+        return configuration;
     }
 }

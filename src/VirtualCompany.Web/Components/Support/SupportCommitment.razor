@@ -1,0 +1,26 @@
+@inject IStringLocalizer<SupportDeskResources> DeskText
+
+@if (Deadline is DateTime due)
+{
+    <span class="commitment">
+        <span class="commitment-label">@DeskText[Kind]</span>
+        <time datetime="@DateTime.SpecifyKind(due, DateTimeKind.Utc).ToString("O")">@LocalDateTime.DateTime(due)</time>
+    </span>
+}
+else
+{
+    <span class="commitment-label">@DeskText["NoDeadline"]</span>
+}
+
+@code {
+    [Parameter] public string? Status { get; set; }
+    [Parameter] public DateTime? FirstResponseSentUtc { get; set; }
+    [Parameter] public DateTime? FirstResponseDueUtc { get; set; }
+    [Parameter] public DateTime? NextResponseDueUtc { get; set; }
+    [Parameter] public DateTime? ResolutionDueUtc { get; set; }
+
+    private DateTime? ReplyDue => NextResponseDueUtc ?? (FirstResponseSentUtc.HasValue ? null : FirstResponseDueUtc);
+    private DateTime? Deadline => Status is "resolved" or "closed" ? null
+        : ResolutionDueUtc is DateTime resolution && (ReplyDue is null || resolution < ReplyDue) ? resolution : ReplyDue;
+    private string Kind => Deadline != ReplyDue ? "Resolution" : NextResponseDueUtc.HasValue ? "NextReply" : "FirstReply";
+}

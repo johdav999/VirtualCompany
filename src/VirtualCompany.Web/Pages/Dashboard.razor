@@ -1,3 +1,4 @@
+@using VirtualCompany.Web.Localization.Operations
 @page "/dashboard"
 @inject TodayPriorityChanges PriorityChanges
 @rendermode InteractiveServer
@@ -70,19 +71,19 @@ else
         {
             if (isLoading) { <p role="status">@OpsText["DashboardPlanningLoading"]</p> }
             else if (isUnauthorized || errorMessage is not null) { <p role="alert">@OpsText["DashboardStrategicUnavailable"]</p> }
-            else { <StrategicScenarioWorkspace @key="@($"{CompanyId}:{Year}:{Scenario}:{Compare}")" CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" ScenarioId="Scenario" CompareId="Compare" /> }
+            else { <StrategicScenarioWorkspace @key="@($"{CompanyId}:{Year}:{Scenario}:{Compare}")" CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" ScenarioId="Scenario" CompareId="Compare" InitialArea="@Lens" /> }
         }
         else if (IsAnnual)
         {
             if (isLoading) { <p role="status">@OpsText["DashboardPlanningLoading"]</p> }
             else if (isUnauthorized || errorMessage is not null) { <p role="alert">@OpsText["DashboardAnnualUnavailable"]</p> }
-            else { <AnnualPlanningWorkspace CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" PlanId="Plan" /> }
+            else { <AnnualPlanningWorkspace CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" PlanId="Plan" InitialArea="@Lens" /> }
         }
         else if (IsQuarterly)
         {
             @if (isLoading) { <p role="status">@OpsText["DashboardCompanyLoading"]</p> }
             else if (isUnauthorized || errorMessage is not null) { <div role="alert" class="alert alert-danger">@(errorMessage ?? OpsText["DashboardQuarterUnavailable"].Value)</div> }
-            else { <QuarterlyPlanningWorkspace @key="@($"{CompanyId}:{Year}:{Quarter}:{Review}")" CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" Quarter="Quarter" ReviewId="Review" /> }
+            else { <QuarterlyPlanningWorkspace @key="@($"{CompanyId}:{Year}:{Quarter}:{Review}")" CompanyId="@(CompanyId ?? Guid.Empty)" FiscalYear="Year" Quarter="Quarter" ReviewId="Review" InitialArea="@Lens" /> }
         }
         else if (IsWeekly)
         {
@@ -109,6 +110,7 @@ else
         {
             <TodayWorkspace CompanyId="@(CompanyId ?? Guid.Empty)"
                             Workspace="todayWorkspace"
+                            ShowCompanySetup="CanFinishCompanySetup"
                             IsLoading="isLoading"
                             IsUnauthorized="isUnauthorized"
                             ErrorMessage="@errorMessage"
@@ -161,7 +163,6 @@ else
     private bool isLoading = true;
     private bool isUnauthorized;
     private CurrentUserContextViewModel? currentUser;
-    private OnboardingProgressViewModel? onboardingProgress;
     private CompanyAccessViewModel? companyAccess;
     private CompanyDashboardEntryViewModel? dashboardEntry;
     private TodayWorkspaceViewModel? todayWorkspace;
@@ -185,6 +186,8 @@ else
     private bool IsAnnual => string.Equals(Period, "year", StringComparison.OrdinalIgnoreCase);
     private bool IsStrategic => string.Equals(Period, "multiyear", StringComparison.OrdinalIgnoreCase);
     private bool IsQuarterly => string.Equals(Period, "quarter", StringComparison.OrdinalIgnoreCase);
+    private bool CanFinishCompanySetup => dashboardEntry?.RequiresOnboarding == true &&
+        string.Equals(companyAccess?.MembershipRole, "owner", StringComparison.OrdinalIgnoreCase);
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
@@ -230,7 +233,6 @@ else
         weeklyWorkspace = null;
         companyAccess = null;
         dashboardEntry = null;
-        onboardingProgress = null;
 
         try
         {
@@ -245,19 +247,16 @@ else
                 return;
             }
 
-            var progress = requestedCompany is Guid scopedCompanyId
-                ? await ApiClient.GetProgressAsync(scopedCompanyId, token)
-                : user?.ActiveCompany is { } activeCompany
-                    ? await ApiClient.GetProgressAsync(activeCompany.CompanyId, token)
-                    : null;
-            if (!IsCurrent()) return;
-            onboardingProgress = progress;
-
             if (requestedCompany is not Guid companyId)
             {
+                var activeCompanyId = user?.ActiveCompany?.CompanyId;
+                var progress = activeCompanyId.HasValue
+                    ? await ApiClient.GetProgressAsync(activeCompanyId.Value, token)
+                    : null;
+                if (!IsCurrent()) return;
                 if (progress?.CanResume == true || string.Equals(progress?.Status, "in_progress", StringComparison.OrdinalIgnoreCase))
                 {
-                    Navigation.NavigateTo("/onboarding", replace: true);
+                    Navigation.NavigateTo(DashboardRoutes.BuildCompanySetupPath(activeCompanyId), replace: true);
                     return;
                 }
                 if (user?.ActiveCompany is { } active && ActiveMemberships.Any(x => x.CompanyId == active.CompanyId))
@@ -282,9 +281,9 @@ else
                 isUnauthorized = true;
                 return;
             }
-            if (entry.RequiresOnboarding)
+            if (CanFinishCompanySetup && (requestedWeekly || requestedMonthly || IsQuarterly || IsAnnual || IsStrategic))
             {
-                Navigation.NavigateTo("/onboarding", replace: true);
+                Navigation.NavigateTo(DashboardRoutes.BuildCompanySetupPath(companyId), replace: true);
                 return;
             }
 
@@ -297,12 +296,12 @@ else
                 {
                     if (!DateOnly.TryParseExact(requestedWeek, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                             System.Globalization.DateTimeStyles.None, out var parsed) || parsed.Year is < 2000 or > 2100)
-                    { errorMessage = "Choose a valid week between 2000 and 2100."; return; }
+                    { errorMessage = OperationsResources.Text("ChooseAValidWeekBetween2000And2100"); return; }
                     date = parsed;
                 }
                 var workspace = await WeeklyWorkspaceApiClient.GetAsync(companyId, supportedLens, date, token);
                 if (!IsCurrent()) return;
-                if (workspace is null) { errorMessage = "Weekly sources are unavailable. Retry when connected."; return; }
+                if (workspace is null) { errorMessage = OperationsResources.Text("WeeklySourcesAreUnavailableRetryWhenConnected"); return; }
                 weeklyWorkspace = workspace;
                 if (!string.Equals(requestedLens, workspace.ActiveLens, StringComparison.OrdinalIgnoreCase) || date != workspace.Period.WeekStart)
                 {
@@ -359,11 +358,11 @@ else
         }
         catch (HttpRequestException)
         {
-            if (IsCurrent()) errorMessage = requestedWeekly ? "Weekly sources could not be loaded. Choose this week or an earlier week and retry." : requestedMonthly ? CommonText["MonthlyErrorDescription"] : CommonText["TodayErrorDescription"];
+            if (IsCurrent()) errorMessage = requestedWeekly ? OperationsResources.Text("WeeklySourcesCouldNotBeLoadedChooseThisWeek") : requestedMonthly ? CommonText["MonthlyErrorDescription"] : CommonText["TodayErrorDescription"];
         }
         catch (InvalidDataException)
         {
-            if (IsCurrent()) errorMessage = "The workspace response could not be verified for this company and period. Retry to load authorized sources.";
+            if (IsCurrent()) errorMessage = OperationsResources.Text("TheWorkspaceResponseCouldNotBeVerifiedForThis");
         }
         finally
         {
@@ -404,9 +403,9 @@ else
     {
         if (CompanyId is not Guid companyId) return Task.CompletedTask;
         var lens = weeklyWorkspace?.ActiveLens ?? monthlyWorkspace?.ActiveLens ?? todayWorkspace?.ActiveLens ?? Lens;
-        var path = string.Equals(period, "multiyear", StringComparison.OrdinalIgnoreCase) ? $"/dashboard?companyId={companyId}&period=multiyear&lens=company"
-            : string.Equals(period, "year", StringComparison.OrdinalIgnoreCase) ? $"/dashboard?companyId={companyId}&period=year&lens=company"
-            : string.Equals(period, "quarter", StringComparison.OrdinalIgnoreCase) ? DashboardRoutes.BuildQuarterlyPath(companyId)
+        var path = string.Equals(period, "multiyear", StringComparison.OrdinalIgnoreCase) ? $"/dashboard?companyId={companyId}&period=multiyear&lens={DashboardRoutes.PlanningLens(lens)}"
+            : string.Equals(period, "year", StringComparison.OrdinalIgnoreCase) ? $"/dashboard?companyId={companyId}&period=year&lens={DashboardRoutes.PlanningLens(lens)}"
+            : string.Equals(period, "quarter", StringComparison.OrdinalIgnoreCase) ? DashboardRoutes.BuildQuarterlyPath(companyId, lens: lens)
             : string.Equals(period, "week", StringComparison.OrdinalIgnoreCase) ? DashboardRoutes.BuildWeeklyPath(companyId, lens)
             : string.Equals(period, "month", StringComparison.OrdinalIgnoreCase)
             ? DashboardRoutes.BuildMonthlyPath(companyId, lens)

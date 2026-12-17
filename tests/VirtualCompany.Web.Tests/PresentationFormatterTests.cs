@@ -6,12 +6,27 @@ namespace VirtualCompany.Web.Tests;
 public sealed class PresentationFormatterTests
 {
     [Theory]
+    [InlineData("es-ES", "22.000,00 SEK")]
     [InlineData("en-GB", "SEK 22,000.00")]
     [InlineData("sv-SE", "22 000,00 SEK")]
     public void Money_PreservesIsoCurrencyAndUsesCulture(string cultureName, string expected)
     {
         using var _ = new CultureScope(cultureName);
         Assert.Equal(NormalizeDisplaySpacing(expected), NormalizeDisplaySpacing(new MoneyFormatter().Format(22000m, "sek")));
+    }
+
+    [Fact]
+    public void SpanishPresentation_FormatsRelativeTimeAndLocalDates()
+    {
+        using var scope = new CultureScope("es-ES");
+        var now = new DateTime(2026, 12, 1, 13, 30, 0, DateTimeKind.Utc);
+        var formatter = new LocalDateTimeFormatter();
+        Assert.Equal("hace 1 hora", formatter.Relative(now.AddHours(-1), now));
+        Assert.Equal("dentro de 3 días", formatter.Relative(now.AddDays(3), now));
+        Assert.Equal(new DateOnly(2026, 12, 1).ToString("d", CultureInfo.GetCultureInfo("es-ES")),
+            formatter.Date(new DateOnly(2026, 12, 1)));
+        Assert.Contains("14:30", formatter.DateTime(now, "Europe/Madrid"));
+        Assert.Contains("12,5", new NumberFormatter().Percentage(0.125m, 1));
     }
 
     [Fact]
@@ -67,6 +82,18 @@ public sealed class PresentationFormatterTests
         Assert.Equal("2 hours ago", formatter.Relative(new DateTime(2026, 7, 16, 10, 0, 0, DateTimeKind.Utc), new DateTime(2026, 7, 16, 12, 0, 0, DateTimeKind.Utc)));
         Assert.Equal("SEK -1,234.50", new MoneyFormatter().Format(-1234.5m, "SEK"));
         Assert.Equal("0", new NumberFormatter().Integer(0));
+    }
+
+    [Fact]
+    public void FrenchFormatting_UsesFrenchDatesAmountsAndRelativeTime()
+    {
+        using var scope = new CultureScope("fr-FR");
+        var now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        var formatter = new LocalDateTimeFormatter();
+        Assert.Equal("01/12/2026", formatter.Date(DateOnly.FromDateTime(now)));
+        Assert.Equal("il y a 2 heures", formatter.Relative(now.AddHours(-2), now));
+        Assert.Equal("dans 1 jour", formatter.Relative(now.AddDays(1), now));
+        Assert.Equal($"{1234.5m:N2} USD", new MoneyFormatter().Format(1234.5m, "USD"));
     }
 
     [Fact]

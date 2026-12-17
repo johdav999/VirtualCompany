@@ -93,6 +93,32 @@ public sealed class SupportOperationalJourneyTests
         return context;
     }
     [Fact]
+    public void Queue_shows_sender_review_before_reply_actions_and_collapses_mobile_filters()
+    {
+        using var context = Context();
+        var pending = Report().Cases.Single();
+        var closed = pending with { Case = pending.Case with { Id = Guid.NewGuid(), CaseNumber = "SUP-DONE", Status = "closed" } };
+        var report = Report() with { Cases = [pending with { Case = pending.Case with { RequiresSenderReview = true } }, closed] };
+        context.Services.AddSingleton(Client(_ => Json(report)));
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo($"/support/cases?companyId={Company}");
+        var cut = context.RenderComponent<VirtualCompany.Web.Pages.Support.SupportInbox>();
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Single(cut.FindAll("a[href$='#case-mail-evidence']"));
+            Assert.NotNull(cut.Find("a[aria-label='Open SUP-DONE']"));
+            Assert.Empty(cut.FindAll("button[aria-label^='Review reply for']"));
+        });
+        var toggle = cut.Find("button[aria-controls='queue-filter-form']");
+        Assert.Equal("false", toggle.GetAttribute("aria-expanded"));
+        toggle.Click();
+        Assert.Equal("true", cut.Find("button[aria-controls='queue-filter-form']").GetAttribute("aria-expanded"));
+        var senderSubject = cut.Find("a[href$='#case-mail-evidence']").Closest("tr")!.QuerySelector("button.queue-subject-button")!;
+        Assert.False(senderSubject.HasAttribute("aria-expanded"));
+        senderSubject.Click();
+        Assert.EndsWith("#case-mail-evidence", context.Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
     public void Open_queue_refreshes_new_tickets_and_deliveries_without_resetting_the_view()
     {
         using var context = Context();
@@ -384,7 +410,15 @@ public sealed class SupportOperationalJourneyTests
         cut.WaitForAssertion(()=>Assert.Contains("Rejected",cut.Markup));
         Assert.Contains("Reviewed reply",cut.Markup); Assert.DoesNotContain("Request delivery",cut.Markup);
     }
-    private static SupportApiClient Client(Func<HttpRequestMessage,HttpResponseMessage> action) => new(new HttpClient(new Handler(action)){BaseAddress=new("http://localhost/")});
+    private static SupportApiClient Client(Func<HttpRequestMessage,HttpResponseMessage> action) => new(new HttpClient(new Handler(request =>
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (request.Method == HttpMethod.Get && path == "/api/support/intake/queue")
+            return Json(new VirtualCompany.Shared.Contracts.Support.SupportIntakeQueue([], [], 0, 0));
+        if (request.Method == HttpMethod.Get && path == $"/api/support/intake/cases/{Case:D}")
+            return Json(new VirtualCompany.Shared.Contracts.Support.SupportIntakeCaseEvidence([], []));
+        return action(request);
+    })){BaseAddress=new("http://localhost/")});
     private static SupportOperationalReport Report() => new(Company,"sla",new(2026,10,2,12,0,0,DateTimeKind.Utc),
         new("Europe/Stockholm",new(8,0),new(17,0),[DayOfWeek.Monday],[]),"Current unresolved cases","Waiting and paused owners do not pause targets.",
         [new(new(Case,"SUP-1"," =SUM(1,2)","waiting_internal","Waiting internally","high","High","general_question","General question","manual","Customer",null,null,null,null,new(2026,9,20,12,0,0,DateTimeKind.Utc),new(2026,10,2,11,0,0,DateTimeKind.Utc),null,new(2026,10,2,13,0,0,DateTimeKind.Utc),true,false,false,false),"Specialist",288,"7-30d",new(2026,10,2,13,0,0,DateTimeKind.Utc),true,true)],1,0,1,0,0,1,[new("7-30d","7–30 days",1)]);

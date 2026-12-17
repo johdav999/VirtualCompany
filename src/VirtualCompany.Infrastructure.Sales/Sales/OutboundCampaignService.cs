@@ -185,6 +185,10 @@ public sealed class OutboundCampaignService : IOutboundCampaignService
             throw Validation(nameof(campaignId), "A campaign sequence needs at least 4 steps before launch.");
         }
 
+        if (!(await CampaignCatalog.ReadAsync(_dbContext, companyId, campaign.Id, cancellationToken)).Available)
+            throw Validation(nameof(campaignId), System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv"
+                ? "Kampanjens erbjudande är inte längre tillgängligt. Välj en godkänd version i ett nytt utkast."
+                : "This campaign offering is no longer available. Choose an approved revision in a new draft.");
         campaign.RequestLaunch();
         AddAudit(companyId, userId, "sales.campaign.launch_requested", "sales_campaign", campaign.Id, AuditEventOutcomes.Started, campaign.ApprovalRequired ? "Outbound approval is required before campaign emails are sent." : "Alex launched the outbound campaign.");
         await _dbContext.SaveChangesAsync(cancellationToken);

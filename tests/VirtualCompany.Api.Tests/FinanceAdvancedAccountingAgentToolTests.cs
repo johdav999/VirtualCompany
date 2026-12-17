@@ -270,7 +270,8 @@ public sealed class FinanceAdvancedAccountingAgentToolTests
             Proxy<IFinanceOperationalProposalAgentService>((m, _) => Unexpected(m)),
             Proxy<IFinanceGuardedCommandService>((m, _) => Unexpected(m)),
             Proxy<IAccountingProviderSwitchAgentService>((m, _) => Unexpected(m)),
-            Proxy<ILeadGenerationService>((m, _) => Unexpected(m)));
+            Proxy<ILeadGenerationService>((m, _) => Unexpected(m)),
+            Proxy<ISalesOperationsService>((m, _) => Unexpected(m)));
 
         var response = await contract.ExecuteAsync(Request(FinanceAdvancedAccountingAgentToolIds.ReadInventoryBoundary,
             ToolActionType.Read, Guid.NewGuid()), default);

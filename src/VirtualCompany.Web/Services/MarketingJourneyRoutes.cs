@@ -53,7 +53,14 @@ public static class MarketingJourneyRoutes
     {
         var key = value switch
         {
-            "awaiting_approval" => "StateAwaitingApproval",
+            "awaiting_approval" or "waiting_for_approval" => "StateAwaitingApproval",
+            "planning" => "Planning",
+            "scheduled" => "CampaignStateScheduled",
+            "running" => "CampaignStateRunning",
+            "paused" => "CampaignStatePaused",
+            "reviewed" => "CampaignStateReviewed",
+            "stopped" => "CampaignStateStopped",
+            "reauthorization_required" => "CampaignStateReconnect",
             "dispatched" => "StateDispatched",
             "delivered" => "StateDelivered",
             "ambiguous" => "StateAmbiguous",

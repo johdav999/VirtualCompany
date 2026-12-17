@@ -85,12 +85,12 @@ export async function shareToMeeting(stageUrl) {
     }
 }
 
-export async function configureTab(sidePanelUrl, websiteUrl) {
+export async function configureTab(sidePanelUrl, websiteUrl, displayName) {
     try {
         const teams = window.microsoftTeams;
         if (!teams?.pages?.config) return failed("configuration_api_unavailable", "Teams configuration is unavailable.");
         await teams.pages.config.setConfig({
-            suggestedDisplayName: "Alex Sales Presenter",
+            suggestedDisplayName: displayName,
             entityId: "alex-sales-presenter",
             contentUrl: sidePanelUrl,
             websiteUrl

@@ -147,26 +147,61 @@ function Wait-DockerReady
     throw "Docker engine did not become ready within $TimeoutSeconds seconds. Open Docker Desktop and check its engine/WSL status. Server startup was stopped. Last Docker error: $lastDockerError"
 }
 
-if (-not (Get-Command docker -ErrorAction SilentlyContinue))
+function Test-VcSqlReady
 {
-    $defaultDockerPath = "C:\Program Files\Docker\Docker\resources\bin\docker.exe"
-    if (Test-Path $defaultDockerPath)
+    param([string]$ConnectionString)
+
+    $connection = [System.Data.SqlClient.SqlConnection]::new("$ConnectionString;Connect Timeout=3;Pooling=False")
+    try
     {
-        $docker = $defaultDockerPath
+        $connection.Open()
+        return $true
     }
-    else
+    catch [System.Data.SqlClient.SqlException]
     {
-        throw "Docker CLI is not installed or not available on PATH."
+        return $false
+    }
+    finally
+    {
+        $connection.Dispose()
     }
 }
 
-Wait-DockerReady
+$connectionString = "Server=localhost,1433;Database=virtualcompany;User Id=sa;Password=$sqlPassword;TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
+if (Test-VcSqlReady -ConnectionString $connectionString)
+{
+    if ((Get-UICulture).TwoLetterISOLanguageName -eq 'sv')
+    {
+        Write-Host "Använder den befintliga SQL Server-anslutningen till virtualcompany."
+    }
+    else
+    {
+        Write-Host "Using the existing SQL Server connection to virtualcompany."
+    }
+}
+else
+{
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue))
+    {
+        $defaultDockerPath = "C:\Program Files\Docker\Docker\resources\bin\docker.exe"
+        if (Test-Path $defaultDockerPath)
+        {
+            $docker = $defaultDockerPath
+        }
+        else
+        {
+            throw "Docker CLI is not installed or not available on PATH."
+        }
+    }
 
-$escapedComposeFile = '"' + $composeFile.Replace('"', '\"') + '"'
-Invoke-DockerCommand `
-    -Arguments "compose -f $escapedComposeFile up -d sqlserver" `
-    -Activity "Starting the Virtual Company SQL Server container" `
-    -TimeoutSeconds 60
+    Wait-DockerReady
+
+    $escapedComposeFile = '"' + $composeFile.Replace('"', '\"') + '"'
+    Invoke-DockerCommand `
+        -Arguments "compose -f $escapedComposeFile up -d sqlserver" `
+        -Activity "Starting the Virtual Company SQL Server container" `
+        -TimeoutSeconds 60
+}
 
 $maxAttempts = 30
 Write-Host "Waiting for SQL Server on localhost:1433..."
@@ -202,7 +237,6 @@ for ($attempt = 1; $attempt -le $maxAttempts; $attempt++)
     Start-Sleep -Seconds 1
 }
 
-$connectionString = "Server=localhost,1433;Database=virtualcompany;User Id=sa;Password=$sqlPassword;TrustServerCertificate=True;Encrypt=False;MultipleActiveResultSets=True"
 Write-Host "Development startup applies pending EF Core migrations before hosted workers start."
 Write-Host "Building and starting the API on http://localhost:5301..."
 & (Join-Path $PSScriptRoot "run-api.ps1") -ConnectionString $connectionString

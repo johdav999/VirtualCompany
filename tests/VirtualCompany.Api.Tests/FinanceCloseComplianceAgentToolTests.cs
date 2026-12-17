@@ -184,7 +184,17 @@ public sealed class FinanceCloseComplianceAgentToolTests
             method.Name == nameof(IAccountingCloseWorkspaceService.GetAsync) ? Task.FromResult(workspace) : Unexpected(method));
         var governanceService = Proxy<IAccountingCloseGovernanceService>((method, _) =>
             method.Name == nameof(IAccountingCloseGovernanceService.GetAsync) ? Task.FromResult(governance) : Unexpected(method));
-        var service = Service(closeWorkspace: workspaceService, closeGovernance: governanceService);
+        var auditPreview = Proxy<IAuditPackageService>((method, args) =>
+        {
+            if (method.Name != nameof(IAuditPackageService.PreviewAsync)) return Unexpected(method);
+            var query = Assert.IsType<PreviewAuditPackageQuery>(args![0]);
+            Assert.Equal(companyId, query.CompanyId);
+            Assert.Equal(periodId, query.FiscalPeriodId);
+            return Task.FromResult(new AuditPackagePreviewDto(companyId, periodId, "August 2026",
+                query.ScopeKey, query.ScopeVersion, "scope-hash", "{}", false, ["stale_close_readiness"],
+                null, null, null, false));
+        });
+        var service = Service(auditPackages: auditPreview, closeWorkspace: workspaceService, closeGovernance: governanceService);
 
         var response = await service.ExecuteAsync(Request(FinanceCloseComplianceAgentToolIds.ReadReadiness,
             ToolActionType.Read, companyId, ("closeInstanceId", JsonValue.Create(closeId.ToString()))), default);
@@ -195,6 +205,16 @@ public sealed class FinanceCloseComplianceAgentToolTests
         Assert.Equal("authoritative_stale", response.Metadata["freshness"]!.GetValue<string>());
         Assert.Contains("close_readiness_snapshot:" + snapshotId,
             response.Metadata["sourceIds"]!.AsArray().Select(node => node!.GetValue<string>()));
+
+        var assembled = await service.ExecuteAsync(Request(FinanceCloseComplianceAgentToolIds.AssembleEvidence,
+            ToolActionType.Read, companyId, ("closeInstanceId", JsonValue.Create(closeId))), default);
+        Assert.True(assembled.Success, assembled.UserSafeSummary);
+        var evidence = assembled.Data["closeEvidence"]!;
+        Assert.Equal(closeId, evidence["closeInstanceId"]!.GetValue<Guid>());
+        Assert.Equal("scope-hash", evidence["auditPackage"]!["scopeHash"]!.GetValue<string>());
+        Assert.False(evidence["auditPackage"]!["artifactGenerated"]!.GetValue<bool>());
+        Assert.False(evidence["authority"]!["finalLockAllowed"]!.GetValue<bool>());
+        Assert.Equal("authoritative_stale", assembled.Metadata["freshness"]!.GetValue<string>());
     }
 
     [Fact]

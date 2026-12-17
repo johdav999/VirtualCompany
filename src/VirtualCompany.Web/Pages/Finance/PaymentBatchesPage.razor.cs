@@ -25,6 +25,7 @@ public partial class PaymentBatchesPage : FinancePageBase
     private string SettlementBankTransactionId { get; set; } = string.Empty;
     private long SettlementBankSourceVersion { get; set; }
     private bool CanManage => FinanceAccess.CanEdit(AccessState.MembershipRole);
+    private bool ShowCreate { get; set; }
     private bool CanApprove => FinanceAccess.CanApproveInvoices(AccessState.MembershipRole);
     private string LauraHref => AccessState.CompanyId is Guid companyId ? $"/agents?companyId={companyId:D}&agent=Laura" : "/agents";
     private string PlannedTotalText => Workspace?.PlannedTotals.Count > 0 ? FormatTotals(Workspace.PlannedTotals) : "—";
@@ -47,6 +48,7 @@ public partial class PaymentBatchesPage : FinancePageBase
     private async Task LoadAsync(Guid companyId)
     {
         ActionError = null;
+        Preview = null;
         try
         {
             Workspace = await FinanceApiClient.ListPaymentBatchesAsync(companyId, limit: 200) ?? new();
@@ -69,12 +71,13 @@ public partial class PaymentBatchesPage : FinancePageBase
     private async Task CreateBatchAsync()
     {
         if (!CanManage || AccessState.CompanyId is not Guid companyId || IsSubmitting) return;
-        if (string.IsNullOrWhiteSpace(NewBatchName)) NewBatchName = $"Payment run {NewPlannedDate:yyyy-MM-dd}";
+        if (string.IsNullOrWhiteSpace(NewBatchName)) NewBatchName = FinanceText["PaymentRun0YyyyMMDd", NewPlannedDate].Value;
         await RunAsync(async () =>
         {
             var result = await FinanceApiClient.CreatePaymentBatchAsync(companyId, new() { Name = NewBatchName, PlannedExecutionDate = NewPlannedDate, IdempotencyKey = CreateIdempotencyKey });
             CreateIdempotencyKey = $"web-create-{Guid.NewGuid():N}"; NewBatchName = string.Empty;
-            Navigation.NavigateTo(FinanceRoutes.BuildPaymentBatchPath(result.Summary.Id, companyId));
+            ShowCreate = false;
+            Navigation.NavigateTo(BuildFinancePath(FinanceRoutes.BuildPaymentBatchPath(result.Summary.Id, companyId)));
         }, FinanceText["BatchCreated"]);
     }
 

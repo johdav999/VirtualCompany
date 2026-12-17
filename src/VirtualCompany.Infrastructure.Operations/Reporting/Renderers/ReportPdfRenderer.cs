@@ -22,7 +22,7 @@ public sealed class ReportPdfRenderer(IConfiguration configuration, IChartImageR
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf" }
             .FirstOrDefault(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
         if (fontPath is null)
-            throw new ReportingException("report_pdf_font_unavailable", "Configure Reporting:PdfFontPath with a readable TrueType font to generate PDF reports.");
+            throw new ReportingException("report_pdf_font_unavailable", ReportExportLabels.Get("ConfigureReportingPdffontpathWithAReadableTruetype"));
         var document = new PdfDocumentBuilder();
         var font = document.AddTrueTypeFont(File.ReadAllBytes(fontPath));
         PdfPageBuilder page = null!;
@@ -33,7 +33,7 @@ public sealed class ReportPdfRenderer(IConfiguration configuration, IChartImageR
             page = document.AddPage(PageSize.A4);
             pageNumber++;
             y = 790;
-            page.AddText($"Report {run.Summary.Id:N}   |   Page {pageNumber}", 8, new PdfPoint(40, 25), font);
+            page.AddText(ReportExportLabels.Format("Report0Page1", run.Summary.Id.ToString("N"), pageNumber), 8, new PdfPoint(40, 25), font);
         }
         NewPage();
 
@@ -68,7 +68,7 @@ public sealed class ReportPdfRenderer(IConfiguration configuration, IChartImageR
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (chartRenderer is null)
-                throw new ReportingException("report_chart_runtime_unavailable", "The report chart renderer must be registered to export this report.");
+                throw new ReportingException("report_chart_runtime_unavailable", ReportExportLabels.Get("TheReportChartRendererMustBeRegistered"));
             var image = await chartRenderer.RenderAsync(chart, 1200, 720, cancellationToken);
             NewPage();
             Write(chart.Title, 16);
@@ -78,13 +78,13 @@ public sealed class ReportPdfRenderer(IConfiguration configuration, IChartImageR
             if (y - imageHeight < 55) NewPage();
             page.AddPng(image.Png, new PdfRectangle(40, y - imageHeight, 550, y));
             y -= imageHeight + 18;
-            Write($"Renderer: {image.RendererVersion} · Chart definition: {chart.Version}", 8);
-            Write("Chart data", 11);
+            Write(ReportExportLabels.Format("Renderer0ChartDefinition1", image.RendererVersion, chart.Version), 8);
+            Write(ReportExportLabels.Get("ChartData"), 11);
             // Text remains selectable and gives every chart an accessible numerical alternative.
             foreach (var series in chart.Series)
                 foreach (var point in series.Points)
-                    Write($"{series.Name} · {point.Label}: {(point.Value?.ToString("G29", System.Globalization.CultureInfo.InvariantCulture) ?? "Unavailable")}" +
-                        (chart.Kind == "scatter" ? $"  (X: {point.X?.ToString("G29", System.Globalization.CultureInfo.InvariantCulture) ?? "Unavailable"})" : ""), 9);
+                    Write($"{series.Name} · {point.Label}: {(point.Value?.ToString("G29", System.Globalization.CultureInfo.InvariantCulture) ?? ReportExportLabels.Get("Unavailable"))}" +
+                        (chart.Kind == "scatter" ? $"  (X: {point.X?.ToString("G29", System.Globalization.CultureInfo.InvariantCulture) ?? ReportExportLabels.Get("Unavailable")})" : ""), 9);
         }
         foreach (var section in result.Sections)
         {
@@ -97,7 +97,7 @@ public sealed class ReportPdfRenderer(IConfiguration configuration, IChartImageR
                 Write("", 4);
             }
         }
-        Write("Source evidence", 14);
+        Write(ReportExportLabels.Get("SourceEvidence"), 14);
         foreach (var source in result.Sources.Concat(result.Sections.SelectMany(s => s.Rows).SelectMany(r => r.Sources ?? [])).Distinct())
             Write($"{source.Label}  {source.Kind}  {source.Reference}  {source.Url}", 8);
         return ReportExportContent.Download(run, Format, "application/pdf", document.Build());

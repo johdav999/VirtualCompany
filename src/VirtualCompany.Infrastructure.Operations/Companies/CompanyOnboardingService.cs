@@ -1054,6 +1054,7 @@ public sealed class CompanyOnboardingService : ICompanyOnboardingService, ITestC
         return new CompanySettings
         {
             Locale = NormalizeOptional(incoming?.Locale) ?? current.Locale,
+            DocumentationRefreshMode = current.DocumentationRefreshMode,
             TemplateId = selectedTemplateId ?? NormalizeOptional(incoming?.TemplateId) ?? current.TemplateId,
             FeatureFlags = incoming?.FeatureFlags is null
                 ? new Dictionary<string, bool>(current.FeatureFlags, StringComparer.OrdinalIgnoreCase)

@@ -10,21 +10,28 @@ public sealed class AgentExecutionControlGate(VirtualCompanyDbContext db, TimePr
 {
     public async Task<IExecutionControlFence> FenceAsync(Guid companyId, CancellationToken ct)
     {
-        if (companyId == Guid.Empty) throw new ArgumentException("Company is required.");
-        if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("Execution admission requires its own committed transaction.");
+        EnsureCanStartFence(companyId);
         var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
-            // All new scope changes and admissions lock the same company row. The configuration lock
-            // also serializes legacy pause/emergency-stop commands with admission.
-            if (db.Database.IsSqlServer())
-            {
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM companies WITH (UPDLOCK,HOLDLOCK) WHERE id={companyId}", ct);
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM company_operating_configurations WITH (UPDLOCK,HOLDLOCK) WHERE company_id={companyId}", ct);
-            }
+            await LockCompanyAsync(companyId, ct);
             return new Fence(tx);
         }
         catch { await tx.DisposeAsync(); throw; }
+    }
+
+    private void EnsureCanStartFence(Guid companyId)
+    {
+        if (companyId == Guid.Empty) throw new ArgumentException("Company is required.");
+        if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("Execution admission requires its own committed transaction.");
+    }
+
+    private async Task LockCompanyAsync(Guid companyId, CancellationToken ct)
+    {
+        // Scope changes and admissions use the same locks, including legacy pause and emergency stop.
+        if (!db.Database.IsSqlServer()) return;
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM companies WITH (UPDLOCK,HOLDLOCK) WHERE id={companyId}", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM company_operating_configurations WITH (UPDLOCK,HOLDLOCK) WHERE company_id={companyId}", ct);
     }
     public async Task<bool> IsPausedAsync(Guid companyId, Guid? agentId, CancellationToken ct, Guid? taskId=null)
     {
@@ -45,12 +52,33 @@ public sealed class AgentExecutionControlGate(VirtualCompanyDbContext db, TimePr
     public async Task<Guid> AdmitAsync(Guid companyId, Guid? agentId, string boundary, string businessKey, CancellationToken ct, Guid? taskId=null)
     {
         if (string.IsNullOrWhiteSpace(boundary) || boundary.Length>64 || string.IsNullOrWhiteSpace(businessKey) || businessKey.Length>200) throw new ArgumentException("A bounded durable step identity is required.");
-        await using var fence=await FenceAsync(companyId,ct);
-        if (await IsPausedAsync(companyId,agentId,ct,taskId)) throw new ExecutionPausedException();
-        if (await db.AgentExecutionAdmissions.IgnoreQueryFilters().AnyAsync(x=>x.CompanyId==companyId&&x.Boundary==boundary&&x.BusinessKey==businessKey,ct))
-            throw new ExecutionControlConflictException("This step was already admitted. Review its recorded outcome; automatic resend is unavailable.");
-        var row=new AgentExecutionAdmission(companyId,agentId,boundary,businessKey,clock.GetUtcNow().UtcDateTime);
-        db.AgentExecutionAdmissions.Add(row); await db.SaveChangesAsync(ct); await fence.CommitAsync(ct); return row.Id;
+        EnsureCanStartFence(companyId);
+        var admissions = db.AgentExecutionAdmissions.IgnoreQueryFilters();
+        var row = new AgentExecutionAdmission(companyId, agentId, boundary, businessKey, clock.GetUtcNow().UtcDateTime);
+        try
+        {
+            // Retry only the database admission. The caller runs the actual tool after this commits.
+            await db.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
+                async token =>
+                {
+                    await LockCompanyAsync(companyId, token);
+                    if (await IsPausedAsync(companyId, agentId, token, taskId)) throw new ExecutionPausedException();
+                    if (await admissions.AnyAsync(x => x.CompanyId == companyId && x.Boundary == boundary && x.BusinessKey == businessKey, token))
+                        throw new ExecutionControlConflictException("This step was already admitted. Review its recorded outcome; automatic resend is unavailable.");
+                    db.AgentExecutionAdmissions.Add(row);
+                    await db.SaveChangesAsync(acceptAllChangesOnSuccess: false, token);
+                },
+                token => admissions.AnyAsync(x => x.CompanyId == companyId && x.Id == row.Id, token),
+                IsolationLevel.Serializable,
+                ct);
+            db.ChangeTracker.AcceptAllChanges();
+            return row.Id;
+        }
+        catch
+        {
+            db.Entry(row).State = EntityState.Detached;
+            throw;
+        }
     }
     public async Task AcknowledgeAsync(Guid companyId, Guid admissionId, bool confirmed, CancellationToken ct)
     {

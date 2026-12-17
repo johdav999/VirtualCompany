@@ -20,6 +20,8 @@ public sealed class MarketingChannelActionApprovalTargetHandler : IApprovalTarge
     {
         object? material = null;
         var action = await _dbContext.MarketingChannelActions.AsNoTracking().SingleAsync(x => x.CompanyId == approval.CompanyId && x.Id == approval.TargetEntityId, ct);
+        // The approval coordinator marks a pending decision stale when its retained material no longer matches.
+        if (action.Status == "cancelled") return new { action.Id, action.Status };
         material = new
         {
             action.MarketingChannelConnectionId,
@@ -31,12 +33,40 @@ public sealed class MarketingChannelActionApprovalTargetHandler : IApprovalTarge
             VideoEvidence = action.ActionType == MarketingVideoPublicationGuard.Action ? await VideoEvidenceAsync(approval.CompanyId, action.PayloadJson, ct) : null,
             action.ScheduledUtc
         };
-        return material;
+        var catalog = await CampaignCatalog.ForDeliveryAsync(_dbContext, action, ct);
+        if (!catalog.Available || approval.ThresholdContext.GetValueOrDefault("offeringRevisionId")?.ToString() != catalog.RevisionId?.ToString("D"))
+            return null;
+        return catalog.RevisionId.HasValue ? new { material, catalog.RevisionId } : material;
     }
     public async Task<ApprovalTargetReviewDetails> GetReviewDetailsAsync(ApprovalRequest approval, CancellationToken ct)
     {
         var action = await _dbContext.MarketingChannelActions.AsNoTracking().SingleAsync(x => x.CompanyId == approval.CompanyId && x.Id == approval.TargetEntityId, ct);
-        if (action.ActionType != MarketingVideoPublicationGuard.Action) return new([], [], null);
+        if (action.ActionType != MarketingVideoPublicationGuard.Action)
+        {
+            System.Text.Json.JsonDocument document;
+            try { document = System.Text.Json.JsonDocument.Parse(action.PayloadJson); }
+            catch (System.Text.Json.JsonException) { return new([], [], null); }
+            using var json = document;
+            if (json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object ||
+                !json.RootElement.TryGetProperty("calendarVariantId", out _) ||
+                !json.RootElement.TryGetProperty("text", out var caption) || caption.ValueKind != System.Text.Json.JsonValueKind.String) return new([], [], null);
+            var destination = await _dbContext.MarketingChannelDestinations.AsNoTracking().Where(d =>
+                d.CompanyId == approval.CompanyId && d.MarketingChannelConnectionId == action.MarketingChannelConnectionId &&
+                d.ProviderReference == action.DestinationReference).Select(d => d.DisplayName).SingleOrDefaultAsync(ct);
+            var fields = new List<ApprovalComparisonDto> {
+                new(MarketingPublishingApprovalText.Get("Destination"), null, destination ?? action.DestinationReference),
+                new(MarketingPublishingApprovalText.Get("Post"), null, caption.GetString()),
+                new(MarketingPublishingApprovalText.Get("Time"), null, action.ScheduledUtc?.ToString("u"))
+            };
+            var catalog = await CampaignCatalog.ForDeliveryAsync(_dbContext, action, ct);
+            if (catalog.Offer is { } offer)
+                fields.Add(new(offer.ProductName, null, $"{offer.Name} · v{offer.Revision} · {offer.Conditions} {offer.Limitations}"));
+            if (json.RootElement.TryGetProperty("imageUrl", out var image) && image.ValueKind == System.Text.Json.JsonValueKind.String)
+                fields.Add(new(MarketingPublishingApprovalText.Get("Image"), null, image.GetString()));
+            return new(fields, [new(MarketingPublishingApprovalText.Get("OpenAction"),
+                $"/marketing?companyId={approval.CompanyId:D}&section=Channels&actionId={action.Id:D}")],
+                action.Status == "cancelled" ? MarketingPublishingApprovalText.Get("Cancelled") : null);
+        }
         var payload = System.Text.Json.JsonSerializer.Deserialize<MarketingVideoPublicationPayload>(action.PayloadJson)!;
         return new([new("Destination", null, action.DestinationReference), new("Caption", null, payload.text),
             new("Publishing time", null, action.ScheduledUtc?.ToString("u") ?? "After approval"), new("Video SHA-256", null, payload.checksum)],

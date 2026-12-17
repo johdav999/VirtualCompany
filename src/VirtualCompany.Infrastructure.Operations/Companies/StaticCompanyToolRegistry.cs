@@ -4,13 +4,15 @@ using System.Text.Json;
 using VirtualCompany.Application.Agents;
 using VirtualCompany.Application.Documents;
 using VirtualCompany.Application.Finance;
+using VirtualCompany.Application.Mailbox;
 using VirtualCompany.Application.Marketing;
 using VirtualCompany.Application.Sales;
 using VirtualCompany.Domain.Enums;
+using VirtualCompany.Infrastructure.Operations.Reporting;
 
 namespace VirtualCompany.Infrastructure.Companies;
 
-public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
+public sealed partial class StaticCompanyToolRegistry : ICompanyToolRegistry
 {
     private static readonly IReadOnlySet<ToolActionType> StandardActions = new HashSet<ToolActionType>
     {
@@ -31,6 +33,7 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
         var financeScopes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "finance" };
         var salesScopes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sales", "prospecting" };
         var marketingScopes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "marketing", "sales", "knowledge" };
+        var mailboxScopes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { AgentMailboxEmailTools.Scope };
 
         var registrations = new[]
         {
@@ -73,16 +76,47 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
                 definition.ActionType == ToolActionType.Execute
                     ? FinanceExecuteToolReadinessCatalog.GetRequired(definition.ToolName)
                     : null)))
-          .Concat(SalesToolDefinitions.Select(definition => Register(definition.ToolName, new HashSet<ToolActionType> { definition.ActionType }, salesScopes, definition.Version, definition.InputSchema, definition.OutputSchema)))
-          .Concat(MarketingToolDefinitions.Select(definition => Register(definition.ToolName, new HashSet<ToolActionType> { definition.ActionType }, marketingScopes, definition.Version, definition.InputSchema, definition.OutputSchema)))
+          .Concat(SalesToolDefinitions.Select(definition => Register(definition.ToolName, new HashSet<ToolActionType> { definition.ActionType },
+              definition.ToolName is SalesPipelineSummary or SalesCatalogRead ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sales" } : salesScopes,
+              definition.Version, definition.InputSchema, definition.OutputSchema)))
+          .Concat(MarketingToolDefinitions.Select(definition => Register(definition.ToolName, new HashSet<ToolActionType> { definition.ActionType },
+              definition.ToolName == MarketingCatalogRead ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "marketing" } : marketingScopes,
+              definition.Version, definition.InputSchema, definition.OutputSchema)))
+          .Concat(MailboxToolDefinitions.Select(definition => Register(definition.ToolName,
+              new HashSet<ToolActionType> { definition.ActionType }, mailboxScopes, definition.Version,
+              definition.InputSchema, definition.OutputSchema, definition.SensitiveAction)))
           .Concat(TaskDraftDefinitions.Select(definition=>Register(definition.ToolName,new HashSet<ToolActionType>{ToolActionType.Recommend},
               new HashSet<string>{TaskTypePolicyCatalogue.All.Single(x=>x.ToolName==definition.ToolName).Department.ToLowerInvariant()},definition.Version,definition.InputSchema,definition.OutputSchema)));
 
         _tools = registrations.ToDictionary(x => x.ToolName, StringComparer.OrdinalIgnoreCase);
-        _definitions = KnowledgeToolDefinitions.Concat(DocumentPublicationToolDefinitions).Concat(FinanceToolDefinitions).Concat(SalesToolDefinitions).Concat(MarketingToolDefinitions).Concat(TaskDraftDefinitions)
+        _definitions = CoreWorkflowToolDefinitions.Concat(KnowledgeToolDefinitions).Concat(DocumentPublicationToolDefinitions).Concat(FinanceToolDefinitions).Concat(SalesToolDefinitions).Concat(MarketingToolDefinitions).Concat(MailboxToolDefinitions).Concat(TaskDraftDefinitions)
             .ToDictionary(x => x.ToolName, StringComparer.OrdinalIgnoreCase);
         ValidateFinanceExecuteReadiness();
     }
+
+    private static IReadOnlyList<ToolDefinitionManifest> CoreWorkflowToolDefinitions { get; } =
+    [
+        new("tasks.get", "1.0.0", ToolActionType.Read, ParseSchema("""
+            {"type":"object","additionalProperties":false,"required":["taskId"],"properties":{"taskId":{"type":"string","format":"uuid"}}}
+            """), FinanceOutputSchemas.WithDataProperty("task")),
+        new("tasks.list", "1.0.0", ToolActionType.Read, ParseSchema("""
+            {"type":"object","additionalProperties":false,"properties":{
+              "status":{"type":"string"},"assignedAgentId":{"type":"string","format":"uuid"},
+              "parentTaskId":{"type":"string","format":"uuid"},"dueBefore":{"type":"string"},"dueAfter":{"type":"string"},
+              "skip":{"type":"integer","minimum":0},"take":{"type":"integer","minimum":1,"maximum":100}}}
+            """), FinanceOutputSchemas.WithDataProperty("tasks")),
+        new("tasks.update_status", "1.0.0", ToolActionType.Execute, ParseSchema("""
+            {"type":"object","additionalProperties":false,"required":["taskId","status"],"properties":{
+              "taskId":{"type":"string","format":"uuid"},"status":{"type":"string"},
+              "rationaleSummary":{"type":"string"},"confidenceScore":{"type":"number","minimum":0,"maximum":1},
+              "outputPayload":{"type":"object","additionalProperties":true}}}
+            """), FinanceOutputSchemas.WithDataProperty("taskId")),
+        new("approvals.create_request", "1.0.0", ToolActionType.Execute, ParseSchema("""
+            {"type":"object","additionalProperties":false,"required":["targetEntityId"],"properties":{
+              "targetEntityId":{"type":"string","format":"uuid"},"targetEntityType":{"type":"string"},
+              "requiredRole":{"type":"string"},"requiredUserId":{"type":"string","format":"uuid"}}}
+            """), FinanceOutputSchemas.WithDataProperty("approvalRequestId"))
+    ];
 
     private static IReadOnlyList<ToolDefinitionManifest> TaskDraftDefinitions {get;} = TaskTypePolicyCatalogue.All
         .Where(x=>!x.Finance && x.Code!="sales.account_research")
@@ -286,8 +320,44 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             FinanceInputSchemas.CategorizeTransactions(), FinanceOutputSchemas.WithDataProperty("categorizationBatch")),
         FinanceDefinition("approve_invoice", ToolActionType.Execute, FinanceInputSchemas.ApproveInvoice(), FinanceOutputSchemas.WithDataProperty("invoice")),
         FinanceDefinition("post_paid_supplier_bill_expense", ToolActionType.Execute, FinanceInputSchemas.PostPaidSupplierBillExpense(), FinanceOutputSchemas.WithDataProperty("expensePosting")),
+        FinanceDefinition(SupplierBillAccountingAgentToolIds.ReadPostingState, ToolActionType.Read,
+            FinanceInputSchemas.SupplierBillAccounting(false), FinanceOutputSchemas.WithDataProperty("result")),
+        FinanceDefinition(SupplierBillAccountingAgentToolIds.PostApproved, ToolActionType.Execute,
+            FinanceInputSchemas.SupplierBillAccounting(true), FinanceOutputSchemas.WithDataProperty("posting")),
+        FinanceDefinition(SupplierBillAccountingAgentToolIds.PrepareAccounting, ToolActionType.Recommend,
+            FinanceInputSchemas.SupplierBillPreparation(false), FinanceOutputSchemas.WithDataProperty("result")),
+        FinanceDefinition(SupplierBillAccountingAgentToolIds.SubmitAccounting, ToolActionType.Execute,
+            FinanceInputSchemas.SupplierBillPreparation(true), FinanceOutputSchemas.WithDataProperty("result")),
+        FinanceDefinition(SupplierBillAccountingAgentToolIds.RequestPaymentProposal, ToolActionType.Execute,
+            FinanceInputSchemas.SupplierBillPaymentProposal(), FinanceOutputSchemas.WithDataProperty("result")),
+        .. new[] { SupplierBillIntakeAgentTools.ListInbox, SupplierBillIntakeAgentTools.ReadInboxItem }
+            .Select(tool => FinanceDefinition(tool, ToolActionType.Read, SupplierBillIntakeInputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        .. new[] { SupplierBillIntakeAgentTools.ScanMailbox, SupplierBillIntakeAgentTools.ApplyBusinessReview,
+                SupplierBillIntakeAgentTools.RequestFortnoxRegistration, SupplierBillIntakeAgentTools.ApplyFortnoxDraftAction,
+                SupplierBillIntakeAgentTools.LinkSourcePdf }
+            .Select(tool => FinanceDefinition(tool, ToolActionType.Execute, SupplierBillIntakeInputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        FinanceDefinition(FinanceCashOverviewAgentToolIds.ReadDailyBrief, ToolActionType.Read,
+            FinanceInputSchemas.CashOverview(false), FinanceOutputSchemas.WithDataProperty("result")),
+        FinanceDefinition(FinanceCashOverviewAgentToolIds.ReadCashForecast, ToolActionType.Read,
+            FinanceInputSchemas.CashOverview(true), FinanceOutputSchemas.WithDataProperty("result")),
+        FinanceDefinition(FinanceCashOverviewAgentToolIds.ReviewFollowUp, ToolActionType.Read,
+            FinanceInputSchemas.FinanceFollowUp(FinanceCashOverviewAgentToolIds.ReviewFollowUp), FinanceOutputSchemas.WithDataProperty("result")),
+        FinanceDefinition(FinanceCashOverviewAgentToolIds.ReadFollowUp, ToolActionType.Read,
+            FinanceInputSchemas.FinanceFollowUp(FinanceCashOverviewAgentToolIds.ReadFollowUp), FinanceOutputSchemas.WithDataProperty("result")),
+        .. FinanceCashOverviewAgentToolIds.FollowUpCommands.Select(tool => FinanceDefinition(tool, ToolActionType.Execute,
+            FinanceInputSchemas.FinanceFollowUp(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        .. CustomerInvoiceWorkflowAgentTools.Reads.Select(tool => FinanceDefinition(tool, ToolActionType.Read,
+            CustomerReceivablesInputSchema(tool) ?? FinanceInputSchemas.CustomerInvoiceWorkflow(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        .. CustomerInvoiceWorkflowAgentTools.Recommendations.Select(tool => FinanceDefinition(tool, ToolActionType.Recommend,
+            CustomerReceivablesInputSchema(tool) ?? FinanceInputSchemas.CustomerInvoiceWorkflow(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        .. CustomerInvoiceWorkflowAgentTools.Commands.Select(tool => FinanceDefinition(tool, ToolActionType.Execute,
+            CustomerReceivablesInputSchema(tool) ?? FinanceInputSchemas.CustomerInvoiceWorkflow(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        FinanceDefinition(ReportAgentToolIds.Generate, ToolActionType.Execute,
+            FinanceReportingAgentReadService.Schema(ReportAgentToolIds.Generate), FinanceOutputSchemas.WithDataProperty("report")),
 
-        ..VirtualCompany.Application.Reporting.ReportAgentToolIds.All.Select(tool =>
+        .. ReportAgentToolIds.ScheduleWrites.Select(tool => FinanceDefinition(tool, ToolActionType.Execute,
+            FinanceReportingAgentReadService.Schema(tool), FinanceOutputSchemas.WithDataProperty("report"))),
+        ..VirtualCompany.Application.Reporting.ReportAgentToolIds.All.Concat(ReportAgentToolIds.SupplementalReads).Select(tool =>
             FinanceDefinition(tool, ToolActionType.Read,
                 VirtualCompany.Infrastructure.Operations.Reporting.FinanceReportingAgentReadService.Schema(tool),
                 FinanceOutputSchemas.WithDataProperty("report"))),
@@ -313,6 +383,9 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
         ..FinanceAccountingDraftAgentToolIds.RecommendationTools.Select(tool =>
             FinanceDefinition(tool, ToolActionType.Recommend, FinanceInputSchemas.AccountingDraft(tool),
                 FinanceOutputSchemas.WithDataProperty(AccountingDraftProperty(tool)))),
+        FinanceDefinition(FinanceAccountingDraftAgentToolIds.ReadPostingEvidence, ToolActionType.Read,
+            FinanceInputSchemas.AccountingDraft(FinanceAccountingDraftAgentToolIds.ReadPostingEvidence),
+            FinanceOutputSchemas.WithDataProperty("journalPostingEvidence")),
         FinanceDefinition(FinanceAccountingDraftAgentToolIds.SubmitForApproval, ToolActionType.Execute,
             FinanceInputSchemas.AccountingDraft(FinanceAccountingDraftAgentToolIds.SubmitForApproval),
             FinanceOutputSchemas.WithDataProperty("accountingDraftSubmission"), sensitiveAction: true),
@@ -323,6 +396,24 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
         ..FinanceOperationalProposalAgentToolIds.ExecuteTools.Select(tool =>
             FinanceDefinition(tool, ToolActionType.Execute, FinanceInputSchemas.OperationalProposal(tool),
                 FinanceOutputSchemas.WithDataProperty("proposalExecution"), sensitiveAction: true)),
+        ..SupplierSubscriptionAgentToolIds.Reads.Select(tool => FinanceDefinition(tool, ToolActionType.Read,
+            SupplierSubscriptionAgentToolIds.InputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        ..SupplierSubscriptionAgentToolIds.Recommendations.Select(tool => FinanceDefinition(tool, ToolActionType.Recommend,
+            SupplierSubscriptionAgentToolIds.InputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        ..SupplierSubscriptionAgentToolIds.Commands.Select(tool => FinanceDefinition(tool, ToolActionType.Execute,
+            SupplierSubscriptionAgentToolIds.InputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        ..FinanceTransactionsAgentToolIds.All.Select(tool => FinanceDefinition(tool, FinanceTransactionsAgentToolIds.ActionFor(tool),
+            FinanceTransactionsAgentToolIds.InputSchema(tool), FinanceOutputSchemas.WithDataProperty("transactions"))),
+        ..FinancePaymentsAgentTools.Reads.Select(tool => FinanceDefinition(tool, ToolActionType.Read,
+            FinancePaymentsAgentTools.InputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        ..FinancePaymentsAgentTools.Recommendations.Select(tool => FinanceDefinition(tool, ToolActionType.Recommend,
+            FinancePaymentsAgentTools.InputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        ..FinancePaymentsAgentTools.Commands.Select(tool => FinanceDefinition(tool, ToolActionType.Execute,
+            FinancePaymentsAgentTools.InputSchema(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        ..FinanceIssueAgentToolIds.Reads.Select(tool => FinanceDefinition(tool, ToolActionType.Read,
+            FinanceInputSchemas.FinanceIssue(tool), FinanceOutputSchemas.WithDataProperty("result"))),
+        ..FinanceIssueAgentToolIds.Commands.Select(tool => FinanceDefinition(tool, ToolActionType.Execute,
+            FinanceInputSchemas.FinanceIssue(tool), FinanceOutputSchemas.WithDataProperty("result"))),
 
         ..AccountingProviderSwitchAgentToolIds.ReadTools.Select(tool =>
             FinanceDefinition(tool, ToolActionType.Read, FinanceInputSchemas.MigrationRead(), FinanceOutputSchemas.WithDataProperty(MigrationReadProperty(tool)))),
@@ -384,6 +475,7 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
         FinanceCloseComplianceAgentToolIds.ReadTemplates => "closeTemplates",
         FinanceCloseComplianceAgentToolIds.ReadInstance => "closeInstance",
         FinanceCloseComplianceAgentToolIds.ReadReadiness => "closeReadiness",
+        FinanceCloseComplianceAgentToolIds.AssembleEvidence => "closeEvidence",
         FinanceCloseComplianceAgentToolIds.ReadPeriodLockHistory => "periodLockHistory",
         FinanceCloseComplianceAgentToolIds.ReadComplianceObligations => "complianceObligations",
         FinanceCloseComplianceAgentToolIds.ReadAuditPackages => "auditPackages",
@@ -420,8 +512,21 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             ? "reconciliationDraft"
             : "accountingDraft";
 
+    internal const string SalesPipelineSummary = "sales.read_pipeline_summary";
+    internal const string SalesCatalogRead = "sales.read_product_catalog";
+    internal const string MarketingCatalogRead = "marketing.read_product_catalog";
+
     private static IReadOnlyList<ToolDefinitionManifest> SalesToolDefinitions { get; } =
     [
+        CatalogDefinition(SalesCatalogRead),
+        SalesDefinition(SalesPipelineSummary, ToolActionType.Read,
+            """{"type":"object","additionalProperties":false,"properties":{}}""", "pipeline") with
+        {
+            SelectionMetadata = new ToolSelectionMetadata("Read the current sales pipeline value and stage-weighted sales forecast.",
+                "read", ["deal"], "Read only.", [], 0, "none", "not_required",
+                "Pipeline value and stage-weighted forecast for open deals in the sales dashboard currency.",
+                ["What is our sales pipeline?", "What is the sales weighted forecast?", "Vad är vår viktade försäljningsprognos?"], ["pipeline", "forecast"])
+        },
         SalesDefinition("sales.plan_prospecting_run", ToolActionType.Recommend, """{"type":"object","additionalProperties":false,"required":["icpProfileId","name","accountLimit","sources"],"properties":{"icpProfileId":{"type":"string","format":"uuid"},"name":{"type":"string","minLength":1,"maxLength":160},"accountLimit":{"type":"integer","minimum":1,"maximum":10000},"contactLimit":{"type":"integer","minimum":0,"maximum":50000},"sources":{"type":"string"},"geography":{"type":"string"},"freshnessDays":{"type":"integer","minimum":1,"maximum":365},"estimatedCost":{"type":"number","minimum":0},"schedule":{"type":"string"}}}""", "prospectingRun"),
         SalesDefinition("sales.start_prospecting_run", ToolActionType.Execute, """{"type":"object","additionalProperties":false,"required":["runId"],"properties":{"runId":{"type":"string","format":"uuid"}}}""", "prospectingRun"),
         SalesDefinition("sales.list_prospects", ToolActionType.Read, """{"type":"object","additionalProperties":false,"properties":{"search":{"type":"string"},"status":{"type":"string"},"country":{"type":"string"},"source":{"type":"string"},"page":{"type":"integer","minimum":1},"pageSize":{"type":"integer","minimum":1,"maximum":100}}}""", "prospects"),
@@ -443,6 +548,7 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
 
     private static IReadOnlyList<ToolDefinitionManifest> MarketingToolDefinitions { get; } =
     [
+        CatalogDefinition(MarketingCatalogRead),
         MarketingDefinition(MarketingToolIds.ReadWorkspace, ToolActionType.Read, "workspace"),
         MarketingDefinition(MarketingToolIds.ReadObjectives, ToolActionType.Read, "objectives"),
         MarketingDefinition(MarketingToolIds.ReadCampaigns, ToolActionType.Read, "campaigns"),
@@ -620,7 +726,70 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
                 "evaluate_transaction_anomaly" or "categorize_transaction" or FinanceGuardedCommandToolIds.CategorizeTransactions => ["transaction"],
             "list_invoices_awaiting_approval" or "recommend_invoice_approval_decision" or "approve_invoice" =>
                 [FinancePlanningReferenceTypes.Invoice, FinancePlanningReferenceTypes.Customer],
-            "post_paid_supplier_bill_expense" => [FinancePlanningReferenceTypes.Bill, FinancePlanningReferenceTypes.Supplier],
+            "post_paid_supplier_bill_expense" or SupplierBillAccountingAgentToolIds.ReadPostingState or
+                SupplierBillAccountingAgentToolIds.PostApproved or SupplierBillAccountingAgentToolIds.PrepareAccounting or
+                SupplierBillAccountingAgentToolIds.SubmitAccounting or SupplierBillAccountingAgentToolIds.RequestPaymentProposal =>
+                    [FinancePlanningReferenceTypes.Bill, FinancePlanningReferenceTypes.Supplier],
+            ReportAgentToolIds.ReadRun or ReportAgentToolIds.ReadRunLine or ReportAgentToolIds.ExportRun => [FinancePlanningReferenceTypes.ReportRun],
+            ReportAgentToolIds.ReadSchedule or ReportAgentToolIds.UpdateSchedule or ReportAgentToolIds.PauseSchedule or ReportAgentToolIds.ResumeSchedule =>
+                [FinancePlanningReferenceTypes.ReportSchedule],
+            SupplierBillIntakeAgentTools.ReadInboxItem or SupplierBillIntakeAgentTools.ApplyBusinessReview or
+                SupplierBillIntakeAgentTools.RequestFortnoxRegistration =>
+                [FinancePlanningReferenceTypes.SupplierBillInbox],
+            SupplierBillIntakeAgentTools.LinkSourcePdf =>
+                [FinancePlanningReferenceTypes.SupplierBillInbox, FinancePlanningReferenceTypes.SupplierBillAttachment],
+            SupplierBillIntakeAgentTools.ScanMailbox => [FinancePlanningReferenceTypes.FinanceMailboxConnection],
+            SupplierBillIntakeAgentTools.ApplyFortnoxDraftAction => [FinancePlanningReferenceTypes.Bill],
+            FinanceCashOverviewAgentToolIds.ReviewFollowUp or FinanceCashOverviewAgentToolIds.CreateFollowUp =>
+                [FinancePlanningReferenceTypes.Invoice, FinancePlanningReferenceTypes.Bill],
+            FinanceCashOverviewAgentToolIds.ReadFollowUp => [FinancePlanningReferenceTypes.FinanceFollowUp],
+            FinanceCashOverviewAgentToolIds.UpdateFollowUp => [FinancePlanningReferenceTypes.FinanceFollowUp, FinancePlanningReferenceTypes.AssignedAgent],
+            SupplierSubscriptionAgentToolIds.ReadAgreement or SupplierSubscriptionAgentToolIds.PreviewChange or SupplierSubscriptionAgentToolIds.ReviewCostChanges =>
+                [FinancePlanningReferenceTypes.SupplierSubscription],
+            SupplierSubscriptionAgentToolIds.ReadDiscovery => [FinancePlanningReferenceTypes.SupplierSubscriptionProposal],
+            SupplierSubscriptionAgentToolIds.ReadBillMatch or SupplierSubscriptionAgentToolIds.ConfirmBillMatch or SupplierSubscriptionAgentToolIds.LinkReceipt =>
+                [FinancePlanningReferenceTypes.Bill, FinancePlanningReferenceTypes.SupplierSubscription],
+            FinancePaymentsAgentTools.ReadBatch or FinancePaymentsAgentTools.SubmitBatchReview or FinancePaymentsAgentTools.MatchConfirmedSettlement =>
+                [FinancePlanningReferenceTypes.PaymentBatch],
+            FinancePaymentsAgentTools.PreviewBatch or FinancePaymentsAgentTools.PrepareBatch =>
+                [FinancePlanningReferenceTypes.Bill, FinancePlanningReferenceTypes.Invoice],
+            FinanceTransactionsAgentToolIds.ReviewImportRows => [FinancePlanningReferenceTypes.StatementImport],
+            FinanceTransactionsAgentToolIds.DecideImportConflict =>
+                [FinancePlanningReferenceTypes.StatementImport, FinancePlanningReferenceTypes.StatementImportRow],
+            FinanceTransactionsAgentToolIds.ApplyReconciliation => [FinancePlanningReferenceTypes.ReconciliationGroup],
+            FinanceTransactionsAgentToolIds.PreviewReconciliation or FinanceTransactionsAgentToolIds.ProposeReconciliation =>
+                [FinancePlanningReferenceTypes.BankTransaction, FinancePlanningReferenceTypes.Payment, FinancePlanningReferenceTypes.Bill, FinancePlanningReferenceTypes.Invoice],
+            FinanceIssueAgentToolIds.Inspect or FinanceIssueAgentToolIds.Track or FinanceIssueAgentToolIds.Update =>
+                [FinancePlanningReferenceTypes.FinanceIssueFollowUp, FinancePlanningReferenceTypes.AssignedAgent,
+                    FinancePlanningReferenceTypes.Bill, FinancePlanningReferenceTypes.StatementImport],
+            FinanceAccountingDraftAgentToolIds.ReadPostingEvidence => [FinancePlanningReferenceTypes.ManualJournalDraft],
+            FinanceCloseComplianceAgentToolIds.AssembleEvidence => [FinancePlanningReferenceTypes.CloseInstance, FinancePlanningReferenceTypes.FiscalPeriod],
+            ReportAgentToolIds.Preview or ReportAgentToolIds.Generate => [FinancePlanningReferenceTypes.FiscalPeriod, FinancePlanningReferenceTypes.ForecastVersion],
+            CustomerInvoiceWorkflowAgentTools.IssueDraft =>
+                [FinancePlanningReferenceTypes.CustomerInvoiceDraft, FinancePlanningReferenceTypes.FiscalPeriod,
+                    FinancePlanningReferenceTypes.StatutoryDocumentSeries],
+            CustomerInvoiceWorkflowAgentTools.ReadDraft or CustomerInvoiceWorkflowAgentTools.SubmitDraft =>
+                [FinancePlanningReferenceTypes.CustomerInvoiceDraft, FinancePlanningReferenceTypes.FiscalPeriod, FinancePlanningReferenceTypes.VoucherSeries],
+            CustomerInvoiceWorkflowAgentTools.RequestDelivery =>
+                [FinancePlanningReferenceTypes.Invoice, FinancePlanningReferenceTypes.CustomerInvoiceArtifact],
+            CustomerInvoiceWorkflowAgentTools.ReadDelivery => [FinancePlanningReferenceTypes.CustomerInvoiceDelivery],
+            CustomerInvoiceWorkflowAgentTools.ProposeAllocation or CustomerInvoiceWorkflowAgentTools.ApplyAllocation =>
+                [FinancePlanningReferenceTypes.Invoice, FinancePlanningReferenceTypes.Payment],
+            CustomerInvoiceWorkflowAgentTools.ReadSchedule or CustomerInvoiceWorkflowAgentTools.ManageSchedule =>
+                [FinancePlanningReferenceTypes.CustomerInvoiceSchedule],
+            CustomerInvoiceWorkflowAgentTools.PrepareSchedule =>
+                [FinancePlanningReferenceTypes.CustomerInvoiceSchedule, FinancePlanningReferenceTypes.Customer],
+            CustomerInvoiceWorkflowAgentTools.ReadCollectionCase or CustomerInvoiceWorkflowAgentTools.UpdateCollectionCase =>
+                [FinancePlanningReferenceTypes.Invoice, FinancePlanningReferenceTypes.CustomerCollectionCase,
+                    FinancePlanningReferenceTypes.FinanceCollectionOwner],
+            CustomerInvoiceWorkflowAgentTools.ReadReminder or CustomerInvoiceWorkflowAgentTools.SendReminder =>
+                [FinancePlanningReferenceTypes.Invoice, FinancePlanningReferenceTypes.CustomerReminderDraft],
+            CustomerInvoiceWorkflowAgentTools.ReadCorrection or CustomerInvoiceWorkflowAgentTools.ExecuteCorrection =>
+                [FinancePlanningReferenceTypes.CustomerInvoiceCorrection, FinancePlanningReferenceTypes.FiscalPeriod,
+                    FinancePlanningReferenceTypes.StatutoryDocumentSeries, FinancePlanningReferenceTypes.Account],
+            CustomerInvoiceWorkflowAgentTools.ReadAllocation => [FinancePlanningReferenceTypes.CustomerPaymentAllocation],
+            _ when CustomerInvoiceWorkflowAgentTools.Contains(toolName) =>
+                [FinancePlanningReferenceTypes.Invoice, FinancePlanningReferenceTypes.Customer],
             FinanceAgentAnalysisToolIds.Analyze => [FinancePlanningReferenceTypes.FiscalPeriod, FinancePlanningReferenceTypes.ForecastVersion],
             "get_profit_and_loss_summary" => [FinancePlanningReferenceTypes.FiscalPeriod],
             FinanceLedgerAgentReadToolIds.LookupAccounts => [FinancePlanningReferenceTypes.Account],
@@ -654,6 +823,8 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             "recommend_invoice_approval_decision" or "approve_invoice" or "list_invoices_awaiting_approval" =>
                 ["finance_invoice"],
             "post_paid_supplier_bill_expense" => ["supplier_bill", "posting_eligibility"],
+            SupplierBillAccountingAgentToolIds.ReadPostingState or SupplierBillAccountingAgentToolIds.PostApproved =>
+                ["supplier_bill", "supplier_bill_accounting", "approval"],
             FinanceAgentAnalysisToolIds.Analyze => ["authoritative_finance_analysis_evidence"],
             _ when FinanceLedgerAgentReadToolIds.Contains(toolName) => ["posted_ledger_entries", "fiscal_period", "report_snapshot"],
             _ when FinanceCloseComplianceAgentToolIds.Contains(toolName) => ["close_evidence", "compliance_evidence", "audit_package_metadata", "year_end_readiness"],
@@ -668,11 +839,27 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             ReportAgentToolIds.Catalog => "Discover authorized Finance reports and their supported parameters and source availability.",
             ReportAgentToolIds.Preview => "Calculate a Finance report through the shared reporting engine with authoritative values and evidence.",
             ReportAgentToolIds.ReadRun => "Read a retained Finance report or monthly report pack by run ID, including its checksum and evidence.",
+            ReportAgentToolIds.ListRuns => "Find saved Finance report runs and their current status.",
+            ReportAgentToolIds.ReadRunLine => "Drill from a retained report row to its original records and evidence.",
+            ReportAgentToolIds.Generate => "Queue a retained Finance report using supported catalog parameters.",
+            ReportAgentToolIds.ExportRun => "Prepare a downloadable artifact in the requested format from one retained Finance report run.",
+            ReportAgentToolIds.ListSchedules => "List the Finance report schedules owned by the requesting user.",
+            ReportAgentToolIds.ReadSchedule => "Read one owned Finance report schedule, its current version and next run.",
+            ReportAgentToolIds.CreateSchedule => "Request approval to create a repeating Finance report schedule with the selected reports and calendar.",
+            ReportAgentToolIds.UpdateSchedule => "Request approval to update one current Finance report schedule version.",
+            ReportAgentToolIds.PauseSchedule => "Request approval to pause the current Finance report schedule.",
+            ReportAgentToolIds.ResumeSchedule => "Request approval to resume the current Finance report schedule.",
+            FinanceCashOverviewAgentToolIds.ReadDailyBrief => "Read the Finance daily briefing, prioritized risks, open obligations and linked work.",
+            FinanceCashOverviewAgentToolIds.ReadCashForecast => "Read dated cash balances and the authoritative forecast, optionally comparing explicit cash timing scenarios.",
+            FinanceCashOverviewAgentToolIds.ReviewFollowUp => "Inspect an exact open customer invoice or supplier bill and preview the cash effect of shifting its remaining balance to a proposed date.",
+            FinanceCashOverviewAgentToolIds.ReadFollowUp => "Read one exact Finance follow-up task with owner, outcome and original record.",
+            FinanceCashOverviewAgentToolIds.CreateFollowUp => "Request tracked Finance work for the reviewed obligation and optional timing scenario.",
+            FinanceCashOverviewAgentToolIds.UpdateFollowUp => "Assign or complete the exact Finance follow-up using its retained timestamp and evidence.",
             "get_cash_balance" => "Read the current authoritative cash balance.",
             "list_transactions" => "List bounded Finance transactions for a requested period.",
-            "resolve_finance_agent_query" => "Resolve a supported Finance analysis question from authoritative data.",
+            "resolve_finance_agent_query" => "List open supplier invoices and vendor bills, including unposted or overdue bills with a balance, or read receivables, customer collections, weekly payables, or monthly cash changes.",
             "list_uncategorized_transactions" => "List transactions that still require categorization.",
-            "list_invoices_awaiting_approval" => "List invoices currently awaiting review.",
+            "list_invoices_awaiting_approval" => "List customer invoices specifically waiting for approval.",
             "get_profit_and_loss_summary" => "Read a profit-and-loss summary for one fiscal month.",
             "recommend_transaction_category" => "Recommend a category for one grounded transaction.",
             "recommend_invoice_approval_decision" => "Recommend a review decision for one grounded invoice.",
@@ -687,6 +874,33 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             FinanceLedgerAgentReadToolIds.ReadReportDefinitions => "Read report definitions and immutable version identities.",
             FinanceLedgerAgentReadToolIds.ReadReportSnapshot => "Read an immutable report snapshot and verify its checksum.",
             FinanceLedgerAgentReadToolIds.ReadSourceDrilldown => "Drill from one report line to bounded posted-journal sources.",
+            FinanceAccountingDraftAgentToolIds.ReadPostingEvidence => "Verify a posted journal voucher against the exact saved draft and its approval.",
+            FinanceCloseComplianceAgentToolIds.AssembleEvidence => "Assemble one period's current close tasks, review evidence, and audit package readiness.",
+            SupplierSubscriptionAgentToolIds.ListAgreements => "List supplier agreements with their recurring costs and current lifecycle state.",
+            SupplierSubscriptionAgentToolIds.ReadAgreement => "Read one supplier agreement, its linked receipts, bill matches, and current terms.",
+            SupplierSubscriptionAgentToolIds.ListDiscovery => "Find supplier subscription proposals discovered from Finance receipt evidence.",
+            SupplierSubscriptionAgentToolIds.ReadDiscovery => "Review one discovered subscription proposal and its retained source evidence.",
+            SupplierSubscriptionAgentToolIds.ReadBillMatch => "Find the subscription agreement and receipts matching a supplier bill.",
+            SupplierSubscriptionAgentToolIds.ReviewCostChanges => "Review evidenced price changes and possible duplicate subscription charges.",
+            SupplierSubscriptionAgentToolIds.PreviewChange => "Prepare a reviewable supplier agreement or lifecycle change against current terms.",
+            SupplierSubscriptionAgentToolIds.ForecastCharges => "Project upcoming subscription charges and check for payments already represented in forecast evidence.",
+            SupplierSubscriptionAgentToolIds.ConfirmBillMatch => "Confirm an exact suggested subscription bill match after independent review.",
+            SupplierSubscriptionAgentToolIds.LinkReceipt => "Link exact verified receipt evidence to a supplier subscription after independent review.",
+            FinanceTransactionsAgentToolIds.ReviewImportRows => "Review one statement import, including duplicate or conflicting rows and the current job version.",
+            FinanceTransactionsAgentToolIds.DecideImportConflict => "Record a reviewed decision for one versioned statement import conflict.",
+            FinanceTransactionsAgentToolIds.PreviewReconciliation => "Preview a proposed split or grouped reconciliation against current bank evidence and accounting rules.",
+            FinanceTransactionsAgentToolIds.ProposeReconciliation => "Save the reviewed current reconciliation proposal without applying the match.",
+            FinanceTransactionsAgentToolIds.ApplyReconciliation => "Apply an approved reconciliation proposal with current group, rule and source versions.",
+            FinancePaymentsAgentTools.ListBatches => "List payment batches and their recorded review, submission, and settlement states.",
+            FinancePaymentsAgentTools.ReadBatch => "Read one payment batch and check provider outcome and optional exact bank settlement evidence.",
+            FinancePaymentsAgentTools.PreviewBatch => "Validate selected payment obligations, possible duplicate instructions, and beneficiary changes.",
+            FinancePaymentsAgentTools.PrepareBatch => "Create a validated payment batch using the reviewed selection and current evidence.",
+            FinancePaymentsAgentTools.SubmitBatchReview => "Send the current validated payment batch through its human approval workflow.",
+            FinancePaymentsAgentTools.MatchConfirmedSettlement => "Match a confirmed payment execution with the exact current bank evidence and obligations.",
+            FinanceIssueAgentToolIds.List => "List open Finance issues across duplicate imports, missing documents, delivery failures, expired approvals, cash risks and unmatched entries.",
+            FinanceIssueAgentToolIds.Inspect => "Check a Finance issue against its current source and read any tracked follow-up or verified resolution.",
+            FinanceIssueAgentToolIds.Track => "Create a reviewed follow-up for an open Finance issue and assign an agent.",
+            FinanceIssueAgentToolIds.Update => "Reassign an issue follow-up or record its resolution after rechecking the current source.",
             _ when FinanceCloseComplianceAgentToolIds.Contains(toolName) => "Read or explain authoritative close, compliance, audit-package, accountant, or year-end evidence without final authority.",
             _ when FinanceAdvancedAccountingAgentToolIds.Contains(toolName) => "Read or prioritize bounded advanced-accounting and subledger evidence without changing authoritative state.",
             _ when isAccountingDraft => "Create or submit a reviewable accounting draft without posting or applying accounting.",
@@ -695,12 +909,49 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             FinanceGuardedCommandToolIds.CategorizeTransactions => "Categorize a bounded set of current transactions with an explicit decision for every item.",
             "approve_invoice" => "Change one grounded invoice review status after supervision.",
             "post_paid_supplier_bill_expense" => "Post an eligible paid supplier bill expense after supervision.",
+            SupplierBillAccountingAgentToolIds.ReadPostingState => "Check the accounting approval and posting status of the referenced supplier bill.",
+            SupplierBillAccountingAgentToolIds.PostApproved => "Request supervised posting of the exact approved supplier bill accounting version to the internal ledger.",
+            SupplierBillAccountingAgentToolIds.PrepareAccounting => "Validate a supplier bill and preview its accounting entry from current source evidence and confirmed coding.",
+            SupplierBillAccountingAgentToolIds.SubmitAccounting => "Submit the verified supplier bill entry for its independent accounting approval.",
+            SupplierBillAccountingAgentToolIds.RequestPaymentProposal => "Request review of a current supplier payment proposal without releasing money.",
+            SupplierBillIntakeAgentTools.ListInbox => "Find supplier bills awaiting Finance inbox review, with their current review state.",
+            SupplierBillIntakeAgentTools.ReadInboxItem => "Check an exact inbox item, its source document, supplier match, duplicates and review options.",
+            SupplierBillIntakeAgentTools.ScanMailbox => "Request a supervised scan of the company's connected Finance mailbox for incoming supplier bills.",
+            SupplierBillIntakeAgentTools.ApplyBusinessReview => "Request approval to apply the selected business decision to the exact reviewed supplier bill inbox item.",
+            SupplierBillIntakeAgentTools.LinkSourcePdf => "Request approval to link the exact verified original PDF from a company supplier bill inbox item.",
+            SupplierBillIntakeAgentTools.RequestFortnoxRegistration => "Request Fortnox registration for the approved supplier bill and its current review evidence.",
+            SupplierBillIntakeAgentTools.ApplyFortnoxDraftAction => "Request supervised attachment, draft update or booking for the exact current Fortnox supplier bill.",
+            CustomerInvoiceWorkflowAgentTools.ReadDraft => "Read a saved customer invoice draft with version, calculation hash, approval and readiness blockers.",
+            CustomerInvoiceWorkflowAgentTools.ReadInvoice => "Read one customer invoice with posting, payment and collection evidence.",
+            CustomerInvoiceWorkflowAgentTools.ReadDelivery => "Check an actual invoice delivery by retained delivery ID and channel.",
+            CustomerInvoiceWorkflowAgentTools.PrepareDraft => "Save a reviewable customer invoice or credit-note draft using verified customer, billing and source facts.",
+            CustomerInvoiceWorkflowAgentTools.SubmitDraft => "Submit the exact customer invoice draft version for independent accounting approval.",
+            CustomerInvoiceWorkflowAgentTools.IssueDraft => "Issue the current approved invoice draft using an explicitly selected period and numbering series.",
+            CustomerInvoiceWorkflowAgentTools.PrepareDocument => "Request the supported PDF artifact for the issued invoice and return its current status.",
+            CustomerInvoiceWorkflowAgentTools.RequestDelivery => "Request controlled delivery of the exact issued invoice artifact.",
+            CustomerInvoiceWorkflowAgentTools.PrepareReminder => "Prepare a customer reminder under the current collections policy.",
+            CustomerInvoiceWorkflowAgentTools.ProposeAllocation => "Check one recorded incoming payment against one customer invoice and propose a reviewed allocation.",
+            CustomerInvoiceWorkflowAgentTools.ReviewCorrection => "Evaluate a proposed customer invoice correction against current accounting policy and evidence.",
+            CustomerInvoiceWorkflowAgentTools.RequestCorrection => "Prepare a customer invoice correction for review using the current policy decision and source evidence.",
+            CustomerInvoiceWorkflowAgentTools.ListSchedules => "List recurring invoice schedules with customer, state and next occurrence.",
+            CustomerInvoiceWorkflowAgentTools.ReadSchedule => "Read one exact recurring customer invoice schedule and its current version.",
+            CustomerInvoiceWorkflowAgentTools.PrepareSchedule => "Save a draft recurring customer invoice schedule for review.",
+            CustomerInvoiceWorkflowAgentTools.ManageSchedule => "Request approval to submit, activate, pause, resume or end the exact current recurring invoice schedule.",
+            CustomerInvoiceWorkflowAgentTools.ReadCollectionCase => "Read current customer invoice collections, disputes, holds and promises.",
+            CustomerInvoiceWorkflowAgentTools.UpdateCollectionCase => "Request a reviewed change to the exact customer invoice collection case.",
+            CustomerInvoiceWorkflowAgentTools.ReadReminder => "Find a prepared customer invoice reminder or read its current delivery state.",
+            CustomerInvoiceWorkflowAgentTools.SendReminder => "Request approved delivery of the exact current customer reminder draft.",
+            CustomerInvoiceWorkflowAgentTools.ReadCorrection => "Read one exact customer invoice correction and its retained outcome.",
+            CustomerInvoiceWorkflowAgentTools.ExecuteCorrection => "Request execution of an independently approved customer invoice correction with its current source version.",
+            CustomerInvoiceWorkflowAgentTools.ReadAllocation => "Read one exact payment allocation and the updated open balances.",
+            CustomerInvoiceWorkflowAgentTools.ApplyAllocation => "Request approval to apply a payment allocation using current invoice and payment evidence.",
             _ when isMigration => "Read, assess, or advance one governed accounting migration.",
             _ => "Use an authoritative Finance capability for its declared action."
         };
         var example = toolName switch
         {
             "get_cash_balance" => "How much cash do we have today?",
+            "resolve_finance_agent_query" => "Which supplier bills still need handling? Which customer invoices are overdue? What should we do about each of those invoices?",
             "list_transactions" => "Show this month's transactions.",
             "list_uncategorized_transactions" => "Which transactions need categorization?",
             "list_invoices_awaiting_approval" => "Which invoices await approval?",
@@ -770,7 +1021,7 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             action,
             targetTypes,
             isExecute ? "May change Finance state only after current policy checkpoints."
-                : isAccountingDraft ? "Creates reviewable internal draft state but never posts or applies accounting."
+                : isAccountingDraft && actionType == ToolActionType.Recommend ? "Creates reviewable internal draft state but never posts or applies accounting."
                 : "Does not change Finance state.",
             evidence,
             toolName is "get_cash_balance" or "list_transactions" or "list_uncategorized_transactions" ? 300 : 86_400,
@@ -839,11 +1090,210 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
                   "additionalProperties": false,
                   "required": [ "queryText" ],
                   "properties": {
-                    "queryText": { "type": "string", "minLength": 1, "maxLength": 200 },
-                    "asOfUtc": { "type": "string", "format": "date-time" }
+                    "queryText": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Use get_invoice_status with the exact invoiceNumber for the current status of a specific invoice or bill. Set invoiceKind only if the user identifies it as customer or supplier. Use open_supplier_bills to list supplier invoices or vendor bills that still need handling, including unpaid and unposted bills with an outstanding balance. Use overdue_supplier_bills for the overdue payables summary. Use which_customers_are_overdue for overdue customer invoices and review_customer_invoice_follow_up with invoiceIds or an exact invoiceNumber for customer collections evidence and next steps. Also supports what_should_i_pay_this_week and why_is_cash_down_this_month."
+                    },
+                    "asOfUtc": { "type": "string", "format": "date-time" },
+                    "invoiceIds": {
+                      "type": "array", "x-chat-record-type": "invoice", "minItems": 1, "maxItems": 20,
+                      "items": { "type": "string", "format": "uuid" },
+                      "description": "Use the actual IDs of the referenced customer invoices for review_customer_invoice_follow_up. Omit when using invoiceNumber."
+                    },
+                    "invoiceNumber": {
+                      "type": "string", "minLength": 1, "maxLength": 64,
+                      "description": "The exact invoice or bill reference stated by the user for get_invoice_status, or the exact customer invoice number for review_customer_invoice_follow_up. Omit when using invoiceIds."
+                    },
+                    "invoiceKind": {
+                      "type": "string", "enum": [ "customer", "supplier" ],
+                      "description": "For get_invoice_status, use only when the user explicitly identifies the invoice as a customer or supplier invoice."
+                    }
                   }
                 }
                 """);
+
+        public static JsonObject SupplierBillAccounting(bool post)
+        {
+            var properties = new JsonObject
+            {
+                ["billId"] = new JsonObject { ["type"] = "string", ["format"] = "uuid", ["x-chat-record-type"] = "bill" }
+            };
+            if (post)
+                properties["expectedVersion"] = new JsonObject { ["type"] = "integer", ["minimum"] = 1 };
+            return new JsonObject
+            {
+                ["type"] = "object",
+                ["additionalProperties"] = false,
+                ["required"] = post ? new JsonArray("billId", "expectedVersion") : new JsonArray("billId"),
+                ["properties"] = properties
+            };
+        }
+
+        public static JsonObject SupplierBillPreparation(bool submit)
+        {
+            var schema = SupplierBillAccounting(false);
+            var properties = schema["properties"]!.AsObject();
+            properties["costAccountId"] = new JsonObject { ["type"] = "string", ["format"] = "uuid" };
+            properties["taxRuleKey"] = new JsonObject { ["type"] = "string" };
+            properties["amount"] = new JsonObject { ["type"] = "number", ["exclusiveMinimum"] = 0 };
+            if (submit)
+            {
+                properties["expectedVersion"] = new JsonObject { ["type"] = "integer", ["minimum"] = 0 };
+                properties["expectedPreviewHash"] = new JsonObject { ["type"] = "string", ["minLength"] = 1 };
+                schema["required"] = new JsonArray("billId", "expectedVersion", "expectedPreviewHash");
+            }
+            return schema;
+        }
+
+        public static JsonObject SupplierBillPaymentProposal() => ParseSchema("""
+            { "type":"object", "additionalProperties":false, "required":["billId","expectedPaymentHash"], "properties":{
+                "billId":{"type":"string","format":"uuid","x-chat-record-type":"bill"},
+                "expectedPaymentHash":{"type":"string","minLength":1}
+            }}
+            """);
+
+        public static JsonObject CashOverview(bool forecast)
+        {
+            var schema = ParseSchema("""
+                { "type":"object", "additionalProperties":false, "properties":{
+                    "asOfDate":{"type":"string","format":"date"},
+                    "horizonDays":{"type":"integer","minimum":1,"maximum":30},
+                    "currency":{"type":"string","minLength":3,"maxLength":3}
+                }}
+                """);
+            if (forecast)
+                schema["properties"]!["scenario"] = ParseSchema("""
+                    {"type":"array","maxItems":10,"items":{"type":"object","additionalProperties":false,
+                      "required":["date","amount"],"properties":{
+                        "date":{"type":"string","format":"date"},"amount":{"type":"number"},"description":{"type":"string","maxLength":160}
+                      }}}
+                    """);
+            return schema;
+        }
+
+        public static JsonObject FinanceFollowUp(string tool)
+        {
+            if (tool == FinanceCashOverviewAgentToolIds.ReadFollowUp)
+                return Object(["taskId"], new() { ["taskId"] = Uuid() });
+            if (tool == FinanceCashOverviewAgentToolIds.UpdateFollowUp)
+                return Object(["taskId", "expectedUpdatedAt", "action"], new()
+                {
+                    ["taskId"] = Uuid(), ["expectedUpdatedAt"] = new JsonObject { ["type"] = "string", ["format"] = "date-time" },
+                    ["action"] = ParseSchema("""{"type":"string","enum":["assign","complete"]}"""),
+                    ["assignedAgentId"] = Uuid(), ["completionNote"] = String(1, 500)
+                });
+            var properties = new JsonObject
+            {
+                ["recordId"] = Uuid(), ["recordType"] = ParseSchema("""{"type":"string","enum":["invoice","supplier_bill"]}"""),
+                ["scenarioDate"] = Date()
+            };
+            if (tool != FinanceCashOverviewAgentToolIds.CreateFollowUp)
+                return Object(["recordId", "recordType"], properties);
+            properties["expectedReviewHash"] = String(64, 64);
+            return Object(["recordId", "recordType", "expectedReviewHash"], properties);
+        }
+
+        public static JsonObject CustomerInvoiceWorkflow(string tool)
+        {
+            var schema = ParseSchema("""{"type":"object","additionalProperties":false,"properties":{},"required":[]}""");
+            var properties = schema["properties"]!.AsObject();
+            var required = schema["required"]!.AsArray();
+            void Add(string name, string shape, bool optional = false)
+            {
+                properties[name] = ParseSchema(shape);
+                if (!optional) required.Add(name);
+            }
+
+            const string id = """{"type":"string","format":"uuid"}""";
+            const string invoiceId = """{"type":"string","format":"uuid","x-chat-record-type":"invoice"}""";
+            const string draftId = """{"type":"string","format":"uuid","x-chat-record-type":"customer_invoice_draft"}""";
+            const string label = """{"type":"string","minLength":1,"maxLength":200}""";
+            const string amount = """{"type":"number","exclusiveMinimum":0}""";
+            if (tool is CustomerInvoiceWorkflowAgentTools.ReadDraft or CustomerInvoiceWorkflowAgentTools.SubmitDraft or CustomerInvoiceWorkflowAgentTools.IssueDraft)
+                Add("draftId", draftId);
+            if (tool is CustomerInvoiceWorkflowAgentTools.SubmitDraft or CustomerInvoiceWorkflowAgentTools.IssueDraft)
+            {
+                Add("expectedVersion", """{"type":"integer","minimum":1}""");
+                Add("expectedResultHash", label);
+            }
+            if (tool == CustomerInvoiceWorkflowAgentTools.IssueDraft)
+            {
+                Add("seriesId", id);
+                Add("fiscalPeriodId", id);
+                Add("accountingDate", """{"type":"string","format":"date"}""");
+                Add("voucherSeriesCode", label);
+            }
+            if (tool == CustomerInvoiceWorkflowAgentTools.ReadDelivery)
+            {
+                Add("deliveryId", id);
+                Add("channel", """{"type":"string","enum":["email","peppol"]}""");
+            }
+            if (tool is CustomerInvoiceWorkflowAgentTools.ReadInvoice or CustomerInvoiceWorkflowAgentTools.PrepareReminder or
+                CustomerInvoiceWorkflowAgentTools.ProposeAllocation or CustomerInvoiceWorkflowAgentTools.ReviewCorrection or CustomerInvoiceWorkflowAgentTools.RequestCorrection or
+                CustomerInvoiceWorkflowAgentTools.PrepareDocument or CustomerInvoiceWorkflowAgentTools.RequestDelivery)
+                Add("invoiceId", invoiceId);
+            if (tool == CustomerInvoiceWorkflowAgentTools.PrepareDocument)
+            {
+                Add("locale", """{"type":"string","enum":["en-US","sv-SE"]}""");
+                Add("templateVersion", label);
+            }
+            if (tool == CustomerInvoiceWorkflowAgentTools.RequestDelivery)
+            {
+                Add("artifactId", id);
+                Add("expectedSnapshotHash", label);
+                Add("channel", """{"type":"string","enum":["email","peppol"]}""");
+                Add("recipientEmail", """{"type":"string","format":"email","maxLength":254}""", optional: true);
+                Add("reason", label);
+            }
+            if (tool == CustomerInvoiceWorkflowAgentTools.ProposeAllocation)
+            {
+                Add("paymentId", id);
+                Add("amount", amount);
+            }
+            if (tool is CustomerInvoiceWorkflowAgentTools.ReviewCorrection or CustomerInvoiceWorkflowAgentTools.RequestCorrection)
+            {
+                Add("amount", amount);
+                Add("currency", """{"type":"string","minLength":3,"maxLength":3}""");
+                Add("correctionType", label);
+            }
+            if (tool == CustomerInvoiceWorkflowAgentTools.RequestCorrection)
+            {
+                Add("reason", label);
+                Add("evidenceReference", label);
+                Add("expectedSourceHash", label);
+            }
+            if (tool is CustomerInvoiceWorkflowAgentTools.PrepareDraft or CustomerInvoiceWorkflowAgentTools.RequestCorrection)
+                Add("draft", """
+                    {"type":"object","additionalProperties":false,
+                     "required":["customerId","documentType","issueDate","supplyDate","dueDate","currency","paymentTermKind","paymentTermDays","deliveryIntent","lines","evidenceDocumentIds"],
+                     "properties":{
+                       "customerId":{"type":"string","format":"uuid"},"documentType":{"type":"string"},
+                       "issueDate":{"type":"string","format":"date"},"supplyDate":{"type":"string","format":"date"},"dueDate":{"type":"string","format":"date"},
+                       "currency":{"type":"string","minLength":3,"maxLength":3},"paymentTermKind":{"type":"string"},
+                       "paymentTermDays":{"type":"integer","minimum":0},"deliveryIntent":{"type":"string"},
+                       "buyerReference":{"type":"string"},"sellerReference":{"type":"string"},"notes":{"type":"string"},
+                       "sourceReference":{"type":"string"},"originalInvoiceId":{"type":"string","format":"uuid"},
+                       "evidenceDocumentIds":{"type":"array","maxItems":20,"items":{"type":"string","format":"uuid"}},
+                       "lines":{"type":"array","minItems":1,"maxItems":25,"items":{
+                         "type":"object","additionalProperties":false,
+                         "required":["sequence","description","quantity","unit","unitPrice","discountPercent","taxRuleKey","taxClassification","taxEvidence"],
+                         "properties":{
+                           "sequence":{"type":"integer","minimum":1},"description":{"type":"string"},
+                           "quantity":{"type":"number","exclusiveMinimum":0},"unit":{"type":"string"},
+                           "unitPrice":{"type":"number","minimum":0},"discountPercent":{"type":"number","minimum":0,"maximum":100},
+                           "taxRuleKey":{"type":"string"},"taxClassification":{"type":"string"},
+                           "taxEvidence":{"type":"array","maxItems":10,"items":{
+                             "type":"object","additionalProperties":false,"required":["classification"],
+                             "properties":{"classification":{"type":"string"},"sourceReference":{"type":"string"}}
+                           }}
+                         }
+                       }}
+                     }}
+                    """, optional: tool == CustomerInvoiceWorkflowAgentTools.RequestCorrection);
+            return schema;
+        }
 
         public static JsonObject ProfitAndLoss() =>
             ParseSchema(
@@ -1036,7 +1486,7 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
             {
                 ["closeInstanceId"] = Uuid()
             }),
-            FinanceCloseComplianceAgentToolIds.ReadReadiness => Object([], new()
+            FinanceCloseComplianceAgentToolIds.ReadReadiness or FinanceCloseComplianceAgentToolIds.AssembleEvidence => Object([], new()
             {
                 ["closeInstanceId"] = Uuid(), ["fiscalPeriodId"] = Uuid()
             }),
@@ -1081,6 +1531,29 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
                 ["runId"] = Uuid(), ["take"] = Integer(1, FinanceCloseComplianceAgentContract.MaximumPageSize)
             }),
             _ => throw new ArgumentOutOfRangeException(nameof(toolName))
+        };
+
+        public static JsonObject FinanceIssue(string toolName) => toolName switch
+        {
+            FinanceIssueAgentToolIds.List => Object([], new()
+            {
+                ["kind"] = StringEnum(FinanceIssueKinds.All.ToArray()), ["take"] = Integer(1, 50)
+            }),
+            FinanceIssueAgentToolIds.Track => Object(["kind", "sourceId", "expectedEvidenceHash"], new()
+            {
+                ["kind"] = StringEnum(FinanceIssueKinds.All.ToArray()), ["sourceId"] = Uuid(), ["currency"] = String(3, 3),
+                ["expectedEvidenceHash"] = String(64, 64), ["assignedAgentId"] = Uuid()
+            }),
+            FinanceIssueAgentToolIds.Update => Object(["taskId", "expectedEvidenceHash", "expectedUpdatedAt", "action"], new()
+            {
+                ["taskId"] = Uuid(), ["expectedEvidenceHash"] = String(64, 64), ["expectedUpdatedAt"] = String(1, 48),
+                ["action"] = StringEnum("assign", "complete"), ["assignedAgentId"] = Uuid(), ["decisionNote"] = String(1, 500)
+            }),
+            _ => Object([], new()
+            {
+                ["taskId"] = Uuid(), ["kind"] = StringEnum(FinanceIssueKinds.All.ToArray()),
+                ["sourceId"] = Uuid(), ["currency"] = String(3, 3)
+            })
         };
 
         public static JsonObject AdvancedAccounting(string toolName) => toolName switch
@@ -1151,6 +1624,9 @@ public sealed class StaticCompanyToolRegistry : ICompanyToolRegistry
 
         public static JsonObject AccountingDraft(string toolName)
         {
+            if (toolName == FinanceAccountingDraftAgentToolIds.ReadPostingEvidence)
+                return Object(["draftId"], new() { ["draftId"] = Uuid() });
+
             if (string.Equals(toolName, FinanceAccountingDraftAgentToolIds.SubmitForApproval, StringComparison.OrdinalIgnoreCase))
                 return Object(["draftId", "expectedVersion", "expectedPayloadHash", "idempotencyKey", "reviewed"], new()
                 {

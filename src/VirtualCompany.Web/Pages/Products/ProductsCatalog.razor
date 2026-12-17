@@ -1,0 +1,336 @@
+@page "/products"
+@rendermode InteractiveServer
+@using VirtualCompany.Web.Localization.Products
+
+<PageTitle>@Text["Title"]</PageTitle>
+
+<div class="catalog">
+    <header class="catalog-header">
+        <div class="catalog-heading">
+            <span class="catalog-icon"><ProductCatalogIcon Size="26" /></span>
+            <h1>@Text["Title"]</h1>
+        </div>
+        @if (Catalog?.CanManage == true)
+        {
+            <div class="catalog-actions">
+                <button class="btn btn-outline-secondary" type="button" disabled="@Busy" @onclick="OpenImportsAsync"><DocumentImportIcon Name="import" /> @Text["Import"]</button>
+                <button class="btn btn-primary" type="button" disabled="@Busy" @onclick="NewProduct"><ProductCatalogIcon Name="plus" /> @Text["NewProduct"]</button>
+            </div>
+        }
+    </header>
+
+    @if (Catalog is not null)
+    {
+        <nav class="catalog-tabs" aria-label="@PlanningText["WorkspaceNavigation"]">
+            <a href="@WorkspaceHref("overview")" aria-current="@(WorkspaceView == "overview" ? "page" : null)" @onclick="CloseCatalogPanels">@PlanningText["OverviewTab"]</a>
+            <a href="@WorkspaceHref("catalog")" aria-current="@(WorkspaceView == "catalog" ? "page" : null)">@PlanningText["CatalogTab"]</a>
+            <a href="@WorkspaceHref("plan")" aria-current="@(WorkspaceView == "plan" ? "page" : null)" @onclick="CloseCatalogPanels">@PlanningText["RoadmapTab"]</a>
+        </nav>
+    }
+
+    @if (Notice is not null)
+    {
+        <div class="alert alert-success catalog-feedback" role="status">@Notice</div>
+    }
+    @if (Error is not null)
+    {
+        <div class="alert alert-danger catalog-feedback" role="alert">
+            <span>@Error</span>
+            @if (Catalog is null && Company != Guid.Empty)
+            {
+                <button class="btn btn-sm btn-outline-danger" type="button" @onclick="ReloadAsync">@Text["Retry"]</button>
+            }
+        </div>
+    }
+
+    @if (Loading)
+    {
+        <div class="catalog-card catalog-placeholder" role="status" aria-busy="true"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> @Text["Loading"]</div>
+    }
+    else if (Catalog is { Revisions.Count: 0 } && Editor is null && !ShowImports)
+    {
+        <section class="catalog-card catalog-empty">
+            <span class="catalog-icon"><ProductCatalogIcon Size="26" /></span>
+            <h2>@Text["EmptyTitle"]</h2>
+            <p>@Text[Catalog.CanManage ? "EmptyManager" : "EmptyReader"]</p>
+            @if (Catalog.CanManage)
+            {
+                <button class="btn btn-primary" type="button" @onclick="NewProduct">@Text["NewProduct"]</button>
+            }
+        </section>
+    }
+
+    @if (ShowImports)
+    {
+        <CatalogFileImportPanel @key="Company" CompanyId="Company" OnClose="CloseImports" OnCommitted="OnFileCommittedAsync" />
+        <section class="catalog-card catalog-form" aria-labelledby="catalog-import-title">
+            <div class="catalog-card-header"><h2 id="catalog-import-title">@Text["ImportTitle"]</h2></div>
+            <p>@Text["ImportHelp"]</p>
+            @if (DocumentImportLoading)
+            {
+                <p class="catalog-muted" role="status">@Text["Loading"]</p>
+            }
+            else if (DocumentImportError is not null)
+            {
+                <p class="alert alert-warning" role="alert">@DocumentImportError</p>
+            }
+            else if (Imports is { Count: 0 })
+            {
+                <p class="catalog-muted">@Text["ImportEmpty"]</p>
+            }
+            @foreach (var entry in Imports ?? [])
+            {
+                <div class="catalog-import">
+                    <div><h3>@entry.Title</h3><p>@entry.Preview</p></div>
+                    <button class="btn btn-outline-primary" type="button" disabled="@(Busy || entry.IsMatch)" @onclick="() => OpenImport(entry)">@Text[entry.IsMatch ? "Imported" : "ReviewDraft"]</button>
+                </div>
+            }
+        </section>
+    }
+
+    @if (Editor is not null)
+    {
+        <form class="catalog-card catalog-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <div class="catalog-card-header"><h2>@Text[EditorTitle]</h2><button class="btn btn-sm btn-outline-secondary" type="button" disabled="@Busy" @onclick="CloseEditor">@CommonText["Cancel"]</button></div>
+            @if (EditingProductFields)
+            {
+                <p class="catalog-muted">@Text["EditProductDetailsHelp", Editor.Name]</p>
+            }
+            else if (Editor.SourceDocumentId.HasValue)
+            {
+                <p class="catalog-muted">@Text["ImportHelp"]</p>
+            }
+            <fieldset disabled="@Busy">
+                <legend>@Text["ProductDetails"]</legend>
+                <div class="catalog-fields">
+                    <label>@Text["ProductCode"]<input class="form-control" required maxlength="64" readonly="@LockProductCode" @bind="Editor.ProductCode" /></label>
+                    <label>@Text["ProductName"]<input @ref="productNameInput" class="form-control" required maxlength="200" @bind="Editor.ProductName" /></label>
+                    <label>@Text["Type"]<select class="form-select" @bind="Editor.ProductType"><option value="product">@Text["TypeProduct"]</option><option value="service">@Text["TypeService"]</option></select></label>
+                    <label>@Text["ArtworkUrl"]<input class="form-control" type="url" maxlength="2048" placeholder="https://" @bind="Editor.ArtworkUrl" /></label>
+                    <label class="catalog-span">@Text["Description"]<textarea class="form-control" rows="2" maxlength="4000" required @bind="Editor.Description"></textarea></label>
+                    <label>@Text["Capabilities"]<textarea class="form-control" rows="2" maxlength="4000" required @bind="Editor.Capabilities"></textarea></label>
+                    <label>@Text["Limitations"]<textarea class="form-control" rows="2" maxlength="4000" required @bind="Editor.Limitations"></textarea></label>
+                </div>
+            </fieldset>
+            @if (!EditingProductFields)
+            {
+                <fieldset disabled="@Busy">
+                    <legend>@Text["OfferDetails"]</legend>
+                    <div class="catalog-fields">
+                        <label>@Text["OfferingCode"]<input class="form-control" required maxlength="64" readonly="@Editor.PreviousRevisionId.HasValue" @bind="Editor.OfferingCode" /></label>
+                        <label>@Text["OfferName"]<input class="form-control" required maxlength="200" @bind="Editor.Name" /></label>
+                        <label>@Text["PriceType"]<select class="form-select" @bind="Editor.PriceType"><option value="fixed">@Text["Fixed"]</option><option value="quote">@Text["Quote"]</option><option value="free">@Text["Free"]</option></select></label>
+                        <label>@Text["Unit"]<input class="form-control" required maxlength="80" @bind="Editor.Unit" /></label>
+                        @if (Editor.PriceType == "fixed")
+                        {
+                            <label>@Text["Price"]<input class="form-control" type="number" step="0.0001" min="0.0001" required @bind="Editor.Amount" /></label>
+                            <label>@Text["Currency"]<input class="form-control" required maxlength="3" pattern="[A-Za-z]{3}" @bind="Editor.Currency" /></label>
+                            <label>@Text["TaxBasis"]<select class="form-select" @bind="Editor.TaxBasis"><option value="exclusive">@Text["Exclusive"]</option><option value="inclusive">@Text["Inclusive"]</option></select></label>
+                        }
+                        <label>@Text["Market"]<input class="form-control" maxlength="80" @bind="Editor.Market" /></label>
+                        <label>@Text["Channel"]
+                            <select class="form-select" @bind="Editor.Channel">
+                                <option value="">@Text["AllChannels"]</option>
+                                @foreach (var channel in Channels)
+                                {
+                                    <option value="@channel">@ChannelName(channel)</option>
+                                }
+                                @if (!string.IsNullOrEmpty(Editor.Channel) && !Channels.Contains(Editor.Channel))
+                                {
+                                    <option value="@Editor.Channel">@Editor.Channel</option>
+                                }
+                            </select>
+                        </label>
+                        <label>@Text["ValidFromUtc"]<input class="form-control" type="datetime-local" @bind="Editor.ValidFrom" /></label>
+                        <label>@Text["ValidToUtc"]<input class="form-control" type="datetime-local" @bind="Editor.ValidTo" /></label>
+                        <label class="catalog-span">@Text["Summary"]<textarea class="form-control" rows="2" maxlength="4000" required @bind="Editor.Summary"></textarea></label>
+                        <label class="catalog-span">@Text["Conditions"]<textarea class="form-control" rows="2" maxlength="4000" required @bind="Editor.Conditions"></textarea></label>
+                    </div>
+                </fieldset>
+            }
+            <div class="catalog-actions catalog-form-actions"><button type="submit" class="btn btn-primary" disabled="@Busy">@Text["SaveDraft"]</button><button type="button" class="btn btn-outline-secondary" disabled="@Busy" @onclick="CloseEditor">@CommonText["Cancel"]</button></div>
+        </form>
+    }
+
+    @if (Catalog is { Revisions.Count: > 0 } catalog && WorkspaceView != "catalog")
+    {
+        <ProductsPlanning @key="Company" CompanyId="Company" Catalog="catalog" ShowRoadmap="@(WorkspaceView == "plan")"
+                          FormatPrice="OfferPrice" InitialProductId="ProductId" />
+    }
+
+    @if (WorkspaceView == "catalog" && Product is { } product)
+    {
+        <div class="catalog-toolbar">
+            <label class="catalog-search"><span class="catalog-search-icon"><ProductCatalogIcon Name="search" Size="16" /></span><input type="search" class="form-control" placeholder="@Text["Search"]" aria-label="@Text["Search"]" @bind="Search" @bind:event="oninput" /></label>
+        </div>
+        <div class="catalog-products" role="group" aria-label="@Text["ProductSelection"]">
+            @foreach (var item in Products)
+            {
+                <button type="button" @key="item.ProductId" class="catalog-product-tile" aria-pressed="@(item.ProductId == product.ProductId ? "true" : "false")" disabled="@Busy" @onclick="() => Select(item)">
+                    @if (Artwork(item) is { } tileArtwork)
+                    {
+                        <img src="@tileArtwork" alt="" referrerpolicy="no-referrer" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="catalog-icon"><ProductCatalogIcon Name="@(item.ProductType == "service" ? "service" : "package")" /></span>
+                    }
+                    <span><strong>@item.ProductName</strong><small>@item.ProductCode</small></span>
+                    @if (item.ProductId == product.ProductId)
+                    {
+                        <span class="selected-icon"><ProductCatalogIcon Name="check" Size="18" /></span>
+                    }
+                </button>
+            }
+        </div>
+        @if (!Products.Any())
+        {
+            <p class="catalog-muted">@Text["SearchEmpty"]</p>
+        }
+
+        <div class="catalog-layout">
+            <div class="catalog-main">
+                <section class="catalog-card catalog-product-summary" aria-labelledby="catalog-product-title">
+                    @if (Artwork(product) is { } coverArtwork)
+                    {
+                        <img class="catalog-cover" src="@coverArtwork" alt="" referrerpolicy="no-referrer" />
+                    }
+                    <div class="catalog-card-header">
+                        <div class="catalog-heading">
+                            @if (Artwork(product) is null)
+                            {
+                                <span class="catalog-icon"><ProductCatalogIcon Name="@(product.ProductType == "service" ? "service" : "package")" Size="26" /></span>
+                            }
+                            <div><h2 id="catalog-product-title">@product.ProductName</h2><span class="catalog-muted">@Text[product.ProductType == "service" ? "TypeService" : "TypeProduct"] · @product.ProductCode</span></div>
+                        </div>
+                        @if (Catalog?.CanManage == true && Latest is { } target)
+                        {
+                            <button class="btn btn-sm btn-outline-primary" type="button" disabled="@(Busy || target.Status == "review")"
+                                    aria-describedby="@(target.Status == "review" ? "catalog-product-edit-pending" : null)"
+                                    @onclick="EditProductDetails">@Text["EditProductDetails"]</button>
+                        }
+                    </div>
+                    @if (Catalog?.CanManage == true && Latest?.Status == "review")
+                    {
+                        <p class="catalog-muted" id="catalog-product-edit-pending">@Text["EditProductDetailsPending"]</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(product.Description)) { <p>@product.Description</p> }
+                    @if (!string.IsNullOrWhiteSpace(product.Capabilities) || !string.IsNullOrWhiteSpace(product.Limitations))
+                    {
+                        <details>
+                            <summary>@Text["ProductDetails"]</summary>
+                            <dl class="catalog-facts">
+                                @if (!string.IsNullOrWhiteSpace(product.Capabilities)) { <dt>@Text["Capabilities"]</dt><dd>@product.Capabilities</dd> }
+                                @if (!string.IsNullOrWhiteSpace(product.Limitations)) { <dt>@Text["Limitations"]</dt><dd>@product.Limitations</dd> }
+                            </dl>
+                        </details>
+                    }
+                </section>
+
+                <section class="catalog-card" aria-labelledby="catalog-offers-title">
+                    <div class="catalog-card-header">
+                        <h2 id="catalog-offers-title"><ProductCatalogIcon Name="tag" /> @Text["Offers"]</h2>
+                        @if (Catalog?.CanManage == true)
+                        {
+                            <button class="btn btn-sm btn-outline-primary" type="button" disabled="@Busy" @onclick="() => NewOffering(product)"><ProductCatalogIcon Name="plus" Size="16" /> @Text["NewOffer"]</button>
+                        }
+                    </div>
+                    <div class="catalog-table-wrap">
+                        <table class="catalog-table">
+                            <thead><tr><th scope="col">@Text["Name"]</th><th scope="col">@Text["Price"]</th><th scope="col">@Text["Status"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var offer in CurrentOffers)
+                                {
+                                    <tr @key="offer.OfferingId" class="@(Selected?.OfferingId == offer.OfferingId ? "selected" : null)">
+                                        <th scope="row"><button class="catalog-row-title" disabled="@Busy" type="button" @onclick="() => Select(offer)">@offer.Name</button><small>@Text["Version", offer.Revision]</small></th>
+                                        <td>@Price(offer)</td>
+                                        <td><span class="catalog-status" data-status="@offer.Status">@Status(offer)</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            @if (Selected is { } selected)
+            {
+                <aside class="catalog-details" aria-label="@Text["OfferDetails"]">
+                    <section class="catalog-card">
+                        <div class="catalog-heading">
+                            <span class="catalog-icon"><ProductCatalogIcon Name="tag" Size="26" /></span>
+                            <div><h2>@selected.Name</h2><div class="catalog-meta"><span>@Text["Version", selected.Revision]</span><span class="catalog-status" data-status="@selected.Status">@Status(selected)</span></div></div>
+                        </div>
+                        <dl class="catalog-facts">
+                            <dt>@Text["ProductName"]</dt><dd>@selected.ProductName</dd>
+                            <dt>@Text["Price"]</dt><dd>@Price(selected) @TaxBasis(selected)</dd>
+                            <dt>@Text["Market"]</dt><dd>@(selected.Market ?? Text["AllMarkets"].Value)</dd>
+                            <dt>@Text["Channel"]</dt><dd>@ChannelName(selected.Channel)</dd>
+                            <dt>@Text["ValidFrom"]</dt><dd>@LocalDateTime.Optional(selected.ValidFromUtc, empty: Text["NoLimit"])</dd>
+                            <dt>@Text["ValidTo"]</dt><dd>@LocalDateTime.Optional(selected.ValidToUtc, empty: Text["NoLimit"])</dd>
+                        </dl>
+                        @if (!string.IsNullOrWhiteSpace(selected.Summary)) { <p>@selected.Summary</p> }
+                        @if (!string.IsNullOrWhiteSpace(selected.Conditions))
+                        {
+                            <h3>@Text["Conditions"]</h3><p>@selected.Conditions</p>
+                        }
+                        @if (selected.Status == "approved")
+                        {
+                            <p class="catalog-availability"><i class="bi @(selected.IsAvailable ? "bi-check-circle" : "bi-clock")" aria-hidden="true"></i> @Text[selected.IsAvailable ? "Available" : "Unavailable"]</p>
+                        }
+                        <div class="catalog-details-actions">
+                            @if (selected.ApprovalId is Guid approval)
+                            {
+                                <a class="btn btn-outline-primary" href="@($"/work?companyId={Company:D}&tab=approvals&itemId={approval:D}")">@Text["OpenReview"]</a>
+                            }
+                            @if (Catalog?.CanManage == true && selected.Status == "draft")
+                            {
+                                <button class="btn btn-primary" type="button" disabled="@Busy" @onclick="() => SubmitAsync(selected)">@Text["Submit"]</button>
+                            }
+                            @if (Catalog?.CanManage == true && selected.RevisionId == Latest?.RevisionId && selected.Status != "review")
+                            {
+                                <button class="btn btn-outline-primary" type="button" disabled="@Busy" @onclick="() => Revise(selected)">@Text[selected.Status == "draft" ? "ReviseDraft" : "NewVersion"]</button>
+                            }
+                            @if (Catalog?.CanManage == true && selected.Status == "approved")
+                            {
+                                @if (ConfirmRetire == selected.RevisionId)
+                                {
+                                    <p>@Text["RetireConfirm"]</p>
+                                    <button class="btn btn-outline-danger" type="button" disabled="@Busy" @onclick="() => RetireAsync(selected)">@Text["Retire"]</button>
+                                    <button class="btn btn-outline-secondary" type="button" @onclick="CancelRetire">@CommonText["Cancel"]</button>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-link" type="button" disabled="@Busy" @onclick="() => ConfirmRetire = selected.RevisionId">@Text["Retire"]</button>
+                                }
+                            }
+                        </div>
+                    </section>
+                    @if (Campaigns.Length > 0)
+                    {
+                        <section class="catalog-card">
+                            <h2><i class="bi bi-megaphone" aria-hidden="true"></i> @Text["LiveCampaigns"]</h2>
+                            <ul class="catalog-history">
+                                @foreach (var campaign in Campaigns)
+                                {
+                                    <li @key="campaign.CampaignId"><a href="@($"/marketing?companyId={Company:D}&campaignId={campaign.CampaignId:D}&section=campaigns")">@campaign.Name <i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                    <section class="catalog-card">
+                        <h2><ProductCatalogIcon Name="history" /> @Text["VersionHistory"]</h2>
+                        <ul class="catalog-history">
+                            @foreach (var revision in History)
+                            {
+                                <li @key="revision.RevisionId">
+                                    <button type="button" disabled="@Busy" aria-current="@(revision.RevisionId == selected.RevisionId ? "true" : null)" @onclick="() => Select(revision)"><span>@Text["Version", revision.Revision]</span><span class="catalog-status" data-status="@revision.Status">@Status(revision)</span></button>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                </aside>
+            }
+        </div>
+    }
+</div>

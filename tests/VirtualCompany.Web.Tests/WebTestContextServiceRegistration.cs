@@ -34,6 +34,7 @@ internal static class WebTestContextServiceRegistration
             new CompanyApiTransport(new HttpClient { BaseAddress = new Uri("http://localhost/") }),
             offline: true));
         var presentationHttp = new HttpClient { BaseAddress = new Uri("http://localhost/") };
+        context.Services.AddSingleton(new CompanyDocumentApiClient(new CompanyApiTransport(presentationHttp), offline: true));
         context.Services.AddSingleton(new SalesPresentationRuntimeClient(
             new CompanyApiTransport(presentationHttp), presentationHttp, useOfflineMode: true));
         context.Services.AddSingleton(new SalesNarrationApiClient(new CompanyApiTransport(new HttpClient(new NarrationUnavailableHandler()) { BaseAddress = new Uri("http://localhost/") })));

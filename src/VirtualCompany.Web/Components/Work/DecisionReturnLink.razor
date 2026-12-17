@@ -1,7 +1,8 @@
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Operations.OperationsResources> OpsText
 @inject NavigationManager Navigation
 @implements IDisposable
 @if ((DecisionReviewRoutes.Local(ReturnUrl, CompanyId) ?? DecisionReviewRoutes.Back(Navigation.Uri, CompanyId)) is string origin)
-{ <a href="@origin">Back to decision review</a> }
+{ <a href="@origin">@OpsText["BackToDecisionReview"]</a> }
 @code {
     [Parameter] public Guid CompanyId { get; set; }
     [Parameter] public string? ReturnUrl { get; set; }

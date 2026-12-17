@@ -40,7 +40,7 @@ public sealed partial class SalesNarrationService(VirtualCompanyDbContext db, IA
         PrepareSalesNarration command, CancellationToken ct)
     {
         var session = await AuthorizeAsync(companyId, userId, sessionId, ct);
-        if (command.Language is not ("en" or "sv")) throw new SalesNarrationException("Choose English or Swedish.", 400);
+        if (command.Language is not ("en" or "sv" or "es" or "fr")) throw new SalesNarrationException("Choose English, Swedish, Spanish or French.", 400);
         var deck = await db.SalesPresentationDecks.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId &&
             x.SessionId == sessionId && x.IsActive && x.Status == SalesPresentationDeckStatus.Processed, ct)
             ?? throw new SalesNarrationException("Activate a processed presentation before preparing narration.");

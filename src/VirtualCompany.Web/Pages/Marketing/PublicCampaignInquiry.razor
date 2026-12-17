@@ -1,0 +1,70 @@
+@page "/offer/{Token}"
+@layout PublicLayout
+@rendermode InteractiveServer
+@using VirtualCompany.Shared.Contracts.Marketing
+@using Microsoft.AspNetCore.WebUtilities
+@inject IStringLocalizer<VirtualCompany.Web.Localization.Marketing.AcquisitionResources> Text
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<PageTitle>@Text["OfferTitle"]</PageTitle>
+<HeadContent><meta name="robots" content="noindex,nofollow" /><meta name="referrer" content="no-referrer" /></HeadContent>
+<section class="offer-page">
+    @if (loading) { <p role="status">@Text["Loading"]</p> }
+    else if (offer is null) { <h1>@Text["Unavailable"]</h1> }
+    else if (sent) { <h1 role="status">@Text["Submitted"]</h1> }
+    else
+    {
+        <h1>@offer.CallToAction</h1><p class="offer-description">@offer.Body</p>
+        <form @onsubmit="Submit" @onsubmit:preventDefault>
+            <div class="contact-fields">
+                <label>@Text["Name"]<input required maxlength="160" autocomplete="name" @bind="name" /></label>
+                <label>@Text["Email"]<input required type="email" maxlength="256" autocomplete="email" @bind="email" /></label>
+            </div>
+            <label>@Text["Company"]<input maxlength="200" autocomplete="organization" @bind="company" /></label>
+            <label>@Text["Message"]<textarea rows="3" maxlength="2000" @bind="message"></textarea></label>
+            <div class="contact-permission"><p>@Text["Privacy"]</p>
+                @if (offer.HasFollowUp) { <label class="opt-in"><input type="checkbox" @bind="optIn" />@Text["OptIn"]</label> }
+            </div>
+            @if (error is not null) { <p role="alert">@Text[error]</p> }
+            <button type="submit" class="btn btn-primary" disabled="@busy">@Text["SendInquiry"]</button>
+        </form>
+    }
+</section>
+@code {
+    [Parameter] public string Token { get; set; } = "";
+    private PublicCampaignOffer? offer;
+    private string? loaded, error;
+    private bool loading, busy, sent, optIn;
+    private string name = "", email = "", company = "", message = "";
+    private Guid submission;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loaded == Token) return;
+        var target = Token; loaded = target; submission = Guid.NewGuid(); sent = optIn = false; error = null;
+        name = email = company = message = ""; offer = null; loading = true;
+        try { var result = await Http.GetFromJsonAsync<PublicCampaignOffer>($"api/public/campaign-offers/{Uri.EscapeDataString(target)}");
+            if (loaded == target) offer = result; }
+        catch (HttpRequestException) { if (loaded == target) offer = null; }
+        finally { if (loaded == target) loading = false; }
+    }
+    private async Task Submit()
+    {
+        if (busy || sent || offer is null) return;
+        var target = Token; busy = true; error = null;
+        var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        var utm = new Dictionary<string,string?>();
+        foreach (var key in new[] {"campaign","source","medium","content","term"})
+            if (query.TryGetValue($"utm_{key}", out var value)) utm[key] = value.ToString()[..Math.Min(120,value.ToString().Length)];
+        try
+        {
+            using var response = await Http.PostAsJsonAsync($"api/public/campaign-offers/{Uri.EscapeDataString(target)}",
+                new CampaignInquiry(submission, email, name, company, message, offer.HasFollowUp && optIn, utm));
+            if (target != loaded) return;
+            if (response.IsSuccessStatusCode) sent = true;
+            else error = response.StatusCode == System.Net.HttpStatusCode.BadRequest ? "Invalid" : "Unavailable";
+        }
+        catch (HttpRequestException) { if (loaded == target) error = "Unavailable"; }
+        finally { busy = false; }
+    }
+}

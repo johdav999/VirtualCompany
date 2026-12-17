@@ -80,14 +80,24 @@ public sealed partial class MarketingOperationsService
         Guid briefId,
         CancellationToken ct)
     {
-        var briefExists = await _db.MarketingContentBriefs.IgnoreQueryFilters().AsNoTracking()
-            .AnyAsync(x => x.CompanyId == companyId && x.Id == briefId, ct);
-        if (!briefExists) return null;
+        var briefContext = await _db.MarketingContentBriefs.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.Id == briefId)
+            .Select(x => new { x.CallToAction, x.Language, x.SalesCampaignId, x.Channel }).SingleOrDefaultAsync(ct);
+        if (briefContext == null) return null;
 
         var variants = await _db.MarketingContentVariants.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.MarketingContentBriefId == briefId)
             .ToListAsync(ct);
         var issues = new List<MarketingContentPreflightIssueDto>();
+        var catalog = await CampaignCatalog.ReadAsync(_db, companyId, briefContext.SalesCampaignId, ct, briefContext.Channel);
+        if (!catalog.Available)
+            issues.Add(new("offering_unavailable", "blocking", briefContext.Language.StartsWith("sv", StringComparison.OrdinalIgnoreCase)
+                ? "Kampanjens erbjudande är inte tillgängligt i den här kanalen. Välj en godkänd version i ett nytt utkast."
+                : "This offering is unavailable for this channel. Choose an approved revision in a new draft."));
+        if (string.IsNullOrWhiteSpace(briefContext.CallToAction) || briefContext.CallToAction is "Review campaign" or "Review and approve the next step")
+            issues.Add(new("customer_cta_missing", "blocking", briefContext.Language.StartsWith("sv", StringComparison.OrdinalIgnoreCase)
+                ? "Ange vad kunden ska göra innan innehållet skickas för granskning."
+                : "Set the customer-facing call to action before requesting review."));
         if (variants.Count == 0)
         {
             issues.Add(new("missing_variant", "blocking",

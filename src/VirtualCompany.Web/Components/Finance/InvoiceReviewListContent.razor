@@ -2,11 +2,11 @@
     IsLoading="@IsLoading"
     IsEmpty="@(!IsLoading && string.IsNullOrWhiteSpace(ErrorMessage) && Items.Count == 0)"
     ErrorMessage="@ErrorMessage"
-    LoadingTitle="Loading invoice reviews"
-    LoadingMessage="Fetching finance workflow review recommendations for the active company."
-    EmptyTitle="No invoice reviews matched the active filters"
-    EmptyMessage="Adjust the review filters and try again."
-    ErrorTitle="Invoice reviews are unavailable"
+    LoadingTitle="@FinanceText["LoadingInvoiceReviews"]"
+    LoadingMessage="@FinanceText["LoadingInvoiceReviewsDescription"]"
+    EmptyTitle="@FinanceText["NoReviewsMatched"]"
+    EmptyMessage="@FinanceText["AdjustTheReviewFiltersAndTryAgain"]"
+    ErrorTitle="@FinanceText["InvoiceReviewsUnavailable"]"
     OnRetry="@OnRetry">
     <div class="table-responsive">
         <table class="table align-middle invoice-review-table">

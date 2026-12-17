@@ -1096,9 +1096,9 @@ public partial class FinancePage : FinancePageBase, IDisposable
     {
         "internal_ledger" => "Internal ledger",
         "external_provider" => string.IsNullOrWhiteSpace(OperatingMode.ProviderKey)
-            ? "External provider"
+            ? FinanceText["ExternalProvider"].Value
             : OperatingMode.ProviderKey,
-        "migration" => "Migration in progress",
+        "migration" => FinanceText["MigrationInProgress"].Value,
         _ => "Setup required"
     };
 

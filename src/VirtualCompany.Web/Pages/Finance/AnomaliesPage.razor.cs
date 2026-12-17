@@ -42,8 +42,8 @@ public partial class AnomaliesPage : FinancePageBase
     private bool IsListEmpty => !IsListLoading && string.IsNullOrWhiteSpace(ListErrorMessage) && (Workbench?.Items.Count ?? 0) == 0;
     private string CurrentPageSummary => $"{Workbench?.Page ?? Filters.Page} / {Math.Max(1, TotalPages)}";
     private string VisibleRangeSummary => Workbench is not { TotalCount: > 0 }
-        ? "No results in the current workbench view."
-        : $"Showing {((Workbench.Page - 1) * Workbench.PageSize) + 1}-{Math.Min(Workbench.Page * Workbench.PageSize, Workbench.TotalCount)} of {Workbench.TotalCount}.";
+        ? FinanceText["NoResultsInTheCurrentWorkbenchView"].Value
+        : FinanceText["Showing01Of2", ((Workbench.Page - 1) * Workbench.PageSize) + 1, Math.Min(Workbench.Page * Workbench.PageSize, Workbench.TotalCount), Workbench.TotalCount].Value;
     private int TotalPages => Workbench is { TotalCount: > 0, PageSize: > 0 }
         ? (int)Math.Ceiling(Workbench.TotalCount / (double)Workbench.PageSize)
         : 1;

@@ -23,6 +23,7 @@ public static class FinanceDataSources
     public const string All = "all";
     public const string Operational = "operational";
     public const string Fortnox = "fortnox";
+    public const string Spiris = "spiris";
     public const string Simulation = "simulation";
     public const string Manual = "manual";
 
@@ -34,11 +35,11 @@ public static class FinanceDataSources
         var normalized = Normalize(value);
         return normalized == All
             ? throw new ArgumentOutOfRangeException(nameof(value),
-                "A combined finance source is not allowed for an operational read. Select operational, fortnox, or simulation explicitly.")
-            : normalized is Operational or Fortnox or Simulation
+                "A combined finance source is not allowed for an operational read. Select a single finance source.")
+            : normalized is Operational or Fortnox or Spiris or Simulation
                 ? normalized
                 : throw new ArgumentOutOfRangeException(nameof(value),
-                    "Source filter must be operational, fortnox, or simulation.");
+                    "Source filter must be operational, fortnox, spiris, or simulation.");
     }
 }
 
@@ -67,7 +68,9 @@ public sealed record GetFinanceAgentQueryQuery(
     Guid CompanyId,
     string QueryText,
     DateTime? AsOfUtc = null,
-    string SourceFilter = FinanceDataSources.Operational);
+    string SourceFilter = FinanceDataSources.Operational,
+    string? InvoiceNumber = null,
+    string? InvoiceKind = null);
 
 public sealed record UpdateFinanceTransactionCategoryCommand(
     Guid CompanyId,
@@ -322,7 +325,11 @@ public static class FinanceWorkflowOutputSchemas
 public static class FinanceAgentQueryIntents
 {
     public const string WhatShouldIPayThisWeek = "what_should_i_pay_this_week";
+    public const string OverdueSupplierBills = "overdue_supplier_bills";
+    public const string OpenSupplierBills = "open_supplier_bills";
     public const string WhichCustomersAreOverdue = "which_customers_are_overdue";
+    public const string ReviewCustomerInvoiceFollowUp = "review_customer_invoice_follow_up";
+    public const string GetInvoiceStatus = "get_invoice_status";
     public const string WhyIsCashDownThisMonth = "why_is_cash_down_this_month";
 }
 
@@ -352,9 +359,15 @@ public static class FinanceAgentQueryRouting
     {
         intent = NormalizeQueryText(queryText) switch
         {
-            WhatShouldIPayThisWeekPhrase => FinanceAgentQueryIntents.WhatShouldIPayThisWeek,
-            WhichCustomersAreOverduePhrase => FinanceAgentQueryIntents.WhichCustomersAreOverdue,
-            WhyIsCashDownThisMonthPhrase => FinanceAgentQueryIntents.WhyIsCashDownThisMonth,
+            WhatShouldIPayThisWeekPhrase or FinanceAgentQueryIntents.WhatShouldIPayThisWeek =>
+                FinanceAgentQueryIntents.WhatShouldIPayThisWeek,
+            FinanceAgentQueryIntents.OverdueSupplierBills => FinanceAgentQueryIntents.OverdueSupplierBills,
+            FinanceAgentQueryIntents.OpenSupplierBills => FinanceAgentQueryIntents.OpenSupplierBills,
+            FinanceAgentQueryIntents.GetInvoiceStatus => FinanceAgentQueryIntents.GetInvoiceStatus,
+            WhichCustomersAreOverduePhrase or FinanceAgentQueryIntents.WhichCustomersAreOverdue =>
+                FinanceAgentQueryIntents.WhichCustomersAreOverdue,
+            WhyIsCashDownThisMonthPhrase or FinanceAgentQueryIntents.WhyIsCashDownThisMonth =>
+                FinanceAgentQueryIntents.WhyIsCashDownThisMonth,
             _ => string.Empty
         };
 

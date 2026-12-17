@@ -72,7 +72,7 @@ public sealed class CustomerCollectionPolicy : ICompanyOwnedEntity
 
     private static Guid Required(Guid value, string name) => value == Guid.Empty ? throw new ArgumentException($"{name} is required.", name) : value;
     private static string Locale(string value) => value?.Trim().ToLowerInvariant() switch
-    { "sv" or "sv-se" => "sv-SE", "en" or "en-us" => "en-US", _ => throw new ArgumentOutOfRangeException(nameof(value), "Only English and Swedish are supported.") };
+    { "sv" or "sv-se" => "sv-SE", "es" or "es-es" => "es-ES", "fr" or "fr-fr" => "fr-FR", "en" or "en-us" => "en-US", _ => throw new ArgumentOutOfRangeException(nameof(value), "Unsupported collection language.") };
     internal static DateTime Utc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime();
 }
 

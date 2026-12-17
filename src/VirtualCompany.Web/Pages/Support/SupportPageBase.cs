@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
+using VirtualCompany.Web.Localization.Support;
 using VirtualCompany.Web.Services;
 
 namespace VirtualCompany.Web.Pages.Support;
 
 public abstract class SupportPageBase : ComponentBase
 {
+    [Inject] private IStringLocalizer<SupportResources> PageText { get; set; } = default!;
     [Inject] protected OnboardingApiClient OnboardingApiClient { get; set; } = default!;
     [Inject] protected SupportApiClient SupportApiClient { get; set; } = default!;
     [Inject] protected AgentApiClient AgentApiClient { get; set; } = default!;
@@ -40,7 +43,7 @@ public abstract class SupportPageBase : ComponentBase
             ResolvedCompanyId = CompanyId ?? context?.ActiveCompany?.CompanyId ?? context?.Memberships.FirstOrDefault()?.CompanyId;
             if (ResolvedCompanyId is not Guid companyId || companyId == Guid.Empty)
             {
-                ShellErrorMessage = "Choose or create a company before opening support.";
+                ShellErrorMessage = PageText["SupportCompanyRequired"].Value;
                 return false;
             }
 

@@ -2,6 +2,8 @@
 @rendermode InteractiveServer
 @inherits SalesPageBase
 @using System.Globalization
+@using VirtualCompany.Shared.Contracts.Products
+@using VirtualCompany.Web.Pages.Products
 
 <PageTitle>@SalesText["DealDetails"]</PageTitle>
 
@@ -118,6 +120,8 @@
 
                 @if (activeTab == "overview")
                 {
+                    <DealOfferings @key="deal" CompanyId="ResolvedCompanyId!.Value" Deal="deal" Currency="@deal.Currency"
+                                   Sources="@(deal.SourceInquiry is { } source ? new[] { source } : [])" Changed="LoadAsync" />
                     <section class="deal-ai-brief">
                         <span class="deal-ai-icon bi bi-stars" aria-hidden="true"></span>
                         <div>
@@ -261,9 +265,13 @@
                             <div class="deal-full-timeline">
                                 @foreach (var item in deal.Activities.OrderByDescending(x => x.OccurredUtc))
                                 {
-                                    <article>
+                                    <article id="@($"feedback-source-{item.Id:D}")" @key="item.Id">
                                         <span class="@ActivityIconClass(item.ActivityType)" aria-hidden="true"></span>
-                                        <div><strong>@item.Summary</strong><p>@SalesStatusPresenter.Present(item.ActivityType, SalesText)</p></div>
+                                        <div>
+                                            <strong>@item.Summary</strong><p>@SalesStatusPresenter.Present(item.ActivityType, SalesText)</p>
+                                            <ProductFeedbackLink @key="(ResolvedCompanyId, item.Id)" CompanyId="ResolvedCompanyId!.Value"
+                                                                 Kind="ProductFeedbackSourceKind.SalesNote" SourceId="item.Id" />
+                                        </div>
                                         <time datetime='@item.OccurredUtc.ToString("O", CultureInfo.InvariantCulture)'>@LocalDateTime.DateTime(item.OccurredUtc)</time>
                                     </article>
                                 }

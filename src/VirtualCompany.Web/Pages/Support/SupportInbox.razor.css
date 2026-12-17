@@ -34,7 +34,7 @@
 
 .queue-header h1 {
     margin: 0 0 .35rem;
-    font-size: clamp(1.65rem, 3vw, 2.2rem);
+    font-size: clamp(1.65rem, calc(3vw * var(--vc-text-scale)), 2.2rem);
     font-weight: 650;
     line-height: 1.18;
     letter-spacing: -.035em;
@@ -228,6 +228,10 @@
     padding: 1.15rem 1.15rem 1.1rem;
 }
 
+.queue-mobile-toggle {
+    display: none;
+}
+
 .queue-tools h2 {
     margin: 0 0 .8rem;
     font-size: 1.225rem;
@@ -324,12 +328,13 @@
 }
 
 .queue-col-case { width: 24%; }
-.queue-col-customer { width: 12%; }
-.queue-col-category { width: 10%; }
-.queue-col-priority { width: 7%; }
+.queue-col-customer { width: 14%; }
+.queue-col-owner { width: 12%; }
+.queue-col-priority { width: 8%; }
 .queue-col-status { width: 10%; }
-.queue-col-date { width: 10%; }
+.queue-col-date { width: 15%; }
 .queue-col-action { width: 17%; }
+.queue-date ::deep .commitment { display: grid; }
 
 .queue-table th,
 .queue-table td {
@@ -750,12 +755,39 @@
 }
 
 @container (max-width: 26rem) {
+    .queue-tools-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: .4rem;
+    }
+
+    .queue-tools-heading h2 {
+        margin: 0;
+    }
+
+    .queue-mobile-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+    }
+
+    #queue-filter-form:not(.queue-filters-open) {
+        display: none;
+    }
+
+    .queue-filters-open {
+        margin-top: .75rem;
+    }
     .queue-table tbody tr {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .queue-metric {
-        min-height: 4.65rem;
+        min-height: 3.35rem;
+        gap: .1rem;
+        padding: .4rem .55rem;
     }
 
     .queue-tools,

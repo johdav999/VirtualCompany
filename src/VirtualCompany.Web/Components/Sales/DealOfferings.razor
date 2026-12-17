@@ -1,0 +1,186 @@
+@using VirtualCompany.Application.Sales
+@using VirtualCompany.Shared.Contracts.Products
+@inject ProductsApiClient Catalog
+@inject SalesApiClient Sales
+
+@if (Sources.Count > 0)
+{
+    <section class="vc-panel commercial">
+        <h2><span class="commercial-icon"><DocumentImportIcon Name="marketing" /></span> @SalesText["OfferSource"]</h2>
+        @if (Sources.Count > 1)
+        {
+            <select class="form-select" aria-label="@SalesText["OfferSource"]" @bind="SourceId" @bind:after="Suggest">
+                <option value="">@SalesText["OfferNone"]</option>
+                @foreach (var s in Sources)
+                {
+                    <option value="@s.Id">@s.Campaign · @s.Name · @LocalDateTime.DateTime(s.ReceivedUtc)</option>
+                }
+            </select>
+        }
+        @if (Source is { } source)
+        {
+            <div class="origin">
+                @if (source.ArtworkUrl is { } art && art.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    <img referrerpolicy="no-referrer" alt="" src="@art" />
+                }
+                <div>
+                    @if (source.CampaignId is Guid campaignId && !string.IsNullOrWhiteSpace(source.Campaign))
+                    {
+                        <a href="@($"/app/sales/campaigns?companyId={CompanyId:D}&campaignId={campaignId:D}")"><strong>@source.Campaign</strong></a>
+                    }
+                    @if (source.RevisionId is Guid revision)
+                    {
+                        <a href="@VersionPath(revision)">@source.Name · @SalesText["OfferVersion"] @source.Revision</a>
+                    }
+                    <small>@LocalDateTime.DateTime(source.ReceivedUtc)</small>
+                </div>
+            </div>
+        }
+    </section>
+}
+
+<section class="vc-panel commercial">
+    <h2><span class="commercial-icon"><ProductCatalogIcon Name="tag" /></span> @SalesText[Deal?.Status == "Won" ? "OfferSold" : "OfferLines"]</h2>
+    @if (Deal is not null)
+    {
+        @if (Deal.Lines.Count == 0) { <span>@SalesText["OfferNone"]</span> }
+        @foreach (var line in Deal.Lines)
+        {
+            <div class="line">
+                <div><a href="@VersionPath(line.RevisionId)">@line.Name</a>
+                    <small>@line.ProductName · @SalesText["OfferVersion"] @line.Revision</small></div>
+                <span>@line.Quantity @line.Unit × @LocalMoney.Format(line.UnitPrice, line.Currency)</span>
+                <strong>@LocalMoney.Format(line.Amount, line.Currency)</strong>
+            </div>
+        }
+        <div class="line"><strong>@SalesText["LeadDealValue"]</strong><strong>@LocalMoney.Format(Deal.Amount, Deal.Currency)</strong></div>
+        @if (Deal.Lines.FirstOrDefault(x => x.TaxBasis != null)?.TaxBasis is string basis)
+        {
+            <small>@SalesText[basis == "inclusive" ? "OfferIncl" : "OfferExcl"]</small>
+        }
+    }
+    @if (!editing && Deal?.Status == "Open")
+    {
+        <button type="button" class="btn btn-outline-primary" @onclick="StartAsync">@SalesText["OfferEdit"]</button>
+    }
+    @if (editing)
+    {
+        <a href="@($"/products?companyId={CompanyId}")">@SalesText["OfferCatalog"]</a>
+        @foreach (var row in rows)
+        {
+            <div class="line">
+                <span>@row.Name · @row.Input.Quantity × @LocalMoney.Format(row.Input.UnitPrice, Currency)</span>
+                <button type="button" class="btn btn-link" @onclick="() => Remove(row)">@SalesText["OfferRemove"]</button>
+            </div>
+        }
+        <select class="form-select" aria-label="@SalesText["OfferPick"]" @bind="selected" @bind:after="Price">
+            <option value="">@SalesText["OfferPick"]</option>
+            @foreach (var offer in offers)
+            {
+                <option value="@offer.RevisionId">@offer.ProductName · @offer.Name · @SalesText["OfferVersion"] @offer.Revision @offer.Currency</option>
+            }
+        </select>
+        @if (Selected is { } current)
+        {
+            <p>@current.Summary @current.Conditions</p>
+            <div class="line">
+                <label>@SalesText["OfferQty"] (@current.Unit)<input class="form-control" type="number" min="1" @bind="quantity" /></label>
+                <label>@SalesText["OfferPrice"] (@(current.Currency ?? Currency))<input class="form-control" type="number" step="0.0001" min="0" disabled="@(current.PriceType != "quote")" @bind="price" /></label>
+                <button type="button" class="btn btn-outline-primary" disabled="@(quantity < 1 || price < 0 || current.Currency != null && current.Currency != Currency.ToUpperInvariant())" @onclick="Add">@SalesText["OfferAdd"]</button>
+            </div>
+        }
+        @if (rows.Count > 0)
+        {
+            <strong>@SalesText["LeadDealValue"] · @LocalMoney.Format(rows.Sum(x => decimal.Round(x.Input.Quantity * x.Input.UnitPrice, 2, MidpointRounding.AwayFromZero)), Currency)</strong>
+        }
+        @if (Deal != null)
+        {
+            <div><button type="button" class="btn btn-primary" disabled="@(busy || rows.Count == 0)" @onclick="SaveAsync">@SalesText["OfferSave"]</button>
+                <button type="button" class="btn btn-link" @onclick="() => editing = false">@SalesText["LeadCancel"]</button></div>
+        }
+    }
+    @if (failed) { <p role="alert">@SalesText["OfferReview"]</p> }
+</section>
+
+@code {
+    [Parameter] public Guid CompanyId { get; set; }
+    [Parameter] public string Currency { get; set; } = "";
+    [Parameter] public SalesDealDetailResponse? Deal { get; set; }
+    [Parameter] public IReadOnlyList<SalesInquiry> Sources { get; set; } = [];
+    [Parameter] public EventCallback Changed { get; set; }
+    public Guid? SourceId { get; private set; }
+    public IReadOnlyList<SalesLineInput> Lines => rows.Select(x => x.Input).ToArray();
+    private SalesInquiry? Source => Sources.FirstOrDefault(x => x.Id == SourceId);
+    private IReadOnlyList<OfferingRevisionDto> offers = [];
+    private readonly List<(string Name, SalesLineInput Input)> rows = [];
+    private bool editing, failed, busy;
+    private Guid? selected;
+    private int quantity = 1;
+    private decimal price;
+    private OfferingRevisionDto? Selected => offers.FirstOrDefault(x => x.RevisionId == selected);
+    private string VersionPath(Guid id) => $"/products?companyId={CompanyId}&revisionId={id}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        SourceId = Sources.Count == 1 ? Sources[0].Id : null;
+        if (Deal is null) await StartAsync();
+    }
+
+    private async Task StartAsync()
+    {
+        editing = true;
+        failed = false;
+        rows.Clear();
+        foreach (var line in Deal?.Lines ?? [])
+            rows.Add((line.Name, new(line.RevisionId, line.Quantity, line.UnitPrice, line.Discount)));
+        try
+        {
+            offers = await Catalog.ListAsync(CompanyId, default, channel: "sales");
+            Suggest();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or InvalidDataException)
+        {
+            failed = true;
+        }
+    }
+
+    private void Suggest()
+    {
+        selected = offers.FirstOrDefault(x => x.RevisionId == Source?.RevisionId)?.RevisionId;
+        Price();
+    }
+
+    private void Price() => price = Selected?.Amount ?? 0;
+    private async Task Add()
+    {
+        if (Selected == null) return;
+        rows.Add((Selected.Name, new(Selected.RevisionId, quantity, price)));
+        quantity = 1;
+        selected = null;
+        if (Deal is null) await Changed.InvokeAsync();
+    }
+
+    private async Task Remove((string Name, SalesLineInput Input) row)
+    {
+        rows.Remove(row);
+        if (Deal is null) await Changed.InvokeAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Deal is null) return;
+        busy = true;
+        try
+        {
+            await Sales.ReplaceLinesAsync(CompanyId, Deal.Id, new(Deal.TermsVersion, Lines));
+            failed = editing = false;
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is SalesApiException or HttpRequestException or InvalidDataException)
+        {
+            failed = true;
+        }
+        finally { busy = false; }
+    }
+}

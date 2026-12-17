@@ -1,10 +1,10 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using VirtualCompany.Application.Agents;
-using VirtualCompany.Application.Auth;
 using VirtualCompany.Application.Finance;
 using VirtualCompany.Domain.Enums;
 
@@ -16,7 +16,6 @@ public sealed class FinancePlanningContextProjector : IFinancePlanningContextPro
     private readonly IFinanceAgentAuthorizationService _actorAuthorization;
     private readonly ICompanyToolRegistry _registry;
     private readonly IFinancePlanningEntityResolver _entityResolver;
-    private readonly ICurrentUserAccessor _currentUser;
     private readonly TimeProvider _timeProvider;
 
     public FinancePlanningContextProjector(
@@ -24,16 +23,17 @@ public sealed class FinancePlanningContextProjector : IFinancePlanningContextPro
         IFinanceAgentAuthorizationService actorAuthorization,
         ICompanyToolRegistry registry,
         IFinancePlanningEntityResolver entityResolver,
-        ICurrentUserAccessor currentUser,
         TimeProvider timeProvider)
     {
         _authorityResolver = authorityResolver;
         _actorAuthorization = actorAuthorization;
         _registry = registry;
         _entityResolver = entityResolver;
-        _currentUser = currentUser;
         _timeProvider = timeProvider;
     }
+
+    private static string EvidenceLabel(string en, string sv) =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sv" ? sv : en;
 
     public async Task<FinancePlanningContextBundle> ProjectAsync(
         FinancePlanningContextProjectionRequest request,
@@ -67,8 +67,7 @@ public sealed class FinancePlanningContextProjector : IFinancePlanningContextPro
                 action,
                 item.Scope,
                 null,
-                request.CorrelationId,
-                _currentUser.UserId), cancellationToken);
+                request.CorrelationId), cancellationToken);
             policyVersions.Add($"{item.ToolName}:{actor.PolicyVersion}:{actor.Outcome}");
             if (!actor.IsAllowed)
             {
@@ -125,7 +124,7 @@ public sealed class FinancePlanningContextProjector : IFinancePlanningContextPro
                 candidate.SourceVersion,
                 candidate.EntityType,
                 candidate.EntityId,
-                SafeEvidenceLabel(candidate.EntityType),
+                SafeEvidenceLabel(candidate),
                 candidate.UpdatedUtc,
                 candidate.UpdatedUtc >= now.AddSeconds(-maximumAge)));
         }
@@ -284,10 +283,28 @@ public sealed class FinancePlanningContextProjector : IFinancePlanningContextPro
         return text.Length <= maximum ? text : text[..maximum];
     }
 
-    private static string SafeEvidenceLabel(string entityType) => entityType switch
+    private static string SafeEvidenceLabel(FinanceEntityResolutionCandidate candidate) => candidate.EntityType switch
     {
         FinancePlanningReferenceTypes.Invoice => "Accessible invoice match",
+        FinancePlanningReferenceTypes.CustomerInvoiceDraft => EvidenceLabel("Accessible customer invoice draft", "Tillgängligt kundfakturautkast"),
+        FinancePlanningReferenceTypes.StatutoryDocumentSeries => EvidenceLabel("Accessible customer invoice number series", "Tillgänglig nummerserie för kundfakturor"),
+        FinancePlanningReferenceTypes.CustomerInvoiceArtifact => EvidenceLabel("Accessible customer invoice PDF", "Tillgänglig PDF för kundfaktura"),
+        FinancePlanningReferenceTypes.CustomerInvoiceDelivery when candidate.SourceId.StartsWith("customer_invoice_delivery:email:", StringComparison.Ordinal) =>
+            EvidenceLabel("Accessible invoice email delivery", "Tillgänglig fakturaleverans via e-post"),
+        FinancePlanningReferenceTypes.CustomerInvoiceDelivery => EvidenceLabel("Accessible Peppol invoice delivery", "Tillgänglig fakturaleverans via Peppol"),
+        FinancePlanningReferenceTypes.CustomerInvoiceSchedule => EvidenceLabel("Accessible recurring invoice schedule", "Tillgängligt faktureringsschema"),
+        FinancePlanningReferenceTypes.CustomerReminderDraft => EvidenceLabel("Accessible payment reminder", "Tillgänglig betalningspåminnelse"),
+        FinancePlanningReferenceTypes.CustomerInvoiceCorrection => EvidenceLabel("Accessible invoice correction", "Tillgänglig fakturakorrigering"),
+        FinancePlanningReferenceTypes.CustomerPaymentAllocation => EvidenceLabel("Accessible customer payment allocation", "Tillgänglig fördelning av kundbetalning"),
+        FinancePlanningReferenceTypes.CustomerCollectionCase => EvidenceLabel("Accessible collection case", "Tillgängligt inkassoärende"),
+        FinancePlanningReferenceTypes.FinanceCollectionOwner => EvidenceLabel("Active company member", "Aktiv företagsmedlem"),
+        FinancePlanningReferenceTypes.Payment => EvidenceLabel("Accessible incoming payment", "Tillgänglig inkommande betalning"),
         FinancePlanningReferenceTypes.Bill => "Accessible supplier bill match",
+        FinancePlanningReferenceTypes.SupplierBillInbox => EvidenceLabel("Accessible supplier bill inbox item", "Tillgänglig leverantörsfaktura i inkorgen"),
+        FinancePlanningReferenceTypes.SupplierBillAttachment => EvidenceLabel("Accessible supplier bill PDF evidence", "Tillgängligt PDF-underlag för leverantörsfaktura"),
+        FinancePlanningReferenceTypes.FinanceMailboxConnection => EvidenceLabel("Accessible Finance mailbox connection", "Tillgänglig anslutning till ekonomiinkorgen"),
+        FinancePlanningReferenceTypes.FinanceFollowUp => EvidenceLabel("Accessible Finance follow-up", "Tillgänglig ekonomiuppföljning"),
+        FinancePlanningReferenceTypes.AssignedAgent => EvidenceLabel("Accessible company agent", "Tillgänglig företagsagent"),
         FinancePlanningReferenceTypes.Customer => "Accessible customer match",
         FinancePlanningReferenceTypes.Supplier => "Accessible supplier match",
         FinancePlanningReferenceTypes.FiscalPeriod => "Accessible fiscal period match",
@@ -297,6 +314,10 @@ public sealed class FinancePlanningContextProjector : IFinancePlanningContextPro
         FinancePlanningReferenceTypes.VoucherSeries => "Accessible voucher-series match",
         FinancePlanningReferenceTypes.ReportDefinition => "Accessible report-definition match",
         FinancePlanningReferenceTypes.ReportLine => "Accessible report-line match",
+        FinancePlanningReferenceTypes.ReportRun => EvidenceLabel("Accessible Finance report run", "Tillgänglig ekonomirapportkörning"),
+        FinancePlanningReferenceTypes.ReportSchedule => EvidenceLabel("Accessible Finance report schedule", "Tillgängligt ekonomirapportschema"),
+        FinancePlanningReferenceTypes.StatementImportRow => EvidenceLabel("Accessible statement import row", "Tillgänglig kontoutdragsrad"),
+        FinancePlanningReferenceTypes.BankTransaction => EvidenceLabel("Accessible bank transaction", "Tillgänglig banktransaktion"),
         FinancePlanningReferenceTypes.ForecastVersion => "Accessible retained forecast-version match",
         _ => "Accessible Finance record match"
     };
@@ -324,10 +345,54 @@ public sealed class FinancePlanningContextProjector : IFinancePlanningContextPro
 internal static partial class FinancePlanningReferenceParser
 {
     private const int MaximumReferenceLength = 128;
+    private static readonly Regex CustomerInvoiceDraftPattern = ExactIdPattern("customer invoice draft", "invoice draft", "kundfakturautkast");
+    private static readonly Regex StatutoryDocumentSeriesPattern = ExactIdPattern("customer invoice number series", "invoice number series", "statutory document series", "seriesId", "nummerserie");
+    private static readonly Regex CustomerInvoiceArtifactPattern = ExactIdPattern("customer invoice PDF", "invoice PDF", "invoice artifact", "artifactId", "faktura-PDF");
+    private static readonly Regex CustomerInvoiceDeliveryPattern = ExactIdPattern("customer invoice delivery", "invoice delivery", "deliveryId", "fakturaleverans");
+    private static readonly Regex CustomerInvoiceSchedulePattern = ExactIdPattern("recurring invoice schedule", "recurring billing schedule",
+        "customer invoice schedule", "invoice schedule", "customerInvoiceScheduleId", "faktureringsschema");
+    private static readonly Regex CustomerReminderDraftPattern = ExactIdPattern("customer payment reminder", "invoice reminder",
+        "payment reminder", "reminder draft", "reminderDraftId", "betalningspåminnelse");
+    private static readonly Regex CustomerInvoiceCorrectionPattern = ExactIdPattern("customer invoice correction", "invoice correction",
+        "correctionId", "fakturakorrigering");
+    private static readonly Regex CustomerPaymentAllocationPattern = ExactIdPattern("customer payment allocation", "payment allocation",
+        "allocationId", "betalningsfördelning");
+    private static readonly Regex CustomerCollectionCasePattern = ExactIdPattern("customer collection case", "collection case",
+        "caseId", "inkassoärende");
+    private static readonly Regex[] SpecificInvoicePatterns =
+        [CustomerInvoiceDraftPattern, StatutoryDocumentSeriesPattern, CustomerInvoiceArtifactPattern, CustomerInvoiceDeliveryPattern,
+         CustomerInvoiceSchedulePattern, CustomerReminderDraftPattern, CustomerInvoiceCorrectionPattern, CustomerPaymentAllocationPattern,
+         CustomerCollectionCasePattern];
     private static readonly IReadOnlyDictionary<string, Regex> Patterns = new Dictionary<string, Regex>(StringComparer.Ordinal)
     {
         [FinancePlanningReferenceTypes.Invoice] = ReferencePattern("invoice"),
+        [FinancePlanningReferenceTypes.CustomerInvoiceDraft] = CustomerInvoiceDraftPattern,
+        [FinancePlanningReferenceTypes.StatutoryDocumentSeries] = StatutoryDocumentSeriesPattern,
+        [FinancePlanningReferenceTypes.CustomerInvoiceArtifact] = CustomerInvoiceArtifactPattern,
+        [FinancePlanningReferenceTypes.CustomerInvoiceDelivery] = CustomerInvoiceDeliveryPattern,
+        [FinancePlanningReferenceTypes.CustomerInvoiceSchedule] = CustomerInvoiceSchedulePattern,
+        [FinancePlanningReferenceTypes.CustomerReminderDraft] = CustomerReminderDraftPattern,
+        [FinancePlanningReferenceTypes.CustomerInvoiceCorrection] = CustomerInvoiceCorrectionPattern,
+        [FinancePlanningReferenceTypes.CustomerPaymentAllocation] = CustomerPaymentAllocationPattern,
+        [FinancePlanningReferenceTypes.CustomerCollectionCase] = CustomerCollectionCasePattern,
+        [FinancePlanningReferenceTypes.FinanceCollectionOwner] = ExactIdPattern("collection owner", "ownerUserId", "inkassoansvarig"),
+        [FinancePlanningReferenceTypes.Payment] = ExactIdPattern("payment", "paymentId", "betalning"),
         [FinancePlanningReferenceTypes.Bill] = ReferencePattern("bill"),
+        [FinancePlanningReferenceTypes.SupplierBillInbox] = ExactIdPattern("supplier bill inbox item", "inbox item", "inboxItemId", "inkorgspost"),
+        [FinancePlanningReferenceTypes.SupplierBillAttachment] = ExactIdPattern("bill PDF attachment", "attachment snapshot", "attachmentSnapshotId", "fakturabilaga"),
+        [FinancePlanningReferenceTypes.FinanceMailboxConnection] = ExactIdPattern("Finance mailbox connection", "connectionId", "e-postanslutning"),
+        [FinancePlanningReferenceTypes.FinanceFollowUp] = ExactIdPattern("finance follow-up", "follow-up task", "taskId", "ekonomiuppföljning"),
+        [FinancePlanningReferenceTypes.FinanceIssueFollowUp] = ExactIdPattern("issue follow-up", "uppföljning av ekonomifråga"),
+        [FinancePlanningReferenceTypes.SupplierSubscription] = ExactIdPattern("supplier subscription", "subscriptionId", "leverantörsabonnemang"),
+        [FinancePlanningReferenceTypes.SupplierSubscriptionProposal] = ExactIdPattern("subscription proposal", "abonnemangsförslag"),
+        [FinancePlanningReferenceTypes.PaymentBatch] = ExactIdPattern("payment batch", "batchId", "betalningsbatch"),
+        [FinancePlanningReferenceTypes.StatementImport] = ExactIdPattern("statement import", "import job", "jobId", "kontoutdragsimport"),
+        [FinancePlanningReferenceTypes.StatementImportRow] = ExactIdPattern("statement import row", "statement row", "rowId", "kontoutdragsrad"),
+        [FinancePlanningReferenceTypes.BankTransaction] = ExactIdPattern("bank transaction", "bankTransactionId", "banktransaktion"),
+        [FinancePlanningReferenceTypes.ReconciliationGroup] = ExactIdPattern("reconciliation group", "groupId", "avstämningsgrupp"),
+        [FinancePlanningReferenceTypes.ManualJournalDraft] = ExactIdPattern("manual journal draft", "journal draft", "verifikationsutkast"),
+        [FinancePlanningReferenceTypes.CloseInstance] = ExactIdPattern("close instance", "closeInstanceId", "bokslut"),
+        [FinancePlanningReferenceTypes.AssignedAgent] = NamedReferencePattern("agent"),
         [FinancePlanningReferenceTypes.Customer] = NamedReferencePattern("customer"),
         [FinancePlanningReferenceTypes.Supplier] = NamedReferencePattern("supplier"),
         [FinancePlanningReferenceTypes.FiscalPeriod] = NamedReferencePattern("period"),
@@ -337,6 +402,8 @@ internal static partial class FinancePlanningReferenceParser
         [FinancePlanningReferenceTypes.VoucherSeries] = ReferencePattern("voucher series"),
         [FinancePlanningReferenceTypes.ReportDefinition] = NamedReferencePattern("report definition"),
         [FinancePlanningReferenceTypes.ReportLine] = NamedReferencePattern("report line"),
+        [FinancePlanningReferenceTypes.ReportRun] = ExactIdPattern("report run", "rapportkörning"),
+        [FinancePlanningReferenceTypes.ReportSchedule] = ExactIdPattern("report schedule", "reportScheduleId", "scheduleId", "rapportschema"),
         [FinancePlanningReferenceTypes.ForecastVersion] = NamedReferencePattern("forecast version")
     };
 
@@ -357,6 +424,11 @@ internal static partial class FinancePlanningReferenceParser
         {
             foreach (Match match in pattern.Matches(userRequest))
             {
+                if ((type is FinancePlanningReferenceTypes.Invoice or FinancePlanningReferenceTypes.Customer) &&
+                    SpecificInvoicePatterns.Any(specific => specific.Match(userRequest, match.Index) is { Success: true } found &&
+                        found.Index == match.Index))
+                    continue;
+
                 var value = match.Groups["quoted"].Success
                     ? match.Groups["quoted"].Value
                     : match.Groups["value"].Value;
@@ -366,6 +438,10 @@ internal static partial class FinancePlanningReferenceParser
 
         return values.Distinct().Take(20).ToArray();
     }
+
+    private static Regex ExactIdPattern(params string[] labels) => new(
+        $"\\b(?:{string.Join('|', labels.Select(Regex.Escape))})\\s+(?:id\\s+|#\\s*)?\"?(?<value>[0-9a-f]{{8}}-(?:[0-9a-f]{{4}}-){{3}}[0-9a-f]{{12}})\\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static void Add(List<FinancePlanningReference> values, string type, string value)
     {

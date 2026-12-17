@@ -15,6 +15,46 @@ namespace VirtualCompany.Finance.Tests;
 public sealed class CustomerCollectionsTests
 {
     [Fact]
+    public async Task Spiris_aging_uses_the_retained_balance_and_requires_evidence_at_the_cutoff()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
+        await connection.OpenAsync();
+        await using var db = new VirtualCompanyDbContext(new DbContextOptionsBuilder<VirtualCompanyDbContext>()
+            .UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var company = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var issued = new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc);
+        var observed = issued.AddDays(10);
+        var link = new FinanceIntegrationConnection(Guid.NewGuid(), company, "spiris",
+            FinanceIntegrationConnectionStatuses.Connected, null, observed);
+        var invoice = new FinanceInvoice(Guid.NewGuid(), company, customer, "SPIRIS-1", issued, issued.AddDays(5),
+            100m, "SEK", "approved", paidAmount: 40m, authority: "provider");
+        var reference = new FinanceExternalReference(Guid.NewGuid(), company, link.Id, "spiris", "invoice",
+            invoice.Id, Guid.NewGuid().ToString("D"), invoice.InvoiceNumber, null, observed);
+        db.Companies.Add(new Company(company, "Spiris test"));
+        db.FinanceCounterparties.Add(new FinanceCounterparty(customer, company, "Customer AB", "customer"));
+        db.FinanceIntegrationConnections.Add(link);
+        db.FinanceExternalReferences.Add(reference);
+        var entry = db.FinanceInvoices.Add(invoice);
+        entry.Property("SourceType").CurrentValue = FinanceRecordSourceTypes.Integration;
+        entry.Property("ProviderKey").CurrentValue = "spiris";
+        entry.Property("FinanceExternalReferenceId").CurrentValue = reference.Id;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var service = new CustomerCollectionsService(db, new AccountingStub(company), new OutboxStub(), new AuditStub());
+        var aging = await service.GetAgingAsync(new(company, DateOnly.FromDateTime(observed), "UTC"), default);
+        Assert.Equal(60m, Assert.Single(aging.Items).OpenAmount);
+        var earlier = await Assert.ThrowsAsync<CustomerCollectionException>(() => service.GetAgingAsync(
+            new(company, DateOnly.FromDateTime(observed.AddDays(-1)), "UTC"), default));
+        Assert.Equal(CustomerCollectionReasonCodes.StaleEvidence, earlier.ReasonCode);
+        var statement = await Assert.ThrowsAsync<CustomerCollectionException>(() => service.GenerateStatementAsync(
+            new(company, customer, DateOnly.FromDateTime(issued), DateOnly.FromDateTime(observed), "UTC", "sv-SE",
+                "SEK", "spiris-statement", Guid.NewGuid()), default));
+        Assert.Equal(CustomerCollectionReasonCodes.StaleEvidence, statement.ReasonCode);
+    }
+
+    [Fact]
     public void Policy_and_case_domain_rules_disable_unsupported_charges_and_retain_explicit_workflow_state()
     {
         var now = new DateTime(2026, 8, 26, 8, 0, 0, DateTimeKind.Utc);
@@ -55,8 +95,10 @@ public sealed class CustomerCollectionsTests
         Assert.True(lease.TryClaim("worker-a", now.AddHours(1), TimeSpan.FromMinutes(2)));
     }
 
-    [Fact]
-    public async Task Aging_and_statement_reconcile_allocations_and_do_not_cross_company_scope()
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("fr-FR")]
+    public async Task Aging_and_statement_reconcile_allocations_and_do_not_cross_company_scope(string locale)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
         await connection.OpenAsync();
@@ -76,9 +118,9 @@ public sealed class CustomerCollectionsTests
 
         var aging = await service.GetAgingAsync(new(companyId, new DateOnly(2026, 8, 26), "UTC"), default);
         var statement = await service.GenerateStatementAsync(new(companyId, customerId, new DateOnly(2026, 6, 1),
-            new DateOnly(2026, 8, 26), "UTC", "en-US", "SEK", "statement-1", actorId), default);
+            new DateOnly(2026, 8, 26), "UTC", locale, "SEK", "statement-1", actorId), default);
         var replay = await service.GenerateStatementAsync(new(companyId, customerId, new DateOnly(2026, 6, 1),
-            new DateOnly(2026, 8, 26), "UTC", "en-US", "SEK", "statement-1", actorId), default);
+            new DateOnly(2026, 8, 26), "UTC", locale, "SEK", "statement-1", actorId), default);
 
         var item = Assert.Single(aging.Items);
         Assert.Equal(invoice.Id, item.InvoiceId); Assert.Equal(25m, item.AllocatedAmount); Assert.Equal(75m, item.OpenAmount);
@@ -94,9 +136,20 @@ public sealed class CustomerCollectionsTests
         var hidden = await Assert.ThrowsAsync<CustomerCollectionException>(() => service.GetStatementAsync(new(otherCompanyId, statement.Id), default));
         Assert.Equal(CustomerCollectionReasonCodes.NotFound, hidden.ReasonCode);
 
-        var createdPolicy = await service.UpsertPolicyAsync(new(companyId, null, 0, 1m, "en-US", false, false, false,
+        var createdPolicy = await service.UpsertPolicyAsync(new(companyId, null, 0, 1m, locale, false, false, false,
             [new CustomerCollectionPolicyStageInput(1, 1, "email", "polite-reminder", false)], actorId), default);
         var draft = await service.PrepareReminderAsync(new(companyId, invoice.Id, 1, statement.Id, "reminder-1", actorId), default);
+        if (locale == "fr-FR")
+        {
+            var file = await service.OpenStatementAsync(companyId, statement.Id, default);
+            using var reader = new StreamReader(file.Content);
+            var csv = await reader.ReadToEndAsync();
+            Assert.Contains("Date,Type,Référence,Débit du document", csv);
+            Assert.Contains("Solde de clôture,,,,,75.00", csv);
+            Assert.Equal("Rappel concernant la facture INV-100", draft.Subject);
+            Assert.Contains("15/07/2026", draft.Body);
+            Assert.Contains("75,00 SEK", draft.Body);
+        }
         var finalPayment = new Payment(Guid.NewGuid(), companyId, PaymentTypes.Incoming, 75m, "SEK", issued.AddDays(30), PaymentMethods.BankTransfer, PaymentStatuses.Completed, "BANK-75");
         db.Payments.Add(finalPayment); db.PaymentAllocations.Add(new PaymentAllocation(Guid.NewGuid(), companyId,
             finalPayment.Id, invoice.Id, null, 75m, "SEK")); await db.SaveChangesAsync();
@@ -110,6 +163,101 @@ public sealed class CustomerCollectionsTests
         var excepted = await Assert.ThrowsAsync<CustomerCollectionException>(() => service.PrepareReminderAsync(new(companyId,
             invoice.Id, 1, statement.Id, "reminder-excepted", actorId), default));
         Assert.Equal(CustomerCollectionReasonCodes.CollectionOnHold, excepted.ReasonCode);
+    }
+
+    [Fact]
+    public async Task Reminder_status_tracks_one_delivery_for_the_reviewed_invoice()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
+        await connection.OpenAsync();
+        await using var db = new VirtualCompanyDbContext(new DbContextOptionsBuilder<VirtualCompanyDbContext>()
+            .UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var company = Guid.NewGuid();
+        var foreignCompany = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var approver = Guid.NewGuid();
+        var issued = DateTime.UtcNow.AddDays(-40);
+        var invoice = new FinanceInvoice(Guid.NewGuid(), company, customer, "COLLECTION-1", issued, issued.AddDays(10),
+            100m, "SEK", "approved", authority: "native");
+        var another = new FinanceInvoice(Guid.NewGuid(), company, customer, "COLLECTION-2", issued, issued.AddDays(10),
+            120m, "SEK", "approved", authority: "native");
+        db.Companies.AddRange(new Company(company, "Collections"), new Company(foreignCompany, "Other company"));
+        db.Users.AddRange(new User(actor, "collector@example.test", "Collector", "test", actor.ToString("N")),
+            new User(approver, "approver@example.test", "Approver", "test", approver.ToString("N")));
+        db.FinanceCounterparties.Add(new FinanceCounterparty(customer, company, "Customer AB", "customer", "billing@example.test"));
+        db.FinanceInvoices.AddRange(invoice, another);
+        await db.SaveChangesAsync();
+        var service = new CustomerCollectionsService(db, new AccountingStub(company), new OutboxStub(), new AuditStub());
+        await service.UpsertPolicyAsync(new(company, null, 0, 1m, "sv-SE", true, false, false,
+            [new CustomerCollectionPolicyStageInput(1, 1, "email", "polite-reminder", true)], actor), default);
+
+        var prepared = await service.PrepareReminderAsync(new(company, invoice.Id, 1, null, "prepare-1", actor), default);
+        var before = Assert.Single(await service.GetReminderStatusAsync(company, invoice.Id, prepared.Id, default));
+        Assert.Equal(prepared.Version, before.Version);
+        Assert.Equal(prepared.SourceHash, before.SourceHash);
+        Assert.Equal("pending", before.ApprovalStatus);
+        Assert.Null(before.Delivery);
+        Assert.Empty(await service.GetReminderStatusAsync(company, another.Id, prepared.Id, default));
+        var foreign = await Assert.ThrowsAsync<CustomerCollectionException>(() =>
+            service.GetReminderStatusAsync(foreignCompany, invoice.Id, prepared.Id, default));
+        Assert.Equal(CustomerCollectionReasonCodes.InvoiceNotFound, foreign.ReasonCode);
+
+        var command = new SendCustomerReminderCommand(company, prepared.Id, prepared.Version, prepared.SourceHash, "send-1", actor);
+        var pending = await Assert.ThrowsAsync<CustomerCollectionException>(() => service.SendReminderAsync(command, default));
+        Assert.Equal(CustomerCollectionReasonCodes.ApprovalRequired, pending.ReasonCode);
+        var approval = await db.ApprovalRequests.IgnoreQueryFilters().Include(item => item.Steps)
+            .SingleAsync(item => item.CompanyId == company && item.Id == prepared.ApprovalRequestId);
+        approval.ApproveCurrentStep(approval.CurrentActionableStep!.Id, approver, "Ready to send");
+        await db.SaveChangesAsync();
+        var sent = await service.SendReminderAsync(command, default);
+        var replay = await service.SendReminderAsync(command, default);
+        var after = Assert.Single(await service.GetReminderStatusAsync(company, invoice.Id, prepared.Id, default));
+        Assert.Equal(sent.Id, after.Delivery?.Id);
+        Assert.Equal("pending", after.Delivery?.Status);
+        Assert.Equal("approved", after.ApprovalStatus);
+        Assert.Equal(CustomerReminderDraftStatuses.Queued, after.DraftStatus);
+        Assert.True(replay.IsIdempotentReplay);
+        Assert.Single(await db.CustomerReminderDeliveries.IgnoreQueryFilters().ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task Collection_case_changes_require_the_reviewed_version_and_replay_the_exact_action()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
+        await connection.OpenAsync();
+        await using var db = new VirtualCompanyDbContext(new DbContextOptionsBuilder<VirtualCompanyDbContext>()
+            .UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var company = Guid.NewGuid();
+        var customer = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var issued = DateTime.UtcNow.AddDays(-40);
+        var invoice = new FinanceInvoice(Guid.NewGuid(), company, customer, "DISPUTED-1", issued, issued.AddDays(10),
+            100m, "SEK", "approved", authority: "native");
+        db.Companies.Add(new Company(company, "Collections"));
+        db.FinanceCounterparties.Add(new FinanceCounterparty(customer, company, "Customer AB", "customer"));
+        db.FinanceInvoices.Add(invoice);
+        await db.SaveChangesAsync();
+        var service = new CustomerCollectionsService(db, new AccountingStub(company), new OutboxStub(), new AuditStub());
+
+        var noOwner = await Assert.ThrowsAsync<CustomerCollectionException>(() => service.RecordDisputeAsync(new(company,
+            invoice.Id, 50m, "Outside assignee", Guid.NewGuid(), null, 0, "wrong-owner", actor), default));
+        Assert.Equal(CustomerCollectionReasonCodes.OwnerUnavailable, noOwner.ReasonCode);
+        var opened = await service.RecordDisputeAsync(new(company, invoice.Id, 50m, "Disputed quantity", null, null,
+            0, "dispute-1", actor), default);
+        Assert.True(opened.IsOnHold);
+        var stale = await Assert.ThrowsAsync<CustomerCollectionException>(() => service.RecordDisputeAsync(new(company,
+            invoice.Id, 40m, "Stale action", null, null, 0, "dispute-2", actor), default));
+        Assert.Equal(CustomerCollectionReasonCodes.StaleVersion, stale.ReasonCode);
+        var command = new ResolveCustomerDisputeCommand(company, opened.Id, opened.Version, "Customer confirmed adjustment",
+            actor, IdempotencyKey: "resolve-1");
+        var resolved = await service.ResolveDisputeAsync(command, default);
+        var replay = await service.ResolveDisputeAsync(command, default);
+        Assert.False(resolved.IsOnHold);
+        Assert.Equal(resolved.Version, replay.Version);
+        Assert.Equal(2, await db.CustomerCollectionActions.IgnoreQueryFilters().CountAsync());
     }
 
     [Fact]

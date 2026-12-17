@@ -1,8 +1,31 @@
+.page--today .sidebar ::deep .nav-scrollable:not(.nav-chat-open) .nav-chat-toggle--menu,
+.page--monthly .sidebar ::deep .nav-scrollable:not(.nav-chat-open) .nav-chat-toggle--menu {
+    color: #f7faff;
+}
+
+.page--today .sidebar ::deep .nav-scrollable:not(.nav-chat-open) .nav-chat-toggle--menu:hover,
+.page--monthly .sidebar ::deep .nav-scrollable:not(.nav-chat-open) .nav-chat-toggle--menu:hover {
+    background: #123e78;
+}
+
 .page {
     position: relative;
     display: flex;
     flex-direction: column;
     background: #f7f9fc;
+}
+
+@media (min-width: 1080px) {
+    .page:has(.workspace-chat-shell.is-open) .sidebar {
+        flex: 0 0 auto;
+        width: auto;
+        border-right: 1px solid #e2e8f0;
+        background: #fff;
+    }
+
+    .page:has(.workspace-chat-shell.is-open) > main {
+        container: chat-workspace / inline-size;
+    }
 }
 
 main {
@@ -20,29 +43,19 @@ article.support-queue-content {
     border-right: 1px solid #e5e7eb;
 }
 
-.top-row {
+.workspace-account-row {
     background-color: #ffffff;
     border-bottom: 1px solid #e5e7eb;
     justify-content: flex-end;
-    height: 3.5rem;
+    min-height: 3.5rem;
     display: flex;
     align-items: center;
+    gap: .55rem;
+    padding-inline: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 8;
 }
-
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        white-space: nowrap;
-        margin-left: 1.5rem;
-        text-decoration: none;
-    }
-
-    .top-row ::deep a:hover, .top-row ::deep .btn-link:hover {
-        text-decoration: underline;
-    }
-
-    .top-row ::deep a:first-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
 
 @media (max-width: 640.98px) {
     .page {
@@ -54,12 +67,52 @@ article.support-queue-content {
         z-index: 10;
     }
 
-    .top-row {
-        display: none;
+    .workspace-account-row {
+        min-height: 3rem;
+    }
+}
+
+@media (min-width: 1080px) {
+    .page .sidebar ::deep .nav-chat-open.nav-scrollable .nav-item a {
+        justify-content: center;
+        color: #475569;
+        padding-inline: 0;
     }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        margin-left: 0;
+    .page .sidebar ::deep .nav-chat-open.nav-scrollable .nav-item a.active {
+        background: transparent;
+        color: #475569;
+    }
+
+    .page .sidebar ::deep .nav-chat-open.nav-scrollable .nav-item a:hover {
+        color: #1d4ed8;
+        background: #e7efff;
+    }
+
+    .page .sidebar ::deep .top-row.nav-chat-open .navbar-brand {
+        font-size: 0;
+        margin: 0;
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .page .sidebar ::deep .top-row.nav-chat-open .navbar-brand::before {
+        content: "VC";
+        width: auto;
+        height: auto;
+        color: #2563eb;
+        font-size: .85rem;
+        font-weight: 750;
+        border: 0;
+        filter: none;
+        transform: none;
+    }
+}
+
+@media (max-width: 1079.98px) {
+    .page:has(.workspace-chat-shell.is-open) .sidebar {
+        z-index: 40;
     }
 }
 
@@ -76,21 +129,8 @@ article.support-queue-content {
         top: 0;
     }
 
-    .top-row {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-    }
-
-    .top-row.auth ::deep a:first-child {
-        flex: 1;
-        text-align: right;
-        width: 0;
-    }
-
-    .top-row {
-        padding-left: 1.5rem !important;
-        padding-right: 1.5rem !important;
+    .workspace-account-row {
+        padding-inline: 1.5rem;
     }
 
     article.content {
@@ -105,14 +145,12 @@ article.support-queue-content {
         width: 240px;
     }
 
-    .page--sales-deal main > .top-row { display: none; }
     .page--sales-deal .sidebar ::deep .nav-item--marketing,
     .page--sales-deal .sidebar ::deep .nav-menu-restricted,
     .page--sales-deal .sidebar ::deep .contextual-agent-sidebar-card { display: none; }
 }
 
 .monthly-mobile-app-title { display: none; }
-.today-mobile-alert { display: none; }
 
 ::deep body.vc-nav-open {
     overflow: hidden;
@@ -126,7 +164,6 @@ article.support-queue-content {
         width: 240px;
     }
 
-    .page--today main > .top-row { display: none; }
     .page--today .sidebar ::deep .top-row { background: transparent; border: 0; min-height: 88px; padding: 0 22px; }
     .page--today .sidebar ::deep .navbar-brand { align-items: center; color: #fff; display: flex; font-size: .96rem; font-weight: 720; gap: 12px; line-height: 1.05; white-space: normal; }
     .page--today .sidebar ::deep .navbar-brand::before { border-bottom: 29px solid #0757ed; border-left: 10px solid transparent; border-right: 10px solid transparent; content: ""; filter: drop-shadow(9px 0 0 #0641bf); height: 0; transform: rotate(180deg); width: 15px; }
@@ -154,8 +191,6 @@ article.support-queue-content {
         flex-basis: 170px;
         width: 170px;
     }
-
-    .page--monthly main > .top-row { display: none; }
 
     .page--monthly .sidebar ::deep .top-row {
         background: transparent;
@@ -223,8 +258,6 @@ article.support-queue-content {
     .page--today .sidebar ::deep .navbar-brand { align-items: center; color: #fff; display: flex; font-size: .78rem; font-weight: 720; gap: 8px; }
     .page--today .sidebar ::deep .navbar-brand::before { border-bottom: 20px solid #0757ed; border-left: 7px solid transparent; border-right: 7px solid transparent; content: ""; filter: drop-shadow(6px 0 0 #0641bf); height: 0; transform: rotate(180deg); width: 10px; }
     .page--today .sidebar ::deep .navbar-toggler { background: transparent; border: 0; color: #fff; height: 44px; left: 10px; margin: 0; position: absolute; width: 44px; }
-    .page--today .today-mobile-alert { color: #fff; display: block; height: 21px; position: absolute; right: 16px; top: 21px; width: 21px; z-index: 20; }
-    .page--today .today-mobile-alert svg { fill: none; height: 100%; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 100%; }
 
     .page--monthly .sidebar ::deep .navbar-brand { display: none; }
     .page--monthly .sidebar ::deep .navbar-toggler { margin-left: 0; margin-right: auto; }

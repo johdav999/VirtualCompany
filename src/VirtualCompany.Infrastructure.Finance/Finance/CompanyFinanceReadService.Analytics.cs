@@ -124,7 +124,7 @@ public sealed partial class CompanyFinanceReadService
                 .Where(x => x.CompanyId == parameters.CompanyId && x.IssuedUtc <= parameters.AsOfUtc)
                 .Select(x => new InsightInvoiceRow(
                     x.Id, x.CounterpartyId, x.Counterparty.Name, x.DueUtc, x.Amount, x.Currency,
-                    x.Status, x.SettlementStatus))
+                    x.Status, x.SettlementStatus, EF.Property<string?>(x, "ProviderKey") == FinanceIntegrationProviderKeys.Xero))
                 .ToListAsync(cancellationToken);
 
             billRows = await _dbContext.FinanceBills
@@ -173,7 +173,7 @@ public sealed partial class CompanyFinanceReadService
                 .Where(x => x.CompanyId == parameters.CompanyId && x.IssuedUtc <= parameters.AsOfUtc)
                 .Select(x => new InsightInvoiceRow(
                     x.Id, x.CounterpartyId, x.Counterparty.Name, x.DueUtc, x.Amount, x.Currency,
-                    x.Status, string.Empty))
+                    x.Status, string.Empty, false))
                 .ToListAsync(cancellationToken);
 
             billRows = await _dbContext.FinanceBills
@@ -241,11 +241,9 @@ public sealed partial class CompanyFinanceReadService
             currency,
             currentTrendStartUtc,
             parameters.AsOfUtc);
-        var overdueCustomerRisk = BuildOverdueCustomerRiskInsight(
-            invoiceRows,
-            completedIncomingByInvoice,
-            parameters.AsOfUtc,
-            currency);
+        var xeroIds = invoiceRows.Where(x => x.IsXero).Select(x => x.Id).ToArray();
+        var observations = await XeroReceivableObservation.ReadAsync(_dbContext, parameters.CompanyId, xeroIds, parameters.AsOfUtc, cancellationToken);
+        var overdueCustomerRisk = BuildOverdueCustomerRiskInsight(invoiceRows, completedIncomingByInvoice, parameters.AsOfUtc, currency, observations);
         var payablePressure = BuildPayablePressureInsight(
             billRows,
             completedOutgoingByBill,
